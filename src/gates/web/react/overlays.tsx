@@ -136,16 +136,26 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
     element.querySelector<HTMLElement>("button, input, textarea")?.focus();
   }, [props.at]);
 
+  // The browser's own dismissal closes a popover on the pointer release that
+  // follows a right click, so the layer listens for the next press instead.
+  const { onClosed } = props;
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !ref.current?.contains(event.target)) onClosed();
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClosed();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClosed]);
+
   return (
-    <div
-      ref={ref}
-      popover="auto"
-      className="layer"
-      style={{ left: at.x, top: at.y }}
-      onToggle={(event) => {
-        if (event.newState === "closed") props.onClosed();
-      }}
-    >
+    <div ref={ref} popover="manual" className="layer" style={{ left: at.x, top: at.y }}>
       {props.children}
     </div>
   );
