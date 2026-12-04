@@ -162,7 +162,21 @@ export function Canvas({ view }: { view: View }) {
       return storeNodes.map((node) => ({ ...node, selected: kept.has(node.id) }));
     });
   }, [storeNodes, setNodes]);
-  useEffect(() => setEdges(storeEdges), [storeEdges, setEdges]);
+  // The links that leave the selected node take the colour of its border.
+  const shownEdges = useMemo(
+    () =>
+      storeEdges.map((edge) =>
+        edge.source === selected
+          ? {
+              ...edge,
+              className: `${edge.className ?? ""} from-selected`,
+              markerEnd: { type: MarkerType.ArrowClosed, color: "var(--blue)" },
+            }
+          : edge,
+      ),
+    [storeEdges, selected],
+  );
+  useEffect(() => setEdges(shownEdges), [shownEdges, setEdges]);
 
   // The side panel can ask for a node: a click on a requirement selects that node here.
   useEffect(() => {

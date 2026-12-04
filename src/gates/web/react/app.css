@@ -561,7 +561,7 @@ input.editing {
 
 .react-flow__node.selected .skill {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent);
+  box-shadow: 0 0 0 2.5px var(--blue);
 }
 
 .skill.next {
@@ -616,6 +616,15 @@ input.editing {
 
 .react-flow__edge.dim {
   opacity: 0.3;
+}
+
+.react-flow__edge.from-selected {
+  opacity: 1;
+}
+
+.react-flow__edge.from-selected .react-flow__edge-path {
+  stroke: var(--blue);
+  stroke-width: 2.5;
 }
 
 .react-flow__edge.next .react-flow__edge-path {
