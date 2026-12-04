@@ -1,6 +1,7 @@
 import {
   ConflictError,
   FILE_VERSION,
+  type AreaDTO,
   type BoardCategoryDTO,
   type CategoryDTO,
   type EdgeDTO,
@@ -21,6 +22,10 @@ import {
   type WorkspaceServiceProtocol,
 } from "./pacts";
 import {
+  ARRANGE_MAX_STEP_X,
+  ARRANGE_MAX_STEP_Y,
+  ARRANGE_MIN_GAP_X,
+  ARRANGE_MIN_GAP_Y,
   BOARD_GAP,
   DEFAULT_LIBRARY_NAME,
   JOINED_LIBRARY_NAME,
@@ -70,6 +75,67 @@ export function boardLayout(
     cursor += right - left + BOARD_GAP;
     return placed;
   });
+}
+
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/**
+ * Rows by depth: a node goes one row below its deepest prerequisite. Inside a
+ * row, a node stands under the middle of its prerequisites, so links cross less.
+ */
+export function arrange(
+  category: CategoryDTO,
+  area: AreaDTO,
+): Record<Id, { x: number; y: number }> {
+  const ids = Object.keys(category.nodes);
+  const parents = new Map<Id, Id[]>(ids.map((id) => [id, []]));
+  for (const { source, target } of Object.values(category.edges)) {
+    if (parents.has(source)) parents.get(target)?.push(source);
+  }
+
+  const depths = new Map<Id, number>();
+  const depthOf = (id: Id, path: Set<Id>): number => {
+    const known = depths.get(id);
+    if (known !== undefined) return known;
+    // A loop cannot be stored through the service; a copy from a peer could hold one.
+    if (path.has(id)) return 0;
+    path.add(id);
+    const depth = Math.max(-1, ...(parents.get(id) ?? []).map((p) => depthOf(p, path))) + 1;
+    path.delete(id);
+    depths.set(id, depth);
+    return depth;
+  };
+  const rows: Id[][] = [];
+  for (const id of ids) (rows[depthOf(id, new Set())] ??= []).push(id);
+
+  const widest = Math.max(1, ...rows.map((row) => row.length));
+  const stepX = clamp(
+    (area.width - NODE_WIDTH) / Math.max(1, widest - 1),
+    NODE_WIDTH + ARRANGE_MIN_GAP_X,
+    ARRANGE_MAX_STEP_X,
+  );
+  const stepY = clamp(
+    (area.height - NODE_HEIGHT) / Math.max(1, rows.length - 1),
+    NODE_HEIGHT + ARRANGE_MIN_GAP_Y,
+    ARRANGE_MAX_STEP_Y,
+  );
+  const centreX = area.x + area.width / 2;
+  const top = area.y + Math.max(0, (area.height - ((rows.length - 1) * stepY + NODE_HEIGHT)) / 2);
+
+  const placed: Record<Id, { x: number; y: number }> = {};
+  const middle = (id: Id) => {
+    const xs = (parents.get(id) ?? []).map((p) => placed[p]?.x ?? 0);
+    // A node without prerequisites keeps its place in the order from left to right.
+    return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : (category.nodes[id]?.x ?? 0);
+  };
+  rows.forEach((row, depth) => {
+    const ordered = row.toSorted((a, b) => middle(a) - middle(b));
+    const left = centreX - ((ordered.length - 1) * stepX + NODE_WIDTH) / 2;
+    ordered.forEach((id, index) => {
+      placed[id] = { x: Math.round(left + index * stepX), y: Math.round(top + depth * stepY) };
+    });
+  });
+  return placed;
 }
 
 const edgeId = (source: Id, target: Id) => `${source}>${target}`;
@@ -153,6 +219,18 @@ export class LibraryService implements LibraryServiceProtocol {
 
   disconnect(categoryId: Id, id: Id): void {
     this.#store().batch((w) => w.remove(["categories", categoryId, "edges", id]));
+  }
+
+  arrangeNodes(categoryId: Id, area: AreaDTO): void {
+    const store = this.#store();
+    const category = store.read().categories[categoryId];
+    if (!category) return;
+    store.batch((w) => {
+      for (const [nodeId, at] of Object.entries(arrange(category, area))) {
+        w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
+        w.put(["categories", categoryId, "nodes", nodeId, "y"], at.y);
+      }
+    });
   }
 
   addLabel(data: LabelDTO): Id {

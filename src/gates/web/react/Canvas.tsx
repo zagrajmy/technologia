@@ -85,6 +85,7 @@ export function Canvas({ view }: { view: View }) {
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const justAdded = useRef<string | null>(null);
+  const wrapper = useRef<HTMLElement>(null);
   const editable = view.kind === "category";
   // An empty canvas must not jump to its first node: the node stays where it was put.
   const [fitOnOpen] = useState(
@@ -190,6 +191,23 @@ export function Canvas({ view }: { view: View }) {
     rename(`node:${justAdded.current}`);
   };
 
+  /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
+  const arrangeToView = () => {
+    const pane = wrapper.current?.getBoundingClientRect();
+    if (!flow || !pane || view.kind !== "category") return;
+    const margin = 56;
+    const from = flow.screenToFlowPosition({ x: pane.left + margin, y: pane.top + margin });
+    const to = flow.screenToFlowPosition({ x: pane.right - margin, y: pane.bottom - margin });
+    service.arrangeNodes(view.categoryId, {
+      x: from.x,
+      y: from.y,
+      width: to.x - from.x,
+      height: to.y - from.y,
+    });
+    // React Flow has the new positions one frame after the store has them.
+    requestAnimationFrame(() => void flow.fitView({ maxZoom: flow.getZoom(), padding: 0.08 }));
+  };
+
   const nodeMenu = (id: string): MenuItem[] => {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
@@ -216,7 +234,7 @@ export function Canvas({ view }: { view: View }) {
   };
 
   return (
-    <main className="canvas">
+    <main className="canvas" ref={wrapper}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -232,15 +250,20 @@ export function Canvas({ view }: { view: View }) {
         nodesConnectable={editable}
         deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
         onDoubleClick={(event) => {
-          const onPane = (event.target as Element).classList.contains("react-flow__pane");
-          if (onPane) addNodeAt(event.clientX, event.clientY);
+          const { target } = event;
+          if (target instanceof Element && target.classList.contains("react-flow__pane")) {
+            addNodeAt(event.clientX, event.clientY);
+          }
         }}
         onPaneContextMenu={(event) => {
           event.preventDefault();
           const { clientX, clientY } = event;
           menu({ x: clientX, y: clientY }, [
             ...(editable
-              ? [{ label: "Add a node here", onSelect: () => addNodeAt(clientX, clientY) }]
+              ? [
+                  { label: "Add a node here", onSelect: () => addNodeAt(clientX, clientY) },
+                  { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
+                ]
               : []),
             { label: "New category", separated: editable, onSelect: newCategory },
           ]);
@@ -289,6 +312,18 @@ export function Canvas({ view }: { view: View }) {
       >
         <Background variant={BackgroundVariant.Lines} gap={32} />
         <Controls showInteractive={false} />
+        {editable && storeNodes.length > 1 && (
+          <Panel position="top-left">
+            <button
+              type="button"
+              className="canvas-action"
+              title="Put each node below what it requires, inside the part of the canvas you see"
+              onClick={arrangeToView}
+            >
+              Arrange to fit
+            </button>
+          </Panel>
+        )}
         {storeNodes.length === 0 && (
           <Panel position="top-center" className="coach">
             {editable

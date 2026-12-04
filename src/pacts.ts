@@ -92,6 +92,14 @@ export interface BoardCategoryDTO {
   dy: number;
 }
 
+/** A rectangle on the canvas, in the units of node positions. */
+export interface AreaDTO {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 // Write shapes
 
 export type UpdateNodeDict = Partial<Pick<NodeDTO, "name" | "description" | "x" | "y">>;
@@ -178,6 +186,12 @@ export interface LibraryServiceProtocol {
   /** Raises `ConflictError` when the edge would close a cycle. */
   connect(categoryId: Id, source: Id, target: Id): void;
   disconnect(categoryId: Id, edgeId: Id): void;
+  /**
+   * Moves the nodes of a category into rows: a node sits below everything it
+   * requires. The rows fill `area` when the nodes fit in it and run past it
+   * when they do not.
+   */
+  arrangeNodes(categoryId: Id, area: AreaDTO): void;
 
   addLabel(data: LabelDTO): Id;
   updateLabel(id: Id, data: UpdateLabelDict): void;

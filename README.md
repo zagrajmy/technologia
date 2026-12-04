@@ -13,6 +13,8 @@ The name comes from the "Technologia!" meme.
   links is a tree of one, so you start a new tree by adding a node.
 - **Links.** Drag from the bottom dot of a prerequisite to the top dot of the
   node it unlocks. The app refuses a link that would close a loop.
+- **Arrange.** "Arrange to fit" puts each node below what it requires, inside
+  the part of the canvas you see.
 - **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
   green star. A node shows the sign of each label it carries.
 - **Next steps.** Click a label in the top right corner. The canvas highlights

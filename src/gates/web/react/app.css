@@ -623,6 +623,11 @@ input.editing {
   stroke-width: 2.5;
 }
 
+.canvas-action {
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+}
+
 .board-heading {
   /* React Flow turns pointer events off on a node that cannot be selected or dragged. */
   pointer-events: all;

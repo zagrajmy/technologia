@@ -7,3 +7,9 @@ export const BOARD_GAP = 200;
 
 export const DEFAULT_LIBRARY_NAME = "My library";
 export const JOINED_LIBRARY_NAME = "Shared library";
+
+/** Arranged nodes keep at least this much space between them, and spread no further than the step. */
+export const ARRANGE_MIN_GAP_X = 24;
+export const ARRANGE_MIN_GAP_Y = 44;
+export const ARRANGE_MAX_STEP_X = 260;
+export const ARRANGE_MAX_STEP_Y = 170;

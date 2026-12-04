@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  arrange,
   boardLayout,
   LibraryService,
   nextNodes,
@@ -162,7 +163,84 @@ describe("boardLayout", () => {
   });
 });
 
+describe("arrange", () => {
+  const area = { x: 100, y: 50, width: 1000, height: 600 };
+  const inside = (at: { x: number; y: number } | undefined) =>
+    at !== undefined &&
+    at.x >= area.x &&
+    at.x + NODE_WIDTH <= area.x + area.width &&
+    at.y >= area.y &&
+    at.y + NODE_HEIGHT <= area.y + area.height;
+
+  it("puts a node below everything it requires", () => {
+    const c = category({ a: node(), b: node(), c: node() }, [
+      ["a", "b"],
+      ["b", "c"],
+      ["a", "c"],
+    ]);
+    const at = arrange(c, area);
+    expect(at.a?.y).toBeLessThan(at.b?.y ?? 0);
+    expect(at.b?.y).toBeLessThan(at.c?.y ?? 0);
+  });
+
+  it("keeps every node inside the area when they fit", () => {
+    const c = category({ a: node(), b: node(), c: node(), d: node(), lone: node(900) }, [
+      ["a", "b"],
+      ["a", "c"],
+      ["c", "d"],
+    ]);
+    expect(Object.values(arrange(c, area)).every(inside)).toBe(true);
+  });
+
+  it("runs past a small area before it lets nodes overlap", () => {
+    const c = category({ a: node(0), b: node(1), c: node(2), d: node(), e: node() }, [
+      ["a", "d"],
+      ["d", "e"],
+    ]);
+    const at = arrange(c, { x: 0, y: 0, width: 200, height: 100 });
+    const row = [at.a, at.b, at.c].map((p) => p?.x ?? 0).toSorted((x, y) => x - y);
+    expect((row[1] ?? 0) - (row[0] ?? 0)).toBeGreaterThanOrEqual(NODE_WIDTH);
+    expect((at.d?.y ?? 0) - (at.a?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
+    expect((at.e?.y ?? 0) - (at.d?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
+  });
+
+  it("stands a node under its own prerequisite, so links do not cross", () => {
+    const c = category(
+      { left: node(0), right: node(500), underRight: node(0), underLeft: node(500) },
+      [
+        ["right", "underRight"],
+        ["left", "underLeft"],
+      ],
+    );
+    const at = arrange(c, area);
+    expect(at.left?.x).toBeLessThan(at.right?.x ?? 0);
+    expect(at.underLeft?.x).toBeLessThan(at.underRight?.x ?? 0);
+  });
+
+  it("ends on a loop that came from another copy", () => {
+    const c = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    expect(Object.keys(arrange(c, area)).toSorted()).toEqual(["a", "b"]);
+  });
+});
+
 describe("LibraryService", () => {
+  it("writes arranged positions in one batch", () => {
+    const { store, writer } = fakeStore(
+      library({ categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) } }),
+    );
+    new LibraryService(() => store).arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.put.mock.calls.map(([path]) => path.join("/"))).toEqual([
+      "categories/c1/nodes/a/x",
+      "categories/c1/nodes/a/y",
+      "categories/c1/nodes/b/x",
+      "categories/c1/nodes/b/y",
+    ]);
+  });
+
   it("refuses a link that closes a loop", () => {
     const { store, writer } = fakeStore(
       library({ categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) } }),

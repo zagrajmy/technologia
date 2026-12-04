@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning].
   nodes that carry it.
 - Right bar for the selected node: description, labels, the nodes it requires
   and the nodes it unlocks.
+- "Arrange to fit" on the canvas: puts each node below what it requires,
+  inside the part of the canvas in view.
 - Pinned board: every pinned category on one read-only canvas.
 - Libraries kept in the browser's IndexedDB, with a menu to create, rename,
   switch and delete them.
