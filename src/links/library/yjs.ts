@@ -54,6 +54,14 @@ function toShared(value: Json): unknown {
   return map;
 }
 
+function ensureMap(map: Y.Map<unknown>, key: string): Y.Map<unknown> {
+  const held = map.get(key);
+  if (held instanceof Y.Map) return held;
+  const made = new Y.Map<unknown>();
+  map.set(key, made);
+  return made;
+}
+
 class YjsWriter implements StoreWriterProtocol {
   readonly #doc: Y.Doc;
 
@@ -89,13 +97,32 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
+  #closed = false;
 
   constructor(id: Id, signaling: string[]) {
     this.#signaling = signaling;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
+    void this.#persistence.whenSynced.then(() => this.#repair());
     this.#doc.on("update", () => {
       this.#snapshot = null;
       for (const listener of this.#listeners) listener();
+    });
+  }
+
+  /**
+   * Gives each category and node the maps a write needs. A copy saved by an
+   * older version lacks them, and a write under a missing map is dropped.
+   */
+  #repair(): void {
+    if (this.#closed) return;
+    this.#doc.transact(() => {
+      for (const category of this.#doc.getMap("categories").values()) {
+        if (!(category instanceof Y.Map)) continue;
+        ensureMap(category, "edges");
+        for (const node of ensureMap(category, "nodes").values()) {
+          if (node instanceof Y.Map) ensureMap(node, "labels");
+        }
+      }
     });
   }
 
@@ -136,6 +163,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   close(): void {
+    this.#closed = true;
     this.stopSharing();
     this.#listeners.clear();
     void this.#persistence.destroy();

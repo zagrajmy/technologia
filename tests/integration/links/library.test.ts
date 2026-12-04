@@ -96,3 +96,27 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
   });
   store.close();
 });
+
+it("accepts new nodes in a category saved without a place for them", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  // The shape an older version saved: no `nodes`, no `edges`.
+  first.batch((w) => w.put(["categories", "c1"], { name: "Magic", pinned: false }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  first.close();
+
+  const second = stores.open(id);
+  await vi.waitFor(() => expect(second.read().categories.c1?.name).toBe("Magic"));
+  second.batch((w) => {
+    w.put(["categories", "c1", "nodes", "a"], node);
+    w.put(["categories", "c1", "edges", "a>a"], { source: "a", target: "a" });
+  });
+
+  expect(second.read().categories.c1).toEqual({
+    name: "Magic",
+    pinned: false,
+    nodes: { a: node },
+    edges: { "a>a": { source: "a", target: "a" } },
+  });
+  second.close();
+});
