@@ -1,0 +1,64 @@
+import { useEffect, useRef } from "react";
+
+import { useOverlays } from "./overlays";
+
+interface EditableTextProps {
+  /** Names this text among all texts that can be renamed. */
+  editKey: string;
+  value: string;
+  placeholder: string;
+  label: string;
+  className?: string;
+  onCommit: (value: string) => void;
+}
+
+/** Text that turns into an input on double click, or when a menu asks for a rename. */
+export function EditableText(props: EditableTextProps) {
+  const { editKey, value, placeholder, label, className = "", onCommit } = props;
+  const { renaming, rename } = useOverlays();
+  const input = useRef<HTMLInputElement>(null);
+  const cancelled = useRef(false);
+  const editing = renaming === editKey;
+
+  useEffect(() => {
+    if (!editing) return;
+    cancelled.current = false;
+    input.current?.focus();
+    input.current?.select();
+  }, [editing]);
+
+  if (!editing) {
+    return (
+      <span
+        className={`editable ${className}`}
+        title="Double-click to rename"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          rename(editKey);
+        }}
+      >
+        {value || placeholder}
+      </span>
+    );
+  }
+
+  return (
+    <input
+      ref={input}
+      // React Flow reads these classes: typing must not drag the node or pan the canvas.
+      className={`editing nodrag nopan ${className}`}
+      aria-label={label}
+      defaultValue={value}
+      onBlur={(event) => {
+        const next = event.target.value.trim();
+        if (!cancelled.current && next && next !== value) onCommit(next);
+        rename(null);
+      }}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape") cancelled.current = true;
+        if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+      }}
+    />
+  );
+}

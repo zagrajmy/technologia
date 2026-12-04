@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # tingle measures the branch against its merge-base
+          fetch-depth: 0
+      - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
+      - run: aube ci
+      - run: mise run lint
+      - run: mise run types
+      - run: mise run test
+      - run: mise run build
+      - run: mise run debt
+        if: github.event_name == 'pull_request'
