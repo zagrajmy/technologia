@@ -39,3 +39,25 @@ it.each([
 ])("rejects %s", (_case, text) => {
   expect(() => new BrowserFilePort().parse(text)).toThrow(InvalidFileError);
 });
+
+it("parses the example of the file format page and finds its rules kept", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const page = await readFile(new URL("../../../docs/file-format.md", import.meta.url), "utf8");
+  const example = /```json\n([\s\S]*?)\n```/.exec(page)?.[1] ?? "";
+
+  const parsed = new BrowserFilePort().parse(example);
+
+  // The parser returns only fields it knows, so equality proves the page shows no other field.
+  expect(parsed).toEqual(JSON.parse(example));
+  for (const category of Object.values(parsed.categories)) {
+    for (const [id, edge] of Object.entries(category.edges)) {
+      expect(id).toBe(`${edge.source}>${edge.target}`);
+      expect(category.nodes).toHaveProperty([edge.source]);
+      expect(category.nodes).toHaveProperty([edge.target]);
+    }
+    for (const node of Object.values(category.nodes)) {
+      for (const labelId of Object.keys(node.labels))
+        expect(parsed.labels).toHaveProperty([labelId]);
+    }
+  }
+});

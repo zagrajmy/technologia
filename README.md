@@ -22,7 +22,9 @@ The name comes from the "Technologia!" meme.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
   library and can change it. Each person keeps a copy.
 - **Files.** Export a library or one category to a JSON file. Import adds the
-  file's content to the open library.
+  file's content to the open library. [The file format](docs/file-format.md)
+  is written so that you can paste it into a language model and ask for a
+  whole tree.
 
 Right-click the canvas, a node, a link or a category to see what you can do
 with it. Double-click a name to change it.
