@@ -23,11 +23,11 @@ export function NodePanel() {
   const unlocks = edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target);
   const labels = Object.entries(library.labels);
 
-  const nodeList = (ids: Id[], empty: string) =>
+  const nodeList = (ids: Id[], relation: "requires" | "unlocks", empty: string) =>
     ids.length === 0 ? (
       <p className="side-hint">{empty}</p>
     ) : (
-      <ul className="node-list">
+      <ul className={`node-list ${relation}`}>
         {ids.map((id) => (
           <li key={id}>
             <button type="button" onClick={() => select(flowId(categoryId, id))}>
@@ -74,10 +74,10 @@ export function NodePanel() {
       )}
 
       <h3>Requires</h3>
-      {nodeList(requires, "Nothing. This node starts a tree.")}
+      {nodeList(requires, "requires", "Nothing. This node starts a tree.")}
 
       <h3>Unlocks</h3>
-      {nodeList(unlocks, "Nothing yet.")}
+      {nodeList(unlocks, "unlocks", "Nothing yet.")}
     </section>
   );
 }

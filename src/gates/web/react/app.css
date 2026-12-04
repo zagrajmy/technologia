@@ -10,6 +10,9 @@
   --line: light-dark(#c5d0dd, #2c4266);
   --blue: light-dark(#2b59c3, #8fb1ff);
   --marker: #ffd43b;
+  /* Around a selected node: what it requires, and what it unlocks. */
+  --requires: light-dark(#7048e8, #b197fc);
+  --unlocks: light-dark(#0c8599, #66d9e8);
   --danger: light-dark(#c92a2a, #ff8787);
   --shadow: 0 6px 24px light-dark(rgb(22 35 59 / 16%), rgb(0 0 0 / 50%));
   font:
@@ -485,6 +488,16 @@ input.editing {
   gap: 4px;
 }
 
+.node-list.requires button {
+  border-color: var(--requires);
+  box-shadow: inset 4px 0 0 var(--requires);
+}
+
+.node-list.unlocks button {
+  border-color: var(--unlocks);
+  box-shadow: inset 4px 0 0 var(--unlocks);
+}
+
 .node-list button {
   width: 100%;
   text-align: left;
@@ -564,6 +577,23 @@ input.editing {
   box-shadow: 0 0 0 2.5px var(--blue);
 }
 
+.skill.requires {
+  border-color: var(--requires);
+  background: color-mix(in srgb, var(--requires) 14%, var(--sheet));
+  box-shadow: 0 0 0 1.5px var(--requires);
+}
+
+.skill.unlocks {
+  border-color: var(--unlocks);
+  background: color-mix(in srgb, var(--unlocks) 14%, var(--sheet));
+  box-shadow: 0 0 0 1.5px var(--unlocks);
+}
+
+.skill.dim.requires,
+.skill.dim.unlocks {
+  opacity: 1;
+}
+
 .skill.next {
   background: var(--marker);
   border-color: #16233b;
@@ -618,12 +648,18 @@ input.editing {
   opacity: 0.3;
 }
 
-.react-flow__edge.from-selected {
+.react-flow__edge.requires,
+.react-flow__edge.unlocks {
   opacity: 1;
 }
 
-.react-flow__edge.from-selected .react-flow__edge-path {
-  stroke: var(--blue);
+.react-flow__edge.requires .react-flow__edge-path {
+  stroke: var(--requires);
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.unlocks .react-flow__edge-path {
+  stroke: var(--unlocks);
   stroke-width: 2.5;
 }
 

@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning].
   nodes that carry it.
 - Right bar for the selected node: description, labels, the nodes it requires
   and the nodes it unlocks.
+- Selection colours: the selected node, what it requires and what it unlocks
+  each take their own colour, on the nodes and on the links between them.
 - "Arrange to fit" on the canvas: puts each node below what it requires,
   inside the part of the canvas in view.
 - Pinned board: every pinned category on one read-only canvas.

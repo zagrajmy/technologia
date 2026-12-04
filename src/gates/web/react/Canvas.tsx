@@ -33,13 +33,23 @@ type FlowNode = SkillNode | HeadingNode;
 function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
+  const { selected } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
-  const node = library.categories[categoryId]?.nodes[nodeId];
+  const category = library.categories[categoryId];
+  const node = category?.nodes[nodeId];
   if (!node) return null;
+
+  const [selectedCategory, selectedNode] = selected === null ? ["", ""] : parseFlowId(selected);
+  const links = selectedCategory === categoryId ? Object.values(category?.edges ?? {}) : [];
+  const relation = links.some((edge) => edge.source === selectedNode && edge.target === nodeId)
+    ? "unlocks"
+    : links.some((edge) => edge.source === nodeId && edge.target === selectedNode)
+      ? "requires"
+      : "";
 
   return (
     <>
-      <div className={`skill ${data.emphasis}`}>
+      <div className={`skill ${data.emphasis} ${relation}`}>
         <Handle type="target" position={Position.Top} isConnectable={data.editable} />
         <EditableText
           editKey={`node:${id}`}
@@ -162,18 +172,21 @@ export function Canvas({ view }: { view: View }) {
       return storeNodes.map((node) => ({ ...node, selected: kept.has(node.id) }));
     });
   }, [storeNodes, setNodes]);
-  // The links that leave the selected node take the colour of its border.
+  // A link of the selected node takes the colour of the node at its other end:
+  // one colour for what the node requires, another for what it unlocks.
   const shownEdges = useMemo(
     () =>
-      storeEdges.map((edge) =>
-        edge.source === selected
-          ? {
+      storeEdges.map((edge) => {
+        const relation =
+          edge.source === selected ? "unlocks" : edge.target === selected ? "requires" : null;
+        return relation === null
+          ? edge
+          : {
               ...edge,
-              className: `${edge.className ?? ""} from-selected`,
-              markerEnd: { type: MarkerType.ArrowClosed, color: "var(--blue)" },
-            }
-          : edge,
-      ),
+              className: `${edge.className ?? ""} ${relation}`,
+              markerEnd: { type: MarkerType.ArrowClosed, color: `var(--${relation})` },
+            };
+      }),
     [storeEdges, selected],
   );
   useEffect(() => setEdges(shownEdges), [shownEdges, setEdges]);
