@@ -101,7 +101,7 @@ textarea {
 
 .app {
   display: grid;
-  grid-template-columns: 248px 1fr;
+  grid-template-columns: 248px 1fr 300px;
   height: 100vh;
 }
 
@@ -401,9 +401,7 @@ input.editing {
 .legend {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  max-width: 420px;
+  gap: 8px;
 }
 
 .legend-list {
@@ -412,7 +410,6 @@ input.editing {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 6px;
 }
 
@@ -423,13 +420,75 @@ input.editing {
 
 .legend .ghost {
   border-radius: 999px;
-  background: var(--sheet);
 }
 
-.legend-note {
-  font-size: 0.85rem;
+.legend-note,
+.side-hint {
+  font-size: 0.9rem;
   color: var(--faint);
-  text-align: right;
+}
+
+/* Right bar */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-left: 1px solid var(--line);
+}
+
+.node-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.side-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.node-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.node-panel h3 {
+  margin: 10px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.node-panel textarea {
+  resize: vertical;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.node-list button {
+  width: 100%;
+  text-align: left;
+  border-radius: 4px 12px 4px 12px;
 }
 
 .label-editor {
@@ -524,17 +583,6 @@ input.editing {
   overflow-wrap: anywhere;
 }
 
-.skill-note {
-  margin-top: 4px;
-  font-size: 0.85rem;
-  color: var(--faint);
-  overflow-wrap: anywhere;
-}
-
-.skill.next .skill-note {
-  color: inherit;
-}
-
 /* Signs sit on the corner of a node, like stickers on a card. */
 .stickers {
   position: absolute;
@@ -573,33 +621,6 @@ input.editing {
 .react-flow__edge.next .react-flow__edge-path {
   stroke: var(--ink);
   stroke-width: 2.5;
-}
-
-.tools {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 260px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--sheet);
-  box-shadow: var(--shadow);
-}
-
-.tools-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tools-hint {
-  font-size: 0.85rem;
-  color: var(--faint);
-}
-
-.tools textarea {
-  resize: vertical;
 }
 
 .board-heading {

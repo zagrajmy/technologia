@@ -9,6 +9,8 @@ import "@xyflow/react/dist/style.css";
 
 import "./app.css";
 import { Canvas } from "./Canvas";
+import { Legend } from "./Legend";
+import { NodePanel } from "./NodePanel";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { parseShareHash } from "./sharelink";
@@ -72,6 +74,7 @@ function LibraryView() {
   const { rename } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
+  const [selected, select] = useState<string | null>(null);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -83,16 +86,21 @@ function LibraryView() {
   const state = useMemo<ViewState>(
     () => ({
       view,
-      show: setChosen,
+      show: (next) => {
+        setChosen(next);
+        select(null);
+      },
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
+      selected,
+      select,
       newCategory: () => {
         const categoryId = service.addCategory("New category");
         setChosen({ kind: "category", categoryId });
         rename(`category:${categoryId}`);
       },
     }),
-    [view, nextLabel, library.labels, service, rename],
+    [view, nextLabel, selected, library.labels, service, rename],
   );
 
   return (
@@ -110,6 +118,10 @@ function LibraryView() {
             </button>
           </main>
         )}
+        <aside className="side" aria-label="Labels and the selected node">
+          <Legend />
+          <NodePanel />
+        </aside>
       </div>
     </ViewContext>
   );

@@ -26,7 +26,8 @@ export function Legend() {
   const shown = nextLabel === null ? undefined : library.labels[nextLabel];
 
   return (
-    <div className="legend">
+    <section className="legend" aria-label="Labels">
+      <h2 className="side-title">Labels</h2>
       <ul className="legend-list">
         {labels.map(([labelId, label]) => (
           <li key={labelId} className="legend-item">
@@ -82,7 +83,7 @@ export function Legend() {
           <p className="legend-note">Click a label to see what comes next for it.</p>
         )
       )}
-    </div>
+    </section>
   );
 }
 

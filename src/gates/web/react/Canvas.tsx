@@ -4,7 +4,6 @@ import {
   Controls,
   Handle,
   MarkerType,
-  NodeToolbar,
   Panel,
   Position,
   ReactFlow,
@@ -15,13 +14,13 @@ import {
   type NodeProps,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { View } from "./view";
 
 import { ConflictError, type Id } from "../../../pacts";
 import { EditableText } from "./EditableText";
-import { Legend } from "./Legend";
+import { flowId, parseFlowId } from "./flowid";
 import { useOverlays, type MenuItem } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
@@ -31,54 +30,15 @@ type SkillNode = Node<{ emphasis: "none" | "next" | "dim"; editable: boolean }, 
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
 type FlowNode = SkillNode | HeadingNode;
 
-// Canvas ids carry the category, so the board can hold many categories on one canvas.
-const flowId = (categoryId: Id, id: Id) => `${categoryId}/${id}`;
-function parseFlowId(id: string): [categoryId: Id, id: Id] {
-  const cut = id.indexOf("/");
-  return [id.slice(0, cut), id.slice(cut + 1)];
-}
-
-function SkillNodeView({ id, data, selected, dragging }: NodeProps<SkillNode>) {
+function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node) return null;
-  const labels = Object.entries(library.labels);
 
   return (
     <>
-      <NodeToolbar isVisible={selected && !dragging} position={Position.Bottom} className="tools">
-        {labels.length > 0 ? (
-          <div className="tools-labels">
-            {labels.map(([labelId, label]) => (
-              <button
-                key={labelId}
-                type="button"
-                className="chip"
-                aria-pressed={node.labels[labelId] === true}
-                onClick={() =>
-                  service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId])
-                }
-              >
-                <Sign label={label} />
-                {label.name}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="tools-hint">Add a label in the top right corner to mark this node.</p>
-        )}
-        <textarea
-          aria-label="Note"
-          placeholder="Add a note"
-          rows={2}
-          value={node.description}
-          onChange={(event) =>
-            service.updateNode(categoryId, nodeId, { description: event.target.value })
-          }
-        />
-      </NodeToolbar>
       <div className={`skill ${data.emphasis}`}>
         <Handle type="target" position={Position.Top} isConnectable={data.editable} />
         <EditableText
@@ -89,7 +49,6 @@ function SkillNodeView({ id, data, selected, dragging }: NodeProps<SkillNode>) {
           label="Node name"
           onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
         />
-        {node.description && <p className="skill-note">{node.description}</p>}
         <div className="stickers">
           {Object.keys(node.labels).map((labelId) => {
             const label = library.labels[labelId];
@@ -122,7 +81,7 @@ const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory } = useView();
+  const { nextLabel, newCategory, selected, select } = useView();
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const justAdded = useRef<string | null>(null);
@@ -193,16 +152,33 @@ export function Canvas({ view }: { view: View }) {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
   useEffect(() => {
     setNodes((shown) => {
-      const selected = new Set(shown.filter((node) => node.selected).map((node) => node.id));
+      const kept = new Set(shown.filter((node) => node.selected).map((node) => node.id));
       if (justAdded.current !== null) {
-        selected.clear();
-        selected.add(justAdded.current);
+        kept.clear();
+        kept.add(justAdded.current);
         justAdded.current = null;
       }
-      return storeNodes.map((node) => ({ ...node, selected: selected.has(node.id) }));
+      return storeNodes.map((node) => ({ ...node, selected: kept.has(node.id) }));
     });
   }, [storeNodes, setNodes]);
   useEffect(() => setEdges(storeEdges), [storeEdges, setEdges]);
+
+  // The side panel can ask for a node: a click on a requirement selects that node here.
+  useEffect(() => {
+    if (selected === null) return;
+    setNodes((shown) =>
+      shown.every((node) => (node.selected === true) === (node.id === selected))
+        ? shown
+        : shown.map((node) => ({ ...node, selected: node.id === selected })),
+    );
+  }, [selected, setNodes]);
+  const onSelectionChange = useCallback(
+    ({ nodes: chosen }: { nodes: FlowNode[] }) => {
+      const skills = chosen.filter((node) => node.type === "skill");
+      select(skills.length === 1 ? (skills[0]?.id ?? null) : null);
+    },
+    [select],
+  );
 
   const addNodeAt = (clientX: number, clientY: number) => {
     if (!flow || view.kind !== "category") return;
@@ -251,6 +227,7 @@ export function Canvas({ view }: { view: View }) {
         onInit={setFlow}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onSelectionChange={onSelectionChange}
         nodesDraggable={editable}
         nodesConnectable={editable}
         deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
@@ -312,9 +289,6 @@ export function Canvas({ view }: { view: View }) {
       >
         <Background variant={BackgroundVariant.Lines} gap={32} />
         <Controls showInteractive={false} />
-        <Panel position="top-right">
-          <Legend />
-        </Panel>
         {storeNodes.length === 0 && (
           <Panel position="top-center" className="coach">
             {editable
