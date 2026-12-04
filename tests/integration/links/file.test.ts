@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import page from "../../../docs/file-format.md?raw";
 import { BrowserFilePort } from "../../../src/links/file/browser";
 import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts";
 
@@ -40,9 +41,7 @@ it.each([
   expect(() => new BrowserFilePort().parse(text)).toThrow(InvalidFileError);
 });
 
-it("parses the example of the file format page and finds its rules kept", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const page = await readFile(new URL("../../../docs/file-format.md", import.meta.url), "utf8");
+it("parses the example of the file format page and finds its rules kept", () => {
   const example = /```json\n([\s\S]*?)\n```/.exec(page)?.[1] ?? "";
 
   const parsed = new BrowserFilePort().parse(example);
