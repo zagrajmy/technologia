@@ -71,3 +71,28 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   expect(third.read().meta.name).toBe("");
   third.close();
 });
+
+it("reads a copy with missing or wrong fields as a complete library", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    // What a copy from an older version, or a careless peer, can hold.
+    w.put(["categories", "bare"], { name: "Magic", pinned: false });
+    w.put(["categories", "odd"], { name: 7, nodes: { a: { name: "Spark", x: "left" } } });
+    w.put(["labels", "l1"], { name: "owned" });
+  });
+
+  expect(store.read()).toEqual({
+    meta: { name: "" },
+    categories: {
+      bare: { name: "Magic", pinned: false, nodes: {}, edges: {} },
+      odd: {
+        name: "",
+        pinned: false,
+        nodes: { a: { name: "Spark", description: "", x: 0, y: 0, labels: {} } },
+        edges: {},
+      },
+    },
+    labels: { l1: { name: "owned", sign: "", colour: "#495057" } },
+  });
+  store.close();
+});

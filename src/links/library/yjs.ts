@@ -1,6 +1,7 @@
 import { IndexeddbPersistence } from "y-indexeddb";
 import { WebrtcProvider } from "y-webrtc";
 import * as Y from "yjs";
+import * as z from "zod";
 
 import type {
   Id,
@@ -13,6 +14,38 @@ import type {
 } from "../../pacts";
 
 const databaseName = (id: Id) => `technologia:${id}`;
+
+// The document comes from disk and from peers. A field that is missing or of
+// the wrong type takes a default, so no copy can crash the interface.
+const text = z.string().catch("");
+const snapshotSchema = z.object({
+  meta: z.object({ name: text }).catch({ name: "" }),
+  categories: z
+    .record(
+      z.string(),
+      z.object({
+        name: text,
+        pinned: z.boolean().catch(false),
+        nodes: z
+          .record(
+            z.string(),
+            z.object({
+              name: text,
+              description: text,
+              x: z.number().catch(0),
+              y: z.number().catch(0),
+              labels: z.record(z.string(), z.literal(true)).catch({}),
+            }),
+          )
+          .catch({}),
+        edges: z.record(z.string(), z.object({ source: z.string(), target: z.string() })).catch({}),
+      }),
+    )
+    .catch({}),
+  labels: z
+    .record(z.string(), z.object({ name: text, sign: text, colour: z.string().catch("#495057") }))
+    .catch({}),
+});
 
 function toShared(value: Json): unknown {
   if (typeof value !== "object") return value;
@@ -69,11 +102,11 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   read(): LibraryDTO {
     // shortcut: serializes the whole library on each change; read per-category
     // once a library is large enough for typing to lag.
-    this.#snapshot ??= {
-      meta: { name: "", ...this.#doc.getMap("meta").toJSON() },
+    this.#snapshot ??= snapshotSchema.parse({
+      meta: this.#doc.getMap("meta").toJSON(),
       categories: this.#doc.getMap("categories").toJSON(),
       labels: this.#doc.getMap("labels").toJSON(),
-    };
+    });
     return this.#snapshot;
   }
 
