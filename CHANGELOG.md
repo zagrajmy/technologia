@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning].
 - Categories: each category is one canvas, chosen in the sidebar.
 - Nodes and prerequisite links. A group of linked nodes is a tree, and a node
   on its own starts one. A link that would close a loop is refused. When two
-  people close a loop at the same moment, one of its links is removed.
+  people close a loop at the same moment, one of its links is removed. A link
+  that has lost one of its nodes is removed too.
 - Context menus on the canvas, nodes, links and categories. Double-click adds
   a node or renames a name.
 - Labels with a name, a sign and a colour. A node shows the sign of each label

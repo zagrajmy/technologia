@@ -194,8 +194,11 @@ export interface WorkspaceServiceProtocol {
   createLibrary(name: string): void;
   openLibrary(id: Id): void;
   renameLibrary(name: string): void;
-  /** Deletes the open library from this device and opens another one. */
-  deleteLibrary(): Promise<void>;
+  /**
+   * Deletes a library from this device, and opens another one when it was the
+   * open one. Does nothing when the list no longer holds `id`.
+   */
+  deleteLibrary(id: Id): Promise<void>;
   share(): void;
   stopSharing(): void;
   /** Opens the library a share link names and connects to its peers. */

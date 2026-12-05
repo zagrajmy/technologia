@@ -74,6 +74,22 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
   return looping;
 }
 
+/**
+ * The links with a missing end, and the loops among the others. A missing end
+ * goes first, so that a path through a deleted node removes no other link.
+ */
+// shortcut: a peer can receive a new link before its new node and remove it for
+// everyone; hide such links on read instead if people report lost links.
+function brokenEdges({ nodes, edges }: CategoryDTO): Id[] {
+  const whole: Record<Id, EdgeDTO> = {};
+  const dangling: Id[] = [];
+  for (const [id, edge] of Object.entries(edges)) {
+    if (edge.source in nodes && edge.target in nodes) whole[id] = edge;
+    else dangling.push(id);
+  }
+  return [...dangling, ...loopingEdges(whole)];
+}
+
 export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
   const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
   const nodes = new Set<Id>();
@@ -387,11 +403,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.batch((w) => w.put(["meta", "name"], name));
   }
 
-  async deleteLibrary(): Promise<void> {
-    const id = this.#currentId;
+  async deleteLibrary(id: Id): Promise<void> {
+    // Another tab can delete it while the person is still being asked.
+    if (!this.#libraries.some((ref) => ref.id === id)) return;
     this.#libraries = this.#libraries.filter((ref) => ref.id !== id);
-    const next = this.#libraries[0];
-    this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
+    if (id === this.#currentId) {
+      const next = this.#libraries[0];
+      this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
+    } else {
+      this.#changed();
+    }
     await this.#stores.destroy(id);
   }
 
@@ -476,18 +497,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   /**
-   * Removes the links that close a loop, then reports the change. The service
-   * refuses such a link, but two peers can each add one half of a loop at the
-   * same moment, and an imported file can hold one.
+   * Removes the links that miss a node or close a loop, then reports the change.
+   * Merged edits from two peers and imported files can hold both.
    */
   #updated(): void {
-    const looping = Object.entries(this.#store.read().categories).flatMap(
-      ([categoryId, category]) =>
-        loopingEdges(category.edges).map((id) => ["categories", categoryId, "edges", id] as const),
+    const broken = Object.entries(this.#store.read().categories).flatMap(([categoryId, category]) =>
+      brokenEdges(category).map((id) => ["categories", categoryId, "edges", id] as const),
     );
-    if (looping.length > 0) {
+    if (broken.length > 0) {
       this.#store.batch((w) => {
-        for (const path of looping) w.remove(path);
+        for (const path of broken) w.remove(path);
       });
     }
     this.#changed();

@@ -165,7 +165,7 @@ function LibraryButton() {
           action: "Delete library",
           danger: true,
         });
-        if (agreed) await workspace.deleteLibrary();
+        if (agreed) await workspace.deleteLibrary(currentId);
       },
     },
   ];

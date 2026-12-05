@@ -486,10 +486,36 @@ describe("WorkspaceService", () => {
     ]);
     fake?.store.read.mockReturnValue(library({ categories: { c1: looped } }));
     fake?.writer.remove.mockImplementation(() => {
-      fake.store.read.mockReturnValue(library({ categories: { c1: category({}, [["a", "b"]]) } }));
+      const kept = category({ a: node(), b: node() }, [["a", "b"]]);
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+  });
+
+  it("removes a link whose node is gone, and keeps the links that only loop through it", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const nodes = { a: node(), b: node() };
+    // "x" is deleted. Its two links sort before "b>a".
+    const dangling = category(nodes, [
+      ["a", "x"],
+      ["b", "a"],
+      ["a0", "b"],
+    ]);
+    dangling.edges["a>x"] = { source: "a", target: "x" };
+    dangling.edges["a1"] = { source: "x", target: "b" };
+    delete dangling.edges["a0>b"];
+    fake?.store.read.mockReturnValue(library({ categories: { c1: dangling } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = category(nodes, [["b", "a"]]);
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>x"]],
+      [["categories", "c1", "edges", "a1"]],
+    ]);
   });
 
   it("deletes the open library from the device and opens another", async () => {
@@ -500,9 +526,40 @@ describe("WorkspaceService", () => {
       ],
       currentId: "lib1",
     });
-    await service.deleteLibrary();
+    await service.deleteLibrary("lib1");
     expect(service.state().currentId).toBe("lib2");
     expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
     expect(stores.destroy).toHaveBeenCalledExactlyOnceWith("lib1");
+  });
+
+  it("deletes nothing when another tab already deleted the confirmed library", async () => {
+    const { service, stores, saveInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    saveInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    await service.deleteLibrary("lib1");
+    expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
+    expect(stores.destroy).not.toHaveBeenCalled();
+  });
+
+  it("deletes the confirmed library when another one is open by then", async () => {
+    const { service, stores, index } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    await service.deleteLibrary("lib2");
+    expect(service.state().currentId).toBe("lib1");
+    expect(index.save).toHaveBeenLastCalledWith({
+      libraries: [{ id: "lib1", name: "Mine" }],
+      currentId: "lib1",
+    });
+    expect(stores.destroy).toHaveBeenCalledExactlyOnceWith("lib2");
   });
 });

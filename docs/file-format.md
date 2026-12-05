@@ -86,7 +86,7 @@ must follow them.
 3. **An edge id is `source>target`.** The edge from `spark` to `fireball` has
    the id `"spark>fireball"`.
 4. **An edge stays in one category.** `source` and `target` are node ids of
-   the category that holds the edge.
+   the category that holds the edge. The app removes a link that misses a node.
 5. **No loops.** A node never leads back to itself, directly or through other
    nodes. The app removes one link of each loop it finds.
 6. **A node's label ids exist** in the file's `labels`.
