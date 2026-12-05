@@ -5,61 +5,58 @@ import * as z from "zod";
 
 import type {
   Id,
-  Json,
   LibraryDTO,
   LibraryStoreProtocol,
   LibraryStoresProtocol,
-  Path,
+  StorePath,
+  StoreWrite,
   StoreWriterProtocol,
 } from "../../pacts";
 
 const databaseName = (id: Id) => `technologia:${id}`;
 
 // The document comes from disk and from peers. A field that is missing or of
-// the wrong type takes a default, so no copy can crash the interface.
+// the wrong type takes a default, and an entry that is not an object is left
+// out, so no copy can crash the interface or hide the valid entries.
 const text = z.string().catch("");
+const entries = <T extends z.ZodType>(entry: T) =>
+  z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((raw) => {
+      const kept: Record<string, z.output<T>> = {};
+      for (const [key, value] of Object.entries(raw)) {
+        const parsed = entry.safeParse(value);
+        if (parsed.success) kept[key] = parsed.data;
+      }
+      return kept;
+    });
 const snapshotSchema = z.object({
   meta: z.object({ name: text }).catch({ name: "" }),
-  categories: z
-    .record(
-      z.string(),
-      z.object({
-        name: text,
-        pinned: z.boolean().catch(false),
-        nodes: z
-          .record(
-            z.string(),
-            z.object({
-              name: text,
-              description: text,
-              x: z.number().catch(0),
-              y: z.number().catch(0),
-              labels: z.record(z.string(), z.literal(true)).catch({}),
-            }),
-          )
-          .catch({}),
-        edges: z.record(z.string(), z.object({ source: z.string(), target: z.string() })).catch({}),
-      }),
-    )
-    .catch({}),
-  labels: z
-    .record(z.string(), z.object({ name: text, sign: text, colour: z.string().catch("#495057") }))
-    .catch({}),
+  categories: entries(
+    z.object({
+      name: text,
+      pinned: z.boolean().catch(false),
+      nodes: entries(
+        z.object({
+          name: text,
+          description: text,
+          x: z.number().catch(0),
+          y: z.number().catch(0),
+          labels: entries(z.literal(true)),
+        }),
+      ),
+      edges: entries(z.object({ source: z.string(), target: z.string() })),
+    }),
+  ),
+  labels: entries(z.object({ name: text, sign: text, colour: z.string().catch("#495057") })),
 });
 
-function toShared(value: Json): unknown {
-  if (typeof value !== "object") return value;
+function toShared(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
   const map = new Y.Map<unknown>();
   for (const [key, child] of Object.entries(value)) map.set(key, toShared(child));
   return map;
-}
-
-function ensureMap(map: Y.Map<unknown>, key: string): Y.Map<unknown> {
-  const held = map.get(key);
-  if (held instanceof Y.Map) return held;
-  const made = new Y.Map<unknown>();
-  map.set(key, made);
-  return made;
 }
 
 class YjsWriter implements StoreWriterProtocol {
@@ -69,16 +66,16 @@ class YjsWriter implements StoreWriterProtocol {
     this.#doc = doc;
   }
 
-  put(path: Path, value: Json): void {
+  put(...[path, value]: StoreWrite): void {
     this.#parent(path)?.set(path.at(-1) ?? "", toShared(value));
   }
 
-  remove(path: Path): void {
+  remove(path: StorePath): void {
     this.#parent(path)?.delete(path.at(-1) ?? "");
   }
 
   /** The map that holds the last key of `path`, when every map on the way exists. */
-  #parent(path: Path): Y.Map<unknown> | undefined {
+  #parent(path: readonly string[]): Y.Map<unknown> | undefined {
     const [root, ...keys] = path.slice(0, -1);
     if (root === undefined) return undefined;
     let map: unknown = this.#doc.getMap(root);
@@ -97,32 +94,13 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
-  #closed = false;
 
   constructor(id: Id, signaling: string[]) {
     this.#signaling = signaling;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
-    void this.#persistence.whenSynced.then(() => this.#repair());
     this.#doc.on("update", () => {
       this.#snapshot = null;
       for (const listener of this.#listeners) listener();
-    });
-  }
-
-  /**
-   * Gives each category and node the maps a write needs. A copy saved by an
-   * older version lacks them, and a write under a missing map is dropped.
-   */
-  #repair(): void {
-    if (this.#closed) return;
-    this.#doc.transact(() => {
-      for (const category of this.#doc.getMap("categories").values()) {
-        if (!(category instanceof Y.Map)) continue;
-        ensureMap(category, "edges");
-        for (const node of ensureMap(category, "nodes").values()) {
-          if (node instanceof Y.Map) ensureMap(node, "labels");
-        }
-      }
     });
   }
 
@@ -163,7 +141,6 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   close(): void {
-    this.#closed = true;
     this.stopSharing();
     this.#listeners.clear();
     void this.#persistence.destroy();

@@ -1,7 +1,14 @@
 import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
 
+import type { StoreWriterProtocol } from "../../../src/pacts";
+
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
+
+/** Writes what the store's types refuse: what an older copy or a careless peer can hold. */
+const putRaw = (w: StoreWriterProtocol, path: string[], value: unknown): void => {
+  Reflect.apply(w.put, w, [path, value]);
+};
 
 const stores = new YjsLibraryStores([]);
 const node = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
@@ -75,10 +82,9 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
 it("reads a copy with missing or wrong fields as a complete library", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => {
-    // What a copy from an older version, or a careless peer, can hold.
-    w.put(["categories", "bare"], { name: "Magic", pinned: false });
-    w.put(["categories", "odd"], { name: 7, nodes: { a: { name: "Spark", x: "left" } } });
-    w.put(["labels", "l1"], { name: "owned" });
+    putRaw(w, ["categories", "bare"], { name: "Magic", pinned: false });
+    putRaw(w, ["categories", "odd"], { name: 7, nodes: { a: { name: "Spark", x: "left" } } });
+    putRaw(w, ["labels", "l1"], { name: "owned" });
   });
 
   expect(store.read()).toEqual({
@@ -97,26 +103,31 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
   store.close();
 });
 
-it("accepts new nodes in a category saved without a place for them", async () => {
-  const id = crypto.randomUUID();
-  const first = stores.open(id);
-  // The shape an older version saved: no `nodes`, no `edges`.
-  first.batch((w) => w.put(["categories", "c1"], { name: "Magic", pinned: false }));
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  first.close();
-
-  const second = stores.open(id);
-  await vi.waitFor(() => expect(second.read().categories.c1?.name).toBe("Magic"));
-  second.batch((w) => {
-    w.put(["categories", "c1", "nodes", "a"], node);
-    w.put(["categories", "c1", "edges", "a>a"], { source: "a", target: "a" });
+it("leaves out a malformed entry and keeps the valid ones beside it", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    putRaw(w, ["categories", "good"], {
+      name: "Fire",
+      pinned: false,
+      nodes: { a: node, bad: 7 },
+      edges: { "a>b": { source: "a", target: "b" }, broken: { source: "a" } },
+    });
+    putRaw(w, ["categories", "bad"], 7);
+    putRaw(w, ["labels", "l1"], { name: "owned", sign: "★", colour: "#fff" });
+    putRaw(w, ["labels", "bad"], "owned");
   });
 
-  expect(second.read().categories.c1).toEqual({
-    name: "Magic",
-    pinned: false,
-    nodes: { a: node },
-    edges: { "a>a": { source: "a", target: "a" } },
+  expect(store.read()).toEqual({
+    meta: { name: "" },
+    categories: {
+      good: {
+        name: "Fire",
+        pinned: false,
+        nodes: { a: node },
+        edges: { "a>b": { source: "a", target: "b" } },
+      },
+    },
+    labels: { l1: { name: "owned", sign: "★", colour: "#fff" } },
   });
-  second.close();
+  store.close();
 });

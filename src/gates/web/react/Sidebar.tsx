@@ -44,7 +44,7 @@ export function Sidebar() {
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
   const { library: service, workspace } = useServices();
   const { view, show } = useView();
-  const { menu, confirm, rename, renaming } = useOverlays();
+  const { menu, confirm, rename } = useOverlays();
   const editKey = `category:${categoryId}`;
   const nodeCount = Object.keys(category.nodes).length;
 
@@ -80,45 +80,42 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
     openMenu({ x: event.clientX, y: event.clientY });
   };
 
-  if (renaming === editKey) {
-    return (
-      <li className="nav-row">
-        <EditableText
-          editKey={editKey}
-          className="nav-item"
-          value={category.name}
-          placeholder="Untitled"
-          label="Category name"
-          onCommit={(name) => service.renameCategory(categoryId, name)}
-        />
-      </li>
-    );
-  }
-
   return (
     <li className="nav-row">
-      <button
-        type="button"
+      <EditableText
+        editKey={editKey}
         className="nav-item"
-        aria-current={
-          view?.kind === "category" && view.categoryId === categoryId ? "page" : undefined
+        value={category.name}
+        placeholder="Untitled"
+        label="Category name"
+        onCommit={(name) => service.renameCategory(categoryId, name)}
+        idle={
+          <>
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={
+                view?.kind === "category" && view.categoryId === categoryId ? "page" : undefined
+              }
+              title="Double-click to rename"
+              onClick={() => show({ kind: "category", categoryId })}
+              onDoubleClick={() => rename(editKey)}
+              onContextMenu={onContextMenu}
+            >
+              <span className="nav-name">{category.name || "Untitled"}</span>
+              {category.pinned && <span className="pin-mark">pinned</span>}
+            </button>
+            <button
+              type="button"
+              className="more"
+              aria-label={`Actions for ${category.name}`}
+              onClick={(event) => openMenu(below(event.currentTarget))}
+            >
+              ⋯
+            </button>
+          </>
         }
-        title="Double-click to rename"
-        onClick={() => show({ kind: "category", categoryId })}
-        onDoubleClick={() => rename(editKey)}
-        onContextMenu={onContextMenu}
-      >
-        <span className="nav-name">{category.name || "Untitled"}</span>
-        {category.pinned && <span className="pin-mark">pinned</span>}
-      </button>
-      <button
-        type="button"
-        className="more"
-        aria-label={`Actions for ${category.name}`}
-        onClick={(event) => openMenu(below(event.currentTarget))}
-      >
-        ⋯
-      </button>
+      />
     </li>
   );
 }
@@ -126,7 +123,7 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
 function LibraryButton() {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
-  const { menu, confirm, toast, rename, renaming } = useOverlays();
+  const { menu, confirm, toast, rename } = useOverlays();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const importFile = async (file: File | undefined) => {
@@ -175,25 +172,24 @@ function LibraryButton() {
 
   return (
     <div className="library">
-      {renaming === "library" ? (
-        <EditableText
-          editKey="library"
-          value={library.meta.name}
-          placeholder="Untitled library"
-          label="Library name"
-          onCommit={(name) => workspace.renameLibrary(name)}
-        />
-      ) : (
-        <button
-          type="button"
-          className="library-button"
-          aria-haspopup="menu"
-          onClick={(event) => menu(below(event.currentTarget), items)}
-        >
-          <span className="nav-name">{library.meta.name || "Untitled library"}</span>
-          <span aria-hidden="true">▾</span>
-        </button>
-      )}
+      <EditableText
+        editKey="library"
+        value={library.meta.name}
+        placeholder="Untitled library"
+        label="Library name"
+        onCommit={(name) => workspace.renameLibrary(name)}
+        idle={
+          <button
+            type="button"
+            className="library-button"
+            aria-haspopup="menu"
+            onClick={(event) => menu(below(event.currentTarget), items)}
+          >
+            <span className="nav-name">{library.meta.name || "Untitled library"}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+        }
+      />
       <input
         ref={fileInput}
         type="file"

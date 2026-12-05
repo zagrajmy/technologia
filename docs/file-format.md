@@ -88,7 +88,7 @@ must follow them.
 4. **An edge stays in one category.** `source` and `target` are node ids of
    the category that holds the edge.
 5. **No loops.** A node never leads back to itself, directly or through other
-   nodes.
+   nodes. The app removes one link of each loop it finds.
 6. **A node's label ids exist** in the file's `labels`.
 7. **A node may have several prerequisites** and may unlock several nodes.
 

@@ -4,7 +4,9 @@ import {
   arrange,
   boardLayout,
   LibraryService,
-  nextNodes,
+  loopingEdges,
+  neighbours,
+  nextSteps,
   WorkspaceService,
   wouldCreateCycle,
 } from "../../src/mills";
@@ -78,9 +80,19 @@ function setupWorkspace(
   saved: LibraryIndexDTO = { libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" },
 ) {
   const opened = new Map<string, ReturnType<typeof fakeStore>>();
+  const otherTabs = new Set<() => void>();
   const index = {
     load: vi.fn<LibraryIndexProtocol["load"]>(() => saved),
     save: vi.fn<LibraryIndexProtocol["save"]>(),
+    subscribe: vi.fn<LibraryIndexProtocol["subscribe"]>((listener) => {
+      otherTabs.add(listener);
+      return () => otherTabs.delete(listener);
+    }),
+  };
+  /** What another tab does when it saves `index`. */
+  const saveInOtherTab = (other: LibraryIndexDTO) => {
+    index.load.mockReturnValue(other);
+    for (const listener of otherTabs) listener();
   };
   const stores = {
     open: vi.fn<LibraryStoresProtocol["open"]>((id) => {
@@ -95,7 +107,7 @@ function setupWorkspace(
     download: vi.fn<FilePortProtocol["download"]>(),
   };
   const service = new WorkspaceService(index, stores, files);
-  return { service, index, stores, files, opened };
+  return { service, index, stores, files, opened, saveInOtherTab };
 }
 
 describe("wouldCreateCycle", () => {
@@ -117,8 +129,48 @@ describe("wouldCreateCycle", () => {
   });
 });
 
-describe("nextNodes", () => {
-  it("returns unlabelled nodes with at least one labelled prerequisite", () => {
+describe("loopingEdges", () => {
+  it("removes the later of two opposite links", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["b", "a"],
+          ["a", "b"],
+        ]).edges,
+      ),
+    ).toEqual(["b>a"]);
+  });
+
+  it("removes one link of a longer loop and keeps the links outside it", () => {
+    const { edges } = category({}, [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "a"],
+      ["c", "d"],
+    ]);
+    expect(loopingEdges(edges)).toEqual(["c>a"]);
+  });
+
+  it("removes a link from a node to itself", () => {
+    expect(loopingEdges(category({}, [["a", "a"]]).edges)).toEqual(["a>a"]);
+  });
+
+  it("removes nothing from a tree without loops", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["a", "b"],
+          ["a", "c"],
+          ["b", "d"],
+          ["c", "d"],
+        ]).edges,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("nextSteps", () => {
+  it("returns unlabelled nodes with at least one labelled prerequisite, and the links there", () => {
     const c = category(
       { a: node(0, 0, ["owned"]), b: node(), c: node(), d: node(0, 0, ["owned"]), e: node() },
       [
@@ -128,7 +180,7 @@ describe("nextNodes", () => {
         ["b", "e"],
       ],
     );
-    expect(nextNodes(c, "owned")).toEqual(["b"]);
+    expect(nextSteps(c, "owned")).toEqual({ nodes: ["b"], edges: ["a>b"] });
   });
 
   it("ignores other labels and edges to deleted nodes", () => {
@@ -136,7 +188,18 @@ describe("nextNodes", () => {
       ["a", "b"],
       ["c", "gone"],
     ]);
-    expect(nextNodes(c, "owned")).toEqual([]);
+    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("neighbours", () => {
+  it("returns what a node requires and what it unlocks", () => {
+    const c = category({ a: node(), b: node(), c: node(), d: node() }, [
+      ["a", "b"],
+      ["b", "c"],
+      ["b", "d"],
+    ]);
+    expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
   });
 });
 
@@ -375,6 +438,58 @@ describe("WorkspaceService", () => {
       categories: { c1: fire },
       labels,
     });
+  });
+
+  it("lists a library another tab created and keeps its own open", () => {
+    const { service, saveInOtherTab } = setupWorkspace();
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    saveInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    expect(service.state().currentId).toBe("lib1");
+    expect(service.state().libraries.map((ref) => ref.id)).toEqual(["lib1", "lib2"]);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it("opens another library when another tab deletes the open one", () => {
+    const { service, opened, saveInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    saveInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    expect(service.state().currentId).toBe("lib2");
+    expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
+    expect(opened.get("lib1")?.store.close).toHaveBeenCalled();
+  });
+
+  it("saves the list only when it changes, so an old list cannot overwrite a newer one", () => {
+    const { service, index } = setupWorkspace();
+    expect(index.save).toHaveBeenCalledOnce();
+    service.renameLibrary("");
+    expect(index.save).toHaveBeenCalledOnce();
+  });
+
+  it("removes a loop that two peers close at the same moment", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const looped = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: looped } }));
+    fake?.writer.remove.mockImplementation(() => {
+      fake.store.read.mockReturnValue(library({ categories: { c1: category({}, [["a", "b"]]) } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
   });
 
   it("deletes the open library from the device and opens another", async () => {

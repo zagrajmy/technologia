@@ -12,7 +12,8 @@ The name comes from the "Technologia!" meme.
 - **Trees.** A group of linked nodes on a canvas is a tree. A node with no
   links is a tree of one, so you start a new tree by adding a node.
 - **Links.** Drag from the bottom dot of a prerequisite to the top dot of the
-  node it unlocks. The app refuses a link that would close a loop.
+  node it unlocks. The app refuses a link that would close a loop. When two
+  people close a loop at the same moment, the app removes one of its links.
 - **Arrange.** "Arrange to fit" puts each node below what it requires, inside
   the part of the canvas you see.
 - **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
@@ -24,9 +25,10 @@ The name comes from the "Technologia!" meme.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
   library and can change it. Each person keeps a copy.
 - **Files.** Export a library or one category to a JSON file. Import adds the
-  file's content to the open library. [The file format](docs/file-format.md)
-  is written so that you can paste it into a language model and ask for a
-  whole tree.
+  file's content to the open library. A category or label in the file
+  replaces the one with the same id, so importing an old export removes the
+  nodes added since. [The file format](docs/file-format.md) is written so
+  that you can paste it into a language model and ask for a whole tree.
 
 Right-click the canvas, a node, a link or a category to see what you can do
 with it. Double-click a name to change it.
@@ -56,7 +58,9 @@ The default is `ws://localhost:4444`.
 
 ## Deploy it
 
-`mise run build` writes a static site to `dist/`. Any static host can serve it.
+`mise run build` writes a static site to `dist/`. Any static host can serve it
+over HTTPS. Browsers give the app the random ids it needs only on HTTPS or on
+`localhost`, so over plain HTTP the page stays blank.
 
 Run the signaling server where browsers can reach it:
 `PORT=4444 mise run signaling`. A site served over HTTPS needs a `wss://`

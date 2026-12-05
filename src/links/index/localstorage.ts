@@ -21,4 +21,13 @@ export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
   save(index: LibraryIndexDTO): void {
     localStorage.setItem(KEY, JSON.stringify(index));
   }
+
+  subscribe(listener: () => void): () => void {
+    // The browser sends `storage` only to the other tabs of the site.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === KEY) listener();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }
 }

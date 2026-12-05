@@ -26,30 +26,25 @@ import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
-type SkillNode = Node<{ emphasis: "none" | "next" | "dim"; editable: boolean }, "skill">;
+/** How a node stands to the selected node: it is required by it, or unlocked by it. */
+type Relation = "requires" | "unlocks";
+type SkillNode = Node<
+  { emphasis: "none" | "next" | "dim"; relation: Relation | null; editable: boolean },
+  "skill"
+>;
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
 type FlowNode = SkillNode | HeadingNode;
 
 function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { selected } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
-  const category = library.categories[categoryId];
-  const node = category?.nodes[nodeId];
+  const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node) return null;
-
-  const [selectedCategory, selectedNode] = selected === null ? ["", ""] : parseFlowId(selected);
-  const links = selectedCategory === categoryId ? Object.values(category?.edges ?? {}) : [];
-  const relation = links.some((edge) => edge.source === selectedNode && edge.target === nodeId)
-    ? "unlocks"
-    : links.some((edge) => edge.source === nodeId && edge.target === selectedNode)
-      ? "requires"
-      : "";
 
   return (
     <>
-      <div className={`skill ${data.emphasis} ${relation}`}>
+      <div className={`skill ${data.emphasis} ${data.relation ?? ""}`}>
         <Handle type="target" position={Position.Top} isConnectable={data.editable} />
         <EditableText
           editKey={`node:${id}`}
@@ -94,7 +89,6 @@ export function Canvas({ view }: { view: View }) {
   const { nextLabel, newCategory, selected, select } = useView();
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
-  const justAdded = useRef<string | null>(null);
   const wrapper = useRef<HTMLElement>(null);
   const editable = view.kind === "category";
   // An empty canvas must not jump to its first node: the node stays where it was put.
@@ -105,6 +99,14 @@ export function Canvas({ view }: { view: View }) {
   );
 
   const [storeNodes, storeEdges] = useMemo(() => {
+    // Worked out once for the selection, keyed by flow id, for the nodes and the links.
+    const relations = new Map<string, Relation>();
+    if (selected !== null) {
+      const [categoryId, nodeId] = parseFlowId(selected);
+      const { requires, unlocks } = service.neighbours(categoryId, nodeId);
+      for (const id of requires) relations.set(flowId(categoryId, id), "requires");
+      for (const id of unlocks) relations.set(flowId(categoryId, id), "unlocks");
+    }
     const items =
       view.kind === "board"
         ? service.board()
@@ -114,7 +116,9 @@ export function Canvas({ view }: { view: View }) {
     for (const { categoryId, x, y, dx, dy } of items) {
       const category = library.categories[categoryId];
       if (!category) continue;
-      const next = nextLabel === null ? null : new Set(service.nextNodes(categoryId, nextLabel));
+      const steps = nextLabel === null ? null : service.nextSteps(categoryId, nextLabel);
+      const nextNodes = new Set(steps?.nodes);
+      const nextEdges = new Set(steps?.edges);
       if (!editable) {
         flowNodes.push({
           id: flowId(categoryId, ""),
@@ -126,37 +130,46 @@ export function Canvas({ view }: { view: View }) {
         });
       }
       for (const [nodeId, node] of Object.entries(category.nodes)) {
+        const id = flowId(categoryId, nodeId);
+        const marked = nextLabel !== null && node.labels[nextLabel] === true;
         flowNodes.push({
-          id: flowId(categoryId, nodeId),
+          id,
           type: "skill",
           position: { x: node.x + dx, y: node.y + dy },
           data: {
-            emphasis:
-              next === null || node.labels[nextLabel ?? ""]
-                ? "none"
-                : next.has(nodeId)
-                  ? "next"
-                  : "dim",
+            emphasis: steps === null || marked ? "none" : nextNodes.has(nodeId) ? "next" : "dim",
+            relation: relations.get(id) ?? null,
             editable,
           },
         });
       }
+      // A link of the selected node takes the colour of the node at its other end:
+      // one colour for what the node requires, another for what it unlocks.
       for (const [edgeId, edge] of Object.entries(category.edges)) {
-        const leadsToNext = next?.has(edge.target) === true && nextLabel !== null;
-        const fromMarked =
-          leadsToNext && category.nodes[edge.source]?.labels[nextLabel ?? ""] === true;
+        const source = flowId(categoryId, edge.source);
+        const target = flowId(categoryId, edge.target);
+        const relation =
+          source === selected
+            ? relations.get(target)
+            : target === selected
+              ? relations.get(source)
+              : undefined;
+        const step = steps === null ? undefined : nextEdges.has(edgeId) ? "next" : "dim";
         flowEdges.push({
           id: flowId(categoryId, edgeId),
-          source: flowId(categoryId, edge.source),
-          target: flowId(categoryId, edge.target),
-          markerEnd: { type: MarkerType.ArrowClosed },
-          animated: fromMarked,
-          className: next === null ? undefined : fromMarked ? "next" : "dim",
+          source,
+          target,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            ...(relation && { color: `var(--${relation})` }),
+          },
+          animated: step === "next",
+          className: [step, relation].filter(Boolean).join(" ") || undefined,
         });
       }
     }
     return [flowNodes, flowEdges];
-  }, [view, library, nextLabel, editable, service]);
+  }, [view, library, nextLabel, editable, service, selected]);
 
   // React Flow owns positions and selection; the store wins on every other field.
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(storeNodes);
@@ -164,34 +177,12 @@ export function Canvas({ view }: { view: View }) {
   useEffect(() => {
     setNodes((shown) => {
       const kept = new Set(shown.filter((node) => node.selected).map((node) => node.id));
-      if (justAdded.current !== null) {
-        kept.clear();
-        kept.add(justAdded.current);
-        justAdded.current = null;
-      }
       return storeNodes.map((node) => ({ ...node, selected: kept.has(node.id) }));
     });
   }, [storeNodes, setNodes]);
-  // A link of the selected node takes the colour of the node at its other end:
-  // one colour for what the node requires, another for what it unlocks.
-  const shownEdges = useMemo(
-    () =>
-      storeEdges.map((edge) => {
-        const relation =
-          edge.source === selected ? "unlocks" : edge.target === selected ? "requires" : null;
-        return relation === null
-          ? edge
-          : {
-              ...edge,
-              className: `${edge.className ?? ""} ${relation}`,
-              markerEnd: { type: MarkerType.ArrowClosed, color: `var(--${relation})` },
-            };
-      }),
-    [storeEdges, selected],
-  );
-  useEffect(() => setEdges(shownEdges), [shownEdges, setEdges]);
+  useEffect(() => setEdges(storeEdges), [storeEdges, setEdges]);
 
-  // The side panel can ask for a node: a click on a requirement selects that node here.
+  // The side panel and a new node can ask for a node: this selects it here.
   useEffect(() => {
     if (selected === null) return;
     setNodes((shown) =>
@@ -214,8 +205,9 @@ export function Canvas({ view }: { view: View }) {
       view.categoryId,
       flow.screenToFlowPosition({ x: clientX - 90, y: clientY - 24 }),
     );
-    justAdded.current = flowId(view.categoryId, nodeId);
-    rename(`node:${justAdded.current}`);
+    const id = flowId(view.categoryId, nodeId);
+    select(id);
+    rename(`node:${id}`);
   };
 
   /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */

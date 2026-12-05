@@ -14,6 +14,8 @@ import {
   type LibraryServiceProtocol,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
+  type NeighboursDTO,
+  type NextStepsDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type UpdateLabelDict,
@@ -33,16 +35,15 @@ import {
   NODE_WIDTH,
 } from "./specs";
 
-/** True when `target` already leads to `source`, so the new edge would close a loop. */
-export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: Id): boolean {
-  const successors = new Map<Id, Id[]>();
-  for (const edge of edges) {
-    successors.set(edge.source, [...(successors.get(edge.source) ?? []), edge.target]);
-  }
+function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
+  successors.set(source, [...(successors.get(source) ?? []), target]);
+}
+
+function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
   const seen = new Set<Id>();
-  const queue = [target];
+  const queue = [from];
   for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
-    if (node === source) return true;
+    if (node === to) return true;
     if (seen.has(node)) continue;
     seen.add(node);
     queue.push(...(successors.get(node) ?? []));
@@ -50,15 +51,48 @@ export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: I
   return false;
 }
 
-export function nextNodes(category: CategoryDTO, labelId: Id): Id[] {
+/** True when `target` already leads to `source`, so the new edge would close a loop. */
+export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: Id): boolean {
+  const successors = new Map<Id, Id[]>();
+  for (const edge of edges) addSuccessor(successors, edge);
+  return leadsTo(successors, target, source);
+}
+
+/**
+ * The edges to remove so that no loop is left. Edges are taken in id order and
+ * an edge is removed when the edges kept before it already lead from its
+ * target to its source. Every peer with the same edges removes the same ones.
+ */
+export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
+  const successors = new Map<Id, Id[]>();
+  const looping: Id[] = [];
+  const ordered = Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [id, edge] of ordered) {
+    if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
+    else addSuccessor(successors, edge);
+  }
+  return looping;
+}
+
+export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
   const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
-  const next = new Set<Id>();
-  for (const edge of Object.values(category.edges)) {
+  const nodes = new Set<Id>();
+  const edges: Id[] = [];
+  for (const [id, edge] of Object.entries(category.edges)) {
     if (has(edge.source) && edge.target in category.nodes && !has(edge.target)) {
-      next.add(edge.target);
+      nodes.add(edge.target);
+      edges.push(id);
     }
   }
-  return [...next];
+  return { nodes: [...nodes], edges };
+}
+
+export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
+  const edges = Object.values(category.edges);
+  return {
+    requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
+    unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
+  };
 }
 
 export function boardLayout(
@@ -181,9 +215,15 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
+    const path = ["categories", categoryId, "nodes", nodeId] as const;
     this.#store().batch((w) => {
-      for (const [field, value] of Object.entries(data)) {
-        w.put(["categories", categoryId, "nodes", nodeId, field], value);
+      for (const field of ["name", "description"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put([...path, field], value);
+      }
+      for (const field of ["x", "y"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put([...path, field], value);
       }
     });
   }
@@ -241,7 +281,10 @@ export class LibraryService implements LibraryServiceProtocol {
 
   updateLabel(id: Id, data: UpdateLabelDict): void {
     this.#store().batch((w) => {
-      for (const [field, value] of Object.entries(data)) w.put(["labels", id, field], value);
+      for (const field of ["name", "sign", "colour"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put(["labels", id, field], value);
+      }
     });
   }
 
@@ -261,13 +304,18 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void {
-    const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId];
+    const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
 
-  nextNodes(categoryId: Id, labelId: Id): Id[] {
+  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
     const category = this.#store().read().categories[categoryId];
-    return category ? nextNodes(category, labelId) : [];
+    return category ? nextSteps(category, labelId) : { nodes: [], edges: [] };
+  }
+
+  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
+    const category = this.#store().read().categories[categoryId];
+    return category ? neighbours(category, nodeId) : { requires: [], unlocks: [] };
   }
 
   board(): BoardCategoryDTO[] {
@@ -288,6 +336,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #unsubscribe: () => void;
   #share: ShareDTO | null = null;
   #state: WorkspaceDTO | null = null;
+  /** The index as this tab last saved it. */
+  #saved = "";
 
   constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
     this.#index = index;
@@ -299,7 +349,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     [this.#currentId, this.#store] = current
       ? this.#open(current.id)
       : this.#create(DEFAULT_LIBRARY_NAME);
-    this.#unsubscribe = this.#store.subscribe(() => this.#changed());
+    this.#unsubscribe = this.#store.subscribe(() => this.#updated());
+    index.subscribe(() => this.#reload());
     this.#changed();
   }
 
@@ -381,9 +432,9 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   importFile(text: string): void {
     const file = this.#files.parse(text);
     this.#store.batch((w) => {
-      for (const kind of ["categories", "labels"] as const) {
-        for (const [id, value] of Object.entries(file[kind])) w.put([kind, id], { ...value });
-      }
+      for (const [id, category] of Object.entries(file.categories))
+        w.put(["categories", id], category);
+      for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
     });
   }
 
@@ -410,7 +461,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.close();
     this.#share = null;
     [this.#currentId, this.#store] = opened;
-    this.#unsubscribe = this.#store.subscribe(() => this.#changed());
+    this.#unsubscribe = this.#store.subscribe(() => this.#updated());
     this.#changed();
   }
 
@@ -424,14 +475,59 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** Copies the library's own name into the device list, then notifies. */
+  /**
+   * Removes the links that close a loop, then reports the change. The service
+   * refuses such a link, but two peers can each add one half of a loop at the
+   * same moment, and an imported file can hold one.
+   */
+  #updated(): void {
+    const looping = Object.entries(this.#store.read().categories).flatMap(
+      ([categoryId, category]) =>
+        loopingEdges(category.edges).map((id) => ["categories", categoryId, "edges", id] as const),
+    );
+    if (looping.length > 0) {
+      this.#store.batch((w) => {
+        for (const path of looping) w.remove(path);
+      });
+    }
+    this.#changed();
+  }
+
+  /**
+   * Takes the list another tab saved. When that tab deleted the open library,
+   * opens another one, as a delete in this tab does.
+   */
+  #reload(): void {
+    this.#libraries = this.#index.load().libraries;
+    if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
+      this.#notify();
+      return;
+    }
+    const next = this.#libraries[0];
+    this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
+  }
+
+  /**
+   * Copies the library's own name into the device list, saves the list when it
+   * changed, then notifies. Saving only on a change keeps this tab from writing
+   * an old list over a newer one from another tab.
+   */
   #changed(): void {
     const name = this.#store.read().meta.name;
     const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
     if (name && listed && listed.name !== name) {
       this.#libraries = this.#libraries.map((ref) => (ref === listed ? { ...ref, name } : ref));
     }
-    this.#index.save({ libraries: this.#libraries, currentId: this.#currentId });
+    const index = { libraries: this.#libraries, currentId: this.#currentId };
+    const saved = JSON.stringify(index);
+    if (saved !== this.#saved) {
+      this.#index.save(index);
+      this.#saved = saved;
+    }
+    this.#notify();
+  }
+
+  #notify(): void {
     this.#state = null;
     for (const listener of this.#listeners) listener();
   }

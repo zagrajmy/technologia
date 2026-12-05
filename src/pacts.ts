@@ -81,6 +81,18 @@ export interface WorkspaceDTO {
   share: ShareDTO | null;
 }
 
+/** What a label leads to next: the nodes, and the links that lead to them. */
+export interface NextStepsDTO {
+  nodes: Id[];
+  edges: Id[];
+}
+
+/** The nodes linked to one node: the ones it requires and the ones it unlocks. */
+export interface NeighboursDTO {
+  requires: Id[];
+  unlocks: Id[];
+}
+
 /** Where a category sits on the board. */
 export interface BoardCategoryDTO {
   categoryId: Id;
@@ -115,13 +127,32 @@ export class InvalidFileError extends Error {}
 
 // Store protocols
 
-export type Json = string | number | boolean | { [key: string]: Json };
-export type Path = readonly string[];
+/** A place in the library and the value it takes. A path the library does not have is a type error. */
+export type StoreWrite =
+  | [path: readonly ["meta", "name"], value: string]
+  | [path: readonly ["categories", Id], value: CategoryDTO]
+  | [path: readonly ["categories", Id, "name"], value: string]
+  | [path: readonly ["categories", Id, "pinned"], value: boolean]
+  | [path: readonly ["categories", Id, "nodes", Id], value: NodeDTO]
+  | [path: readonly ["categories", Id, "nodes", Id, "name" | "description"], value: string]
+  | [path: readonly ["categories", Id, "nodes", Id, "x" | "y"], value: number]
+  | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
+  | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
+  | [path: readonly ["labels", Id], value: LabelDTO]
+  | [path: readonly ["labels", Id, keyof LabelDTO], value: string];
+
+/** A place in the library that holds a whole record, or one label of a node. */
+export type StorePath =
+  | readonly ["categories", Id]
+  | readonly ["categories", Id, "nodes", Id]
+  | readonly ["categories", Id, "nodes", Id, "labels", Id]
+  | readonly ["categories", Id, "edges", Id]
+  | readonly ["labels", Id];
 
 export interface StoreWriterProtocol {
-  /** Sets the value at `path`. Does nothing when a parent on the path is gone. */
-  put(path: Path, value: Json): void;
-  remove(path: Path): void;
+  /** Sets the value at the path. Does nothing when a parent on the path is gone. */
+  put(...write: StoreWrite): void;
+  remove(path: StorePath): void;
 }
 
 export interface LibraryStoreProtocol {
@@ -144,6 +175,8 @@ export interface LibraryStoresProtocol {
 export interface LibraryIndexProtocol {
   load(): LibraryIndexDTO;
   save(index: LibraryIndexDTO): void;
+  /** Calls `listener` when another tab saves the index. */
+  subscribe(listener: () => void): () => void;
 }
 
 export interface FilePortProtocol {
@@ -198,8 +231,12 @@ export interface LibraryServiceProtocol {
   deleteLabel(id: Id): void;
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
 
-  /** Nodes without the label that have at least one prerequisite carrying it. */
-  nextNodes(categoryId: Id, labelId: Id): Id[];
+  /**
+   * Nodes without the label that have at least one prerequisite carrying it,
+   * and the links from those prerequisites.
+   */
+  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
+  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
   /** Every pinned category, laid out side by side. */
   board(): BoardCategoryDTO[];
 }

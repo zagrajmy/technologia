@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning].
 
 - Categories: each category is one canvas, chosen in the sidebar.
 - Nodes and prerequisite links. A group of linked nodes is a tree, and a node
-  on its own starts one. A link that would close a loop is refused.
+  on its own starts one. A link that would close a loop is refused. When two
+  people close a loop at the same moment, one of its links is removed.
 - Context menus on the canvas, nodes, links and categories. Double-click adds
   a node or renames a name.
 - Labels with a name, a sign and a colour. A node shows the sign of each label
@@ -28,7 +29,7 @@ and this project adheres to [Semantic Versioning].
   inside the part of the canvas in view.
 - Pinned board: every pinned category on one read-only canvas.
 - Libraries kept in the browser's IndexedDB, with a menu to create, rename,
-  switch and delete them.
+  switch and delete them. Every open tab shows the same list.
 - Sharing over WebRTC through a link. The app asks before it joins a shared
   library. `VITE_SIGNALING_URL` names the signaling server;
   `mise run signaling` starts one.

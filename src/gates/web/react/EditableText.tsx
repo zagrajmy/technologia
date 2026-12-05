@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useOverlays } from "./overlays";
 
@@ -9,12 +9,14 @@ interface EditableTextProps {
   placeholder: string;
   label: string;
   className?: string;
+  /** Shown in place of the plain text while no rename is in progress. */
+  idle?: ReactNode;
   onCommit: (value: string) => void;
 }
 
 /** Text that turns into an input on double click, or when a menu asks for a rename. */
 export function EditableText(props: EditableTextProps) {
-  const { editKey, value, placeholder, label, className = "", onCommit } = props;
+  const { editKey, value, placeholder, label, className = "", idle, onCommit } = props;
   const { renaming, rename } = useOverlays();
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
@@ -29,16 +31,18 @@ export function EditableText(props: EditableTextProps) {
 
   if (!editing) {
     return (
-      <span
-        className={`editable ${className}`}
-        title="Double-click to rename"
-        onDoubleClick={(event) => {
-          event.stopPropagation();
-          rename(editKey);
-        }}
-      >
-        {value || placeholder}
-      </span>
+      idle ?? (
+        <span
+          className={`editable ${className}`}
+          title="Double-click to rename"
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            rename(editKey);
+          }}
+        >
+          {value || placeholder}
+        </span>
+      )
     );
   }
 

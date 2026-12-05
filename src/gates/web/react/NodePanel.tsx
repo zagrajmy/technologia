@@ -18,9 +18,7 @@ export function NodePanel() {
     return <p className="side-hint">Click a node to see its details.</p>;
   }
 
-  const edges = Object.values(category.edges);
-  const requires = edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source);
-  const unlocks = edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target);
+  const { requires, unlocks } = service.neighbours(categoryId, nodeId);
   const labels = Object.entries(library.labels);
 
   const nodeList = (ids: Id[], relation: "requires" | "unlocks", empty: string) =>
