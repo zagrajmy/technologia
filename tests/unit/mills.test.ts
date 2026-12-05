@@ -190,6 +190,14 @@ describe("nextSteps", () => {
     ]);
     expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
   });
+
+  it("ignores links whose missing end is named like a built-in property", () => {
+    const c = category({ a: node(0, 0, ["owned"]) }, [
+      ["a", "constructor"],
+      ["toString", "a"],
+    ]);
+    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+  });
 });
 
 describe("neighbours", () => {
@@ -233,6 +241,20 @@ const apart = (at: Record<string, { x: number; y: number }>) => {
       .slice(i + 1)
       .every((q) => Math.abs(p.x - q.x) >= NODE_WIDTH || Math.abs(p.y - q.y) >= NODE_HEIGHT),
   );
+};
+/** How many pairs of links cross. Links that share a node do not count. */
+const crossings = ({ edges }: CategoryDTO, at: Record<string, { x: number; y: number }>) => {
+  type Point = { x: number; y: number };
+  const side = (a: Point, b: Point, c: Point) =>
+    Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const lines = Object.values(edges).map(
+    ({ source, target }) => [at[source]!, at[target]!] as const,
+  );
+  return lines.flatMap(([p, q], i) =>
+    lines
+      .slice(i + 1)
+      .filter(([r, s]) => side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0),
+  ).length;
 };
 const many = (count: number) =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`n${i}`, node(i)]));
@@ -279,6 +301,7 @@ describe("arrange", () => {
 
   it("wraps a row that is wider than the area", () => {
     const at = arrange(category(many(14)), area);
+    expect(Object.keys(at)).toHaveLength(14);
     expect(Object.values(at).every(inside)).toBe(true);
     expect(apart(at)).toBe(true);
   });
@@ -287,6 +310,7 @@ describe("arrange", () => {
     const nodes = many(16);
     const links = Array.from({ length: 8 }, (_, i): [string, string] => [`n${i}`, `n${i + 8}`]);
     const at = arrange(category(nodes, links), area);
+    expect(Object.keys(at)).toHaveLength(16);
     expect(Object.values(at).every(inside)).toBe(true);
     expect(apart(at)).toBe(true);
     expect(at.n8?.y).toBeGreaterThan(at.n0?.y ?? 0);
@@ -338,8 +362,30 @@ describe("arrange", () => {
       ],
     );
     const at = arrange(c, area);
-    const between = ((at.b?.x ?? 0) - (at.a?.x ?? 0)) * ((at.b?.x ?? 0) - (at.c?.x ?? 0)) < 0;
-    expect(between).toBe(false);
+    expect(apart(at)).toBe(true);
+    expect(crossings(c, at)).toBe(0);
+  });
+
+  it("keeps the current order of a tree with too many links to untangle", () => {
+    const leaves = Array.from({ length: 1000 }, (_, i) => `leaf${i}`);
+    const c = category(
+      {
+        a: node(0),
+        b: node(1),
+        underB: node(0, 9),
+        underA: node(1, 9),
+        ...Object.fromEntries(leaves.map((id, i) => [id, node(i + 2, 9)])),
+      },
+      [
+        ["a", "underA"],
+        ["b", "underB"],
+        ["b", "leaf0"],
+        ...leaves.map((id): [string, string] => ["a", id]),
+      ],
+    );
+    const at = arrange(c, area);
+    expect(at.underB?.y).toBe(at.underA?.y);
+    expect(at.underB?.x).toBeLessThan(at.underA?.x ?? 0);
   });
 
   it("ends on a loop that came from another copy", () => {
@@ -539,6 +585,23 @@ describe("WorkspaceService", () => {
     expect(index.save).toHaveBeenCalledOnce();
   });
 
+  it("saves a delete of a library that another tab added", async () => {
+    const { service, index, saveInOtherTab } = setupWorkspace();
+    saveInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    await service.deleteLibrary("lib2");
+    expect(index.save).toHaveBeenCalledTimes(2);
+    expect(index.save).toHaveBeenLastCalledWith({
+      libraries: [{ id: "lib1", name: "Mine" }],
+      currentId: "lib1",
+    });
+  });
+
   it("removes a loop that two peers close at the same moment", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");
@@ -577,6 +640,22 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove.mock.calls).toEqual([
       [["categories", "c1", "edges", "a>x"]],
       [["categories", "c1", "edges", "a1"]],
+    ]);
+  });
+
+  it("removes a link to a missing node named like a built-in property", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const nodes = { a: node() };
+    fake?.store.read.mockReturnValue(
+      library({ categories: { c1: category(nodes, [["a", "constructor"]]) } }),
+    );
+    fake?.writer.remove.mockImplementation(() => {
+      fake.store.read.mockReturnValue(library({ categories: { c1: category(nodes) } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>constructor"]],
     ]);
   });
 

@@ -27,6 +27,7 @@ import {
   ARRANGE_MAX_SCALE,
   ARRANGE_MAX_STEP_X,
   ARRANGE_MAX_STEP_Y,
+  ARRANGE_MAX_SWEPT_LINKS,
   ARRANGE_MIN_GAP_X,
   ARRANGE_MIN_GAP_Y,
   ARRANGE_SWEEPS,
@@ -86,18 +87,19 @@ function brokenEdges({ nodes, edges }: CategoryDTO): Id[] {
   const whole: Record<Id, EdgeDTO> = {};
   const dangling: Id[] = [];
   for (const [id, edge] of Object.entries(edges)) {
-    if (edge.source in nodes && edge.target in nodes) whole[id] = edge;
+    if (Object.hasOwn(nodes, edge.source) && Object.hasOwn(nodes, edge.target)) whole[id] = edge;
     else dangling.push(id);
   }
   return [...dangling, ...loopingEdges(whole)];
 }
 
 export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
-  const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
+  const exists = (nodeId: Id) => Object.hasOwn(category.nodes, nodeId);
+  const has = (nodeId: Id) => exists(nodeId) && category.nodes[nodeId]?.labels[labelId] === true;
   const nodes = new Set<Id>();
   const edges: Id[] = [];
   for (const [id, edge] of Object.entries(category.edges)) {
-    if (has(edge.source) && edge.target in category.nodes && !has(edge.target)) {
+    if (has(edge.source) && exists(edge.target) && !has(edge.target)) {
       nodes.add(edge.target);
       edges.push(id);
     }
@@ -198,6 +200,8 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
   }
   if (alone.length > 0) groups.push(alone);
 
+  /** The row order of each tree, worked out at the first size and kept for the larger ones. */
+  const orders = new Map<Id[], Id[][]>();
   const current = (id: Id): Point => category.nodes[id] ?? { x: 0, y: 0 };
   const byPlace = (a: Id, b: Id) => current(a).y - current(b).y || current(a).x - current(b).x;
 
@@ -230,13 +234,15 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
     );
     const crossings = (at: Record<Id, Point>) => {
       let count = 0;
-      links.forEach(([a, b], index) => {
-        for (const [c, d] of links.slice(index + 1)) {
+      for (let i = 0; i < links.length; i += 1) {
+        for (let j = i + 1; j < links.length; j += 1) {
+          const [a, b] = links[i]!;
+          const [c, d] = links[j]!;
           const [p, q, r, s] = [at[a], at[b], at[c], at[d]];
           if (!p || !q || !r || !s || a === c || b === d || a === d || b === c) continue;
           if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) count += 1;
         }
-      });
+      }
       return count;
     };
 
@@ -264,18 +270,25 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
       return next;
     };
 
-    // The current order comes first, so a layout without a better one stays as it is.
-    let order = ranks.flatMap((rank) => (rank ? [rank.toSorted(byPlace)] : []));
-    let best = place(order);
-    let fewest = crossings(best.at);
-    let last = best;
-    for (let pass = 0; pass < 2 * ARRANGE_SWEEPS && fewest > 0; pass += 1) {
-      order = sweep(order, last.at, pass % 2 === 0);
-      last = place(order);
-      const count = crossings(last.at);
-      if (count < fewest) [best, fewest] = [last, count];
-    }
+    const untangle = () => {
+      // The current order comes first, so a layout without a better one stays as it is.
+      let order = ranks.flatMap((rank) => (rank ? [rank.toSorted(byPlace)] : []));
+      let best = order;
+      if (links.length > ARRANGE_MAX_SWEPT_LINKS) return best;
+      let last = place(order).at;
+      let fewest = crossings(last);
+      for (let pass = 0; pass < 2 * ARRANGE_SWEEPS && fewest > 0; pass += 1) {
+        order = sweep(order, last, pass % 2 === 0);
+        last = place(order).at;
+        const count = crossings(last);
+        if (count < fewest) [best, fewest] = [order, count];
+      }
+      return best;
+    };
 
+    const order = orders.get(group) ?? untangle();
+    orders.set(group, order);
+    const best = place(order);
     const top = group.toSorted(byPlace)[0];
     return {
       at: best.at,
@@ -673,6 +686,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    */
   #reload(): void {
     this.#libraries = this.#index.load().libraries;
+    // The stored list is now the other tab's: a later change here must be saved against it.
+    this.#saved = JSON.stringify({ libraries: this.#libraries, currentId: this.#currentId });
     if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
       this.#notify();
       return;

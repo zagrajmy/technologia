@@ -76,8 +76,10 @@ An edge says that one node is a prerequisite of another.
 
 ## Rules
 
-The app checks the types above. It does not check the rules below, so the file
-must follow them.
+The import checks that each field above is present and has the right type, and
+fails when one does not. It does not check the rules below, and a file that
+breaks one still imports, so the file must follow them. After the import, the app
+removes the links that break rule 4 or rule 5.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
    `"fire-magic"`, `"fireball"`.

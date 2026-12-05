@@ -17,3 +17,6 @@ export const ARRANGE_MAX_STEP_Y = 170;
 export const ARRANGE_MAX_SCALE = 100;
 /** How many times the layout reorders the rows, down and up, to make fewer links cross. */
 export const ARRANGE_SWEEPS = 4;
+// shortcut: a tree with more links keeps its row order, because counting crossings compares every
+// pair of links; count them a faster way if large trees need untangling.
+export const ARRANGE_MAX_SWEPT_LINKS = 1000;

@@ -201,10 +201,8 @@ export function Canvas({ view }: { view: View }) {
 
   const addNodeAt = (clientX: number, clientY: number) => {
     if (!flow || view.kind !== "category") return;
-    const nodeId = service.addNode(
-      view.categoryId,
-      flow.screenToFlowPosition({ x: clientX - 90, y: clientY - 24 }),
-    );
+    const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
+    const nodeId = service.addNode(view.categoryId, { x: at.x - 90, y: at.y - 24 });
     const id = flowId(view.categoryId, nodeId);
     select(id);
     rename(`node:${id}`);
