@@ -1,0 +1,723 @@
+import {
+  ConflictError,
+  FILE_VERSION,
+  type AreaDTO,
+  type BoardCategoryDTO,
+  type CategoryDTO,
+  type EdgeDTO,
+  type FilePortProtocol,
+  type Id,
+  type LabelDTO,
+  type LibraryFileDTO,
+  type LibraryIndexProtocol,
+  type LibraryRefDTO,
+  type LibraryServiceProtocol,
+  type LibraryStoreProtocol,
+  type LibraryStoresProtocol,
+  type NeighboursDTO,
+  type NextStepsDTO,
+  type ShareDTO,
+  type ShareTicketDTO,
+  type UpdateLabelDict,
+  type UpdateNodeDict,
+  type WorkspaceDTO,
+  type WorkspaceServiceProtocol,
+} from "./pacts";
+import {
+  ARRANGE_MAX_SCALE,
+  ARRANGE_MAX_STEP_X,
+  ARRANGE_MAX_STEP_Y,
+  ARRANGE_MAX_SWEPT_LINKS,
+  ARRANGE_MIN_GAP_X,
+  ARRANGE_MIN_GAP_Y,
+  ARRANGE_SWEEPS,
+  BOARD_GAP,
+  DEFAULT_LIBRARY_NAME,
+  JOINED_LIBRARY_NAME,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+} from "./specs";
+
+function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
+  successors.set(source, [...(successors.get(source) ?? []), target]);
+}
+
+function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
+  const seen = new Set<Id>();
+  const queue = [from];
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+    if (node === to) return true;
+    if (seen.has(node)) continue;
+    seen.add(node);
+    queue.push(...(successors.get(node) ?? []));
+  }
+  return false;
+}
+
+/** True when `target` already leads to `source`, so the new edge would close a loop. */
+export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: Id): boolean {
+  const successors = new Map<Id, Id[]>();
+  for (const edge of edges) addSuccessor(successors, edge);
+  return leadsTo(successors, target, source);
+}
+
+/**
+ * The edges to remove so that no loop is left. Edges are taken in id order and
+ * an edge is removed when the edges kept before it already lead from its
+ * target to its source. Every peer with the same edges removes the same ones.
+ */
+export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
+  const successors = new Map<Id, Id[]>();
+  const looping: Id[] = [];
+  const ordered = Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [id, edge] of ordered) {
+    if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
+    else addSuccessor(successors, edge);
+  }
+  return looping;
+}
+
+/**
+ * The links with a missing end, and the loops among the others. A missing end
+ * goes first, so that a path through a deleted node removes no other link.
+ */
+// shortcut: a peer can receive a new link before its new node and remove it for
+// everyone; hide such links on read instead if people report lost links.
+function brokenEdges({ nodes, edges }: CategoryDTO): Id[] {
+  const whole: Record<Id, EdgeDTO> = {};
+  const dangling: Id[] = [];
+  for (const [id, edge] of Object.entries(edges)) {
+    if (Object.hasOwn(nodes, edge.source) && Object.hasOwn(nodes, edge.target)) whole[id] = edge;
+    else dangling.push(id);
+  }
+  return [...dangling, ...loopingEdges(whole)];
+}
+
+export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
+  const exists = (nodeId: Id) => Object.hasOwn(category.nodes, nodeId);
+  const has = (nodeId: Id) => exists(nodeId) && category.nodes[nodeId]?.labels[labelId] === true;
+  const nodes = new Set<Id>();
+  const edges: Id[] = [];
+  for (const [id, edge] of Object.entries(category.edges)) {
+    if (has(edge.source) && exists(edge.target) && !has(edge.target)) {
+      nodes.add(edge.target);
+      edges.push(id);
+    }
+  }
+  return { nodes: [...nodes], edges };
+}
+
+export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
+  const edges = Object.values(category.edges);
+  return {
+    requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
+    unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
+  };
+}
+
+export function boardLayout(
+  categories: ReadonlyArray<readonly [Id, CategoryDTO]>,
+): BoardCategoryDTO[] {
+  let cursor = 0;
+  return categories.map(([categoryId, category]) => {
+    const nodes = Object.values(category.nodes);
+    const xs = nodes.length > 0 ? nodes.map((node) => node.x) : [0];
+    const left = Math.min(...xs);
+    const right = Math.max(...xs) + NODE_WIDTH;
+    const top = Math.min(...(nodes.length > 0 ? nodes.map((node) => node.y) : [0]));
+    const placed = { categoryId, x: cursor, y: 0, dx: cursor - left, dy: NODE_HEIGHT - top };
+    cursor += right - left + BOARD_GAP;
+    return placed;
+  });
+}
+
+type Point = { x: number; y: number };
+
+/** Which side of the line from `a` to `b` the point `c` is on. */
+const side = (a: Point, b: Point, c: Point) =>
+  Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+
+/** One tree laid out alone: `x` is measured from the middle of the block, `y` from its top. */
+interface Block {
+  at: Record<Id, Point>;
+  width: number;
+  height: number;
+  /** The current place of the top node. It keeps the order of the blocks stable. */
+  from: Point;
+}
+
+/**
+ * Each tree is a block of rows: a node goes below its deepest prerequisite. The
+ * order inside the rows is the one with the fewest crossing links among a few
+ * tried orders, so it is not always the least possible. Nodes without links
+ * share one block. A row wider than the area continues on the
+ * next row. Blocks stand side by side, and start a new line when the area is
+ * full. When the nodes cannot fit, the layout grows in the shape of the area,
+ * so one zoom step shows all of it.
+ */
+export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point> {
+  const ids = Object.keys(category.nodes);
+  if (ids.length === 0) return {};
+  const parents = new Map<Id, Id[]>(ids.map((id) => [id, []]));
+  const children = new Map<Id, Id[]>(ids.map((id) => [id, []]));
+  const linked = new Map<Id, Id[]>(ids.map((id) => [id, []]));
+  for (const { source, target } of Object.values(category.edges)) {
+    if (!parents.has(source) || !parents.has(target)) continue;
+    parents.get(target)?.push(source);
+    children.get(source)?.push(target);
+    linked.get(source)?.push(target);
+    linked.get(target)?.push(source);
+  }
+
+  const depths = new Map<Id, number>();
+  const depthOf = (id: Id, path: Set<Id>): number => {
+    const known = depths.get(id);
+    if (known !== undefined) return known;
+    // A loop cannot be stored through the service; a copy from a peer could hold one.
+    if (path.has(id)) return 0;
+    path.add(id);
+    const depth = Math.max(-1, ...(parents.get(id) ?? []).map((p) => depthOf(p, path))) + 1;
+    path.delete(id);
+    depths.set(id, depth);
+    return depth;
+  };
+
+  const seen = new Set<Id>();
+  const groups: Id[][] = [];
+  const alone: Id[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const group: Id[] = [];
+    const queue = [id];
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      group.push(next);
+      queue.push(...(linked.get(next) ?? []));
+    }
+    if (group.length > 1) groups.push(group);
+    else alone.push(id);
+  }
+  if (alone.length > 0) groups.push(alone);
+
+  /** The row order of each tree, worked out at the first size and kept for the larger ones. */
+  const orders = new Map<Id[], Id[][]>();
+  const current = (id: Id): Point => category.nodes[id] ?? { x: 0, y: 0 };
+  const byPlace = (a: Id, b: Id) => current(a).y - current(b).y || current(a).x - current(b).x;
+
+  const block = (group: Id[], perRow: number, stepX: number, stepY: number): Block => {
+    const ranks: Id[][] = [];
+    for (const id of group) (ranks[depthOf(id, new Set())] ??= []).push(id);
+
+    /** A rank longer than `perRow` continues on the next row; each row stands around the middle. */
+    const slotX = (index: number, count: number) => {
+      const start = index - (index % perRow);
+      return (index - start - (Math.min(perRow, count - start) - 1) / 2) * stepX;
+    };
+    const place = (order: Id[][]) => {
+      const at: Record<Id, Point> = {};
+      let rows = 0;
+      for (const rank of order) {
+        rank.forEach((id, index) => {
+          at[id] = {
+            x: slotX(index, rank.length),
+            y: (rows + Math.floor(index / perRow)) * stepY,
+          };
+        });
+        rows += Math.ceil(rank.length / perRow);
+      }
+      return { at, rows };
+    };
+
+    const links = group.flatMap((source) =>
+      (children.get(source) ?? []).map((target) => [source, target] as const),
+    );
+    const crossings = (at: Record<Id, Point>) => {
+      let count = 0;
+      for (let i = 0; i < links.length; i += 1) {
+        for (let j = i + 1; j < links.length; j += 1) {
+          const [a, b] = links[i]!;
+          const [c, d] = links[j]!;
+          const [p, q, r, s] = [at[a], at[b], at[c], at[d]];
+          if (!p || !q || !r || !s || a === c || b === d || a === d || b === c) continue;
+          if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) count += 1;
+        }
+      }
+      return count;
+    };
+
+    /** One pass over the ranks: each node moves to the middle of its neighbours in the rank before. */
+    const sweep = (order: Id[][], before: Record<Id, Point>, down: boolean) => {
+      const beside = down ? parents : children;
+      const x = new Map<Id, number>();
+      const next = [...order];
+      const indexes = order.map((_, index) => (down ? index : order.length - 1 - index));
+      for (const index of indexes) {
+        const middle = new Map(
+          (order[index] ?? []).map((id) => {
+            const xs = (beside.get(id) ?? []).flatMap((n) => x.get(n) ?? []);
+            // A node without neighbours on that side keeps its place.
+            const own = before[id]?.x ?? 0;
+            return [id, xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : own];
+          }),
+        );
+        const rank = (order[index] ?? []).toSorted(
+          (a, b) => (middle.get(a) ?? 0) - (middle.get(b) ?? 0),
+        );
+        rank.forEach((id, slot) => x.set(id, slotX(slot, rank.length)));
+        next[index] = rank;
+      }
+      return next;
+    };
+
+    const untangle = () => {
+      // The current order comes first, so a layout without a better one stays as it is.
+      let order = ranks.flatMap((rank) => (rank ? [rank.toSorted(byPlace)] : []));
+      let best = order;
+      if (links.length > ARRANGE_MAX_SWEPT_LINKS) return best;
+      let last = place(order).at;
+      let fewest = crossings(last);
+      for (let pass = 0; pass < 2 * ARRANGE_SWEEPS && fewest > 0; pass += 1) {
+        order = sweep(order, last, pass % 2 === 0);
+        last = place(order).at;
+        const count = crossings(last);
+        if (count < fewest) [best, fewest] = [order, count];
+      }
+      return best;
+    };
+
+    const order = orders.get(group) ?? untangle();
+    orders.set(group, order);
+    const best = place(order);
+    const top = group.toSorted(byPlace)[0];
+    return {
+      at: best.at,
+      width:
+        (Math.min(perRow, Math.max(...order.map((rank) => rank.length))) - 1) * stepX + NODE_WIDTH,
+      height: (best.rows - 1) * stepY + NODE_HEIGHT,
+      from: top === undefined ? { x: 0, y: 0 } : current(top),
+    };
+  };
+
+  /** Lays the blocks out in an area `scale` times the size of the real one. */
+  const pack = (stepX: number, stepY: number, scale: number) => {
+    const width = area.width * scale;
+    const perRow = Math.max(1, Math.floor((width - NODE_WIDTH) / stepX) + 1);
+    const gapX = 2 * (stepX - NODE_WIDTH);
+    const gapY = 2 * (stepY - NODE_HEIGHT);
+    const blocks = groups
+      .map((group) => block(group, perRow, stepX, stepY))
+      .toSorted((a, b) => b.height - a.height || a.from.y - b.from.y || a.from.x - b.from.x);
+
+    const lines: Block[][] = [];
+    let used = 0;
+    for (const next of blocks) {
+      const line = lines.at(-1);
+      if (line && used + gapX + next.width <= width) {
+        line.push(next);
+        used += gapX + next.width;
+      } else {
+        lines.push([next]);
+        used = next.width;
+      }
+    }
+
+    const at: Record<Id, Point> = {};
+    let y = 0;
+    let widest = 0;
+    for (const line of lines) {
+      const lineWidth = line.reduce((sum, b) => sum + b.width, (line.length - 1) * gapX);
+      let x = -lineWidth / 2;
+      for (const placed of line) {
+        for (const [id, p] of Object.entries(placed.at)) {
+          at[id] = { x: x + placed.width / 2 + p.x, y: y + p.y };
+        }
+        x += placed.width + gapX;
+      }
+      widest = Math.max(widest, lineWidth);
+      y += Math.max(...line.map((b) => b.height)) + gapY;
+    }
+    const height = y - gapY;
+    return { at, height, fits: widest <= width && height <= area.height * scale };
+  };
+
+  let layout = pack(ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y, 1);
+  for (let scale = 1; !layout.fits && scale < ARRANGE_MAX_SCALE; scale *= 1.2) {
+    layout = pack(NODE_WIDTH + ARRANGE_MIN_GAP_X, NODE_HEIGHT + ARRANGE_MIN_GAP_Y, scale);
+  }
+
+  const left = area.x + area.width / 2 - NODE_WIDTH / 2;
+  const top = area.y + (area.height - layout.height) / 2;
+  return Object.fromEntries(
+    Object.entries(layout.at).map(([id, p]) => [
+      id,
+      { x: Math.round(left + p.x), y: Math.round(top + p.y) },
+    ]),
+  );
+}
+
+const edgeId = (source: Id, target: Id) => `${source}>${target}`;
+
+export class LibraryService implements LibraryServiceProtocol {
+  readonly #store: () => LibraryStoreProtocol;
+
+  constructor(store: () => LibraryStoreProtocol) {
+    this.#store = store;
+  }
+
+  addCategory(name: string): Id {
+    const id = crypto.randomUUID();
+    this.#store().batch((w) =>
+      w.put(["categories", id], { name, pinned: false, nodes: {}, edges: {} }),
+    );
+    return id;
+  }
+
+  renameCategory(id: Id, name: string): void {
+    this.#store().batch((w) => w.put(["categories", id, "name"], name));
+  }
+
+  setPinned(id: Id, pinned: boolean): void {
+    this.#store().batch((w) => w.put(["categories", id, "pinned"], pinned));
+  }
+
+  deleteCategory(id: Id): void {
+    this.#store().batch((w) => w.remove(["categories", id]));
+  }
+
+  addNode(categoryId: Id, at: { x: number; y: number }): Id {
+    const id = crypto.randomUUID();
+    this.#store().batch((w) =>
+      w.put(["categories", categoryId, "nodes", id], {
+        name: "New node",
+        description: "",
+        ...at,
+        labels: {},
+      }),
+    );
+    return id;
+  }
+
+  updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
+    const path = ["categories", categoryId, "nodes", nodeId] as const;
+    this.#store().batch((w) => {
+      for (const field of ["name", "description"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put([...path, field], value);
+      }
+      for (const field of ["x", "y"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put([...path, field], value);
+      }
+    });
+  }
+
+  deleteNode(categoryId: Id, nodeId: Id): void {
+    const store = this.#store();
+    const edges = Object.entries(store.read().categories[categoryId]?.edges ?? {});
+    store.batch((w) => {
+      w.remove(["categories", categoryId, "nodes", nodeId]);
+      for (const [id, edge] of edges) {
+        if (edge.source === nodeId || edge.target === nodeId) {
+          w.remove(["categories", categoryId, "edges", id]);
+        }
+      }
+    });
+  }
+
+  canConnect(categoryId: Id, source: Id, target: Id): boolean {
+    const category = this.#store().read().categories[categoryId];
+    return (
+      category !== undefined && !wouldCreateCycle(Object.values(category.edges), source, target)
+    );
+  }
+
+  connect(categoryId: Id, source: Id, target: Id): void {
+    if (!this.canConnect(categoryId, source, target)) {
+      throw new ConflictError("This link would make a loop of prerequisites.");
+    }
+    this.#store().batch((w) =>
+      w.put(["categories", categoryId, "edges", edgeId(source, target)], { source, target }),
+    );
+  }
+
+  disconnect(categoryId: Id, id: Id): void {
+    this.#store().batch((w) => w.remove(["categories", categoryId, "edges", id]));
+  }
+
+  arrangeNodes(categoryId: Id, area: AreaDTO): void {
+    const store = this.#store();
+    const category = store.read().categories[categoryId];
+    if (!category) return;
+    store.batch((w) => {
+      for (const [nodeId, at] of Object.entries(arrange(category, area))) {
+        w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
+        w.put(["categories", categoryId, "nodes", nodeId, "y"], at.y);
+      }
+    });
+  }
+
+  addLabel(data: LabelDTO): Id {
+    const id = crypto.randomUUID();
+    this.#store().batch((w) => w.put(["labels", id], { ...data }));
+    return id;
+  }
+
+  updateLabel(id: Id, data: UpdateLabelDict): void {
+    this.#store().batch((w) => {
+      for (const field of ["name", "sign", "colour"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put(["labels", id, field], value);
+      }
+    });
+  }
+
+  deleteLabel(id: Id): void {
+    const store = this.#store();
+    const categories = Object.entries(store.read().categories);
+    store.batch((w) => {
+      w.remove(["labels", id]);
+      for (const [categoryId, category] of categories) {
+        for (const [nodeId, node] of Object.entries(category.nodes)) {
+          if (node.labels[id]) {
+            w.remove(["categories", categoryId, "nodes", nodeId, "labels", id]);
+          }
+        }
+      }
+    });
+  }
+
+  setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void {
+    const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
+    this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
+  }
+
+  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
+    const category = this.#store().read().categories[categoryId];
+    return category ? nextSteps(category, labelId) : { nodes: [], edges: [] };
+  }
+
+  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
+    const category = this.#store().read().categories[categoryId];
+    return category ? neighbours(category, nodeId) : { requires: [], unlocks: [] };
+  }
+
+  board(): BoardCategoryDTO[] {
+    return boardLayout(
+      Object.entries(this.#store().read().categories).filter(([, category]) => category.pinned),
+    );
+  }
+}
+
+export class WorkspaceService implements WorkspaceServiceProtocol {
+  readonly #index: LibraryIndexProtocol;
+  readonly #stores: LibraryStoresProtocol;
+  readonly #files: FilePortProtocol;
+  readonly #listeners = new Set<() => void>();
+  #libraries: LibraryRefDTO[];
+  #currentId: Id;
+  #store: LibraryStoreProtocol;
+  #unsubscribe: () => void;
+  #share: ShareDTO | null = null;
+  #state: WorkspaceDTO | null = null;
+  /** The index as this tab last saved it. */
+  #saved = "";
+
+  constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
+    this.#index = index;
+    this.#stores = stores;
+    this.#files = files;
+    const saved = index.load();
+    this.#libraries = saved.libraries;
+    const current = saved.libraries.find((ref) => ref.id === saved.currentId) ?? saved.libraries[0];
+    [this.#currentId, this.#store] = current
+      ? this.#open(current.id)
+      : this.#create(DEFAULT_LIBRARY_NAME);
+    this.#unsubscribe = this.#store.subscribe(() => this.#updated());
+    index.subscribe(() => this.#reload());
+    this.#changed();
+  }
+
+  /** The store of the open library. */
+  store(): LibraryStoreProtocol {
+    return this.#store;
+  }
+
+  state(): WorkspaceDTO {
+    this.#state ??= {
+      libraries: this.#libraries,
+      currentId: this.#currentId,
+      library: this.#store.read(),
+      share: this.#share,
+    };
+    return this.#state;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  createLibrary(name: string): void {
+    this.#switch(this.#create(name));
+  }
+
+  openLibrary(id: Id): void {
+    if (id === this.#currentId || !this.#libraries.some((ref) => ref.id === id)) return;
+    this.#switch(this.#open(id));
+  }
+
+  renameLibrary(name: string): void {
+    this.#store.batch((w) => w.put(["meta", "name"], name));
+  }
+
+  async deleteLibrary(id: Id): Promise<void> {
+    // Another tab can delete it while the person is still being asked.
+    if (!this.#libraries.some((ref) => ref.id === id)) return;
+    this.#libraries = this.#libraries.filter((ref) => ref.id !== id);
+    if (id === this.#currentId) {
+      const next = this.#libraries[0];
+      this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
+    } else {
+      this.#changed();
+    }
+    await this.#stores.destroy(id);
+  }
+
+  share(): void {
+    this.#connect({
+      lib: this.#currentId,
+      room: crypto.randomUUID(),
+      key: crypto.randomUUID(),
+    });
+  }
+
+  stopSharing(): void {
+    this.#store.stopSharing();
+    this.#share = null;
+    this.#changed();
+  }
+
+  join(ticket: ShareTicketDTO): void {
+    if (!this.#libraries.some((ref) => ref.id === ticket.lib)) {
+      this.#libraries = [...this.#libraries, { id: ticket.lib, name: JOINED_LIBRARY_NAME }];
+    }
+    if (ticket.lib !== this.#currentId) this.#switch(this.#open(ticket.lib));
+    this.#connect(ticket);
+  }
+
+  exportLibrary(): void {
+    const { meta, ...content } = this.#store.read();
+    this.#download(meta.name, content);
+  }
+
+  exportCategory(categoryId: Id): void {
+    const { categories, labels } = this.#store.read();
+    const category = categories[categoryId];
+    if (!category) return;
+    this.#download(category.name, { categories: { [categoryId]: category }, labels });
+  }
+
+  importFile(text: string): void {
+    const file = this.#files.parse(text);
+    this.#store.batch((w) => {
+      for (const [id, category] of Object.entries(file.categories))
+        w.put(["categories", id], category);
+      for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+    });
+  }
+
+  #download(name: string, content: Omit<LibraryFileDTO, "version">): void {
+    const slug = name.trim().replaceAll(/[^\p{L}\p{N}]+/gu, "-") || "library";
+    this.#files.download(`${slug}.technologia.json`, { version: FILE_VERSION, ...content });
+  }
+
+  #create(name: string): [Id, LibraryStoreProtocol] {
+    const id = crypto.randomUUID();
+    this.#libraries = [...this.#libraries, { id, name }];
+    const opened = this.#open(id);
+    opened[1].batch((w) => w.put(["meta", "name"], name));
+    return opened;
+  }
+
+  #open(id: Id): [Id, LibraryStoreProtocol] {
+    return [id, this.#stores.open(id)];
+  }
+
+  /** Closes the open library and makes `opened` the open one. */
+  #switch(opened: [Id, LibraryStoreProtocol]): void {
+    this.#unsubscribe();
+    this.#store.close();
+    this.#share = null;
+    [this.#currentId, this.#store] = opened;
+    this.#unsubscribe = this.#store.subscribe(() => this.#updated());
+    this.#changed();
+  }
+
+  #connect(ticket: ShareTicketDTO): void {
+    this.#store.stopSharing();
+    this.#share = { ticket, peers: 0 };
+    this.#store.share(ticket.room, ticket.key, (peers) => {
+      this.#share = { ticket, peers };
+      this.#changed();
+    });
+    this.#changed();
+  }
+
+  /**
+   * Removes the links that miss a node or close a loop, then reports the change.
+   * Merged edits from two peers and imported files can hold both.
+   */
+  #updated(): void {
+    const broken = Object.entries(this.#store.read().categories).flatMap(([categoryId, category]) =>
+      brokenEdges(category).map((id) => ["categories", categoryId, "edges", id] as const),
+    );
+    if (broken.length > 0) {
+      this.#store.batch((w) => {
+        for (const path of broken) w.remove(path);
+      });
+    }
+    this.#changed();
+  }
+
+  /**
+   * Takes the list another tab saved. When that tab deleted the open library,
+   * opens another one, as a delete in this tab does.
+   */
+  #reload(): void {
+    this.#libraries = this.#index.load().libraries;
+    // The stored list is now the other tab's: a later change here must be saved against it.
+    this.#saved = JSON.stringify({ libraries: this.#libraries, currentId: this.#currentId });
+    if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
+      this.#notify();
+      return;
+    }
+    const next = this.#libraries[0];
+    this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
+  }
+
+  /**
+   * Copies the library's own name into the device list, saves the list when it
+   * changed, then notifies. Saving only on a change keeps this tab from writing
+   * an old list over a newer one from another tab.
+   */
+  #changed(): void {
+    const name = this.#store.read().meta.name;
+    const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
+    if (name && listed && listed.name !== name) {
+      this.#libraries = this.#libraries.map((ref) => (ref === listed ? { ...ref, name } : ref));
+    }
+    const index = { libraries: this.#libraries, currentId: this.#currentId };
+    const saved = JSON.stringify(index);
+    if (saved !== this.#saved) {
+      this.#index.save(index);
+      this.#saved = saved;
+    }
+    this.#notify();
+  }
+
+  #notify(): void {
+    this.#state = null;
+    for (const listener of this.#listeners) listener();
+  }
+}

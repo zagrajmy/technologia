@@ -1,2 +1,95 @@
-# technologia
-Tech tree manager
+# Technologia
+
+A tech tree manager that runs in the browser. Use it for spells, skills,
+technologies, or anything else where one thing unlocks the next.
+
+The name comes from the "Technologia!" meme.
+
+## What it does
+
+- **Categories.** A category is one canvas. You switch between categories in
+  the sidebar.
+- **Trees.** A group of linked nodes on a canvas is a tree. A node with no
+  links is a tree of one, so you start a new tree by adding a node.
+- **Links.** Drag from the bottom dot of a prerequisite to the top dot of the
+  node it unlocks. The app refuses a link that would close a loop. When two
+  people close a loop at the same moment, the app removes one of its links.
+- **Arrange.** "Arrange to fit" puts each node below what it requires, and
+  the trees side by side, inside the part of the canvas you see. A row that
+  is too long continues on the next row.
+- **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
+  green star. A node shows the sign of each label it carries.
+- **Next steps.** Click a label in the top right corner. The canvas highlights
+  every node you can reach next from the nodes that carry the label.
+- **Pinned board.** Pin the categories you use. The board shows all of them on
+  one canvas.
+- **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
+  library and can change it. Each person keeps a copy.
+- **Files.** Export a library or one category to a JSON file. Import adds the
+  file's content to the open library. A category or label in the file
+  replaces the one with the same id, so importing an old export removes the
+  nodes added since. [The file format](docs/file-format.md) is written so
+  that you can paste it into a language model and ask for a whole tree.
+
+Right-click the canvas, a node, a link or a category to see what you can do
+with it. Double-click a name to change it.
+
+## Where the data lives
+
+The app has no database. A library lives in the browser's IndexedDB, and in
+the files you export. Shared changes travel between browsers over WebRTC.
+
+WebRTC needs a signaling server so that two browsers can find each other. The
+server passes connection messages and stores nothing. A share link works while
+at least one person has the library open and shared.
+
+## Run it
+
+You need [mise](https://mise.jdx.dev). It installs every other tool.
+
+```bash
+mise install
+mise run install      # Node packages, through aube
+mise run signaling    # the signaling server, on port 4444
+mise run dev          # the app
+```
+
+The app reads the address of the signaling server from `VITE_SIGNALING_URL`.
+The default is `ws://localhost:4444`.
+
+## Deploy it
+
+`mise run build` writes a static site to `dist/`. Any static host can serve it
+over HTTPS. Browsers give the app the random ids it needs only on HTTPS or on
+`localhost`, so over plain HTTP the page stays blank.
+
+Run the signaling server where browsers can reach it:
+`PORT=4444 mise run signaling`. A site served over HTTPS needs a `wss://`
+address, so put the server behind a proxy that terminates TLS. Set
+`VITE_SIGNALING_URL` to that address when you build.
+
+The app uses public STUN servers and no TURN server. Two people who are both
+behind strict firewalls may fail to connect.
+
+## Develop
+
+```bash
+mise run fullcheck    # the gate before a commit: format, lint, types, tests
+mise run debt         # fails when the branch adds debt that tingle measures
+```
+
+The code follows the [GLIMPSE](https://glimpse.fancysnake.dev/) layers, and
+oxlint enforces their import rules:
+
+| Path                   | Holds                                                 |
+| ---------------------- | ----------------------------------------------------- |
+| `src/pacts.ts`         | Data shapes, protocols, errors                        |
+| `src/specs.ts`         | Business constants                                    |
+| `src/mills.ts`         | Business logic. No Yjs, no React.                     |
+| `src/links/`           | Yjs store, localStorage index, file import and export |
+| `src/gates/web/react/` | The interface                                         |
+| `src/inits.tsx`        | Wires the layers together                             |
+
+[exemplar](https://exemplar.fancysnake.dev) checks the repository's setup
+against shared standards. [tingle](https://tingle.fancysnake.dev) counts
+suppressed lint rules, type escapes and similar debt.

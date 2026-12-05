@@ -1,0 +1,61 @@
+import * as z from "zod";
+
+import {
+  FILE_VERSION,
+  InvalidFileError,
+  type FilePortProtocol,
+  type LibraryFileDTO,
+} from "../../pacts";
+
+const fileSchema = z.object({
+  version: z.literal(FILE_VERSION),
+  categories: z.record(
+    z.string(),
+    z.object({
+      name: z.string(),
+      pinned: z.boolean(),
+      nodes: z.record(
+        z.string(),
+        z.object({
+          name: z.string(),
+          description: z.string(),
+          x: z.number(),
+          y: z.number(),
+          labels: z.record(z.string(), z.literal(true)),
+        }),
+      ),
+      edges: z.record(z.string(), z.object({ source: z.string(), target: z.string() })),
+    }),
+  ),
+  labels: z.record(
+    z.string(),
+    z.object({ name: z.string(), sign: z.string(), colour: z.string() }),
+  ),
+});
+
+export class BrowserFilePort implements FilePortProtocol {
+  parse(text: string): LibraryFileDTO {
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new InvalidFileError("The file is not JSON.");
+    }
+    const result = fileSchema.safeParse(data);
+    if (!result.success) {
+      throw new InvalidFileError("The file is not a Technologia export.");
+    }
+    return result.data;
+  }
+
+  download(filename: string, file: LibraryFileDTO): void {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+}

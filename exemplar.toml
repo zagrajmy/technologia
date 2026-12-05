@@ -1,0 +1,7 @@
+ci = "github"
+docs = "none"
+framework = "react"
+lang = "node"
+lint = "oxlint"
+owner = "none"
+renovate = "aube"
