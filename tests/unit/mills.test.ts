@@ -226,6 +226,17 @@ describe("boardLayout", () => {
   });
 });
 
+const apart = (at: Record<string, { x: number; y: number }>) => {
+  const all = Object.values(at);
+  return all.every((p, i) =>
+    all
+      .slice(i + 1)
+      .every((q) => Math.abs(p.x - q.x) >= NODE_WIDTH || Math.abs(p.y - q.y) >= NODE_HEIGHT),
+  );
+};
+const many = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`n${i}`, node(i)]));
+
 describe("arrange", () => {
   const area = { x: 100, y: 50, width: 1000, height: 600 };
   const inside = (at: { x: number; y: number } | undefined) =>
@@ -261,10 +272,45 @@ describe("arrange", () => {
       ["d", "e"],
     ]);
     const at = arrange(c, { x: 0, y: 0, width: 200, height: 100 });
-    const row = [at.a, at.b, at.c].map((p) => p?.x ?? 0).toSorted((x, y) => x - y);
-    expect((row[1] ?? 0) - (row[0] ?? 0)).toBeGreaterThanOrEqual(NODE_WIDTH);
+    expect(apart(at)).toBe(true);
     expect((at.d?.y ?? 0) - (at.a?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
     expect((at.e?.y ?? 0) - (at.d?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
+  });
+
+  it("wraps a row that is wider than the area", () => {
+    const at = arrange(category(many(14)), area);
+    expect(Object.values(at).every(inside)).toBe(true);
+    expect(apart(at)).toBe(true);
+  });
+
+  it("puts trees side by side, and below each other when the area is full", () => {
+    const nodes = many(16);
+    const links = Array.from({ length: 8 }, (_, i): [string, string] => [`n${i}`, `n${i + 8}`]);
+    const at = arrange(category(nodes, links), area);
+    expect(Object.values(at).every(inside)).toBe(true);
+    expect(apart(at)).toBe(true);
+    expect(at.n8?.y).toBeGreaterThan(at.n0?.y ?? 0);
+  });
+
+  it("keeps the shape of the area when the nodes cannot fit", () => {
+    const at = arrange(category(many(100)), area);
+    const xs = Object.values(at).map((p) => p.x);
+    const ys = Object.values(at).map((p) => p.y);
+    const width = Math.max(...xs) - Math.min(...xs) + NODE_WIDTH;
+    const height = Math.max(...ys) - Math.min(...ys) + NODE_HEIGHT;
+    expect(apart(at)).toBe(true);
+    expect(width / height).toBeGreaterThan(1);
+    expect(width / height).toBeLessThan(3);
+  });
+
+  it("gives the same places when it runs twice", () => {
+    const nodes = many(16);
+    const links = Array.from({ length: 5 }, (_, i): [string, string] => [`n${i}`, `n${i + 8}`]);
+    const once = arrange(category(nodes, links), area);
+    const moved = Object.fromEntries(
+      Object.entries(nodes).map(([id, n]) => [id, { ...n, ...once[id] }]),
+    );
+    expect(arrange(category(moved, links), area)).toEqual(once);
   });
 
   it("stands a node under its own prerequisite, so links do not cross", () => {
@@ -278,6 +324,22 @@ describe("arrange", () => {
     const at = arrange(c, area);
     expect(at.left?.x).toBeLessThan(at.right?.x ?? 0);
     expect(at.underLeft?.x).toBeLessThan(at.underRight?.x ?? 0);
+  });
+
+  it("reorders the top row when that removes a crossing", () => {
+    const c = category(
+      { a: node(0), b: node(1), c: node(2), d: node(0, 9), e: node(1, 9), f: node(0, 18) },
+      [
+        ["a", "d"],
+        ["c", "d"],
+        ["b", "e"],
+        ["d", "f"],
+        ["e", "f"],
+      ],
+    );
+    const at = arrange(c, area);
+    const between = ((at.b?.x ?? 0) - (at.a?.x ?? 0)) * ((at.b?.x ?? 0) - (at.c?.x ?? 0)) < 0;
+    expect(between).toBe(false);
   });
 
   it("ends on a loop that came from another copy", () => {

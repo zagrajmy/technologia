@@ -14,8 +14,9 @@ The name comes from the "Technologia!" meme.
 - **Links.** Drag from the bottom dot of a prerequisite to the top dot of the
   node it unlocks. The app refuses a link that would close a loop. When two
   people close a loop at the same moment, the app removes one of its links.
-- **Arrange.** "Arrange to fit" puts each node below what it requires, inside
-  the part of the canvas you see.
+- **Arrange.** "Arrange to fit" puts each node below what it requires, and
+  the trees side by side, inside the part of the canvas you see. A row that
+  is too long continues on the next row.
 - **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
   green star. A node shows the sign of each label it carries.
 - **Next steps.** Click a label in the top right corner. The canvas highlights

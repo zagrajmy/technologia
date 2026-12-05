@@ -260,6 +260,7 @@ export function Canvas({ view }: { view: View }) {
         nodeTypes={nodeTypes}
         fitView={fitOnOpen}
         fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
+        minZoom={0.1}
         zoomOnDoubleClick={false}
         onInit={setFlow}
         onNodesChange={onNodesChange}
