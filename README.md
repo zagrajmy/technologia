@@ -21,6 +21,8 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
 - **Arrange.** "Arrange to fit" puts each node below what it requires, and
   the trees side by side, inside the part of the canvas you see. A row that
   is too long continues on the next row.
+- **Node details.** Click a node. The right bar shows its description, its
+  labels, the nodes it requires and the nodes it unlocks.
 - **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
   green star. A node shows the sign of each label it carries.
 - **Next steps.** Click a label in the top right corner. The canvas highlights
@@ -29,6 +31,8 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   one canvas.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
   library and can change it. Each person keeps a copy.
+- **Libraries.** A library holds categories and labels. Create, rename,
+  switch and delete libraries in the menu at the top of the sidebar.
 - **Files.** Export a library or one category to a JSON file. Import adds the
   file's content to the open library. A category or label in the file
   replaces the one with the same id, so importing an old export removes the
@@ -38,6 +42,9 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
 Right-click the canvas, a node, a link or a category to see what you can do
 with it. Double-click a name to change it.
 <!-- --8<-- [end:what-it-does] -->
+
+[Using the app](https://technologia.fancysnake.dev/guide/) gives the steps
+for each task.
 
 ## Where the data lives
 

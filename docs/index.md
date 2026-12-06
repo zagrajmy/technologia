@@ -18,8 +18,18 @@ next.
 
 ## Where to go next
 
-- [Getting started](getting-started.md): run the app on your machine.
+Use the app:
+
+- [Using the app](guide.md): categories, nodes, links, labels, next steps and libraries, one task at a time.
+- [Sharing and files](sharing.md): share a library through a link, export it and import it.
 - [File format](file-format.md): the JSON file that export writes and import reads.
+
+Run it:
+
+- [Getting started](getting-started.md): run the app on your machine.
 - [Deploy](deploy.md): serve the app as a static site, with Docker or with Coolify.
-- [Architecture](architecture.md): the layout of the code and the checks before a commit.
+
+Develop:
+
+- [Architecture](architecture.md): the layout of the code, the tests and the checks before a commit.
 - [Changelog](changelog.md): what changed in each release.

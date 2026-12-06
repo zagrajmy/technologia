@@ -28,6 +28,7 @@ theme:
       toggle: { icon: material/tree, name: Switch to birch (light) }
   features:
     - content.code.copy
+    - navigation.sections
     - navigation.top
 
 extra:
@@ -52,8 +53,13 @@ markdown_extensions:
 
 nav:
   - index.md
-  - getting-started.md
-  - file-format.md
-  - deploy.md
-  - architecture.md
-  - changelog.md
+  - Use the app:
+      - guide.md
+      - sharing.md
+      - file-format.md
+  - Run it:
+      - getting-started.md
+      - deploy.md
+  - Develop:
+      - architecture.md
+      - changelog.md
