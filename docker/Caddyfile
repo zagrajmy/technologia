@@ -1,0 +1,14 @@
+{
+	admin off
+}
+
+# Plain HTTP: Coolify's proxy holds the certificate.
+:8080 {
+	encode zstd gzip
+
+	# The y-webrtc signaling server, which listens on its default port.
+	reverse_proxy /signaling 127.0.0.1:4444
+
+	root * /srv
+	file_server
+}

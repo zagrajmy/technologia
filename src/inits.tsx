@@ -1,0 +1,35 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
+import type { ServicesProtocol } from "./pacts";
+
+import { App } from "./gates/web/react/App";
+import { ServicesContext } from "./gates/web/react/services";
+import { BrowserFilePort } from "./links/file/browser";
+import { LocalStorageLibraryIndex } from "./links/index/localstorage";
+import { YjsLibraryStores } from "./links/library/yjs";
+import { LibraryService, WorkspaceService } from "./mills";
+
+const signaling: string =
+  import.meta.env.VITE_SIGNALING_URL ||
+  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/signaling`;
+
+const workspace = new WorkspaceService(
+  new LocalStorageLibraryIndex(),
+  new YjsLibraryStores([signaling]),
+  new BrowserFilePort(),
+);
+const services: ServicesProtocol = {
+  workspace,
+  library: new LibraryService(() => workspace.store()),
+};
+
+const root = document.getElementById("root");
+if (!root) throw new Error("#root is missing from index.html");
+createRoot(root).render(
+  <StrictMode>
+    <ServicesContext value={services}>
+      <App />
+    </ServicesContext>
+  </StrictMode>,
+);

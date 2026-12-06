@@ -3,7 +3,7 @@
 {# The 404 page renders with page unset. page.is_homepage is false for an
    index.md inside a nav group, so test the source path. #}
 {% set is_home = page and page.file.src_uri == "index.md" %}
-{% set home_title = "technologia — tech tree manager" %}
+{% set home_title = "Technologia — tech tree manager in the browser" %}
 
 {% block htmltitle %}
   {% if is_home %}
@@ -16,7 +16,7 @@
 {% block extrahead %}
 {% if page %}
   {% set description = page.meta.description or config.site_description %}
-  {# Material's <title> formula off the homepage. #}
+  {# Material's title formula off the homepage. #}
   {% set title = home_title if is_home else page.title | striptags ~ " - " ~ config.site_name %}
   {# MkDocs ends site_url with a slash, so none here. #}
   {% set card = config.site_url ~ "assets/technologia-card.png" %}
@@ -28,7 +28,7 @@
   <meta property="og:image" content="{{ card }}">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="The technologia logo, three squares joined as a tree, beside the name technologia and the words Tech tree manager.">
+  <meta property="og:image:alt" content="The Technologia logo, three squares joined as a tree, beside the name Technologia and the words Tech tree manager.">
   {# X reads og:* for title, description and image. #}
   <meta name="twitter:card" content="summary_large_image">
   {% if is_home %}
@@ -38,10 +38,12 @@
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "technologia",
+        "name": "Technologia",
         "description": {{ description | tojson }},
         "url": {{ config.site_url | tojson }},
         "image": {{ card | tojson }},
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Any",
         "license": "https://github.com/zagrajmy/technologia/blob/main/LICENSE",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
       }

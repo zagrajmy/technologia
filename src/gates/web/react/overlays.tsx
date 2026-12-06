@@ -1,0 +1,223 @@
+import {
+  createContext,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+
+export interface MenuItem {
+  label: string;
+  onSelect: () => void;
+  danger?: boolean;
+  /** Present on items that switch something on and off. */
+  checked?: boolean;
+  /** Draws a line above the item. */
+  separated?: boolean;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+interface Question {
+  title: string;
+  body?: string;
+  /** The text of the confirming button. */
+  action: string;
+  danger?: boolean;
+}
+
+interface Overlays {
+  menu(at: Point, items: MenuItem[]): void;
+  popover(at: Point, content: ReactNode): void;
+  close(): void;
+  confirm(question: Question): Promise<boolean>;
+  toast(message: string): void;
+  /** The key of the text that is being renamed in place. */
+  renaming: string | null;
+  rename(key: string | null): void;
+}
+
+const OverlaysContext = createContext<Overlays | null>(null);
+
+export function useOverlays(): Overlays {
+  const overlays = use(OverlaysContext);
+  if (!overlays) throw new Error("OverlaysProvider is missing.");
+  return overlays;
+}
+
+/** The point just under an element, for a menu that drops from a button. */
+export function below(element: Element): Point {
+  const rect = element.getBoundingClientRect();
+  return { x: rect.left, y: rect.bottom + 4 };
+}
+
+const TOAST_MS = 6000;
+
+export function OverlaysProvider({ children }: { children: ReactNode }) {
+  const [layer, setLayer] = useState<{ id: number; at: Point; content: ReactNode } | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const answer = useRef<(confirmed: boolean) => void>(() => {});
+  const nextId = useRef(0);
+
+  useEffect(() => {
+    if (toast === null) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const actions = useMemo(() => {
+    const popover = (at: Point, content: ReactNode) => {
+      nextId.current += 1;
+      setLayer({ id: nextId.current, at, content });
+    };
+    const close = () => setLayer(null);
+    return {
+      popover,
+      close,
+      menu: (at: Point, items: MenuItem[]) =>
+        popover(at, <MenuList items={items} onDone={close} />),
+      confirm: (asked: Question) => {
+        setQuestion(asked);
+        return new Promise<boolean>((resolve) => {
+          answer.current = resolve;
+        });
+      },
+      toast: setToast,
+      rename: setRenaming,
+    };
+  }, []);
+  const overlays = useMemo(() => ({ ...actions, renaming }), [actions, renaming]);
+
+  const settle = (confirmed: boolean) => {
+    setQuestion(null);
+    answer.current(confirmed);
+  };
+
+  return (
+    <OverlaysContext value={overlays}>
+      {children}
+      {layer && (
+        <Layer key={layer.id} at={layer.at} onClosed={actions.close}>
+          {layer.content}
+        </Layer>
+      )}
+      {question && <ConfirmDialog question={question} onSettle={settle} />}
+      {toast !== null && (
+        <div className="toast" role="alert">
+          {toast}
+        </div>
+      )}
+    </OverlaysContext>
+  );
+}
+
+function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(props.at);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.showPopover();
+    const rect = element.getBoundingClientRect();
+    setAt({
+      x: Math.max(8, Math.min(props.at.x, innerWidth - rect.width - 8)),
+      y: Math.max(8, Math.min(props.at.y, innerHeight - rect.height - 8)),
+    });
+    element.querySelector<HTMLElement>("button, input, textarea")?.focus();
+  }, [props.at]);
+
+  // The browser's own dismissal closes a popover on the pointer release that
+  // follows a right click, so the layer listens for the next press instead.
+  const { onClosed } = props;
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !ref.current?.contains(event.target)) onClosed();
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClosed();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClosed]);
+
+  return (
+    <div ref={ref} popover="manual" className="layer" style={{ left: at.x, top: at.y }}>
+      {props.children}
+    </div>
+  );
+}
+
+function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
+  const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+  if (delta === 0) return;
+  event.preventDefault();
+  const buttons = [...event.currentTarget.querySelectorAll("button")];
+  const index = buttons.findIndex((button) => button === document.activeElement);
+  buttons[(index + delta + buttons.length) % buttons.length]?.focus();
+}
+
+function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+  return (
+    <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+          aria-checked={item.checked}
+          className={[item.danger && "danger", item.separated && "separated"]
+            .filter(Boolean)
+            .join(" ")}
+          onClick={() => {
+            onDone();
+            item.onSelect();
+          }}
+        >
+          <span className="check" aria-hidden="true">
+            {item.checked ? "✓" : ""}
+          </span>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolean) => void }) {
+  const { question, onSettle } = props;
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => ref.current?.showModal(), []);
+
+  return (
+    <dialog ref={ref} className="confirm" onCancel={() => onSettle(false)}>
+      <h2>{question.title}</h2>
+      {question.body && <p>{question.body}</p>}
+      <div className="confirm-actions">
+        <button type="button" onClick={() => onSettle(false)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={question.danger ? "primary danger" : "primary"}
+          onClick={() => onSettle(true)}
+        >
+          {question.action}
+        </button>
+      </div>
+    </dialog>
+  );
+}

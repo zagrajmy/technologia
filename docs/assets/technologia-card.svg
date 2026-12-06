@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t d">
-  <title id="t">technologia</title>
-  <desc id="d">The technologia logo, three squares joined as a tree, beside the name technologia and the words Tech tree manager, on a walnut wood background.</desc>
+  <title id="t">Technologia</title>
+  <desc id="d">The Technologia logo, three squares joined as a tree, beside the name Technologia and the words Tech tree manager, on a walnut wood background.</desc>
   <defs>
     <linearGradient id="walnut" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#7a4f2a"/>
@@ -21,7 +21,7 @@
     <rect x="128" y="640" width="256" height="256" stroke="none"/>
   </g>
   <g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
-    <text x="540" y="318" font-size="104" font-weight="700" fill="#fbf3e4">technologia</text>
+    <text x="540" y="318" font-size="104" font-weight="700" fill="#fbf3e4">Technologia</text>
     <text x="544" y="392" font-size="46" fill="#e2a868">Tech tree manager</text>
   </g>
 </svg>

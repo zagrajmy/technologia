@@ -1,6 +1,6 @@
-site_name: technologia
+site_name: Technologia
 site_url: https://technologia.fancysnake.dev
-site_description: "Technologia is an open-source tech tree manager from Zagrajmy, released under the MIT license. The source code and the issue tracker are on GitHub."
+site_description: "Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, or anything else where one thing unlocks the next."
 repo_url: https://github.com/zagrajmy/technologia
 repo_name: zagrajmy/technologia
 copyright: MIT
@@ -22,10 +22,10 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: wood
-      toggle: {icon: material/pine-tree, name: Switch to walnut (dark)}
+      toggle: { icon: material/pine-tree, name: Switch to walnut (dark) }
     - media: "(prefers-color-scheme: dark)"
       scheme: wood-dark
-      toggle: {icon: material/tree, name: Switch to birch (light)}
+      toggle: { icon: material/tree, name: Switch to birch (light) }
   features:
     - content.code.copy
     - navigation.top
@@ -42,9 +42,18 @@ extra_css:
 # anchors, `superfences` for code blocks, `highlight` because superfences
 # needs it.
 markdown_extensions:
-  - toc: {permalink: true}
+  - toc: { permalink: true }
   - pymdownx.highlight
   - pymdownx.superfences
+  # Shared prose lives in README.md and CHANGELOG.md and is included from
+  # there, so the two cannot drift. base_path is the repo root, which is
+  # where mkdocs runs.
+  - pymdownx.snippets: { base_path: ["."], check_paths: true }
 
 nav:
   - index.md
+  - getting-started.md
+  - file-format.md
+  - deploy.md
+  - architecture.md
+  - changelog.md
