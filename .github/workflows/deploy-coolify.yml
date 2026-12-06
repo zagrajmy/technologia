@@ -76,8 +76,12 @@ jobs:
           # re-run of this workflow on an older commit.
           jq -n --arg tag "$IMAGE_TAG" '{docker_registry_image_tag: $tag}' \
             | coolify -X PATCH --data @- "$api/applications/$APP_UUID" > /dev/null
-          deployment_uuid="$(coolify -X POST "$api/deploy?uuid=$APP_UUID" \
-            | jq -re '.deployments[0].deployment_uuid')"
+          # Written to a file, not piped: a retry after a cut-off answer would
+          # otherwise hand jq the partial and the full answer joined together.
+          deploy_response="$(mktemp)"
+          trap 'rm -f "$deploy_response"' EXIT
+          coolify -X POST "$api/deploy?uuid=$APP_UUID" -o "$deploy_response"
+          deployment_uuid="$(jq -re '.deployments[0].deployment_uuid' "$deploy_response")"
           echo "Coolify deployment: $deployment_uuid"
           # Poll so the run reflects the real outcome: 60 polls, 10s apart.
           for i in $(seq 1 60); do

@@ -45,5 +45,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["wget", "-qO", "/dev/null", "http://127.0.0.1:8080/signaling"]
 
 # Either process exiting ends the container, so Docker restarts both. The trap
-# makes `docker stop` immediate.
-CMD ["sh", "-c", "trap 'exit 0' TERM INT; caddy run --config /etc/caddy/Caddyfile & node_modules/.bin/y-webrtc-signaling & wait -n; exit 1"]
+# makes `docker stop` immediate. The Caddyfile forwards to 4444, so a PORT set
+# by the platform must not move the signaling server.
+CMD ["sh", "-c", "trap 'exit 0' TERM INT; caddy run --config /etc/caddy/Caddyfile & PORT=4444 node_modules/.bin/y-webrtc-signaling & wait -n; exit 1"]
