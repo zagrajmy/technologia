@@ -1,0 +1,706 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  arrange,
+  boardLayout,
+  LibraryService,
+  loopingEdges,
+  neighbours,
+  nextSteps,
+  WorkspaceService,
+  wouldCreateCycle,
+} from "../../src/mills";
+import {
+  ConflictError,
+  type CategoryDTO,
+  type FilePortProtocol,
+  type LibraryDTO,
+  type LibraryIndexDTO,
+  type LibraryIndexProtocol,
+  type LibraryStoreProtocol,
+  type LibraryStoresProtocol,
+  type NodeDTO,
+  type StoreWriterProtocol,
+} from "../../src/pacts";
+import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
+
+const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
+  name: "n",
+  description: "",
+  x,
+  y,
+  labels: Object.fromEntries(labels.map((id) => [id, true as const])),
+});
+
+const category = (
+  nodes: Record<string, NodeDTO>,
+  links: Array<[string, string]> = [],
+  pinned = false,
+): CategoryDTO => ({
+  name: "c",
+  pinned,
+  nodes,
+  edges: Object.fromEntries(
+    links.map(([source, target]) => [`${source}>${target}`, { source, target }]),
+  ),
+});
+
+const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
+  meta: { name: "lib" },
+  categories: {},
+  labels: {},
+  ...content,
+});
+
+function fakeStore(content: LibraryDTO) {
+  const writer = {
+    put: vi.fn<StoreWriterProtocol["put"]>(),
+    remove: vi.fn<StoreWriterProtocol["remove"]>(),
+  };
+  const listeners = new Set<() => void>();
+  const store = {
+    read: vi.fn<LibraryStoreProtocol["read"]>(() => content),
+    subscribe: vi.fn<LibraryStoreProtocol["subscribe"]>((listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }),
+    // Notifies inside the write, as the real store does.
+    batch: vi.fn<LibraryStoreProtocol["batch"]>((write) => {
+      write(writer);
+      for (const listener of listeners) listener();
+    }),
+    share: vi.fn<LibraryStoreProtocol["share"]>(),
+    stopSharing: vi.fn<LibraryStoreProtocol["stopSharing"]>(),
+    close: vi.fn<LibraryStoreProtocol["close"]>(),
+  };
+  return { store, writer };
+}
+
+function setupWorkspace(
+  saved: LibraryIndexDTO = { libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" },
+) {
+  const opened = new Map<string, ReturnType<typeof fakeStore>>();
+  const otherTabs = new Set<() => void>();
+  const index = {
+    load: vi.fn<LibraryIndexProtocol["load"]>(() => saved),
+    save: vi.fn<LibraryIndexProtocol["save"]>(),
+    subscribe: vi.fn<LibraryIndexProtocol["subscribe"]>((listener) => {
+      otherTabs.add(listener);
+      return () => otherTabs.delete(listener);
+    }),
+  };
+  /** What another tab does when it saves `index`. */
+  const saveInOtherTab = (other: LibraryIndexDTO) => {
+    index.load.mockReturnValue(other);
+    for (const listener of otherTabs) listener();
+  };
+  const stores = {
+    open: vi.fn<LibraryStoresProtocol["open"]>((id) => {
+      const fake = fakeStore(library({ meta: { name: "" } }));
+      opened.set(id, fake);
+      return fake.store;
+    }),
+    destroy: vi.fn<LibraryStoresProtocol["destroy"]>(async () => {}),
+  };
+  const files = {
+    parse: vi.fn<FilePortProtocol["parse"]>(),
+    download: vi.fn<FilePortProtocol["download"]>(),
+  };
+  const service = new WorkspaceService(index, stores, files);
+  return { service, index, stores, files, opened, saveInOtherTab };
+}
+
+describe("wouldCreateCycle", () => {
+  const edges = [
+    { source: "a", target: "b" },
+    { source: "b", target: "c" },
+  ];
+
+  it("rejects an edge back to an ancestor", () => {
+    expect(wouldCreateCycle(edges, "c", "a")).toBe(true);
+  });
+
+  it("rejects an edge from a node to itself", () => {
+    expect(wouldCreateCycle(edges, "a", "a")).toBe(true);
+  });
+
+  it("allows a second path forward", () => {
+    expect(wouldCreateCycle(edges, "a", "c")).toBe(false);
+  });
+});
+
+describe("loopingEdges", () => {
+  it("removes the later of two opposite links", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["b", "a"],
+          ["a", "b"],
+        ]).edges,
+      ),
+    ).toEqual(["b>a"]);
+  });
+
+  it("removes one link of a longer loop and keeps the links outside it", () => {
+    const { edges } = category({}, [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "a"],
+      ["c", "d"],
+    ]);
+    expect(loopingEdges(edges)).toEqual(["c>a"]);
+  });
+
+  it("removes a link from a node to itself", () => {
+    expect(loopingEdges(category({}, [["a", "a"]]).edges)).toEqual(["a>a"]);
+  });
+
+  it("removes nothing from a tree without loops", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["a", "b"],
+          ["a", "c"],
+          ["b", "d"],
+          ["c", "d"],
+        ]).edges,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("nextSteps", () => {
+  it("returns unlabelled nodes with at least one labelled prerequisite, and the links there", () => {
+    const c = category(
+      { a: node(0, 0, ["owned"]), b: node(), c: node(), d: node(0, 0, ["owned"]), e: node() },
+      [
+        ["a", "b"],
+        ["c", "b"],
+        ["a", "d"],
+        ["b", "e"],
+      ],
+    );
+    expect(nextSteps(c, "owned")).toEqual({ nodes: ["b"], edges: ["a>b"] });
+  });
+
+  it("ignores other labels and edges to deleted nodes", () => {
+    const c = category({ a: node(0, 0, ["memorized"]), b: node(), c: node(0, 0, ["owned"]) }, [
+      ["a", "b"],
+      ["c", "gone"],
+    ]);
+    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+  });
+
+  it("ignores links whose missing end is named like a built-in property", () => {
+    const c = category({ a: node(0, 0, ["owned"]) }, [
+      ["a", "constructor"],
+      ["toString", "a"],
+    ]);
+    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("neighbours", () => {
+  it("returns what a node requires and what it unlocks", () => {
+    const c = category({ a: node(), b: node(), c: node(), d: node() }, [
+      ["a", "b"],
+      ["b", "c"],
+      ["b", "d"],
+    ]);
+    expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
+  });
+});
+
+describe("boardLayout", () => {
+  it("puts categories side by side without overlap", () => {
+    const first = category({ a: node(100, 50), b: node(300, 200) });
+    const second = category({ c: node(-40, 0) });
+    const [one, two] = boardLayout([
+      ["c1", first],
+      ["c2", second],
+    ]);
+    expect(one).toMatchObject({ categoryId: "c1", x: 0, y: 0, dx: -100 });
+    // The heading sits at the corner; the top node starts one node height below it.
+    expect(50 + (one?.dy ?? 0)).toBe(NODE_HEIGHT);
+    expect(two?.x).toBe(-40 + (two?.dx ?? 0));
+    const firstRight = 300 + (one?.dx ?? 0) + NODE_WIDTH;
+    expect(-40 + (two?.dx ?? 0)).toBe(firstRight + BOARD_GAP);
+  });
+
+  it("gives an empty category a slot", () => {
+    expect(boardLayout([["c1", category({})]])).toEqual([
+      { categoryId: "c1", x: 0, y: 0, dx: 0, dy: expect.any(Number) },
+    ]);
+  });
+});
+
+const apart = (at: Record<string, { x: number; y: number }>) => {
+  const all = Object.values(at);
+  return all.every((p, i) =>
+    all
+      .slice(i + 1)
+      .every((q) => Math.abs(p.x - q.x) >= NODE_WIDTH || Math.abs(p.y - q.y) >= NODE_HEIGHT),
+  );
+};
+/** How many pairs of links cross. Links that share a node do not count. */
+const crossings = ({ edges }: CategoryDTO, at: Record<string, { x: number; y: number }>) => {
+  type Point = { x: number; y: number };
+  const side = (a: Point, b: Point, c: Point) =>
+    Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const lines = Object.values(edges).map(
+    ({ source, target }) => [at[source]!, at[target]!] as const,
+  );
+  return lines.flatMap(([p, q], i) =>
+    lines
+      .slice(i + 1)
+      .filter(([r, s]) => side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0),
+  ).length;
+};
+const many = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`n${i}`, node(i)]));
+
+describe("arrange", () => {
+  const area = { x: 100, y: 50, width: 1000, height: 600 };
+  const inside = (at: { x: number; y: number } | undefined) =>
+    at !== undefined &&
+    at.x >= area.x &&
+    at.x + NODE_WIDTH <= area.x + area.width &&
+    at.y >= area.y &&
+    at.y + NODE_HEIGHT <= area.y + area.height;
+
+  it("puts a node below everything it requires", () => {
+    const c = category({ a: node(), b: node(), c: node() }, [
+      ["a", "b"],
+      ["b", "c"],
+      ["a", "c"],
+    ]);
+    const at = arrange(c, area);
+    expect(at.a?.y).toBeLessThan(at.b?.y ?? 0);
+    expect(at.b?.y).toBeLessThan(at.c?.y ?? 0);
+  });
+
+  it("keeps every node inside the area when they fit", () => {
+    const c = category({ a: node(), b: node(), c: node(), d: node(), lone: node(900) }, [
+      ["a", "b"],
+      ["a", "c"],
+      ["c", "d"],
+    ]);
+    expect(Object.values(arrange(c, area)).every(inside)).toBe(true);
+  });
+
+  it("runs past a small area before it lets nodes overlap", () => {
+    const c = category({ a: node(0), b: node(1), c: node(2), d: node(), e: node() }, [
+      ["a", "d"],
+      ["d", "e"],
+    ]);
+    const at = arrange(c, { x: 0, y: 0, width: 200, height: 100 });
+    expect(apart(at)).toBe(true);
+    expect((at.d?.y ?? 0) - (at.a?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
+    expect((at.e?.y ?? 0) - (at.d?.y ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT);
+  });
+
+  it("wraps a row that is wider than the area", () => {
+    const at = arrange(category(many(14)), area);
+    expect(Object.keys(at)).toHaveLength(14);
+    expect(Object.values(at).every(inside)).toBe(true);
+    expect(apart(at)).toBe(true);
+  });
+
+  it("puts trees side by side, and below each other when the area is full", () => {
+    const nodes = many(16);
+    const links = Array.from({ length: 8 }, (_, i): [string, string] => [`n${i}`, `n${i + 8}`]);
+    const at = arrange(category(nodes, links), area);
+    expect(Object.keys(at)).toHaveLength(16);
+    expect(Object.values(at).every(inside)).toBe(true);
+    expect(apart(at)).toBe(true);
+    expect(at.n8?.y).toBeGreaterThan(at.n0?.y ?? 0);
+  });
+
+  it("keeps the shape of the area when the nodes cannot fit", () => {
+    const at = arrange(category(many(100)), area);
+    const xs = Object.values(at).map((p) => p.x);
+    const ys = Object.values(at).map((p) => p.y);
+    const width = Math.max(...xs) - Math.min(...xs) + NODE_WIDTH;
+    const height = Math.max(...ys) - Math.min(...ys) + NODE_HEIGHT;
+    expect(apart(at)).toBe(true);
+    expect(width / height).toBeGreaterThan(1);
+    expect(width / height).toBeLessThan(3);
+  });
+
+  it("gives the same places when it runs twice", () => {
+    const nodes = many(16);
+    const links = Array.from({ length: 5 }, (_, i): [string, string] => [`n${i}`, `n${i + 8}`]);
+    const once = arrange(category(nodes, links), area);
+    const moved = Object.fromEntries(
+      Object.entries(nodes).map(([id, n]) => [id, { ...n, ...once[id] }]),
+    );
+    expect(arrange(category(moved, links), area)).toEqual(once);
+  });
+
+  it("stands a node under its own prerequisite, so links do not cross", () => {
+    const c = category(
+      { left: node(0), right: node(500), underRight: node(0), underLeft: node(500) },
+      [
+        ["right", "underRight"],
+        ["left", "underLeft"],
+      ],
+    );
+    const at = arrange(c, area);
+    expect(at.left?.x).toBeLessThan(at.right?.x ?? 0);
+    expect(at.underLeft?.x).toBeLessThan(at.underRight?.x ?? 0);
+  });
+
+  it("reorders the top row when that removes a crossing", () => {
+    const c = category(
+      { a: node(0), b: node(1), c: node(2), d: node(0, 9), e: node(1, 9), f: node(0, 18) },
+      [
+        ["a", "d"],
+        ["c", "d"],
+        ["b", "e"],
+        ["d", "f"],
+        ["e", "f"],
+      ],
+    );
+    const at = arrange(c, area);
+    expect(apart(at)).toBe(true);
+    expect(crossings(c, at)).toBe(0);
+  });
+
+  it("keeps the current order of a tree with too many links to untangle", () => {
+    const leaves = Array.from({ length: 1000 }, (_, i) => `leaf${i}`);
+    const c = category(
+      {
+        a: node(0),
+        b: node(1),
+        underB: node(0, 9),
+        underA: node(1, 9),
+        ...Object.fromEntries(leaves.map((id, i) => [id, node(i + 2, 9)])),
+      },
+      [
+        ["a", "underA"],
+        ["b", "underB"],
+        ["b", "leaf0"],
+        ...leaves.map((id): [string, string] => ["a", id]),
+      ],
+    );
+    const at = arrange(c, area);
+    expect(at.underB?.y).toBe(at.underA?.y);
+    expect(at.underB?.x).toBeLessThan(at.underA?.x ?? 0);
+  });
+
+  it("ends on a loop that came from another copy", () => {
+    const c = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    expect(Object.keys(arrange(c, area)).toSorted()).toEqual(["a", "b"]);
+  });
+});
+
+describe("LibraryService", () => {
+  it("writes arranged positions in one batch", () => {
+    const { store, writer } = fakeStore(
+      library({ categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) } }),
+    );
+    new LibraryService(() => store).arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.put.mock.calls.map(([path]) => path.join("/"))).toEqual([
+      "categories/c1/nodes/a/x",
+      "categories/c1/nodes/a/y",
+      "categories/c1/nodes/b/x",
+      "categories/c1/nodes/b/y",
+    ]);
+  });
+
+  it("refuses a link that closes a loop", () => {
+    const { store, writer } = fakeStore(
+      library({ categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) } }),
+    );
+    const service = new LibraryService(() => store);
+    expect(service.canConnect("c1", "b", "a")).toBe(false);
+    expect(() => service.connect("c1", "b", "a")).toThrow(ConflictError);
+    expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("stores a link under an id made of both ends", () => {
+    const { store, writer } = fakeStore(
+      library({ categories: { c1: category({ a: node(), b: node() }) } }),
+    );
+    new LibraryService(() => store).connect("c1", "a", "b");
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(["categories", "c1", "edges", "a>b"], {
+      source: "a",
+      target: "b",
+    });
+  });
+
+  it("deletes a node together with its links", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: {
+          c1: category({ a: node(), b: node(), c: node() }, [
+            ["a", "b"],
+            ["b", "c"],
+            ["a", "c"],
+          ]),
+        },
+      }),
+    );
+    new LibraryService(() => store).deleteNode("c1", "b");
+    expect(writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "b"]],
+      [["categories", "c1", "edges", "a>b"]],
+      [["categories", "c1", "edges", "b>c"]],
+    ]);
+  });
+
+  it("deletes a label together with its marks on nodes", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: { c1: category({ a: node(0, 0, ["owned"]), b: node(0, 0, ["other"]) }) },
+      }),
+    );
+    new LibraryService(() => store).deleteLabel("owned");
+    expect(writer.remove.mock.calls).toEqual([
+      [["labels", "owned"]],
+      [["categories", "c1", "nodes", "a", "labels", "owned"]],
+    ]);
+  });
+
+  it("puts only pinned categories on the board", () => {
+    const { store } = fakeStore(
+      library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
+    );
+    expect(new LibraryService(() => store).board().map((item) => item.categoryId)).toEqual(["c1"]);
+  });
+});
+
+describe("WorkspaceService", () => {
+  it("creates a first library on an empty device", () => {
+    const { service, opened } = setupWorkspace({ libraries: [], currentId: null });
+    const { libraries, currentId } = service.state();
+    expect(libraries).toEqual([{ id: currentId, name: "My library" }]);
+    expect(opened.get(currentId)?.writer.put).toHaveBeenCalledWith(["meta", "name"], "My library");
+  });
+
+  it("keeps a joined library apart from the open one", () => {
+    const { service, opened } = setupWorkspace();
+    service.join({ lib: "theirs", room: "r", key: "k" });
+    const state = service.state();
+    expect(state.currentId).toBe("theirs");
+    expect(state.libraries.map((ref) => ref.id)).toEqual(["lib1", "theirs"]);
+    expect(state.share).toEqual({ ticket: { lib: "theirs", room: "r", key: "k" }, peers: 0 });
+    expect(opened.get("lib1")?.store.close).toHaveBeenCalled();
+    expect(opened.get("theirs")?.store.share).toHaveBeenCalledWith("r", "k", expect.any(Function));
+    // A joining device writes nothing, so it cannot overwrite the host's name.
+    expect(opened.get("theirs")?.writer.put).not.toHaveBeenCalled();
+  });
+
+  it("makes a new room and key for each sharing session", () => {
+    const { service } = setupWorkspace();
+    service.share();
+    const first = service.state().share?.ticket;
+    service.stopSharing();
+    expect(service.state().share).toBeNull();
+    service.share();
+    const second = service.state().share?.ticket;
+    expect(first?.lib).toBe("lib1");
+    expect(second?.room).not.toBe(first?.room);
+    expect(second?.key).not.toBe(first?.key);
+  });
+
+  it("reports the peer count the store sends", () => {
+    const { service, opened } = setupWorkspace();
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    service.share();
+    opened.get("lib1")?.store.share.mock.lastCall?.[2](2);
+    expect(service.state().share?.peers).toBe(2);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it("imports a file by id, so a second import overwrites", () => {
+    const { service, files, opened } = setupWorkspace();
+    const c = category({ a: node() });
+    const owned = { name: "owned", sign: "★", colour: "#fff" };
+    files.parse.mockReturnValue({ version: 1, categories: { c1: c }, labels: { l1: owned } });
+    service.importFile("{}");
+    service.importFile("{}");
+    expect(opened.get("lib1")?.writer.put.mock.calls).toEqual([
+      [["categories", "c1"], c],
+      [["labels", "l1"], owned],
+      [["categories", "c1"], c],
+      [["labels", "l1"], owned],
+    ]);
+  });
+
+  it("exports one category with every label", () => {
+    const { service, files, opened } = setupWorkspace();
+    const fire = { ...category({ a: node() }), name: "Fire magic" };
+    const labels = { l1: { name: "owned", sign: "★", colour: "#fff" } };
+    opened
+      .get("lib1")
+      ?.store.read.mockReturnValue(library({ categories: { c1: fire, c2: category({}) }, labels }));
+    service.exportCategory("c1");
+    expect(files.download).toHaveBeenCalledExactlyOnceWith("Fire-magic.technologia.json", {
+      version: 1,
+      categories: { c1: fire },
+      labels,
+    });
+  });
+
+  it("lists a library another tab created and keeps its own open", () => {
+    const { service, saveInOtherTab } = setupWorkspace();
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    saveInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    expect(service.state().currentId).toBe("lib1");
+    expect(service.state().libraries.map((ref) => ref.id)).toEqual(["lib1", "lib2"]);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it("opens another library when another tab deletes the open one", () => {
+    const { service, opened, saveInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    saveInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    expect(service.state().currentId).toBe("lib2");
+    expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
+    expect(opened.get("lib1")?.store.close).toHaveBeenCalled();
+  });
+
+  it("saves the list only when it changes, so an old list cannot overwrite a newer one", () => {
+    const { service, index } = setupWorkspace();
+    expect(index.save).toHaveBeenCalledOnce();
+    service.renameLibrary("");
+    expect(index.save).toHaveBeenCalledOnce();
+  });
+
+  it("saves a delete of a library that another tab added", async () => {
+    const { service, index, saveInOtherTab } = setupWorkspace();
+    saveInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    await service.deleteLibrary("lib2");
+    expect(index.save).toHaveBeenCalledTimes(2);
+    expect(index.save).toHaveBeenLastCalledWith({
+      libraries: [{ id: "lib1", name: "Mine" }],
+      currentId: "lib1",
+    });
+  });
+
+  it("removes a loop that two peers close at the same moment", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const looped = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: looped } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = category({ a: node(), b: node() }, [["a", "b"]]);
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+  });
+
+  it("removes a link whose node is gone, and keeps the links that only loop through it", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const nodes = { a: node(), b: node() };
+    // "x" is deleted. Its two links sort before "b>a".
+    const dangling = category(nodes, [
+      ["a", "x"],
+      ["b", "a"],
+      ["a0", "b"],
+    ]);
+    dangling.edges["a>x"] = { source: "a", target: "x" };
+    dangling.edges["a1"] = { source: "x", target: "b" };
+    delete dangling.edges["a0>b"];
+    fake?.store.read.mockReturnValue(library({ categories: { c1: dangling } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = category(nodes, [["b", "a"]]);
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>x"]],
+      [["categories", "c1", "edges", "a1"]],
+    ]);
+  });
+
+  it("removes a link to a missing node named like a built-in property", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const nodes = { a: node() };
+    fake?.store.read.mockReturnValue(
+      library({ categories: { c1: category(nodes, [["a", "constructor"]]) } }),
+    );
+    fake?.writer.remove.mockImplementation(() => {
+      fake.store.read.mockReturnValue(library({ categories: { c1: category(nodes) } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>constructor"]],
+    ]);
+  });
+
+  it("deletes the open library from the device and opens another", async () => {
+    const { service, stores } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    await service.deleteLibrary("lib1");
+    expect(service.state().currentId).toBe("lib2");
+    expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
+    expect(stores.destroy).toHaveBeenCalledExactlyOnceWith("lib1");
+  });
+
+  it("deletes nothing when another tab already deleted the confirmed library", async () => {
+    const { service, stores, saveInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    saveInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    await service.deleteLibrary("lib1");
+    expect(service.state().libraries).toEqual([{ id: "lib2", name: "Other" }]);
+    expect(stores.destroy).not.toHaveBeenCalled();
+  });
+
+  it("deletes the confirmed library when another one is open by then", async () => {
+    const { service, stores, index } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    await service.deleteLibrary("lib2");
+    expect(service.state().currentId).toBe("lib1");
+    expect(index.save).toHaveBeenLastCalledWith({
+      libraries: [{ id: "lib1", name: "Mine" }],
+      currentId: "lib1",
+    });
+    expect(stores.destroy).toHaveBeenCalledExactlyOnceWith("lib2");
+  });
+});

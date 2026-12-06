@@ -1,0 +1,705 @@
+/* A drafting table: pale paper with a ruled grid, ink-blue lines, and one
+   highlighter yellow that is kept for "what comes next". */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eef2f6, #0f1b30);
+  --rule: light-dark(#dbe3ec, #1a2a47);
+  --sheet: light-dark(#ffffff, #172742);
+  --ink: light-dark(#16233b, #e6ecf5);
+  --faint: light-dark(#5b6b83, #9db0cc);
+  --line: light-dark(#c5d0dd, #2c4266);
+  --blue: light-dark(#2b59c3, #8fb1ff);
+  --marker: #ffd43b;
+  /* Around a selected node: what it requires, and what it unlocks. */
+  --requires: light-dark(#7048e8, #b197fc);
+  --unlocks: light-dark(#0c8599, #66d9e8);
+  --danger: light-dark(#c92a2a, #ff8787);
+  --shadow: 0 6px 24px light-dark(rgb(22 35 59 / 16%), rgb(0 0 0 / 50%));
+  font:
+    400 16px/1.35 "Barlow Semi Condensed",
+    system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 12px;
+}
+
+button:hover {
+  border-color: var(--blue);
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+
+.primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--sheet);
+  font-weight: 600;
+}
+
+.primary.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--sheet);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.ghost {
+  border-style: dashed;
+  color: var(--faint);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Layout */
+
+.app {
+  display: grid;
+  grid-template-columns: 248px 1fr 300px;
+  height: 100vh;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 0 8px 4px;
+}
+
+.canvas {
+  min-width: 0;
+  height: 100vh;
+}
+
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12vw;
+}
+
+.blank h2 {
+  font-size: 2.4rem;
+  font-weight: 600;
+}
+
+.blank p {
+  max-width: 44ch;
+  color: var(--faint);
+}
+
+/* Rail */
+
+.library-button,
+.share-button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.library-button {
+  font-weight: 600;
+}
+
+.share-button.live {
+  background: var(--marker);
+  border-color: var(--marker);
+  color: #16233b;
+  font-weight: 600;
+}
+
+.nav {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-row {
+  display: flex;
+  align-items: center;
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+  font-size: 1.05rem;
+}
+
+.nav-item:hover {
+  background: var(--paper);
+  border-color: transparent;
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--paper);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.nav-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count,
+.pin-mark {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.more {
+  border-color: transparent;
+  padding: 2px 8px;
+  color: var(--faint);
+  opacity: 0;
+}
+
+.nav-row:hover .more,
+.legend-item:hover .more,
+.more:focus-visible {
+  opacity: 1;
+}
+
+input.editing {
+  width: 100%;
+  background: var(--sheet);
+  border-color: var(--blue);
+}
+
+/* Layers: menus, popovers, the confirm dialog, the toast */
+
+.layer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+}
+
+.menu button {
+  display: flex;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 10px 6px 4px;
+  text-align: left;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--paper);
+  outline: none;
+}
+
+.menu .separated {
+  margin-top: 5px;
+  position: relative;
+}
+
+.menu .separated::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0 auto;
+  border-top: 1px solid var(--line);
+}
+
+.check {
+  width: 1.1em;
+  color: var(--blue);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 300px;
+  padding: 14px;
+}
+
+.panel h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.panel p {
+  color: var(--faint);
+  font-size: 0.92rem;
+}
+
+.panel .link {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.panel-actions,
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.confirm {
+  max-width: 420px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.confirm::backdrop {
+  background: rgb(15 27 48 / 45%);
+}
+
+.confirm h2 {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.confirm p {
+  margin-top: 8px;
+  color: var(--faint);
+}
+
+.confirm-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  translate: -50%;
+  max-width: min(560px, 90vw);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--sheet);
+  box-shadow: var(--shadow);
+  white-space: pre-wrap;
+}
+
+/* Labels */
+
+.sign {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1;
+  text-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: var(--sheet);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--marker);
+  border-color: var(--marker);
+  color: #16233b;
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+}
+
+.legend .ghost {
+  border-radius: 999px;
+}
+
+.legend-note,
+.side-hint {
+  font-size: 0.9rem;
+  color: var(--faint);
+}
+
+/* Right bar */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-left: 1px solid var(--line);
+}
+
+.node-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.side-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.node-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.node-panel h3 {
+  margin: 10px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.node-panel textarea {
+  resize: vertical;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.node-list.requires button {
+  border-color: var(--requires);
+  box-shadow: inset 4px 0 0 var(--requires);
+}
+
+.node-list.unlocks button {
+  border-color: var(--unlocks);
+  box-shadow: inset 4px 0 0 var(--unlocks);
+}
+
+.node-list button {
+  width: 100%;
+  text-align: left;
+  border-radius: 4px 12px 4px 12px;
+}
+
+.label-editor {
+  width: 240px;
+}
+
+.label-editor-row {
+  display: flex;
+  gap: 6px;
+}
+
+.label-editor-row input:last-child {
+  flex: 1;
+}
+
+.sign-input {
+  width: 2.2em;
+  padding: 0;
+  border-radius: 50%;
+  border-color: transparent;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Canvas */
+
+.react-flow {
+  --xy-background-color: var(--paper);
+  --xy-background-pattern-color: var(--rule);
+  --xy-edge-stroke: var(--faint);
+  --xy-edge-stroke-selected: var(--blue);
+  --xy-handle-background-color: var(--sheet);
+  --xy-handle-border-color: var(--faint);
+  background: var(--paper);
+}
+
+.skill {
+  position: relative;
+  width: 180px;
+  padding: 10px 12px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px 14px 4px 14px;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.2s;
+}
+
+.react-flow__node.selected .skill {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2.5px var(--blue);
+}
+
+.skill.requires {
+  border-color: var(--requires);
+  background: color-mix(in srgb, var(--requires) 14%, var(--sheet));
+  box-shadow: 0 0 0 1.5px var(--requires);
+}
+
+.skill.unlocks {
+  border-color: var(--unlocks);
+  background: color-mix(in srgb, var(--unlocks) 14%, var(--sheet));
+  box-shadow: 0 0 0 1.5px var(--unlocks);
+}
+
+.skill.dim.requires,
+.skill.dim.unlocks {
+  opacity: 1;
+}
+
+.skill.next {
+  background: var(--marker);
+  border-color: #16233b;
+  color: #16233b;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker) 45%, transparent);
+}
+
+.skill.dim {
+  opacity: 0.4;
+}
+
+.skill-name {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Signs sit on the corner of a node, like stickers on a card. */
+.stickers {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  display: flex;
+  flex-direction: row-reverse;
+}
+
+.stickers .sign {
+  margin-left: -5px;
+  border: 2px solid var(--sheet);
+  font-size: 0.95rem;
+}
+
+.react-flow__controls button {
+  padding: 5px;
+  background: var(--sheet);
+  border-color: var(--line);
+}
+
+.react-flow__controls button svg {
+  fill: var(--ink);
+}
+
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+}
+
+.react-flow__edge.dim {
+  opacity: 0.3;
+}
+
+.react-flow__edge.requires,
+.react-flow__edge.unlocks {
+  opacity: 1;
+}
+
+.react-flow__edge.requires .react-flow__edge-path {
+  stroke: var(--requires);
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.unlocks .react-flow__edge-path {
+  stroke: var(--unlocks);
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.next .react-flow__edge-path {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.canvas-action {
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+}
+
+.board-heading {
+  /* React Flow turns pointer events off on a node that cannot be selected or dragged. */
+  pointer-events: all;
+  border: 0;
+  padding: 0;
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.board-heading:hover {
+  color: var(--blue);
+}
+
+.coach {
+  margin-top: 30vh;
+  max-width: 34ch;
+  font-size: 1.15rem;
+  text-align: center;
+  color: var(--faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill {
+    transition: none;
+  }
+
+  .react-flow__edge.animated .react-flow__edge-path {
+    animation: none;
+  }
+}

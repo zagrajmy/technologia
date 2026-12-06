@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog],
+and this project adheres to [Semantic Versioning].
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+### Added
+
+- Categories: each category is one canvas, chosen in the sidebar.
+- Nodes and prerequisite links. A group of linked nodes is a tree, and a node
+  on its own starts one. A link that would close a loop is refused. When two
+  people close a loop at the same moment, one of its links is removed. A link
+  that has lost one of its nodes is removed too.
+- Context menus on the canvas, nodes, links and categories. Double-click adds
+  a node or renames a name.
+- Labels with a name, a sign and a colour. A node shows the sign of each label
+  it carries.
+- Next steps: a click on a label highlights every node reachable next from the
+  nodes that carry it.
+- Right bar for the selected node: description, labels, the nodes it requires
+  and the nodes it unlocks.
+- Selection colours: the selected node, what it requires and what it unlocks
+  each take their own colour, on the nodes and on the links between them.
+- "Arrange to fit" on the canvas: puts each node below what it requires,
+  inside the part of the canvas in view.
+- Pinned board: every pinned category on one read-only canvas.
+- Libraries kept in the browser's IndexedDB, with a menu to create, rename,
+  switch and delete them. Every open tab shows the same list.
+- Sharing over WebRTC through a link. The app asks before it joins a shared
+  library. `VITE_SIGNALING_URL` names the signaling server;
+  `mise run signaling` starts one.
+- Export of a library or one category to a JSON file, and import by id. The
+  format is in `docs/file-format.md`.
+
+[Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
+[Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zagrajmy/technologia/releases/tag/v0.1.0

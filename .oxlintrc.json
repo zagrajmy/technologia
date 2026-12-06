@@ -1,0 +1,78 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "unicorn", "oxc", "jsx-a11y", "vitest"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css", "fake-indexeddb/auto"] }]
+  },
+  "ignorePatterns": ["dist"],
+  "overrides": [
+    {
+      "files": ["src/pacts.ts", "src/specs.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": [{ "group": ["*"], "message": "pacts and specs import nothing." }] }
+        ]
+      }
+    },
+    {
+      "files": ["src/mills.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/links/**", "**/gates/**", "**/inits", "**/edges/**"],
+                "message": "mills import pacts and specs only."
+              },
+              {
+                "group": ["yjs", "y-*", "react", "react-dom", "react-dom/*", "@xyflow/*", "zod"],
+                "message": "mills import nothing that does IO or owns control flow."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/links/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/mills", "**/specs", "**/gates/**", "**/inits", "**/edges/**"],
+                "message": "links import pacts only."
+              },
+              {
+                "group": ["react", "react-dom", "react-dom/*", "@xyflow/*"],
+                "message": "The UI belongs to gates."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/gates/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/mills", "**/specs", "**/links/**", "**/inits", "**/edges/**"],
+                "message": "gates import pacts only."
+              },
+              { "group": ["yjs", "y-*", "zod"], "message": "Storage and sync belong to links." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

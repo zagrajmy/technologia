@@ -1,0 +1,97 @@
+[ranges.ts]
+include = ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"]
+default = true
+
+[ranges.ts-src]
+include = ["src/**/*.ts", "src/**/*.tsx"]
+
+[ranges.ts-tests]
+include = ["tests/**/*.ts"]
+
+# A branch may take on debt in one metric if it pays off as much elsewhere.
+[check]
+policy = "sum"
+
+# Linting
+
+[[metrics]]
+name = "oxlint-disable"
+type = "regex_count"
+group = "linting"
+description = "Lint rules silenced inline."
+pattern = '(//|/\*)\s*(oxlint|eslint)-disable'
+
+[[metrics]]
+name = "oxfmt-ignore"
+type = "regex_count"
+group = "formatting"
+description = "Code excluded from formatting."
+pattern = '//\s*(oxfmt|prettier)-ignore'
+
+[[metrics]]
+name = "todo-comments"
+type = "regex_count"
+group = "linting"
+description = "Unfinished work."
+pattern = '(//|/\*)\s*(TODO|FIXME|XXX|HACK)\b'
+
+[[metrics]]
+name = "shortcut-comments"
+type = "regex_count"
+group = "architecture"
+description = "Known limits taken on purpose: `shortcut:` comments."
+pattern = '(//|/\*)\s*shortcut:'
+
+# Typing
+
+[[metrics]]
+name = "ts-suppress"
+type = "regex_count"
+group = "typing"
+description = "Type checks suppressed."
+pattern = '@ts-(ignore|expect-error|nocheck)'
+
+[[metrics]]
+name = "type-any"
+type = "regex_count"
+group = "typing"
+description = "`any` escape hatch."
+pattern = '(:\s*|as\s+|<)any\b'
+ranges = ["ts-src"]
+
+[[metrics]]
+name = "type-cast"
+type = "regex_count"
+group = "typing"
+description = "Type assertions other than `as const`."
+pattern = '\bas\s+(?!const\b)[A-Z{\[(a-z]'
+ignore_lines = ['^\s*import\b', '^\s*export\b.*\bfrom\b']
+ranges = ["ts-src"]
+
+[[metrics]]
+name = "non-null-assertion"
+type = "regex_count"
+group = "typing"
+description = "`!` non-null assertions."
+pattern = '[\w)\]]!(\.|\)|,|;|\[)'
+ranges = ["ts-src"]
+
+# Testing
+
+[[metrics]]
+name = "skipped-tests"
+type = "regex_count"
+group = "testing"
+description = "Tests skipped or left as todo."
+pattern = '\b(it|test|describe)\.(skip|todo)\('
+ranges = ["ts-tests"]
+
+# Architecture
+
+[[metrics]]
+name = "long-files"
+type = "file_count"
+group = "architecture"
+description = "Source files over 1000 lines: the GLIMPSE split threshold."
+over_lines = 1000
+ranges = ["ts-src"]

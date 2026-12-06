@@ -1,2 +1,45 @@
 [tools]
 aube = "2.10.0"
+node = "26"
+"pipx:tingle" = "0.9.0"
+uv = "0.13.10"
+
+[tasks.install]
+description = "Install dependencies"
+run = "aube install"
+
+[tasks.dev]
+description = "Start the Vite dev server"
+run = "aube exec vite"
+
+[tasks.signaling]
+description = "Start the WebRTC signaling server (port 4444, or $PORT)"
+run = "aube exec y-webrtc-signaling"
+
+[tasks.format]
+description = "Format with oxfmt and apply oxlint fixes"
+run = ["aube exec oxfmt", "aube exec oxlint --fix"]
+
+[tasks.lint]
+description = "Check formatting with oxfmt and lint with oxlint"
+run = ["aube exec oxfmt --check", "aube exec oxlint"]
+
+[tasks.types]
+description = "Type-check with tsc"
+run = "aube exec tsc --noEmit"
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "aube exec vitest run"
+
+[tasks.debt]
+description = "Fail if the branch added debt that tingle measures"
+run = "tingle check"
+
+[tasks.build]
+description = "Build the static site into dist/"
+run = "aube exec vite build"
+
+[tasks.fullcheck]
+description = "The gate before a commit: format, lint, types, tests"
+run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "test" }]
