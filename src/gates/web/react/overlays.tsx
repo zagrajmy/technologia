@@ -1,3 +1,4 @@
+import { bindPersistentLayer } from "@ui-sdk/core";
 import {
   createContext,
   use,
@@ -148,7 +149,10 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown);
+    // An open sheet makes the page inert. This keeps the layer usable above it.
+    const release = ref.current ? bindPersistentLayer(ref.current) : undefined;
     return () => {
+      release?.();
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -200,7 +204,13 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
 function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolean) => void }) {
   const { question, onSettle } = props;
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.showModal();
+    // An open sheet makes the page inert. This keeps the question usable above it.
+    return bindPersistentLayer(dialog);
+  }, []);
 
   return (
     <dialog ref={ref} className="confirm" onCancel={() => onSettle(false)}>

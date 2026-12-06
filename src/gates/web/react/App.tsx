@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { Id } from "../../../pacts";
+import { useIsMobile } from "@/gates/web/react/hooks/use-mobile";
 
 import "@fontsource/barlow-semi-condensed/400.css";
 import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
-import "@xyflow/react/dist/style.css";
 
-import "./app.css";
+import "./ui.css";
+
+import { Button } from "@/gates/web/react/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/gates/web/react/ui/sheet";
+import { SidebarProvider, SidebarTrigger } from "@/gates/web/react/ui/sidebar";
+
+import type { Id } from "../../../pacts";
+
 import { Canvas } from "./Canvas";
+import { parseFlowId } from "./flowid";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { OverlaysProvider, useOverlays } from "./overlays";
@@ -103,26 +110,74 @@ function LibraryView() {
     [view, nextLabel, selected, library.labels, service, rename],
   );
 
+  const [panelOpen, setPanelOpen] = useState(false);
+  const title =
+    view?.kind === "category"
+      ? library.categories[view.categoryId]?.name || "Untitled"
+      : view
+        ? "Pinned board"
+        : library.meta.name;
+  const [selectedCategory, selectedNode] = selected === null ? ["", ""] : parseFlowId(selected);
+  const selectedName = library.categories[selectedCategory]?.nodes[selectedNode]?.name;
+
   return (
     <ViewContext value={state}>
-      <div className="app">
+      <SidebarProvider className="h-svh">
         <Sidebar />
-        {view ? (
-          <Canvas key={view.kind === "board" ? "board" : view.categoryId} view={view} />
-        ) : (
-          <main className="blank">
-            <h2>Nothing here yet</h2>
-            <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-            <button type="button" className="primary" onClick={state.newCategory}>
-              New category
-            </button>
-          </main>
-        )}
-        <aside className="side" aria-label="Labels and the selected node">
-          <Legend />
-          <NodePanel />
-        </aside>
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex items-center gap-2 border-b bg-card p-2 md:hidden">
+            <SidebarTrigger size="icon" />
+            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+            <Button
+              variant="outline"
+              className="max-w-[45%]"
+              aria-haspopup="dialog"
+              onClick={() => setPanelOpen(true)}
+            >
+              <span className="truncate">{selectedName ?? "Labels"}</span>
+            </Button>
+          </header>
+          {view ? (
+            <Canvas key={view.kind === "board" ? "board" : view.categoryId} view={view} />
+          ) : (
+            <main className="blank">
+              <h2>Nothing here yet</h2>
+              <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+              <button type="button" className="primary" onClick={state.newCategory}>
+                New category
+              </button>
+            </main>
+          )}
+        </div>
+        <SidePanel open={panelOpen} onOpenChange={setPanelOpen} />
+      </SidebarProvider>
     </ViewContext>
+  );
+}
+
+const SIDE_PANEL_LABEL = "Labels and the selected node";
+
+/** A column next to the canvas. On a phone, a sheet that the header button opens. */
+function SidePanel(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const isMobile = useIsMobile();
+
+  if (!isMobile) {
+    return (
+      <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+        <Legend />
+        <NodePanel />
+      </aside>
+    );
+  }
+  return (
+    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
+      <SheetContent side="bottom" className="max-h-[80svh] gap-5 overflow-y-auto p-4 text-base">
+        <SheetHeader className="sr-only">
+          <SheetTitle>{SIDE_PANEL_LABEL}</SheetTitle>
+        </SheetHeader>
+        <Legend />
+        <NodePanel />
+      </SheetContent>
+    </Sheet>
   );
 }

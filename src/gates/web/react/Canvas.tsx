@@ -330,22 +330,34 @@ export function Canvas({ view }: { view: View }) {
       >
         <Background variant={BackgroundVariant.Lines} gap={32} />
         <Controls showInteractive={false} />
-        {editable && storeNodes.length > 1 && (
-          <Panel position="top-left">
+        {editable && (
+          <Panel position="top-left" className="canvas-actions">
             <button
               type="button"
-              className="canvas-action"
-              title="Put each node below what it requires, inside the part of the canvas you see"
-              onClick={arrangeToView}
+              className="canvas-action touch-only"
+              onClick={() => {
+                const pane = wrapper.current?.getBoundingClientRect();
+                if (pane) addNodeAt(pane.left + pane.width / 2, pane.top + pane.height / 2);
+              }}
             >
-              Arrange to fit
+              Add a node
             </button>
+            {storeNodes.length > 1 && (
+              <button
+                type="button"
+                className="canvas-action"
+                title="Put each node below what it requires, inside the part of the canvas you see"
+                onClick={arrangeToView}
+              >
+                Arrange to fit
+              </button>
+            )}
           </Panel>
         )}
         {storeNodes.length === 0 && (
           <Panel position="top-center" className="coach">
             {editable
-              ? "Double-click or right-click the canvas to add a node. A node on its own starts a new tree."
+              ? "Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
               : "Pin a category from its menu in the sidebar to see it here."}
           </Panel>
         )}
