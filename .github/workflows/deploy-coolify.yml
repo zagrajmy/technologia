@@ -49,9 +49,6 @@ jobs:
           target: prod
           push: true
           tags: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
-          # Caddy in the image passes this path to the signaling server.
-          build-args: |
-            VITE_SIGNALING_URL=wss://tech.radekmg.pl/signaling
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

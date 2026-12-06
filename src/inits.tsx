@@ -10,7 +10,9 @@ import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
 import { LibraryService, WorkspaceService } from "./mills";
 
-const signaling: string = import.meta.env.VITE_SIGNALING_URL ?? "ws://localhost:4444";
+const signaling: string =
+  import.meta.env.VITE_SIGNALING_URL ||
+  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/signaling`;
 
 const workspace = new WorkspaceService(
   new LocalStorageLibraryIndex(),

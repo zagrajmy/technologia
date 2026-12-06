@@ -54,8 +54,9 @@ mise run signaling    # the signaling server, on port 4444
 mise run dev          # the app
 ```
 
-The app reads the address of the signaling server from `VITE_SIGNALING_URL`.
-The default is `ws://localhost:4444`.
+The app connects to `/signaling` on the address of the page. The dev server
+passes that path to the signaling server on port 4444. To use a signaling
+server on another host, set `VITE_SIGNALING_URL` to its address when you build.
 
 ## Deploy it
 
@@ -65,8 +66,9 @@ over HTTPS. Browsers give the app the random ids it needs only on HTTPS or on
 
 Run the signaling server where browsers can reach it:
 `PORT=4444 mise run signaling`. A site served over HTTPS needs a `wss://`
-address, so put the server behind a proxy that terminates TLS. Set
-`VITE_SIGNALING_URL` to that address when you build.
+address, so put the server behind a proxy that terminates TLS. If the proxy
+serves it at `/signaling` on the site's own address, the app needs no setting.
+Otherwise set `VITE_SIGNALING_URL` to that address when you build.
 
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
@@ -78,8 +80,7 @@ site on port 8080 and passes `/signaling` to the signaling server. Put a proxy
 that terminates TLS in front of it.
 
 ```bash
-docker build -f docker/Dockerfile \
-  --build-arg VITE_SIGNALING_URL=wss://example.com/signaling -t technologia .
+docker build -f docker/Dockerfile -t technologia .
 docker run -p 8080:8080 technologia
 ```
 

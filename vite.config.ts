@@ -3,6 +3,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // The page asks its own origin for /signaling; `mise run signaling` answers.
+    proxy: { "/signaling": { target: "http://localhost:4444", ws: true } },
+  },
   build: {
     rolldownOptions: {
       output: {
