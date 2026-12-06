@@ -1,0 +1,12 @@
+# Ignore everything by default
+*
+
+# Allow what the build needs
+!aube-lock.yaml
+!docker/Caddyfile
+!index.html
+!mise.toml
+!package.json
+!src/
+!tsconfig.json
+!vite.config.ts

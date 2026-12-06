@@ -71,6 +71,35 @@ address, so put the server behind a proxy that terminates TLS. Set
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
 
+### Docker
+
+`docker/Dockerfile` builds one image that holds both parts. Caddy serves the
+site on port 8080 and passes `/signaling` to the signaling server. Put a proxy
+that terminates TLS in front of it.
+
+```bash
+docker build -f docker/Dockerfile \
+  --build-arg VITE_SIGNALING_URL=wss://example.com/signaling -t technologia .
+docker run -p 8080:8080 technologia
+```
+
+### Coolify
+
+The "Deploy to Coolify" workflow builds the image for `tech.radekmg.pl`,
+pushes it to GHCR and tells Coolify to deploy it. You start it by hand, and a
+reviewer of the `tech.radekmg.pl` GitHub Environment must approve each run.
+To roll back, run the workflow on an older commit.
+
+The Coolify application uses the "Docker Image" build pack with the image
+`ghcr.io/zagrajmy/technologia`, the domain `https://tech.radekmg.pl` and the
+exposed port 8080. The GitHub Environment holds three settings:
+
+| Setting            | Kind     | Holds                                |
+| ------------------ | -------- | ------------------------------------ |
+| `COOLIFY_URL`      | variable | Address of the Coolify instance      |
+| `COOLIFY_APP_UUID` | variable | UUID of the Coolify application      |
+| `COOLIFY_TOKEN`    | secret   | Coolify API token that may deploy it |
+
 ## Develop
 
 ```bash
