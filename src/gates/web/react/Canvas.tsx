@@ -47,7 +47,7 @@ function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
       <div className={`skill ${data.emphasis} ${data.relation ?? ""}`}>
         <Handle type="target" position={Position.Top} isConnectable={data.editable} />
         <EditableText
-          editKey={`node:${id}`}
+          editKey={{ kind: "node", id }}
           className="skill-name"
           value={node.name}
           placeholder="Untitled"
@@ -205,7 +205,7 @@ export function Canvas({ view }: { view: View }) {
     const nodeId = service.addNode(view.categoryId, { x: at.x - 90, y: at.y - 24 });
     const id = flowId(view.categoryId, nodeId);
     select(id);
-    rename(`node:${id}`);
+    rename({ kind: "node", id });
   };
 
   /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
@@ -230,7 +230,7 @@ export function Canvas({ view }: { view: View }) {
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return [];
     return [
-      { label: "Rename", onSelect: () => rename(`node:${id}`) },
+      { label: "Rename", onSelect: () => rename({ kind: "node", id }) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
         label: label.name,
         checked: node.labels[labelId] === true,

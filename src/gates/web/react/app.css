@@ -43,8 +43,8 @@ textarea {
   color: inherit;
 }
 
-/* The shadcn sidebar styles its own buttons. */
-button:where(:not([data-sidebar])) {
+/* Kit components mark their parts with data-slot and style them themselves. */
+button:where(:not([data-slot])) {
   cursor: pointer;
   background: none;
   border: 1px solid var(--line);
@@ -52,7 +52,7 @@ button:where(:not([data-sidebar])) {
   padding: 5px 12px;
 }
 
-button:where(:not([data-sidebar])):hover {
+button:where(:not([data-slot])):hover {
   border-color: var(--blue);
 }
 
@@ -616,7 +616,7 @@ input.editing {
 }
 
 /* A touch screen has no double click and no right click. */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .touch-only {
     display: none;
   }

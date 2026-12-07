@@ -47,7 +47,11 @@ function Button({
   ...props
 }: React.ComponentProps<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
-    <ButtonPrimitive className={cn(buttonVariants({ variant, size, className }))} {...props} />
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
   );
 }
 

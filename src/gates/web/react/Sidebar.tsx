@@ -1,7 +1,12 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { Button } from "@/gates/web/react/ui/button";
+import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
+import { EditableText } from "./EditableText";
+import { below, useOverlays, type MenuItem, type Point, type RenameKey } from "./overlays";
+import { useServices, useWorkspace } from "./services";
+import { buildShareLink } from "./sharelink";
+import { Button } from "./ui/button";
 import {
   Sidebar as SidebarShell,
   SidebarContent,
@@ -14,27 +19,28 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/gates/web/react/ui/sidebar";
+} from "./ui/sidebar";
+import { useView, type View } from "./view";
 
-import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
-import { EditableText } from "./EditableText";
-import { below, useOverlays, type MenuItem, type Point } from "./overlays";
-import { useServices, useWorkspace } from "./services";
-import { buildShareLink } from "./sharelink";
-import { useView } from "./view";
+const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
+  library: true,
+  category: true,
+  node: false,
+};
 
 export function Sidebar() {
   const { library } = useWorkspace();
-  const { view, show, newCategory } = useView();
-  const { setOpenMobile } = useSidebar();
+  const { view, newCategory } = useView();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const go = useGo();
   const { renaming } = useOverlays();
   const categories = Object.entries(library.categories);
 
   // On a phone the names live in a closed sheet: a rename must open it first.
-  const renamingHere = renaming === "library" || renaming?.startsWith("category:") === true;
+  const renamingHere = renaming !== null && RENAMED_IN_SIDEBAR[renaming.kind];
   useEffect(() => {
-    if (renamingHere) setOpenMobile(true);
-  }, [renamingHere, setOpenMobile]);
+    if (isMobile && renamingHere) setOpenMobile(true);
+  }, [isMobile, renamingHere, setOpenMobile]);
 
   return (
     <SidebarShell>
@@ -53,10 +59,7 @@ export function Sidebar() {
                   className="text-base"
                   isActive={view?.kind === "board"}
                   aria-current={view?.kind === "board" ? "page" : undefined}
-                  onClick={() => {
-                    show({ kind: "board" });
-                    setOpenMobile(false);
-                  }}
+                  onClick={() => go({ kind: "board" })}
                 >
                   <span>Pinned board</span>
                 </SidebarMenuButton>
@@ -80,12 +83,22 @@ export function Sidebar() {
   );
 }
 
+/** Shows a view and closes the phone sidebar, which would cover it. */
+function useGo() {
+  const { show } = useView();
+  const { setOpenMobile } = useSidebar();
+  return (view: View) => {
+    show(view);
+    setOpenMobile(false);
+  };
+}
+
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
   const { library: service, workspace } = useServices();
-  const { view, show } = useView();
+  const { view } = useView();
   const { menu, confirm, rename } = useOverlays();
-  const { setOpenMobile } = useSidebar();
-  const editKey = `category:${categoryId}`;
+  const go = useGo();
+  const editKey: RenameKey = { kind: "category", id: categoryId };
   const nodeCount = Object.keys(category.nodes).length;
   const current = view?.kind === "category" && view.categoryId === categoryId;
 
@@ -137,10 +150,7 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
               isActive={current}
               aria-current={current ? "page" : undefined}
               title="Double-click to rename"
-              onClick={() => {
-                show({ kind: "category", categoryId });
-                setOpenMobile(false);
-              }}
+              onClick={() => go({ kind: "category", categoryId })}
               onDoubleClick={() => rename(editKey)}
               onContextMenu={onContextMenu}
             >
@@ -160,6 +170,8 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
     </SidebarMenuItem>
   );
 }
+
+const LIBRARY_KEY: RenameKey = { kind: "library" };
 
 function LibraryButton() {
   const { workspace } = useServices();
@@ -189,10 +201,10 @@ function LibraryButton() {
       separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
-        rename("library");
+        rename(LIBRARY_KEY);
       },
     },
-    { label: "Rename", onSelect: () => rename("library") },
+    { label: "Rename", onSelect: () => rename(LIBRARY_KEY) },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: () => fileInput.current?.click() },
     {
@@ -214,7 +226,7 @@ function LibraryButton() {
   return (
     <div className="library">
       <EditableText
-        editKey="library"
+        editKey={LIBRARY_KEY}
         value={library.meta.name}
         placeholder="Untitled library"
         label="Library name"

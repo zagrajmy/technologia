@@ -34,12 +34,6 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      shadcn:
-        specifier: ^4.24.1
-        version: 4.24.1
-      tw-animate-css:
-        specifier: ^1.4.0
-        version: 1.4.0
       y-indexeddb:
         specifier: ^9.0.12
         version: 9.0.12(yjs@13.6.33)
@@ -74,9 +68,15 @@ importers:
       oxlint:
         specifier: ^1.96.0
         version: 1.96.0
+      shadcn:
+        specifier: ^4.24.1
+        version: 4.24.1
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      tw-animate-css:
+        specifier: ^1.4.0
+        version: 1.4.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

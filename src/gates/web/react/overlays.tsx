@@ -34,15 +34,23 @@ interface Question {
   danger?: boolean;
 }
 
+/** Names one text that can be renamed in place. A node's id is its canvas id. */
+export type RenameKey =
+  | { kind: "library"; id?: undefined }
+  | { kind: "category" | "node"; id: string };
+
+export const sameRenameKey = (a: RenameKey | null, b: RenameKey) =>
+  a?.kind === b.kind && a.id === b.id;
+
 interface Overlays {
   menu(at: Point, items: MenuItem[]): void;
   popover(at: Point, content: ReactNode): void;
   close(): void;
   confirm(question: Question): Promise<boolean>;
   toast(message: string): void;
-  /** The key of the text that is being renamed in place. */
-  renaming: string | null;
-  rename(key: string | null): void;
+  /** The text that is being renamed in place. */
+  renaming: RenameKey | null;
+  rename(key: RenameKey | null): void;
 }
 
 const OverlaysContext = createContext<Overlays | null>(null);
@@ -65,7 +73,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const [layer, setLayer] = useState<{ id: number; at: Point; content: ReactNode } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<RenameKey | null>(null);
   const answer = useRef<(confirmed: boolean) => void>(() => {});
   const nextId = useRef(0);
 
@@ -134,7 +142,6 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
       x: Math.max(8, Math.min(props.at.x, innerWidth - rect.width - 8)),
       y: Math.max(8, Math.min(props.at.y, innerHeight - rect.height - 8)),
     });
-    element.querySelector<HTMLElement>("button, input, textarea")?.focus();
   }, [props.at]);
 
   // The browser's own dismissal closes a popover on the pointer release that
@@ -145,16 +152,20 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
       if (event.target instanceof Node && !ref.current?.contains(event.target)) onClosed();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") onClosed();
+      if (event.key !== "Escape") return;
+      // A prevented Escape does not reach the sheet underneath, so only the layer closes.
+      event.preventDefault();
+      onClosed();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     // An open sheet makes the page inert. This keeps the layer usable above it.
     const release = ref.current ? bindPersistentLayer(ref.current) : undefined;
+    ref.current?.querySelector<HTMLElement>("button, input, textarea")?.focus();
     return () => {
       release?.();
       document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [onClosed]);
 

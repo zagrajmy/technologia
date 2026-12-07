@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning].
 
 ### Changed
 
-- The sidebar is built on shadcn components. Ctrl+B hides and shows it.
+- The sidebar is built on shadcn components.
 
 ## [0.1.0] - 2026-12-04
 

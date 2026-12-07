@@ -1,22 +1,20 @@
 import type { Id } from "../../../pacts";
 
-import { flowId, parseFlowId } from "./flowid";
+import { flowId } from "./flowid";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
-import { useView } from "./view";
+import { useSelectedNode, useView } from "./view";
 
 /** The selected node: its description, its labels, what it requires and what it unlocks. */
 export function NodePanel() {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { selected, select } = useView();
-
-  const [categoryId, nodeId] = selected === null ? ["", ""] : parseFlowId(selected);
-  const category = library.categories[categoryId];
-  const node = category?.nodes[nodeId];
-  if (!category || !node) {
+  const { select } = useView();
+  const selection = useSelectedNode();
+  if (!selection) {
     return <p className="side-hint">Click a node to see its details.</p>;
   }
+  const { categoryId, nodeId, category, node } = selection;
 
   const { requires, unlocks } = service.neighbours(categoryId, nodeId);
   const labels = Object.entries(library.labels);
