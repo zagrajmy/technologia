@@ -21,8 +21,11 @@ When you open a share link, the app asks before it joins. If you agree, the
 app saves the library on your device next to your own libraries. You keep
 that copy when the sharing stops.
 
-To stop, click the button again and click **Stop sharing**. The app makes a
-new link each time you start sharing, so an old link stops working.
+To stop, click the button again and click **Stop sharing**. This disconnects
+only your device. The people who joined stay connected to each other. The old
+link still works while one of them has the library open, and anyone who opens
+it joins them and gets the library. The next time you start sharing, the app
+makes a new link.
 
 The link holds a key. The browsers use the key to encrypt the messages that
 go through the signaling server. The app removes the key from the address bar

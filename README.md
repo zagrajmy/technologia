@@ -13,18 +13,30 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
 
 - **Categories.** A category is one canvas. You switch between categories in
   the sidebar.
-- **Trees.** A group of linked nodes on a canvas is a tree. A node with no
-  links is a tree of one, so you start a new tree by adding a node.
+- **Trees.**
+  <!-- --8<-- [start:trees] -->
+  A group of linked nodes on a canvas is a tree. A node with no links is a
+  tree of one, so you start a new tree by adding a node.
+  <!-- --8<-- [end:trees] -->
 - **Links.** Drag from the bottom dot of a prerequisite to the top dot of the
-  node it unlocks. The app refuses a link that would close a loop. When two
-  people close a loop at the same moment, the app removes one of its links.
-- **Arrange.** "Arrange to fit" puts each node below what it requires, and
-  the trees side by side, inside the part of the canvas you see. A row that
-  is too long continues on the next row.
+  node it unlocks.
+  <!-- --8<-- [start:loops] -->
+  The app refuses a link that would close a loop. When two people close a
+  loop at the same moment, the app removes one of its links.
+  <!-- --8<-- [end:loops] -->
+- **Arrange.** "Arrange to fit" moves the nodes of a category.
+  <!-- --8<-- [start:arrange] -->
+  The command puts each node below what it requires, and the trees side by
+  side, inside the part of the canvas you see. A row that is too long
+  continues on the next row.
+  <!-- --8<-- [end:arrange] -->
 - **Node details.** Click a node. The right bar shows its description, its
   labels, the nodes it requires and the nodes it unlocks.
-- **Labels.** A label has a name, a sign and a colour: "owned by Rahul", a
-  green star. A node shows the sign of each label it carries.
+- **Labels.**
+  <!-- --8<-- [start:labels] -->
+  A label has a name, a sign and a colour: "owned by Rahul", a green star. A
+  node shows the sign of each label it carries.
+  <!-- --8<-- [end:labels] -->
 - **Next steps.** Click a label in the top right corner. The canvas highlights
   every node you can reach next from the nodes that carry the label.
 - **Pinned board.** Pin the categories you use. The board shows all of them on
@@ -39,8 +51,11 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   nodes added since. [The file format](https://technologia.fancysnake.dev/file-format/) is written so
   that you can paste it into a language model and ask for a whole tree.
 
+<!-- --8<-- [start:menus] -->
+
 Right-click the canvas, a node, a link or a category to see what you can do
 with it. Double-click a name to change it.
+<!-- --8<-- [end:menus] -->
 <!-- --8<-- [end:what-it-does] -->
 
 [Using the app](https://technologia.fancysnake.dev/guide/) gives the steps
@@ -142,21 +157,13 @@ mise run site:build   # the documentation site, into site/
 ```
 
 The documentation site is MkDocs Material, built from `docs/`. The build is
-strict: a broken link fails it.
-
-The code follows the [GLIMPSE](https://glimpse.fancysnake.dev/) layers, and
-oxlint enforces their import rules:
-
-| Path                   | Holds                                                 |
-| ---------------------- | ----------------------------------------------------- |
-| `src/pacts.ts`         | Data shapes, protocols, errors                        |
-| `src/specs.ts`         | Business constants                                    |
-| `src/mills.ts`         | Business logic. No Yjs, no React.                     |
-| `src/links/`           | Yjs store, localStorage index, file import and export |
-| `src/gates/web/react/` | The interface                                         |
-| `src/inits.tsx`        | Wires the layers together                             |
+strict: a broken link between pages or a broken anchor fails it. The build
+does not check web addresses.
 
 [exemplar](https://exemplar.fancysnake.dev) checks the repository's setup
 against shared standards. [tingle](https://tingle.fancysnake.dev) counts
 suppressed lint rules, type escapes and similar debt.
 <!-- --8<-- [end:develop] -->
+
+[Architecture](https://technologia.fancysnake.dev/architecture/) describes
+the code layers, the data model and the tests.

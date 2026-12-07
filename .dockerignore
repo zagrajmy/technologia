@@ -4,10 +4,10 @@
 # Allow what the build needs
 !aube-lock.yaml
 !docker/Caddyfile
-!docs/assets/favicon.png
 !index.html
 !mise.toml
 !package.json
+!public/
 !src/
 !tsconfig.json
 !vite.config.ts

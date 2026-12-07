@@ -18,7 +18,7 @@ FROM tools AS build
 RUN mise exec -- aube ci
 
 COPY index.html tsconfig.json vite.config.ts ./
-COPY docs/assets/favicon.png ./docs/assets/favicon.png
+COPY public ./public
 COPY src ./src
 
 # A set VITE_SIGNALING_URL points the bundle at a signaling server on another

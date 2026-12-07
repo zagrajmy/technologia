@@ -8,9 +8,8 @@ The window has three parts. The sidebar on the left holds the library menu,
 the pinned board and the categories. The canvas in the middle shows one
 category. The right bar holds the labels and the details of the selected node.
 
-Right-click the canvas, a node, a link or a category to see what you can do
-with it. Double-click a name to change it. Press Enter to keep the new name,
-or Escape to keep the old one.
+--8<-- "README.md:menus"
+Press Enter to keep the new name, or Escape to keep the old one.
 
 ## Categories
 
@@ -30,8 +29,7 @@ A category is one canvas. Click a category in the sidebar to open it.
 - To delete a node, right-click it and choose **Delete node**. You can also
   select it and press Delete or Backspace.
 
-A group of linked nodes is a tree. A node with no links is a tree of one, so
-you start a new tree when you add a node.
+--8<-- "README.md:trees"
 
 ## Links
 
@@ -42,10 +40,9 @@ A link says that one node is a prerequisite of another.
 - To remove a link, right-click it and choose **Remove this link**. You can
   also select it and press Delete or Backspace.
 
-A node may have several prerequisites and may unlock several nodes. The app
-refuses a link that would close a loop. When two people close a loop at the
-same moment, the app removes one of its links. The app also removes a link
-that has lost one of its nodes.
+A node may have several prerequisites and may unlock several nodes.
+--8<-- "README.md:loops"
+The app also removes a link that has lost one of its nodes.
 
 ## Arrange
 
@@ -53,9 +50,7 @@ that has lost one of its nodes.
 top left corner of the canvas when the category has two or more nodes. The
 canvas menu has the same command: **Arrange nodes to fit the view**.
 
-The command puts each node below what it requires, and puts the trees side by
-side, inside the part of the canvas you see. A row that is too long continues
-on the next row.
+--8<-- "README.md:arrange"
 
 ## The selected node
 
@@ -72,9 +67,8 @@ The right bar shows the details of the selected node:
 
 ## Labels
 
-A label has a name, a sign and a colour: "owned by Rahul", a green star. A
-node shows the sign of each label it carries. Labels belong to the library,
-so every category uses the same labels.
+--8<-- "README.md:labels"
+Labels belong to the library, so every category uses the same labels.
 
 - To add a label, click **+ Label** in the right bar. Then type its sign and
   its name, and choose a colour.

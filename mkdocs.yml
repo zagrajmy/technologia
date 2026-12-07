@@ -42,6 +42,11 @@ extra_css:
 # Only what a page uses. These three are the floor: `toc` for the heading
 # anchors, `superfences` for code blocks, `highlight` because superfences
 # needs it.
+# Pages include text from these two files, so the preview reloads on them too.
+watch:
+  - README.md
+  - CHANGELOG.md
+
 markdown_extensions:
   - toc: { permalink: true }
   - pymdownx.highlight
