@@ -1,8 +1,10 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { tsconfigPaths: true },
   server: {
     // The page asks its own origin for /signaling; `mise run signaling` answers.
     proxy: { "/signaling": { target: "http://localhost:4444", ws: true } },

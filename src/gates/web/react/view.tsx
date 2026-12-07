@@ -1,6 +1,9 @@
 import { createContext, use } from "react";
 
-import type { Id } from "../../../pacts";
+import type { CategoryDTO, Id, NodeDTO } from "../../../pacts";
+
+import { parseFlowId } from "./flowid";
+import { useWorkspace } from "./services";
 
 export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 
@@ -24,4 +27,22 @@ export function useView(): ViewState {
   const state = use(ViewContext);
   if (!state) throw new Error("ViewContext has no value.");
   return state;
+}
+
+export interface SelectedNode {
+  categoryId: Id;
+  nodeId: Id;
+  category: CategoryDTO;
+  node: NodeDTO;
+}
+
+/** Null when nothing is selected or the selected node is gone. */
+export function useSelectedNode(): SelectedNode | null {
+  const { library } = useWorkspace();
+  const { selected } = useView();
+  if (selected === null) return null;
+  const [categoryId, nodeId] = parseFlowId(selected);
+  const category = library.categories[categoryId];
+  const node = category?.nodes[nodeId];
+  return category && node ? { categoryId, nodeId, category, node } : null;
 }

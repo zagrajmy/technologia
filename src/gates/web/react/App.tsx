@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
-
-import type { Id } from "../../../pacts";
-
 import "@fontsource/barlow-semi-condensed/400.css";
 import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
-import "@xyflow/react/dist/style.css";
 
-import "./app.css";
+import "./ui.css";
+
+import type { Id } from "../../../pacts";
+
 import { Canvas } from "./Canvas";
+import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { parseShareHash } from "./sharelink";
 import { Sidebar } from "./Sidebar";
-import { ViewContext, type View, type ViewState } from "./view";
+import { Button } from "./ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
+import { SidebarProvider, SidebarTrigger } from "./ui/sidebar";
+import { useSelectedNode, useView, ViewContext, type View, type ViewState } from "./view";
 
 export function App() {
   return (
@@ -75,6 +78,7 @@ function LibraryView() {
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, select] = useState<string | null>(null);
+  const isMobile = useIsMobile();
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -97,7 +101,7 @@ function LibraryView() {
       newCategory: () => {
         const categoryId = service.addCategory("New category");
         setChosen({ kind: "category", categoryId });
-        rename(`category:${categoryId}`);
+        rename({ kind: "category", id: categoryId });
       },
     }),
     [view, nextLabel, selected, library.labels, service, rename],
@@ -105,24 +109,72 @@ function LibraryView() {
 
   return (
     <ViewContext value={state}>
-      <div className="app">
+      <SidebarProvider className="h-svh">
         <Sidebar />
-        {view ? (
-          <Canvas key={view.kind === "board" ? "board" : view.categoryId} view={view} />
-        ) : (
-          <main className="blank">
-            <h2>Nothing here yet</h2>
-            <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-            <button type="button" className="primary" onClick={state.newCategory}>
-              New category
-            </button>
-          </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PhoneHeader />
+          {view ? (
+            <Canvas key={view.kind === "board" ? "board" : view.categoryId} view={view} />
+          ) : (
+            <main className="blank">
+              <h2>Nothing here yet</h2>
+              <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+              <button type="button" className="primary" onClick={state.newCategory}>
+                New category
+              </button>
+            </main>
+          )}
+        </div>
+        {!isMobile && (
+          <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+            <Legend />
+            <NodePanel />
+          </aside>
         )}
-        <aside className="side" aria-label="Labels and the selected node">
+      </SidebarProvider>
+    </ViewContext>
+  );
+}
+
+const SIDE_PANEL_LABEL = "Labels and the selected node";
+
+/** The bar above the canvas on a phone. Its button opens the side panel as a sheet. */
+function PhoneHeader() {
+  const { library } = useWorkspace();
+  const { view } = useView();
+  const selection = useSelectedNode();
+  const isMobile = useIsMobile();
+  const [panelOpen, setPanelOpen] = useState(false);
+  if (!isMobile) return null;
+
+  const title =
+    view?.kind === "category"
+      ? library.categories[view.categoryId]?.name || "Untitled"
+      : view
+        ? "Pinned board"
+        : library.meta.name;
+
+  return (
+    <header className="flex items-center gap-2 border-b bg-card p-2">
+      <SidebarTrigger size="icon" />
+      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+      <Button
+        variant="outline"
+        className="max-w-[45%]"
+        aria-haspopup="dialog"
+        onClick={() => setPanelOpen(true)}
+      >
+        <span className="truncate">{selection ? selection.node.name || "Untitled" : "Labels"}</span>
+      </Button>
+      <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
+        <SheetContent side="bottom" className="max-h-[80svh] gap-5 overflow-y-auto p-4 text-base">
+          <SheetHeader className="sr-only">
+            <SheetTitle>{SIDE_PANEL_LABEL}</SheetTitle>
+          </SheetHeader>
           <Legend />
           <NodePanel />
-        </aside>
-      </div>
-    </ViewContext>
+        </SheetContent>
+      </Sheet>
+    </header>
   );
 }

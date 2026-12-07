@@ -1,4 +1,5 @@
 {
+  "ignorePatterns": ["site"],
   "sortImports": {
     "groups": [
       "type-import",

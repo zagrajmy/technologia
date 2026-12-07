@@ -43,7 +43,8 @@ textarea {
   color: inherit;
 }
 
-button {
+/* Kit components mark their parts with data-slot and style them themselves. */
+button:where(:not([data-slot])) {
   cursor: pointer;
   background: none;
   border: 1px solid var(--line);
@@ -51,7 +52,7 @@ button {
   padding: 5px 12px;
 }
 
-button:hover {
+button:where(:not([data-slot])):hover {
   border-color: var(--blue);
 }
 
@@ -100,37 +101,13 @@ textarea {
   white-space: nowrap;
 }
 
-/* Layout */
-
-.app {
-  display: grid;
-  grid-template-columns: 248px 1fr 300px;
-  height: 100vh;
-}
-
-.rail {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 12px;
-  overflow-y: auto;
-  background: var(--sheet);
-  border-right: 1px solid var(--line);
-}
-
-.brand {
-  font-size: 1.6rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  padding: 0 8px 4px;
-}
-
 .canvas {
-  min-width: 0;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
 }
 
 .blank {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -171,55 +148,11 @@ textarea {
   font-weight: 600;
 }
 
-.nav {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nav-row {
-  display: flex;
-  align-items: center;
-}
-
-.nav-item {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  border-color: transparent;
-  text-align: left;
-  font-size: 1.05rem;
-}
-
-.nav-item:hover {
-  background: var(--paper);
-  border-color: transparent;
-}
-
-.nav-item[aria-current="page"] {
-  background: var(--paper);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--blue);
-}
-
 .nav-name {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.count,
-.pin-mark {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--faint);
 }
 
 .more {
@@ -229,10 +162,16 @@ textarea {
   opacity: 0;
 }
 
-.nav-row:hover .more,
 .legend-item:hover .more,
 .more:focus-visible {
   opacity: 1;
+}
+
+/* A touch screen has no hover to reveal the button. */
+@media (hover: none) {
+  .more {
+    opacity: 1;
+  }
 }
 
 input.editing {
@@ -328,7 +267,8 @@ input.editing {
 }
 
 .confirm {
-  max-width: 420px;
+  margin: auto;
+  max-width: min(420px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -434,6 +374,8 @@ input.editing {
 /* Right bar */
 
 .side {
+  width: 300px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -666,6 +608,18 @@ input.editing {
 .react-flow__edge.next .react-flow__edge-path {
   stroke: var(--ink);
   stroke-width: 2.5;
+}
+
+.canvas-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* A touch screen has no double click and no right click. */
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  .touch-only {
+    display: none;
+  }
 }
 
 .canvas-action {

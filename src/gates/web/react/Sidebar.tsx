@@ -1,52 +1,106 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
 import { EditableText } from "./EditableText";
-import { below, useOverlays, type MenuItem, type Point } from "./overlays";
+import { below, useOverlays, type MenuItem, type Point, type RenameKey } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
-import { useView } from "./view";
+import { Button } from "./ui/button";
+import {
+  Sidebar as SidebarShell,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "./ui/sidebar";
+import { useView, type View } from "./view";
+
+const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
+  library: true,
+  category: true,
+  node: false,
+};
 
 export function Sidebar() {
   const { library } = useWorkspace();
-  const { view, show, newCategory } = useView();
+  const { view, newCategory } = useView();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const go = useGo();
+  const { renaming } = useOverlays();
   const categories = Object.entries(library.categories);
 
-  return (
-    <nav className="rail" aria-label="Library">
-      <p className="brand">Technologia</p>
-      <LibraryButton />
-      <ShareButton />
+  // On a phone the names live in a closed sheet: a rename must open it first.
+  const renamingHere = renaming !== null && RENAMED_IN_SIDEBAR[renaming.kind];
+  useEffect(() => {
+    if (isMobile && renamingHere) setOpenMobile(true);
+  }, [isMobile, renamingHere, setOpenMobile]);
 
-      <ul className="nav">
-        <li>
-          <button
-            type="button"
-            className="nav-item"
-            aria-current={view?.kind === "board" ? "page" : undefined}
-            onClick={() => show({ kind: "board" })}
-          >
-            <span className="nav-name">Pinned board</span>
-            <span className="count">{categories.filter(([, c]) => c.pinned).length}</span>
-          </button>
-        </li>
-        {categories.map(([categoryId, category]) => (
-          <CategoryItem key={categoryId} categoryId={categoryId} category={category} />
-        ))}
-      </ul>
-      <button type="button" className="ghost" onClick={newCategory}>
-        + New category
-      </button>
-    </nav>
+  return (
+    <SidebarShell>
+      <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
+        <SidebarHeader className="gap-2 p-3">
+          <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
+          <LibraryButton />
+          <ShareButton />
+        </SidebarHeader>
+
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarMenu className="gap-0.5">
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  className="text-base"
+                  isActive={view?.kind === "board"}
+                  aria-current={view?.kind === "board" ? "page" : undefined}
+                  onClick={() => go({ kind: "board" })}
+                >
+                  <span>Pinned board</span>
+                </SidebarMenuButton>
+                <SidebarMenuBadge>{categories.filter(([, c]) => c.pinned).length}</SidebarMenuBadge>
+              </SidebarMenuItem>
+              {categories.map(([categoryId, category]) => (
+                <CategoryItem key={categoryId} categoryId={categoryId} category={category} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+
+        <SidebarFooter className="p-3">
+          <Button variant="outline" className="border-dashed" onClick={newCategory}>
+            <PlusIcon />
+            New category
+          </Button>
+        </SidebarFooter>
+      </nav>
+    </SidebarShell>
   );
+}
+
+/** Shows a view and closes the phone sidebar, which would cover it. */
+function useGo() {
+  const { show } = useView();
+  const { setOpenMobile } = useSidebar();
+  return (view: View) => {
+    show(view);
+    setOpenMobile(false);
+  };
 }
 
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
   const { library: service, workspace } = useServices();
-  const { view, show } = useView();
+  const { view } = useView();
   const { menu, confirm, rename } = useOverlays();
-  const editKey = `category:${categoryId}`;
+  const go = useGo();
+  const editKey: RenameKey = { kind: "category", id: categoryId };
   const nodeCount = Object.keys(category.nodes).length;
+  const current = view?.kind === "category" && view.categoryId === categoryId;
 
   const items: MenuItem[] = [
     { label: "Rename", onSelect: () => rename(editKey) },
@@ -81,44 +135,43 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
   };
 
   return (
-    <li className="nav-row">
+    <SidebarMenuItem>
       <EditableText
         editKey={editKey}
-        className="nav-item"
+        className="h-8"
         value={category.name}
         placeholder="Untitled"
         label="Category name"
         onCommit={(name) => service.renameCategory(categoryId, name)}
         idle={
           <>
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={
-                view?.kind === "category" && view.categoryId === categoryId ? "page" : undefined
-              }
+            <SidebarMenuButton
+              className="text-base"
+              isActive={current}
+              aria-current={current ? "page" : undefined}
               title="Double-click to rename"
-              onClick={() => show({ kind: "category", categoryId })}
+              onClick={() => go({ kind: "category", categoryId })}
               onDoubleClick={() => rename(editKey)}
               onContextMenu={onContextMenu}
             >
-              <span className="nav-name">{category.name || "Untitled"}</span>
-              {category.pinned && <span className="pin-mark">pinned</span>}
-            </button>
-            <button
-              type="button"
-              className="more"
+              <span className="min-w-0 flex-1 truncate">{category.name || "Untitled"}</span>
+              {category.pinned && <span className="text-xs text-muted-foreground">pinned</span>}
+            </SidebarMenuButton>
+            <SidebarMenuAction
+              showOnHover
               aria-label={`Actions for ${category.name}`}
               onClick={(event) => openMenu(below(event.currentTarget))}
             >
-              ⋯
-            </button>
+              <EllipsisIcon />
+            </SidebarMenuAction>
           </>
         }
       />
-    </li>
+    </SidebarMenuItem>
   );
 }
+
+const LIBRARY_KEY: RenameKey = { kind: "library" };
 
 function LibraryButton() {
   const { workspace } = useServices();
@@ -148,10 +201,10 @@ function LibraryButton() {
       separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
-        rename("library");
+        rename(LIBRARY_KEY);
       },
     },
-    { label: "Rename", onSelect: () => rename("library") },
+    { label: "Rename", onSelect: () => rename(LIBRARY_KEY) },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: () => fileInput.current?.click() },
     {
@@ -173,7 +226,7 @@ function LibraryButton() {
   return (
     <div className="library">
       <EditableText
-        editKey="library"
+        editKey={LIBRARY_KEY}
         value={library.meta.name}
         placeholder="Untitled library"
         label="Library name"

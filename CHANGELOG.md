@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- Phone layout: the sidebar slides in from a top bar, and the labels and the
+  selected node open in a sheet at the bottom.
+- "Add a node" button on touch screens.
+
+### Changed
+
+- The sidebar is built on shadcn components.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
