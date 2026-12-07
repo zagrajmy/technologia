@@ -1,0 +1,109 @@
+/*
+ * Wood — page is pale birch, chrome is walnut, accent is sienna for links
+ * and hover.
+ *
+ * Every pairing below clears WCAG AA against the surface it sits on.
+ * Measured: the tightest pairing is the sienna accent on birch at 5.17:1.
+ */
+
+:root {
+  --wood-birch: #faf5ec;
+  --wood-bark: #2b1d12;
+  --wood-walnut: #6b4423;
+  --wood-sienna: #8a4516;
+  --wood-night: #211710;
+  --wood-shaving: #eadfce;
+  --wood-amber: #e2a868;
+}
+
+/* ---- Light ---- */
+
+[data-md-color-scheme="wood"] {
+  color-scheme: light;
+
+  --md-default-bg-color: var(--wood-birch);
+  --md-default-fg-color: var(--wood-bark);
+  --md-default-fg-color--light: #6b5a4c;
+  --md-default-fg-color--lighter: color-mix(in srgb, var(--wood-bark) 32%, transparent);
+  --md-default-fg-color--lightest: color-mix(in srgb, var(--wood-bark) 7%, transparent);
+
+  --md-primary-fg-color: var(--wood-walnut);
+  --md-primary-fg-color--light: #8a5e37;
+  --md-primary-fg-color--dark: #4f3118;
+  --md-primary-bg-color: #fbf3e4;
+  --md-primary-bg-color--light: #fbf3e4b3;
+
+  --md-accent-fg-color: #a0522d;
+  --md-accent-fg-color--transparent: rgb(160 82 45 / 10%);
+
+  --md-typeset-a-color: var(--wood-sienna);
+  --md-typeset-mark-color: color-mix(in srgb, var(--wood-amber) 35%, transparent);
+
+  --md-code-bg-color: #f1e7d6;
+  --md-code-fg-color: #3a2a1c;
+
+  --md-footer-bg-color: #3e2716;
+  --md-footer-bg-color--dark: #2b1b0f;
+
+  /* Syntax highlighting: Material's defaults are tuned for its
+     own blue-grey surfaces, not these. */
+  --md-code-hl-keyword-color: #8f3a14;
+  --md-code-hl-function-color: #7a4b00;
+  --md-code-hl-string-color: #3f6522;
+  --md-code-hl-number-color: #8b3a62;
+  --md-code-hl-comment-color: #6b5a4c;
+  --md-code-hl-name-color: #3a2a1c;
+  --md-code-hl-operator-color: #6b4a2f;
+  --md-code-hl-punctuation-color: #6b4a2f;
+  --md-code-hl-constant-color: #1f5f6b;
+  --md-code-hl-special-color: #8b3a62;
+}
+
+/* ---- Dark ---- */
+
+[data-md-color-scheme="wood-dark"] {
+  color-scheme: dark;
+
+  --md-default-bg-color: var(--wood-night);
+  --md-default-fg-color: var(--wood-shaving);
+  --md-default-fg-color--light: #b8a893;
+  --md-default-fg-color--lighter: color-mix(in srgb, var(--wood-shaving) 32%, transparent);
+  --md-default-fg-color--lightest: color-mix(in srgb, var(--wood-shaving) 7%, transparent);
+
+  --md-primary-fg-color: #4a2f1a;
+  --md-primary-fg-color--light: var(--wood-walnut);
+  --md-primary-fg-color--dark: #33200f;
+  --md-primary-bg-color: #f3e6d0;
+  --md-primary-bg-color--light: #f3e6d0b3;
+
+  --md-accent-fg-color: #f0b872;
+  --md-accent-bg-color: var(--wood-night);
+  --md-accent-fg-color--transparent: rgb(240 184 114 / 10%);
+
+  --md-typeset-a-color: var(--wood-amber);
+  --md-typeset-mark-color: color-mix(in srgb, var(--wood-amber) 35%, transparent);
+
+  --md-code-bg-color: #2c2017;
+  --md-code-fg-color: #e6d8c2;
+
+  --md-footer-bg-color: #1a120c;
+  --md-footer-bg-color--dark: #140d08;
+
+  /* Syntax highlighting */
+  --md-code-hl-keyword-color: #e89b6c;
+  --md-code-hl-function-color: #e5c07b;
+  --md-code-hl-string-color: #a9c47f;
+  --md-code-hl-number-color: #d99bb8;
+  --md-code-hl-comment-color: #a8947e;
+  --md-code-hl-name-color: #e6d8c2;
+  --md-code-hl-operator-color: #c9ad8c;
+  --md-code-hl-punctuation-color: #c9ad8c;
+  --md-code-hl-constant-color: #7fc4cf;
+  --md-code-hl-special-color: #d99bb8;
+}
+
+/* Rule under the page title, like the edge of a plank. */
+.md-typeset h1 {
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+  padding-bottom: 0.3em;
+}

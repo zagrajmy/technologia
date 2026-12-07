@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{# The 404 page renders with page unset. page.is_homepage is false for an
+   index.md inside a nav group, so test the source path. #}
+{% set is_home = page and page.file.src_uri == "index.md" %}
+{# Material's title formula, with its own title on the homepage. #}
+{% if is_home %}
+  {% set title = config.site_name ~ " — tech tree manager in the browser" %}
+{% elif page and page.meta.title %}
+  {% set title = page.meta.title ~ " - " ~ config.site_name %}
+{% elif page and page.title %}
+  {% set title = page.title | striptags ~ " - " ~ config.site_name %}
+{% else %}
+  {% set title = config.site_name %}
+{% endif %}
+
+{% block htmltitle %}
+  <title>{{ title | e }}</title>
+{% endblock %}
+
+{% block extrahead %}
+{% if page %}
+  {% set description = page.meta.description or config.site_description %}
+  {# MkDocs ends site_url with a slash, so none here. #}
+  {% set card = config.site_url ~ "assets/technologia-card.png" %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name | e }}">
+  <meta property="og:title" content="{{ title | e }}">
+  <meta property="og:description" content="{{ description | e }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta property="og:image" content="{{ card }}">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The Technologia logo beside the name Technologia and the words Tech tree manager in the browser, three features of the app, and a small tree of four linked nodes.">
+  {# X reads og:* for title, description and image. #}
+  <meta name="twitter:card" content="summary_large_image">
+  {% if is_home %}
+    {# Describes the software as an entity; offers at price 0 marks it free.
+       tojson so a quote in a value cannot break the script. #}
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": {{ config.site_name | tojson }},
+        "description": {{ description | tojson }},
+        "url": {{ config.site_url | tojson }},
+        "image": {{ card | tojson }},
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Any",
+        "license": {{ (config.repo_url ~ "/blob/main/LICENSE") | tojson }},
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+      }
+    </script>
+  {% endif %}
+{% endif %}
+{% endblock %}

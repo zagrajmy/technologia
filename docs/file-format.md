@@ -1,3 +1,7 @@
+---
+description: "Technologia file format, version 1: the JSON structure of categories, nodes, edges and labels, every field and rule, and an example to give a language model."
+---
+
 # Technologia file format, version 1
 
 A Technologia file is one JSON object. It holds categories and labels. Import
