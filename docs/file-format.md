@@ -83,7 +83,7 @@ An edge says that one node is a prerequisite of another.
 The import checks that each field above is present and has the right type, and
 fails when one does not. It does not check the rules below, and a file that
 breaks one still imports, so the file must follow them. After the import, the app
-removes the links that break rule 4 or rule 5.
+hides the links that break rule 4 and removes the links that break rule 5.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
    `"fire-magic"`, `"fireball"`.
@@ -92,7 +92,8 @@ removes the links that break rule 4 or rule 5.
 3. **An edge id is `source>target`.** The edge from `spark` to `fireball` has
    the id `"spark>fireball"`.
 4. **An edge stays in one category.** `source` and `target` are node ids of
-   the category that holds the edge. The app removes a link that misses a node.
+   the category that holds the edge. The app hides a link that misses a node,
+   and an export leaves it out.
 5. **No loops.** A node never leads back to itself, directly or through other
    nodes. The app removes one link of each loop it finds.
 6. **A node's label ids exist** in the file's `labels`.
