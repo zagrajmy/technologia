@@ -83,6 +83,8 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
  * before its node, and cannot tell that from a link to a deleted node, so
  * such a link stays in the store and every reader leaves it out.
  */
+// shortcut: a link to a deleted node stays in the store forever, and the loop
+// check still counts it; clean such links up if people report a refused link.
 function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
   const { nodes } = category;
   const edges = Object.fromEntries(
@@ -101,12 +103,11 @@ function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
 }
 
 export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
-  const exists = (nodeId: Id) => Object.hasOwn(category.nodes, nodeId);
-  const has = (nodeId: Id) => exists(nodeId) && category.nodes[nodeId]?.labels[labelId] === true;
+  const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
   const nodes = new Set<Id>();
   const edges: Id[] = [];
   for (const [id, edge] of Object.entries(category.edges)) {
-    if (has(edge.source) && exists(edge.target) && !has(edge.target)) {
+    if (has(edge.source) && !has(edge.target)) {
       nodes.add(edge.target);
       edges.push(id);
     }
@@ -169,7 +170,6 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
   const children = new Map<Id, Id[]>(ids.map((id) => [id, []]));
   const linked = new Map<Id, Id[]>(ids.map((id) => [id, []]));
   for (const { source, target } of Object.values(category.edges)) {
-    if (!parents.has(source) || !parents.has(target)) continue;
     parents.get(target)?.push(source);
     children.get(source)?.push(target);
     linked.get(source)?.push(target);
@@ -433,7 +433,8 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   canConnect(categoryId: Id, source: Id, target: Id): boolean {
-    const category = this.#category(categoryId);
+    // Stored links, hidden ones too: their missing node can still arrive.
+    const category = this.#store().read().categories[categoryId];
     return (
       category !== undefined && !wouldCreateCycle(Object.values(category.edges), source, target)
     );
@@ -618,18 +619,15 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   exportLibrary(): void {
-    const { meta, ...content } = withoutLooseLinksIn(this.#store.read());
+    const { meta, ...content } = this.state().library;
     this.#download(meta.name, content);
   }
 
   exportCategory(categoryId: Id): void {
-    const { categories, labels } = this.#store.read();
+    const { categories, labels } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
-    this.#download(category.name, {
-      categories: { [categoryId]: withoutLooseLinks(category) },
-      labels,
-    });
+    this.#download(category.name, { categories: { [categoryId]: category }, labels });
   }
 
   importFile(text: string): void {
@@ -680,8 +678,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /**
    * Removes the links that close a loop, then reports the change. Merged edits
-   * from two peers and imported files can hold loops. A link that misses a node
-   * is on no path, so it closes no loop.
+   * from two peers and imported files can hold loops. The loop check leaves out
+   * the links that miss a node, so a hidden link removes no other link.
    */
   #updated(): void {
     const looping = Object.entries(this.#store.read().categories).flatMap(

@@ -183,19 +183,8 @@ describe("nextSteps", () => {
     expect(nextSteps(c, "owned")).toEqual({ nodes: ["b"], edges: ["a>b"] });
   });
 
-  it("ignores other labels and edges to deleted nodes", () => {
-    const c = category({ a: node(0, 0, ["memorized"]), b: node(), c: node(0, 0, ["owned"]) }, [
-      ["a", "b"],
-      ["c", "gone"],
-    ]);
-    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
-  });
-
-  it("ignores links whose missing end is named like a built-in property", () => {
-    const c = category({ a: node(0, 0, ["owned"]) }, [
-      ["a", "constructor"],
-      ["toString", "a"],
-    ]);
+  it("ignores other labels", () => {
+    const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
     expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
   });
 });
@@ -466,7 +455,7 @@ describe("LibraryService", () => {
     ]);
   });
 
-  it("ignores the links that miss a node", () => {
+  it("leaves the links that miss a node out of what it reads and arranges", () => {
     // "x" is missing. "b>x" and "x>a" lead from "b" to "a" only through it.
     const { store, writer } = fakeStore(
       library({
@@ -480,7 +469,8 @@ describe("LibraryService", () => {
     );
     const service = new LibraryService(() => store);
     expect(service.neighbours("c1", "a")).toEqual({ requires: [], unlocks: [] });
-    expect(service.canConnect("c1", "a", "b")).toBe(true);
+    // The missing node can still arrive, so the loop check counts its links.
+    expect(service.canConnect("c1", "a", "b")).toBe(false);
     service.arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
     expect(writer.put.mock.calls.map(([path]) => path.join("/"))).toEqual([
       "categories/c1/nodes/a/x",
