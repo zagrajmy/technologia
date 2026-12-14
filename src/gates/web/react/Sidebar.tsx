@@ -1,9 +1,11 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
-import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
+import type { CategoryDTO, Id } from "../../../pacts";
+
+import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
-import { below, useOverlays, type MenuItem, type Point, type RenameKey } from "./overlays";
+import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { Button } from "./ui/button";
@@ -30,7 +32,7 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
 
 export function Sidebar() {
   const { library } = useWorkspace();
-  const { view, newCategory } = useView();
+  const { view, newCategory, openCommands, commandsOpen } = useView();
   const { isMobile, setOpenMobile } = useSidebar();
   const go = useGo();
   const { renaming } = useOverlays();
@@ -42,6 +44,11 @@ export function Sidebar() {
     if (isMobile && renamingHere) setOpenMobile(true);
   }, [isMobile, renamingHere, setOpenMobile]);
 
+  // The command menu takes over the screen from the phone sidebar.
+  useEffect(() => {
+    if (commandsOpen) setOpenMobile(false);
+  }, [commandsOpen, setOpenMobile]);
+
   return (
     <SidebarShell>
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
@@ -49,6 +56,10 @@ export function Sidebar() {
           <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
           <LibraryButton />
           <ShareButton />
+          <button type="button" className="commands-button" onClick={openCommands}>
+            Search and actions
+            <kbd>Ctrl K</kbd>
+          </button>
         </SidebarHeader>
 
         <SidebarContent>
@@ -94,40 +105,13 @@ function useGo() {
 }
 
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
-  const { library: service, workspace } = useServices();
+  const { library: service } = useServices();
   const { view } = useView();
-  const { menu, confirm, rename } = useOverlays();
+  const { menu, rename } = useOverlays();
   const go = useGo();
   const editKey: RenameKey = { kind: "category", id: categoryId };
-  const nodeCount = Object.keys(category.nodes).length;
   const current = view?.kind === "category" && view.categoryId === categoryId;
-
-  const items: MenuItem[] = [
-    { label: "Rename", onSelect: () => rename(editKey) },
-    {
-      label: "Pinned to the board",
-      checked: category.pinned,
-      onSelect: () => service.setPinned(categoryId, !category.pinned),
-    },
-    { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
-    {
-      label: "Delete",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${category.name}”?`,
-          body:
-            nodeCount > 0
-              ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
-              : undefined,
-          action: "Delete category",
-          danger: true,
-        });
-        if (agreed) service.deleteCategory(categoryId);
-      },
-    },
-  ];
+  const items = useCategoryItems(categoryId, category);
   const openMenu = (at: Point) => menu(at, items);
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
@@ -175,53 +159,9 @@ const LIBRARY_KEY: RenameKey = { kind: "library" };
 
 function LibraryButton() {
   const { workspace } = useServices();
-  const { libraries, currentId, library } = useWorkspace();
-  const { menu, confirm, toast, rename } = useOverlays();
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      workspace.importFile(await file.text());
-      toast(`Added the content of ${file.name}.`);
-    } catch (error) {
-      if (!(error instanceof InvalidFileError)) throw error;
-      toast(error.message);
-    }
-  };
-
-  const items: MenuItem[] = [
-    ...libraries.map((ref) => ({
-      label: ref.name || "Untitled library",
-      checked: ref.id === currentId,
-      onSelect: () => workspace.openLibrary(ref.id),
-    })),
-    {
-      label: "New library",
-      separated: true,
-      onSelect: () => {
-        workspace.createLibrary("New library");
-        rename(LIBRARY_KEY);
-      },
-    },
-    { label: "Rename", onSelect: () => rename(LIBRARY_KEY) },
-    { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
-    { label: "Import from a file…", onSelect: () => fileInput.current?.click() },
-    {
-      label: "Delete from this device",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${library.meta.name}” from this device?`,
-          body: "People you shared it with keep their copies.",
-          action: "Delete library",
-          danger: true,
-        });
-        if (agreed) await workspace.deleteLibrary(currentId);
-      },
-    },
-  ];
+  const { library } = useWorkspace();
+  const { menu } = useOverlays();
+  const items = useLibraryItems();
 
   return (
     <div className="library">
@@ -242,17 +182,6 @@ function LibraryButton() {
             <span aria-hidden="true">▾</span>
           </button>
         }
-      />
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/json,.json"
-        aria-label="Import from a file"
-        hidden
-        onChange={(event) => {
-          void importFile(event.target.files?.[0]);
-          event.target.value = "";
-        }}
       />
     </div>
   );

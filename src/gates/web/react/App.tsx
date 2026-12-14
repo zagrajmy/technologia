@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@fontsource/barlow-semi-condensed/400.css";
 import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
 
 import "./ui.css";
-
-import type { Id } from "../../../pacts";
-
+import { InvalidFileError, type Id } from "../../../pacts";
 import { Canvas } from "./Canvas";
+import { CommandMenu } from "./CommandMenu";
+import { flowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -72,13 +72,38 @@ function Library() {
 }
 
 function LibraryView() {
-  const { library: service } = useServices();
+  const { library: service, workspace } = useServices();
   const { library } = useWorkspace();
-  const { rename } = useOverlays();
+  const { rename, toast } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, select] = useState<string | null>(null);
   const isMobile = useIsMobile();
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      // The menu must not cover a question that waits for its answer.
+      setCommandsOpen((open) => !open && !document.querySelector("dialog[open]"));
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      workspace.importFile(await file.text());
+      toast(`Added the content of ${file.name}.`);
+    } catch (error) {
+      if (!(error instanceof InvalidFileError)) throw error;
+      toast(error.message);
+    }
+  };
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -87,24 +112,34 @@ function LibraryView() {
     return first === undefined ? null : { kind: "category", categoryId: first };
   }, [chosen, library.categories]);
 
+  const navigate = useCallback((next: View, nodeId: string | null) => {
+    setChosen(next);
+    select(nodeId);
+    setFocus(nodeId === null ? null : { id: nodeId });
+  }, []);
+
   const state = useMemo<ViewState>(
     () => ({
       view,
-      show: (next) => {
-        setChosen(next);
-        select(null);
-      },
+      show: (next) => navigate(next, null),
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
       selected,
       select,
+      jump: (categoryId, nodeId) =>
+        navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
+      focus,
       newCategory: () => {
         const categoryId = service.addCategory("New category");
         setChosen({ kind: "category", categoryId });
         rename({ kind: "category", id: categoryId });
       },
+      commandsOpen,
+      openCommands: () => setCommandsOpen(true),
+      closeCommands: () => setCommandsOpen(false),
+      importFile: () => fileInput.current?.click(),
     }),
-    [view, nextLabel, selected, library.labels, service, rename],
+    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
   );
 
   return (
@@ -132,6 +167,19 @@ function LibraryView() {
           </aside>
         )}
       </SidebarProvider>
+      {/* The canvas shows the menu when there is one: it adds its own actions. */}
+      {!view && commandsOpen && <CommandMenu />}
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        aria-label="Import from a file"
+        hidden
+        onChange={(event) => {
+          void importFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
     </ViewContext>
   );
 }

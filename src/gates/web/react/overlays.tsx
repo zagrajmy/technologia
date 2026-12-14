@@ -21,6 +21,11 @@ export interface MenuItem {
   separated?: boolean;
 }
 
+export interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
 export interface Point {
   x: number;
   y: number;

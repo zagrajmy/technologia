@@ -7,6 +7,7 @@ import {
   loopingEdges,
   neighbours,
   nextSteps,
+  search,
   WorkspaceService,
   wouldCreateCycle,
 } from "../../src/mills";
@@ -31,6 +32,8 @@ const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   y,
   labels: Object.fromEntries(labels.map((id) => [id, true as const])),
 });
+
+const named = (name: string, description = ""): NodeDTO => ({ ...node(), name, description });
 
 const category = (
   nodes: Record<string, NodeDTO>,
@@ -197,6 +200,59 @@ describe("neighbours", () => {
       ["b", "d"],
     ]);
     expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
+  });
+});
+
+describe("search", () => {
+  const lib = library({
+    categories: {
+      tools: {
+        ...category({ axe: named("Stone axe", "Cuts wood"), fire: named("Fire") }),
+        name: "Tools",
+      },
+      wood: {
+        ...category({
+          plank: named("Plank", "Sawn WOOD"),
+          bow: named("Wooden bow", "wood and string"),
+        }),
+        name: "Woodwork",
+      },
+    },
+  });
+
+  it("returns categories apart from nodes, and nodes by name first", () => {
+    expect(search(lib, " Wood ")).toEqual({
+      categories: [{ categoryId: "wood", start: 0, length: 4 }],
+      nodes: [
+        { categoryId: "wood", nodeId: "bow", field: "name", start: 0, length: 4 },
+        { categoryId: "tools", nodeId: "axe", field: "description", start: 5, length: 4 },
+        { categoryId: "wood", nodeId: "plank", field: "description", start: 5, length: 4 },
+      ],
+    });
+  });
+
+  it("matches nothing for an empty query or a text the library does not hold", () => {
+    expect(search(lib, "  ")).toEqual({ categories: [], nodes: [] });
+    expect(search(lib, "iron")).toEqual({ categories: [], nodes: [] });
+  });
+
+  it("gives the match offsets in the text as written", () => {
+    const turkish = library({
+      categories: { road: { ...category({ way: named("İstanbul road") }), name: "İX" } },
+    });
+    expect(search(turkish, "X").categories).toEqual([{ categoryId: "road", start: 1, length: 1 }]);
+    expect(search(turkish, "ROAD").nodes).toEqual([
+      { categoryId: "road", nodeId: "way", field: "name", start: 9, length: 4 },
+    ]);
+  });
+
+  it("matches the query as plain text", () => {
+    const symbols = library({
+      categories: { c: { ...category({ n: named("a+b (c)") }), name: "" } },
+    });
+    expect(search(symbols, "+b (").nodes).toEqual([
+      { categoryId: "c", nodeId: "n", field: "name", start: 1, length: 4 },
+    ]);
   });
 });
 
