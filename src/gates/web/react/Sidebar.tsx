@@ -2,8 +2,9 @@ import { useState, type MouseEvent } from "react";
 
 import type { CategoryDTO, Id } from "../../../pacts";
 
+import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
-import { below, useOverlays, type MenuItem, type Point } from "./overlays";
+import { below, useOverlays, type Point } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { useView } from "./view";
@@ -46,48 +47,12 @@ export function Sidebar() {
   );
 }
 
-/** The actions of a category, for its menu in the sidebar and for the command menu. */
-export function useCategoryItems(): (categoryId: Id, category: CategoryDTO) => MenuItem[] {
-  const { library: service, workspace } = useServices();
-  const { confirm, rename } = useOverlays();
-
-  return (categoryId, category) => {
-    const nodeCount = Object.keys(category.nodes).length;
-    return [
-      { label: "Rename", onSelect: () => rename(`category:${categoryId}`) },
-      {
-        label: "Pinned to the board",
-        checked: category.pinned,
-        onSelect: () => service.setPinned(categoryId, !category.pinned),
-      },
-      { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
-      {
-        label: "Delete",
-        danger: true,
-        separated: true,
-        onSelect: async () => {
-          const agreed = await confirm({
-            title: `Delete “${category.name}”?`,
-            body:
-              nodeCount > 0
-                ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
-                : undefined,
-            action: "Delete category",
-            danger: true,
-          });
-          if (agreed) service.deleteCategory(categoryId);
-        },
-      },
-    ];
-  };
-}
-
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
   const { library: service } = useServices();
   const { view, show } = useView();
   const { menu, rename } = useOverlays();
   const editKey = `category:${categoryId}`;
-  const items = useCategoryItems()(categoryId, category);
+  const items = useCategoryItems(categoryId, category);
   const openMenu = (at: Point) => menu(at, items);
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
@@ -132,47 +97,6 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
       />
     </li>
   );
-}
-
-/** The libraries and the actions of the open one, for the library menu and for the command menu. */
-export function useLibraryItems(): MenuItem[] {
-  const { workspace } = useServices();
-  const { libraries, currentId, library } = useWorkspace();
-  const { confirm, rename } = useOverlays();
-  const { importFile } = useView();
-
-  return [
-    ...libraries.map((ref) => ({
-      label: ref.name || "Untitled library",
-      checked: ref.id === currentId,
-      onSelect: () => workspace.openLibrary(ref.id),
-    })),
-    {
-      label: "New library",
-      separated: true,
-      onSelect: () => {
-        workspace.createLibrary("New library");
-        rename("library");
-      },
-    },
-    { label: "Rename", onSelect: () => rename("library") },
-    { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
-    { label: "Import from a file…", onSelect: importFile },
-    {
-      label: "Delete from this device",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${library.meta.name}” from this device?`,
-          body: "People you shared it with keep their copies.",
-          action: "Delete library",
-          danger: true,
-        });
-        if (agreed) await workspace.deleteLibrary(currentId);
-      },
-    },
-  ];
 }
 
 function LibraryButton() {

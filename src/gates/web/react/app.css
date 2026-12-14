@@ -395,6 +395,10 @@ input.editing {
   outline: none;
 }
 
+.commands input:focus-visible {
+  border-bottom-color: var(--blue);
+}
+
 .command-list {
   padding: 4px;
   overflow-y: auto;

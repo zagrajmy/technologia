@@ -231,18 +231,39 @@ describe("search", () => {
     },
   });
 
-  it("returns categories, then nodes by name, then nodes by description only", () => {
-    expect(search(lib, " Wood ")).toEqual([
-      { categoryId: "wood", nodeId: null, field: "name", start: 0, length: 4 },
-      { categoryId: "wood", nodeId: "bow", field: "name", start: 0, length: 4 },
-      { categoryId: "tools", nodeId: "axe", field: "description", start: 5, length: 4 },
-      { categoryId: "wood", nodeId: "plank", field: "description", start: 5, length: 4 },
-    ]);
+  it("returns categories apart from nodes, and nodes by name first", () => {
+    expect(search(lib, " Wood ")).toEqual({
+      categories: [{ categoryId: "wood", start: 0, length: 4 }],
+      nodes: [
+        { categoryId: "wood", nodeId: "bow", field: "name", start: 0, length: 4 },
+        { categoryId: "tools", nodeId: "axe", field: "description", start: 5, length: 4 },
+        { categoryId: "wood", nodeId: "plank", field: "description", start: 5, length: 4 },
+      ],
+    });
   });
 
   it("matches nothing for an empty query or a text the library does not hold", () => {
-    expect(search(lib, "  ")).toEqual([]);
-    expect(search(lib, "iron")).toEqual([]);
+    expect(search(lib, "  ")).toEqual({ categories: [], nodes: [] });
+    expect(search(lib, "iron")).toEqual({ categories: [], nodes: [] });
+  });
+
+  it("gives the match offsets in the text as written", () => {
+    const turkish = library({
+      categories: { road: { ...category({ way: named("İstanbul road") }), name: "İX" } },
+    });
+    expect(search(turkish, "X").categories).toEqual([{ categoryId: "road", start: 1, length: 1 }]);
+    expect(search(turkish, "ROAD").nodes).toEqual([
+      { categoryId: "road", nodeId: "way", field: "name", start: 9, length: 4 },
+    ]);
+  });
+
+  it("matches the query as plain text", () => {
+    const symbols = library({
+      categories: { c: { ...category({ n: named("a+b (c)") }), name: "" } },
+    });
+    expect(search(symbols, "+b (").nodes).toEqual([
+      { categoryId: "c", nodeId: "n", field: "name", start: 1, length: 4 },
+    ]);
   });
 });
 

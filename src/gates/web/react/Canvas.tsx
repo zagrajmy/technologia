@@ -89,8 +89,13 @@ export function Canvas({ view }: { view: View }) {
   const { library } = useWorkspace();
   const { nextLabel, newCategory, selected, select, focus, commandsOpen } = useView();
   const { menu, toast, rename } = useOverlays();
+  // A focus left over from a category deleted since must not stop the next one fitting its nodes.
+  const jumpedTo =
+    focus && view.kind === "category" && parseFlowId(focus.id)[0] === view.categoryId
+      ? focus
+      : null;
   // A jump opens the canvas on its node, not on the whole category.
-  const [openedAt] = useState(() => (focus ? [{ id: focus.id }] : undefined));
+  const [openedAt] = useState(() => (jumpedTo ? [{ id: jumpedTo.id }] : undefined));
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
   const editable = view.kind === "category";
@@ -195,8 +200,9 @@ export function Canvas({ view }: { view: View }) {
     );
   }, [selected, setNodes]);
   useEffect(() => {
-    if (flow && focus) void flow.fitView({ nodes: [{ id: focus.id }], maxZoom: 1, duration: 300 });
-  }, [flow, focus]);
+    if (flow && jumpedTo)
+      void flow.fitView({ nodes: [{ id: jumpedTo.id }], maxZoom: 1, duration: 300 });
+  }, [flow, jumpedTo]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
       const skills = chosen.filter((node) => node.type === "skill");
@@ -231,11 +237,11 @@ export function Canvas({ view }: { view: View }) {
     requestAnimationFrame(() => void flow.fitView({ maxZoom: flow.getZoom(), padding: 0.08 }));
   };
 
-  const nodeMenu = (id: string): MenuItem[] => {
+  const nodeMenu = (id: string): MenuGroup | null => {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
-    if (!node) return [];
-    return [
+    if (!node) return null;
+    const items: MenuItem[] = [
       { label: "Rename", onSelect: () => rename(`node:${id}`) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
         label: label.name,
@@ -254,6 +260,7 @@ export function Canvas({ view }: { view: View }) {
           ]
         : []),
     ];
+    return { title: `Node: ${node.name || "Untitled"}`, items };
   };
 
   const commandGroups = (): MenuGroup[] => {
@@ -273,12 +280,8 @@ export function Canvas({ view }: { view: View }) {
         ],
       });
     }
-    const items = selected === null ? [] : nodeMenu(selected);
-    if (selected !== null && items.length > 0) {
-      const [categoryId, nodeId] = parseFlowId(selected);
-      const name = library.categories[categoryId]?.nodes[nodeId]?.name;
-      groups.push({ title: `Node: ${name || "Untitled"}`, items });
-    }
+    const node = selected === null ? null : nodeMenu(selected);
+    if (node) groups.push(node);
     return groups;
   };
 
@@ -321,7 +324,7 @@ export function Canvas({ view }: { view: View }) {
         onNodeContextMenu={(event, node) => {
           if (node.type !== "skill") return;
           event.preventDefault();
-          menu({ x: event.clientX, y: event.clientY }, nodeMenu(node.id));
+          menu({ x: event.clientX, y: event.clientY }, nodeMenu(node.id)?.items ?? []);
         }}
         onEdgeContextMenu={(event, edge) => {
           if (!editable) return;

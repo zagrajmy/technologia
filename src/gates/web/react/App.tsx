@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { InvalidFileError, type Id } from "../../../pacts";
 
@@ -110,24 +110,22 @@ function LibraryView() {
     return first === undefined ? null : { kind: "category", categoryId: first };
   }, [chosen, library.categories]);
 
+  const navigate = useCallback((next: View, nodeId: string | null) => {
+    setChosen(next);
+    select(nodeId);
+    setFocus(nodeId === null ? null : { id: nodeId });
+  }, []);
+
   const state = useMemo<ViewState>(
     () => ({
       view,
-      show: (next) => {
-        setChosen(next);
-        select(null);
-        setFocus(null);
-      },
+      show: (next) => navigate(next, null),
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
       selected,
       select,
-      jump: (categoryId, nodeId) => {
-        const id = flowId(categoryId, nodeId);
-        setChosen({ kind: "category", categoryId });
-        select(id);
-        setFocus({ id });
-      },
+      jump: (categoryId, nodeId) =>
+        navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
       focus,
       newCategory: () => {
         const categoryId = service.addCategory("New category");
@@ -139,7 +137,7 @@ function LibraryView() {
       closeCommands: () => setCommandsOpen(false),
       importFile: () => fileInput.current?.click(),
     }),
-    [view, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
+    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
   );
 
   return (

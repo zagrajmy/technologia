@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import type { SearchHitDTO } from "../../../pacts";
+import type { CategoryHitDTO, MatchDTO, NodeHitDTO } from "../../../pacts";
 import type { MenuGroup } from "./overlays";
 
+import { useCategoryItems, useLibraryItems } from "./actions";
 import { useServices, useWorkspace } from "./services";
-import { useCategoryItems, useLibraryItems } from "./Sidebar";
 import { useView } from "./view";
 
 interface Row {
@@ -25,7 +25,7 @@ interface Section {
 /** How much of a description stays before the match. */
 const LEAD = 24;
 
-function Marked({ text, hit }: { text: string; hit: SearchHitDTO }) {
+function Marked({ text, hit }: { text: string; hit: MatchDTO }) {
   const end = hit.start + hit.length;
   return (
     <>
@@ -44,25 +44,25 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { view, show, jump, newCategory, nextLabel, setNextLabel, closeCommands } = useView();
-  const categoryItems = useCategoryItems();
   const libraryItems = useLibraryItems();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
-  useEffect(() => dialog.current?.showModal(), []);
+  // Closing before React removes the dialog lets the browser give focus back to the opener.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
-  const open = view?.kind === "category" ? library.categories[view.categoryId] : undefined;
+  const openId = view?.kind === "category" ? view.categoryId : "";
+  const open = library.categories[openId];
+  const categoryItems = useCategoryItems(openId, open);
   const groups: MenuGroup[] = [
     ...(canvas?.() ?? []),
-    ...(view?.kind === "category" && open
-      ? [
-          {
-            title: `Category: ${open.name || "Untitled"}`,
-            items: categoryItems(view.categoryId, open),
-          },
-        ]
-      : []),
+    ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
     {
       title: `Library: ${library.meta.name || "Untitled library"}`,
       items: [
@@ -83,22 +83,22 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
 
   const wanted = query.trim().toLowerCase();
   const hits = service.search(query);
-  const hitRow = (hit: SearchHitDTO): Row | null => {
+  const categoryRow = (hit: CategoryHitDTO): Row | null => {
     const category = library.categories[hit.categoryId];
     if (!category) return null;
-    if (hit.nodeId === null) {
-      return {
-        key: hit.categoryId,
-        text: <Marked text={category.name} hit={hit} />,
-        run: () => show({ kind: "category", categoryId: hit.categoryId }),
-      };
-    }
-    const { nodeId } = hit;
-    const node = category.nodes[nodeId];
-    if (!node) return null;
+    return {
+      key: hit.categoryId,
+      text: <Marked text={category.name} hit={hit} />,
+      run: () => show({ kind: "category", categoryId: hit.categoryId }),
+    };
+  };
+  const nodeRow = (hit: NodeHitDTO): Row | null => {
+    const category = library.categories[hit.categoryId];
+    const node = category?.nodes[hit.nodeId];
+    if (!category || !node) return null;
     const from = Math.max(0, hit.start - LEAD);
     return {
-      key: `${hit.categoryId}/${nodeId}`,
+      key: `${hit.categoryId}/${hit.nodeId}`,
       text:
         hit.field === "name" ? (
           <Marked text={node.name} hit={hit} />
@@ -109,34 +109,47 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
               {from > 0 && "…"}
               <Marked
                 text={node.description.slice(from)}
-                hit={{ ...hit, start: hit.start - from }}
+                hit={{ start: hit.start - from, length: hit.length }}
               />
             </span>
           </>
         ),
       detail: category.name || "Untitled",
-      run: () => jump(hit.categoryId, nodeId),
+      run: () => jump(hit.categoryId, hit.nodeId),
     };
   };
-  const hitRows = (found: SearchHitDTO[]) => found.map(hitRow).filter((row) => row !== null);
 
-  const sections: Section[] = [
+  const filled: Section[] = [
     ...groups.map((group) => ({
       title: group.title,
       rows: group.items
         .filter((item) => item.label.toLowerCase().includes(wanted))
-        .map((item) => ({
-          key: item.label,
+        // Labels can share a name with each other or with an action.
+        .map((item, position) => ({
+          key: String(position),
           text: item.label,
           checked: item.checked,
           danger: item.danger,
           run: item.onSelect,
         })),
     })),
-    { title: "Categories", rows: hitRows(hits.filter((hit) => hit.nodeId === null)) },
-    { title: "Nodes", rows: hitRows(hits.filter((hit) => hit.nodeId !== null)) },
+    { title: "Categories", rows: hits.categories.map(categoryRow).filter((row) => row !== null) },
+    { title: "Nodes", rows: hits.nodes.map(nodeRow).filter((row) => row !== null) },
   ].filter((section) => section.rows.length > 0);
-  const rows = sections.flatMap((section) => section.rows);
+  // The rows of all the sections in one list, for the keyboard. `start` places a section in it.
+  const rows: Row[] = [];
+  const sections = filled.map((section) => {
+    const start = rows.length;
+    rows.push(...section.rows);
+    return Object.assign(section, { start });
+  });
+  // A peer's edit can shorten the list while the menu is open.
+  const current = Math.min(active, rows.length - 1);
+
+  // The arrow keys can move the active row out of sight.
+  useEffect(() => {
+    list.current?.querySelectorAll(".command")[current]?.scrollIntoView({ block: "nearest" });
+  }, [current]);
 
   const run = (row: Row | undefined) => {
     if (!row) return;
@@ -144,11 +157,11 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
     row.run();
   };
 
-  let index = -1;
   return (
     <dialog
       ref={dialog}
-      className="commands"
+      // nokey: React Flow must not delete the selected node on Backspace in a row.
+      className="commands nokey"
       aria-label="Search and actions"
       onCancel={closeCommands}
     >
@@ -161,40 +174,39 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
         onChange={(event) => {
           setQuery(event.target.value);
           setActive(0);
+          list.current?.scrollTo({ top: 0 });
         }}
         onKeyDown={(event) => {
+          // Enter and the arrows belong to the input method while it composes a word.
+          if (event.nativeEvent.isComposing) return;
           const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
           if (delta !== 0 && rows.length > 0) {
             event.preventDefault();
-            setActive((active + delta + rows.length) % rows.length);
+            setActive((current + delta + rows.length) % rows.length);
           }
           if (event.key === "Enter") {
             event.preventDefault();
-            run(rows[active]);
+            run(rows[current]);
           }
         }}
       />
       <p className="visually-hidden" aria-live="polite">
         {rows.length === 1 ? "1 result" : `${rows.length} results`}
       </p>
-      <div className="command-list">
+      <div ref={list} className="command-list">
         {sections.map((section) => (
           <section key={section.title} aria-label={section.title}>
             <p className="command-title" aria-hidden="true">
               {section.title}
             </p>
-            {section.rows.map((row) => {
-              index += 1;
-              const current = index === active;
+            {section.rows.map((row, offset) => {
+              const highlighted = section.start + offset === current;
               return (
                 <button
                   key={row.key}
-                  // The arrow keys can move the active row out of sight.
-                  ref={
-                    current ? (element) => element?.scrollIntoView({ block: "nearest" }) : undefined
-                  }
                   type="button"
-                  aria-current={current || undefined}
+                  aria-current={highlighted || undefined}
+                  aria-pressed={row.checked}
                   className={row.danger ? "command danger" : "command"}
                   onClick={() => run(row)}
                 >
