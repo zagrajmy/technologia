@@ -152,7 +152,8 @@ textarea {
 /* Rail */
 
 .library-button,
-.share-button {
+.share-button,
+.commands-button {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -162,6 +163,15 @@ textarea {
 
 .library-button {
   font-weight: 600;
+}
+
+.commands-button {
+  color: var(--faint);
+}
+
+.commands-button kbd {
+  font: inherit;
+  font-size: 0.85rem;
 }
 
 .share-button.live {
@@ -337,7 +347,8 @@ input.editing {
   box-shadow: var(--shadow);
 }
 
-.confirm::backdrop {
+.confirm::backdrop,
+.commands::backdrop {
   background: rgb(15 27 48 / 45%);
 }
 
@@ -354,6 +365,90 @@ input.editing {
 .confirm-actions {
   justify-content: flex-end;
   margin-top: 20px;
+}
+
+.commands {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  margin-top: 12vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.commands[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.commands input {
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 1.1rem;
+  outline: none;
+}
+
+.command-list {
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.command-title {
+  padding: 8px 10px 2px;
+  color: var(--faint);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.command {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  padding: 6px 10px 6px 4px;
+  text-align: left;
+}
+
+.command:hover,
+.command[aria-current="true"] {
+  background: var(--paper);
+}
+
+.command-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-excerpt,
+.command-detail {
+  color: var(--faint);
+  font-size: 0.92rem;
+}
+
+.command-excerpt {
+  margin-left: 8px;
+}
+
+.command mark {
+  border-radius: 2px;
+  background: var(--marker);
+  color: #16233b;
+}
+
+.command-empty {
+  padding: 10px 12px;
+  color: var(--faint);
 }
 
 .toast {

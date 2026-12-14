@@ -1,6 +1,7 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 
-import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
+import type { CategoryDTO, Id } from "../../../pacts";
+
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type MenuItem, type Point } from "./overlays";
 import { useServices, useWorkspace } from "./services";
@@ -9,7 +10,7 @@ import { useView } from "./view";
 
 export function Sidebar() {
   const { library } = useWorkspace();
-  const { view, show, newCategory } = useView();
+  const { view, show, newCategory, openCommands } = useView();
   const categories = Object.entries(library.categories);
 
   return (
@@ -17,6 +18,10 @@ export function Sidebar() {
       <p className="brand">Technologia</p>
       <LibraryButton />
       <ShareButton />
+      <button type="button" className="commands-button" onClick={openCommands}>
+        Search and actions
+        <kbd>Ctrl K</kbd>
+      </button>
 
       <ul className="nav">
         <li>
@@ -41,39 +46,48 @@ export function Sidebar() {
   );
 }
 
-function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
+/** The actions of a category, for its menu in the sidebar and for the command menu. */
+export function useCategoryItems(): (categoryId: Id, category: CategoryDTO) => MenuItem[] {
   const { library: service, workspace } = useServices();
-  const { view, show } = useView();
-  const { menu, confirm, rename } = useOverlays();
-  const editKey = `category:${categoryId}`;
-  const nodeCount = Object.keys(category.nodes).length;
+  const { confirm, rename } = useOverlays();
 
-  const items: MenuItem[] = [
-    { label: "Rename", onSelect: () => rename(editKey) },
-    {
-      label: "Pinned to the board",
-      checked: category.pinned,
-      onSelect: () => service.setPinned(categoryId, !category.pinned),
-    },
-    { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
-    {
-      label: "Delete",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${category.name}”?`,
-          body:
-            nodeCount > 0
-              ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
-              : undefined,
-          action: "Delete category",
-          danger: true,
-        });
-        if (agreed) service.deleteCategory(categoryId);
+  return (categoryId, category) => {
+    const nodeCount = Object.keys(category.nodes).length;
+    return [
+      { label: "Rename", onSelect: () => rename(`category:${categoryId}`) },
+      {
+        label: "Pinned to the board",
+        checked: category.pinned,
+        onSelect: () => service.setPinned(categoryId, !category.pinned),
       },
-    },
-  ];
+      { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
+      {
+        label: "Delete",
+        danger: true,
+        separated: true,
+        onSelect: async () => {
+          const agreed = await confirm({
+            title: `Delete “${category.name}”?`,
+            body:
+              nodeCount > 0
+                ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
+                : undefined,
+            action: "Delete category",
+            danger: true,
+          });
+          if (agreed) service.deleteCategory(categoryId);
+        },
+      },
+    ];
+  };
+}
+
+function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
+  const { library: service } = useServices();
+  const { view, show } = useView();
+  const { menu, rename } = useOverlays();
+  const editKey = `category:${categoryId}`;
+  const items = useCategoryItems()(categoryId, category);
   const openMenu = (at: Point) => menu(at, items);
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
@@ -120,24 +134,14 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
   );
 }
 
-function LibraryButton() {
+/** The libraries and the actions of the open one, for the library menu and for the command menu. */
+export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
-  const { menu, confirm, toast, rename } = useOverlays();
-  const fileInput = useRef<HTMLInputElement>(null);
+  const { confirm, rename } = useOverlays();
+  const { importFile } = useView();
 
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      workspace.importFile(await file.text());
-      toast(`Added the content of ${file.name}.`);
-    } catch (error) {
-      if (!(error instanceof InvalidFileError)) throw error;
-      toast(error.message);
-    }
-  };
-
-  const items: MenuItem[] = [
+  return [
     ...libraries.map((ref) => ({
       label: ref.name || "Untitled library",
       checked: ref.id === currentId,
@@ -153,7 +157,7 @@ function LibraryButton() {
     },
     { label: "Rename", onSelect: () => rename("library") },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
-    { label: "Import from a file…", onSelect: () => fileInput.current?.click() },
+    { label: "Import from a file…", onSelect: importFile },
     {
       label: "Delete from this device",
       danger: true,
@@ -169,6 +173,13 @@ function LibraryButton() {
       },
     },
   ];
+}
+
+function LibraryButton() {
+  const { workspace } = useServices();
+  const { library } = useWorkspace();
+  const { menu } = useOverlays();
+  const items = useLibraryItems();
 
   return (
     <div className="library">
@@ -189,17 +200,6 @@ function LibraryButton() {
             <span aria-hidden="true">▾</span>
           </button>
         }
-      />
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/json,.json"
-        aria-label="Import from a file"
-        hidden
-        onChange={(event) => {
-          void importFile(event.target.files?.[0]);
-          event.target.value = "";
-        }}
       />
     </div>
   );

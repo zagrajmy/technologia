@@ -19,9 +19,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { View } from "./view";
 
 import { ConflictError, type Id } from "../../../pacts";
+import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
-import { useOverlays, type MenuItem } from "./overlays";
+import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
@@ -86,8 +87,10 @@ const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory, selected, select } = useView();
+  const { nextLabel, newCategory, selected, select, focus, commandsOpen } = useView();
   const { menu, toast, rename } = useOverlays();
+  // A jump opens the canvas on its node, not on the whole category.
+  const [openedAt] = useState(() => (focus ? [{ id: focus.id }] : undefined));
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
   const editable = view.kind === "category";
@@ -191,6 +194,9 @@ export function Canvas({ view }: { view: View }) {
         : shown.map((node) => ({ ...node, selected: node.id === selected })),
     );
   }, [selected, setNodes]);
+  useEffect(() => {
+    if (flow && focus) void flow.fitView({ nodes: [{ id: focus.id }], maxZoom: 1, duration: 300 });
+  }, [flow, focus]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
       const skills = chosen.filter((node) => node.type === "skill");
@@ -250,6 +256,32 @@ export function Canvas({ view }: { view: View }) {
     ];
   };
 
+  const commandGroups = (): MenuGroup[] => {
+    const groups: MenuGroup[] = [];
+    if (editable) {
+      groups.push({
+        title: "Canvas",
+        items: [
+          {
+            label: "New node",
+            onSelect: () => {
+              const pane = wrapper.current?.getBoundingClientRect();
+              if (pane) addNodeAt(pane.left + pane.width / 2, pane.top + pane.height / 2);
+            },
+          },
+          { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
+        ],
+      });
+    }
+    const items = selected === null ? [] : nodeMenu(selected);
+    if (selected !== null && items.length > 0) {
+      const [categoryId, nodeId] = parseFlowId(selected);
+      const name = library.categories[categoryId]?.nodes[nodeId]?.name;
+      groups.push({ title: `Node: ${name || "Untitled"}`, items });
+    }
+    return groups;
+  };
+
   return (
     <main className="canvas" ref={wrapper}>
       <ReactFlow
@@ -257,7 +289,7 @@ export function Canvas({ view }: { view: View }) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView={fitOnOpen}
-        fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
+        fitViewOptions={{ maxZoom: 1, padding: 0.3, nodes: openedAt }}
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onInit={setFlow}
@@ -350,6 +382,7 @@ export function Canvas({ view }: { view: View }) {
           </Panel>
         )}
       </ReactFlow>
+      {commandsOpen && <CommandMenu canvas={commandGroups} />}
     </main>
   );
 }

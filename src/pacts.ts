@@ -93,6 +93,17 @@ export interface NeighboursDTO {
   unlocks: Id[];
 }
 
+/** One match of a search: a category, or a node when `nodeId` is set. */
+export interface SearchHitDTO {
+  categoryId: Id;
+  nodeId: Id | null;
+  /** The text that holds the match. */
+  field: "name" | "description";
+  /** The place of the match in that text. */
+  start: number;
+  length: number;
+}
+
 /** Where a category sits on the board. */
 export interface BoardCategoryDTO {
   categoryId: Id;
@@ -240,6 +251,11 @@ export interface LibraryServiceProtocol {
    */
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
+  /**
+   * Categories by name, then nodes by name, then nodes by description only.
+   * Ignores case. An empty query matches nothing.
+   */
+  search(query: string): SearchHitDTO[];
   /** Every pinned category, laid out side by side. */
   board(): BoardCategoryDTO[];
 }

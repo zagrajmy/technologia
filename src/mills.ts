@@ -8,6 +8,7 @@ import {
   type FilePortProtocol,
   type Id,
   type LabelDTO,
+  type LibraryDTO,
   type LibraryFileDTO,
   type LibraryIndexProtocol,
   type LibraryRefDTO,
@@ -16,6 +17,7 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type SearchHitDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type UpdateLabelDict,
@@ -113,6 +115,30 @@ export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
     requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
     unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
   };
+}
+
+export function search(library: LibraryDTO, query: string): SearchHitDTO[] {
+  const wanted = query.trim().toLowerCase();
+  if (wanted === "") return [];
+  const find = (text: string) => text.toLowerCase().indexOf(wanted);
+  const { length } = wanted;
+  const categories: SearchHitDTO[] = [];
+  const names: SearchHitDTO[] = [];
+  const descriptions: SearchHitDTO[] = [];
+  for (const [categoryId, category] of Object.entries(library.categories)) {
+    const inCategory = find(category.name);
+    if (inCategory >= 0) {
+      categories.push({ categoryId, nodeId: null, field: "name", start: inCategory, length });
+    }
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      const inName = find(node.name);
+      const start = inName >= 0 ? inName : find(node.description);
+      if (start < 0) continue;
+      const field = inName >= 0 ? "name" : "description";
+      (inName >= 0 ? names : descriptions).push({ categoryId, nodeId, field, start, length });
+    }
+  }
+  return [...categories, ...names, ...descriptions];
 }
 
 export function boardLayout(
@@ -500,6 +526,10 @@ export class LibraryService implements LibraryServiceProtocol {
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
     const category = this.#store().read().categories[categoryId];
     return category ? neighbours(category, nodeId) : { requires: [], unlocks: [] };
+  }
+
+  search(query: string): SearchHitDTO[] {
+    return search(this.#store().read(), query);
   }
 
   board(): BoardCategoryDTO[] {

@@ -7,6 +7,7 @@ import {
   loopingEdges,
   neighbours,
   nextSteps,
+  search,
   WorkspaceService,
   wouldCreateCycle,
 } from "../../src/mills";
@@ -31,6 +32,8 @@ const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   y,
   labels: Object.fromEntries(labels.map((id) => [id, true as const])),
 });
+
+const named = (name: string, description = ""): NodeDTO => ({ ...node(), name, description });
 
 const category = (
   nodes: Record<string, NodeDTO>,
@@ -208,6 +211,38 @@ describe("neighbours", () => {
       ["b", "d"],
     ]);
     expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
+  });
+});
+
+describe("search", () => {
+  const lib = library({
+    categories: {
+      tools: {
+        ...category({ axe: named("Stone axe", "Cuts wood"), fire: named("Fire") }),
+        name: "Tools",
+      },
+      wood: {
+        ...category({
+          plank: named("Plank", "Sawn WOOD"),
+          bow: named("Wooden bow", "wood and string"),
+        }),
+        name: "Woodwork",
+      },
+    },
+  });
+
+  it("returns categories, then nodes by name, then nodes by description only", () => {
+    expect(search(lib, " Wood ")).toEqual([
+      { categoryId: "wood", nodeId: null, field: "name", start: 0, length: 4 },
+      { categoryId: "wood", nodeId: "bow", field: "name", start: 0, length: 4 },
+      { categoryId: "tools", nodeId: "axe", field: "description", start: 5, length: 4 },
+      { categoryId: "wood", nodeId: "plank", field: "description", start: 5, length: 4 },
+    ]);
+  });
+
+  it("matches nothing for an empty query or a text the library does not hold", () => {
+    expect(search(lib, "  ")).toEqual([]);
+    expect(search(lib, "iron")).toEqual([]);
   });
 });
 
