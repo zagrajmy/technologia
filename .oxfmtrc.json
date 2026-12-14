@@ -1,5 +1,5 @@
 {
-  "ignorePatterns": ["site"],
+  "ignorePatterns": ["site", "overrides/"],
   "sortImports": {
     "groups": [
       "type-import",

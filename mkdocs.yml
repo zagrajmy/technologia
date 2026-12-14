@@ -1,0 +1,70 @@
+site_name: Technologia
+site_url: https://technologia.fancysnake.dev
+site_description: "Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, or anything else where one thing unlocks the next."
+repo_url: https://github.com/zagrajmy/technologia
+repo_name: zagrajmy/technologia
+copyright: MIT
+
+# A link to a page that is not there is what rots first when a page is
+# renamed, and from here it fails `site:dev` as well as `site:build`.
+strict: true
+
+# Under strict a warning is a failure; anchors are how cross-references
+# between pages actually break, and MkDocs only logs them at info.
+validation:
+  anchors: warn
+
+theme:
+  name: material
+  custom_dir: overrides
+  logo: assets/logo.png
+  favicon: assets/favicon.png
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: wood
+      toggle: { icon: material/pine-tree, name: Switch to walnut (dark) }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: wood-dark
+      toggle: { icon: material/tree, name: Switch to birch (light) }
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/zagrajmy/technologia
+
+extra_css:
+  - stylesheets/wood.css
+
+# Only what a page uses. These three are the floor: `toc` for the heading
+# anchors, `superfences` for code blocks, `highlight` because superfences
+# needs it.
+# Pages include text from these two files, so the preview reloads on them too.
+watch:
+  - README.md
+  - CHANGELOG.md
+
+markdown_extensions:
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences
+  # Shared prose lives in README.md and CHANGELOG.md and is included from
+  # there, so the two cannot drift. base_path is the repo root, which is
+  # where mkdocs runs.
+  - pymdownx.snippets: { base_path: ["."], check_paths: true }
+
+nav:
+  - index.md
+  - Use the app:
+      - guide.md
+      - sharing.md
+      - file-format.md
+  - Run it:
+      - getting-started.md
+      - deploy.md
+  - Develop:
+      - architecture.md
+      - changelog.md

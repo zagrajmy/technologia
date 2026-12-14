@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
+- Documentation site at <https://technologia.fancysnake.dev>, built from
+  `docs/` with `mise run site:build`.
 - Phone layout: the sidebar slides in from a top bar, and the labels and the
   selected node open in a sheet at the bottom.
 - "Add a node" button on touch screens.
