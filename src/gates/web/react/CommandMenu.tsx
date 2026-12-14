@@ -58,7 +58,8 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
   }, []);
 
   const openId = view?.kind === "category" ? view.categoryId : "";
-  const open = library.categories[openId];
+  // An imported category can have the id "", so the fallback id is not safe to look up.
+  const open = view?.kind === "category" ? library.categories[openId] : undefined;
   const categoryItems = useCategoryItems(openId, open);
   const groups: MenuGroup[] = [
     ...(canvas?.() ?? []),
