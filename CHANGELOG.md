@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- Documentation site at <https://technologia.fancysnake.dev>, built from
+  `docs/` with `mise run site:build`.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

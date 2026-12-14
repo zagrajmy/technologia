@@ -2,6 +2,7 @@
 aube = "2.10.0"
 node = "26"
 "pipx:tingle" = "0.9.0"
+"pipx:mkdocs" = { version = "1.6.1", uvx_args = "--with mkdocs-material==9.8.2" }
 uv = "0.13.10"
 
 [tasks.install]
@@ -43,3 +44,11 @@ run = "aube exec vite build"
 [tasks.fullcheck]
 description = "The gate before a commit: format, lint, types, tests"
 run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "test" }]
+
+[tasks."site:dev"]
+description = "Serve the documentation site with live reload"
+run = "mkdocs serve"
+
+[tasks."site:build"]
+description = "Build the documentation site into site/"
+run = "mkdocs build"
