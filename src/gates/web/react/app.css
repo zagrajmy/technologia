@@ -272,18 +272,23 @@ input.editing {
   padding: 4px;
 }
 
-.menu button {
+.menu button,
+.command {
   display: flex;
   gap: 6px;
   border: 0;
-  border-radius: 6px;
   padding: 6px 10px 6px 4px;
   text-align: left;
 }
 
 .menu button:hover,
-.menu button:focus-visible {
+.menu button:focus-visible,
+.command:hover,
+.command[aria-current="true"] {
   background: var(--paper);
+}
+
+.menu button:focus-visible {
   outline: none;
 }
 
@@ -337,14 +342,18 @@ input.editing {
   gap: 8px;
 }
 
-.confirm {
-  max-width: 420px;
-  padding: 20px;
+.confirm,
+.commands {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--sheet);
   color: var(--ink);
   box-shadow: var(--shadow);
+}
+
+.confirm {
+  max-width: 420px;
+  padding: 20px;
 }
 
 .confirm::backdrop,
@@ -372,11 +381,6 @@ input.editing {
   max-height: min(70vh, 560px);
   margin-top: 12vh;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
@@ -412,18 +416,8 @@ input.editing {
 }
 
 .command {
-  display: flex;
   align-items: baseline;
-  gap: 6px;
   width: 100%;
-  border: 0;
-  padding: 6px 10px 6px 4px;
-  text-align: left;
-}
-
-.command:hover,
-.command[aria-current="true"] {
-  background: var(--paper);
 }
 
 .command-text {
