@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning].
 
 - The sidebar is built on shadcn components.
 
+### Fixed
+
+- Live sharing no longer loses a link that a peer receives before one of its
+  nodes. The app hides a link that misses a node instead of removing it, and
+  shows it once the node arrives. An export leaves such a link out.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
