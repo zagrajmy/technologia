@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning].
 - Documentation site at <https://technologia.fancysnake.dev>, built from
   `docs/` with `mise run site:build`.
 
+### Fixed
+
+- Live sharing no longer loses a link that a peer receives before one of its
+  nodes. The app hides a link that misses a node instead of removing it, and
+  shows it once the node arrives. An export leaves such a link out.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
