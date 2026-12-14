@@ -42,7 +42,8 @@ A link says that one node is a prerequisite of another.
 
 A node may have several prerequisites and may unlock several nodes.
 --8<-- "README.md:loops"
-The app also removes a link that has lost one of its nodes.
+The app hides a link while one of its nodes is missing. When you share a
+library, a link can arrive before its node. The link shows once the node arrives.
 
 ## Arrange
 

@@ -8,6 +8,7 @@ import {
   type FilePortProtocol,
   type Id,
   type LabelDTO,
+  type LibraryDTO,
   type LibraryFileDTO,
   type LibraryIndexProtocol,
   type LibraryRefDTO,
@@ -78,19 +79,25 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
 }
 
 /**
- * The links with a missing end, and the loops among the others. A missing end
- * goes first, so that a path through a deleted node removes no other link.
+ * `category` without the links that miss a node. A peer can receive a link
+ * before its node, and cannot tell that from a link to a deleted node, so
+ * such a link stays in the store and every reader leaves it out.
  */
-// shortcut: a peer can receive a new link before its new node and remove it for
-// everyone; hide such links on read instead if people report lost links.
-function brokenEdges({ nodes, edges }: CategoryDTO): Id[] {
-  const whole: Record<Id, EdgeDTO> = {};
-  const dangling: Id[] = [];
-  for (const [id, edge] of Object.entries(edges)) {
-    if (Object.hasOwn(nodes, edge.source) && Object.hasOwn(nodes, edge.target)) whole[id] = edge;
-    else dangling.push(id);
-  }
-  return [...dangling, ...loopingEdges(whole)];
+function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
+  const { nodes } = category;
+  const edges = Object.fromEntries(
+    Object.entries(category.edges).filter(
+      ([, edge]) => Object.hasOwn(nodes, edge.source) && Object.hasOwn(nodes, edge.target),
+    ),
+  );
+  return { ...category, edges };
+}
+
+function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
+  const categories = Object.fromEntries(
+    Object.entries(library.categories).map(([id, category]) => [id, withoutLooseLinks(category)]),
+  );
+  return { ...library, categories };
 }
 
 export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
@@ -426,7 +433,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   canConnect(categoryId: Id, source: Id, target: Id): boolean {
-    const category = this.#store().read().categories[categoryId];
+    const category = this.#category(categoryId);
     return (
       category !== undefined && !wouldCreateCycle(Object.values(category.edges), source, target)
     );
@@ -446,10 +453,9 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   arrangeNodes(categoryId: Id, area: AreaDTO): void {
-    const store = this.#store();
-    const category = store.read().categories[categoryId];
+    const category = this.#category(categoryId);
     if (!category) return;
-    store.batch((w) => {
+    this.#store().batch((w) => {
       for (const [nodeId, at] of Object.entries(arrange(category, area))) {
         w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
         w.put(["categories", categoryId, "nodes", nodeId, "y"], at.y);
@@ -493,12 +499,12 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
-    const category = this.#store().read().categories[categoryId];
+    const category = this.#category(categoryId);
     return category ? nextSteps(category, labelId) : { nodes: [], edges: [] };
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
-    const category = this.#store().read().categories[categoryId];
+    const category = this.#category(categoryId);
     return category ? neighbours(category, nodeId) : { requires: [], unlocks: [] };
   }
 
@@ -506,6 +512,11 @@ export class LibraryService implements LibraryServiceProtocol {
     return boardLayout(
       Object.entries(this.#store().read().categories).filter(([, category]) => category.pinned),
     );
+  }
+
+  #category(id: Id): CategoryDTO | undefined {
+    const category = this.#store().read().categories[id];
+    return category && withoutLooseLinks(category);
   }
 }
 
@@ -547,7 +558,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#state ??= {
       libraries: this.#libraries,
       currentId: this.#currentId,
-      library: this.#store.read(),
+      library: withoutLooseLinksIn(this.#store.read()),
       share: this.#share,
     };
     return this.#state;
@@ -607,7 +618,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   exportLibrary(): void {
-    const { meta, ...content } = this.#store.read();
+    const { meta, ...content } = withoutLooseLinksIn(this.#store.read());
     this.#download(meta.name, content);
   }
 
@@ -615,7 +626,10 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { categories, labels } = this.#store.read();
     const category = categories[categoryId];
     if (!category) return;
-    this.#download(category.name, { categories: { [categoryId]: category }, labels });
+    this.#download(category.name, {
+      categories: { [categoryId]: withoutLooseLinks(category) },
+      labels,
+    });
   }
 
   importFile(text: string): void {
@@ -665,16 +679,20 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   /**
-   * Removes the links that miss a node or close a loop, then reports the change.
-   * Merged edits from two peers and imported files can hold both.
+   * Removes the links that close a loop, then reports the change. Merged edits
+   * from two peers and imported files can hold loops. A link that misses a node
+   * is on no path, so it closes no loop.
    */
   #updated(): void {
-    const broken = Object.entries(this.#store.read().categories).flatMap(([categoryId, category]) =>
-      brokenEdges(category).map((id) => ["categories", categoryId, "edges", id] as const),
+    const looping = Object.entries(this.#store.read().categories).flatMap(
+      ([categoryId, category]) =>
+        loopingEdges(withoutLooseLinks(category).edges).map(
+          (id) => ["categories", categoryId, "edges", id] as const,
+        ),
     );
-    if (broken.length > 0) {
+    if (looping.length > 0) {
       this.#store.batch((w) => {
-        for (const path of broken) w.remove(path);
+        for (const path of looping) w.remove(path);
       });
     }
     this.#changed();

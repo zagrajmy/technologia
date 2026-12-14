@@ -466,6 +466,30 @@ describe("LibraryService", () => {
     ]);
   });
 
+  it("ignores the links that miss a node", () => {
+    // "x" is missing. "b>x" and "x>a" lead from "b" to "a" only through it.
+    const { store, writer } = fakeStore(
+      library({
+        categories: {
+          c1: category({ a: node(), b: node() }, [
+            ["b", "x"],
+            ["x", "a"],
+          ]),
+        },
+      }),
+    );
+    const service = new LibraryService(() => store);
+    expect(service.neighbours("c1", "a")).toEqual({ requires: [], unlocks: [] });
+    expect(service.canConnect("c1", "a", "b")).toBe(true);
+    service.arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+    expect(writer.put.mock.calls.map(([path]) => path.join("/"))).toEqual([
+      "categories/c1/nodes/a/x",
+      "categories/c1/nodes/a/y",
+      "categories/c1/nodes/b/x",
+      "categories/c1/nodes/b/y",
+    ]);
+  });
+
   it("puts only pinned categories on the board", () => {
     const { store } = fakeStore(
       library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
@@ -618,45 +642,57 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
   });
 
-  it("removes a link whose node is gone, and keeps the links that only loop through it", () => {
-    const { opened } = setupWorkspace();
+  it("hides a link that arrived before its node, and shows it once the node arrives", () => {
+    const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
-    const nodes = { a: node(), b: node() };
-    // "x" is deleted. Its two links sort before "b>a".
-    const dangling = category(nodes, [
-      ["a", "x"],
-      ["b", "a"],
-      ["a0", "b"],
-    ]);
-    dangling.edges["a>x"] = { source: "a", target: "x" };
-    dangling.edges["a1"] = { source: "x", target: "b" };
-    delete dangling.edges["a0>b"];
-    fake?.store.read.mockReturnValue(library({ categories: { c1: dangling } }));
-    fake?.writer.remove.mockImplementation(() => {
-      const kept = category(nodes, [["b", "a"]]);
-      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
-    });
+    const early = category({ a: node() }, [["a", "b"]]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: early } }));
     fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.writer.remove.mock.calls).toEqual([
-      [["categories", "c1", "edges", "a>x"]],
-      [["categories", "c1", "edges", "a1"]],
-    ]);
+    expect(fake?.writer.remove).not.toHaveBeenCalled();
+    expect(service.state().library.categories.c1?.edges).toEqual({});
+
+    const complete = category({ a: node(), b: node() }, [["a", "b"]]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: complete } }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove).not.toHaveBeenCalled();
+    expect(service.state().library.categories.c1?.edges).toEqual(complete.edges);
   });
 
-  it("removes a link to a missing node named like a built-in property", () => {
+  it("keeps the links that only loop through a missing node", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");
-    const nodes = { a: node() };
-    fake?.store.read.mockReturnValue(
-      library({ categories: { c1: category(nodes, [["a", "constructor"]]) } }),
-    );
-    fake?.writer.remove.mockImplementation(() => {
-      fake.store.read.mockReturnValue(library({ categories: { c1: category(nodes) } }));
-    });
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.writer.remove.mock.calls).toEqual([
-      [["categories", "c1", "edges", "a>constructor"]],
+    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
+    const through = category({ a: node(), b: node() }, [
+      ["a", "x"],
+      ["x", "b"],
+      ["b", "a"],
     ]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: through } }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove).not.toHaveBeenCalled();
+  });
+
+  it("hides a link to a missing node named like a built-in property", () => {
+    const { service, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.read.mockReturnValue(
+      library({ categories: { c1: category({ a: node() }, [["a", "constructor"]]) } }),
+    );
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(service.state().library.categories.c1?.edges).toEqual({});
+  });
+
+  it("leaves a link that misses a node out of both exports", () => {
+    const { service, files, opened } = setupWorkspace();
+    const early = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["a", "x"],
+    ]);
+    opened.get("lib1")?.store.read.mockReturnValue(library({ categories: { c1: early } }));
+    const kept = { c1: { ...early, edges: { "a>b": { source: "a", target: "b" } } } };
+    service.exportLibrary();
+    service.exportCategory("c1");
+    expect(files.download.mock.calls.map(([, file]) => file.categories)).toEqual([kept, kept]);
   });
 
   it("deletes the open library from the device and opens another", async () => {
