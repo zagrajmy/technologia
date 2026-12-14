@@ -1,4 +1,6 @@
 import {
+  type CategoryHitDTO,
+  type NodeHitDTO,
   ConflictError,
   FILE_VERSION,
   type AreaDTO,
@@ -17,6 +19,7 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type UpdateLabelDict,
@@ -121,6 +124,32 @@ export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
     requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
     unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
   };
+}
+
+export function search(library: LibraryDTO, query: string): SearchResultDTO {
+  const wanted = query.trim();
+  if (wanted === "") return { categories: [], nodes: [] };
+  // Matched on the text as written: lower-casing can change its length and shift the offsets.
+  const pattern = new RegExp(wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu");
+  const find = (text: string) => {
+    const match = pattern.exec(text);
+    return match ? { start: match.index, length: match[0].length } : null;
+  };
+  const categories: CategoryHitDTO[] = [];
+  const names: NodeHitDTO[] = [];
+  const descriptions: NodeHitDTO[] = [];
+  for (const [categoryId, category] of Object.entries(library.categories)) {
+    const inCategory = find(category.name);
+    if (inCategory) categories.push({ categoryId, ...inCategory });
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      const inName = find(node.name);
+      const found = inName ?? find(node.description);
+      if (!found) continue;
+      const field = inName ? "name" : "description";
+      (inName ? names : descriptions).push({ categoryId, nodeId, field, ...found });
+    }
+  }
+  return { categories, nodes: [...names, ...descriptions] };
 }
 
 export function boardLayout(
@@ -507,6 +536,10 @@ export class LibraryService implements LibraryServiceProtocol {
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
     const category = this.#category(categoryId);
     return category ? neighbours(category, nodeId) : { requires: [], unlocks: [] };
+  }
+
+  search(query: string): SearchResultDTO {
+    return search(this.#store().read(), query);
   }
 
   board(): BoardCategoryDTO[] {
