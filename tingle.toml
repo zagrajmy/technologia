@@ -71,7 +71,7 @@ pattern = '\bas\s+(?!const\b)[A-Z{\[(a-z]'
 ignore_lines = [
   '^\s*import\b',
   '^\s*export\b.*\bfrom\b',
-  '^\s*(//|/\*|\*(\s|/|$))',
+  '^\s*(//|/\*(?!.*\*/\s*\S)|\*(\s|/|$))',
   '^\s*[A-Z]\w*\s+as\s+[A-Z]\w*,?\s*$',
 ]
 ranges = ["ts-src"]

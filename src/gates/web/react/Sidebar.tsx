@@ -39,10 +39,11 @@ export function Sidebar() {
   const categories = Object.entries(library.categories);
 
   // On a phone the names live in a closed sheet: a rename must open it first.
-  const renamingHere = renaming !== null && RENAMED_IN_SIDEBAR[renaming.kind];
+  // The effect watches the request itself: a request left set by a vanished input
+  // must not hide the next one.
   useEffect(() => {
-    if (isMobile && renamingHere) setOpenMobile(true);
-  }, [isMobile, renamingHere, setOpenMobile]);
+    if (isMobile && renaming !== null && RENAMED_IN_SIDEBAR[renaming.kind]) setOpenMobile(true);
+  }, [isMobile, renaming, setOpenMobile]);
 
   // The command menu takes over the screen from the phone sidebar.
   useEffect(() => {
