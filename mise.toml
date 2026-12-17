@@ -1,6 +1,6 @@
 [tools]
 aube = "2.10.0"
-node = "26"
+node = "26.15.1"
 "pipx:tingle" = "0.9.0"
 "pipx:mkdocs" = { version = "1.6.1", uvx_args = "--with mkdocs-material==9.8.2" }
 uv = "0.13.10"
