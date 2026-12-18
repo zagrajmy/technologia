@@ -4,6 +4,7 @@ node = "26.15.1"
 "pipx:tingle" = "0.9.0"
 "pipx:mkdocs" = { version = "1.6.1", uvx_args = "--with mkdocs-material==9.8.2" }
 uv = "0.13.10"
+resvg = "0.51.0"
 
 [tasks.install]
 description = "Install dependencies"
@@ -45,10 +46,16 @@ run = "aube exec vite build"
 description = "The gate before a commit: format, lint, types, tests"
 run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "test" }]
 
+[tasks."site:card"]
+description = "Render the social-preview card from card/technologia-card.svg"
+run = "resvg --skip-system-fonts --use-fonts-dir card card/technologia-card.svg docs/assets/technologia-card.png"
+
 [tasks."site:dev"]
 description = "Serve the documentation site with live reload"
+depends = ["site:card"]
 run = "mkdocs serve"
 
 [tasks."site:build"]
 description = "Build the documentation site into site/"
+depends = ["site:card"]
 run = "mkdocs build"

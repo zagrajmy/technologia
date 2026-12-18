@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # MkDocs build output
 /site
+
+# Rendered by `mise run site:card`
+/docs/assets/technologia-card.png

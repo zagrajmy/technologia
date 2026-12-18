@@ -8,7 +8,7 @@
     <rect x="640" y="512" width="256" height="256" stroke="none"/>
     <rect x="128" y="640" width="256" height="256" stroke="none"/>
   </g>
-  <g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <g font-family="Arimo">
     <text x="208" y="156" font-size="84" font-weight="700" fill="#fbf3e4">Technologia</text>
     <text x="80" y="250" font-size="40" fill="#e2a868">Tech tree manager in the browser</text>
     <g font-size="30" fill="#fbf3e4">
@@ -36,6 +36,6 @@
       <text x="1020" y="466">Inferno</text>
     </g>
     <circle cx="1095" cy="150" r="17" fill="#2f9e44"/>
-    <text x="1095" y="158" font-size="22" fill="#ffffff" text-anchor="middle">★</text>
+    <polygon fill="#ffffff" points="1095,140 1097.3,146.8 1104.5,146.9 1098.7,151.2 1100.9,158.1 1095,153.9 1089.1,158.1 1091.3,151.2 1085.5,146.9 1092.7,146.8"/>
   </g>
 </svg>
