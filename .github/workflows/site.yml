@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
         with:
-          install_args: uv pipx:mkdocs
+          install_args: uv pipx:mkdocs resvg
       - run: mise run site:build
         # Without this, `mise run` installs the app's tools too.
         env:
