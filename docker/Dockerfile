@@ -26,8 +26,8 @@ COPY src ./src
 ARG VITE_SIGNALING_URL
 RUN mise run build
 
-# Keep the major version equal to `node` in mise.toml.
-FROM node:26-alpine AS prod
+# Keep this version in sync with `node` in mise.toml.
+FROM node:26.15.1-alpine AS prod
 
 COPY --from=caddy:2.10-alpine /usr/bin/caddy /usr/bin/caddy
 
