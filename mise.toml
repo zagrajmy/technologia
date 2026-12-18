@@ -48,7 +48,10 @@ run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "tes
 
 [tasks."site:card"]
 description = "Render the social-preview card from card/technologia-card.svg"
-run = "resvg --skip-system-fonts --use-fonts-dir card card/technologia-card.svg docs/assets/technologia-card.png"
+run = '''
+warnings=$(resvg --skip-system-fonts --use-fonts-dir card card/technologia-card.svg docs/assets/technologia-card.png 2>&1) || { echo "$warnings" >&2; exit 1; }
+[ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }
+'''
 
 [tasks."site:dev"]
 description = "Serve the documentation site with live reload"
