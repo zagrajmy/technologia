@@ -86,7 +86,10 @@ function setupWorkspace(
   const otherTabs = new Set<() => void>();
   const index = {
     load: vi.fn<LibraryIndexProtocol["load"]>(() => saved),
-    save: vi.fn<LibraryIndexProtocol["save"]>(),
+    // Keeps what it is given, as the real storage does.
+    save: vi.fn<LibraryIndexProtocol["save"]>((next) => {
+      index.load.mockReturnValue(next);
+    }),
     subscribe: vi.fn<LibraryIndexProtocol["subscribe"]>((listener) => {
       otherTabs.add(listener);
       return () => otherTabs.delete(listener);
@@ -669,6 +672,64 @@ describe("WorkspaceService", () => {
     expect(index.save).toHaveBeenLastCalledWith({
       libraries: [{ id: "lib1", name: "Mine" }],
       currentId: "lib1",
+    });
+  });
+
+  it("keeps a library another tab created a moment before this tab creates one", () => {
+    const { service, index } = setupWorkspace();
+    index.load.mockReturnValue({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    service.createLibrary("New");
+    const { currentId } = service.state();
+    const expected = [
+      { id: "lib1", name: "Mine" },
+      { id: "lib2", name: "Other" },
+      { id: currentId, name: "New" },
+    ];
+    expect(index.save).toHaveBeenLastCalledWith({ libraries: expected, currentId });
+    expect(service.state().libraries).toEqual(expected);
+  });
+
+  it("keeps a library another tab created a moment before this tab opens one", () => {
+    const { service, index } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    const stored = [
+      { id: "lib1", name: "Mine" },
+      { id: "lib2", name: "Other" },
+      { id: "lib3", name: "Theirs" },
+    ];
+    index.load.mockReturnValue({ libraries: stored, currentId: "lib3" });
+    service.openLibrary("lib2");
+    expect(index.save).toHaveBeenLastCalledWith({ libraries: stored, currentId: "lib2" });
+  });
+
+  it("leaves out a library another tab deleted a moment before this tab creates one", () => {
+    const { service, index } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    index.load.mockReturnValue({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
+    service.createLibrary("New");
+    const { currentId } = service.state();
+    expect(index.save).toHaveBeenLastCalledWith({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: currentId, name: "New" },
+      ],
+      currentId,
     });
   });
 

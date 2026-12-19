@@ -554,6 +554,8 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 }
 
+type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];
+
 export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #index: LibraryIndexProtocol;
   readonly #stores: LibraryStoresProtocol;
@@ -565,8 +567,10 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #unsubscribe: () => void;
   #share: ShareDTO | null = null;
   #state: WorkspaceDTO | null = null;
-  /** The index as this tab last saved it. */
-  #saved = "";
+  /** The changes this tab made to the list and did not save yet. */
+  #edits: ListEdit[] = [];
+  /** The open library as this tab last saved it. */
+  #savedId: Id | null = null;
 
   constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
     this.#index = index;
@@ -619,7 +623,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   async deleteLibrary(id: Id): Promise<void> {
     // Another tab can delete it while the person is still being asked.
     if (!this.#libraries.some((ref) => ref.id === id)) return;
-    this.#libraries = this.#libraries.filter((ref) => ref.id !== id);
+    this.#edit((libraries) => libraries.filter((ref) => ref.id !== id));
     if (id === this.#currentId) {
       const next = this.#libraries[0];
       this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
@@ -644,9 +648,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   join(ticket: ShareTicketDTO): void {
-    if (!this.#libraries.some((ref) => ref.id === ticket.lib)) {
-      this.#libraries = [...this.#libraries, { id: ticket.lib, name: JOINED_LIBRARY_NAME }];
-    }
+    this.#add({ id: ticket.lib, name: JOINED_LIBRARY_NAME });
     if (ticket.lib !== this.#currentId) this.#switch(this.#open(ticket.lib));
     this.#connect(ticket);
   }
@@ -679,7 +681,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   #create(name: string): [Id, LibraryStoreProtocol] {
     const id = crypto.randomUUID();
-    this.#libraries = [...this.#libraries, { id, name }];
+    this.#add({ id, name });
     const opened = this.#open(id);
     opened[1].batch((w) => w.put(["meta", "name"], name));
     return opened;
@@ -735,8 +737,6 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    */
   #reload(): void {
     this.#libraries = this.#index.load().libraries;
-    // The stored list is now the other tab's: a later change here must be saved against it.
-    this.#saved = JSON.stringify({ libraries: this.#libraries, currentId: this.#currentId });
     if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
       this.#notify();
       return;
@@ -745,22 +745,39 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
   }
 
+  /** Changes the list in this tab. `#changed` saves the change. */
+  #edit(edit: ListEdit): void {
+    this.#libraries = edit(this.#libraries);
+    this.#edits.push(edit);
+  }
+
+  #add(added: LibraryRefDTO): void {
+    this.#edit((libraries) =>
+      libraries.some((ref) => ref.id === added.id) ? libraries : [...libraries, added],
+    );
+  }
+
   /**
-   * Copies the library's own name into the device list, saves the list when it
-   * changed, then notifies. Saving only on a change keeps this tab from writing
-   * an old list over a newer one from another tab.
+   * Copies the library's own name into the device list, saves the list when
+   * this tab changed it or opened another library, then notifies. The save
+   * applies this tab's changes to the list as stored at that moment, so a
+   * change another tab saved just before is kept.
    */
   #changed(): void {
     const name = this.#store.read().meta.name;
-    const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
+    const id = this.#currentId;
+    const listed = this.#libraries.find((ref) => ref.id === id);
     if (name && listed && listed.name !== name) {
-      this.#libraries = this.#libraries.map((ref) => (ref === listed ? { ...ref, name } : ref));
+      this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, name } : ref)));
     }
-    const index = { libraries: this.#libraries, currentId: this.#currentId };
-    const saved = JSON.stringify(index);
-    if (saved !== this.#saved) {
-      this.#index.save(index);
-      this.#saved = saved;
+    if (this.#edits.length > 0 || id !== this.#savedId) {
+      this.#libraries = this.#edits.reduce(
+        (libraries, edit) => edit(libraries),
+        this.#index.load().libraries,
+      );
+      this.#edits = [];
+      this.#index.save({ libraries: this.#libraries, currentId: id });
+      this.#savedId = id;
     }
     this.#notify();
   }
