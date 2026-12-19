@@ -706,11 +706,7 @@ describe("LibraryService", () => {
       }),
     );
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
-    expect(writer.put).toHaveBeenCalledWith(["categories", "craft", "nodes", "far"], {
-      x: 8,
-      y: 0,
-      ref: parry,
-    });
+    expect(writer.put).toHaveBeenCalledWith(["categories", "craft", "nodes", "far", "ref"], parry);
     // The original takes the links of the reference in its own category, but no link that closes a loop.
     expect(writer.remove.mock.calls).toEqual([
       [["categories", "combat", "nodes", "old"]],
@@ -953,6 +949,39 @@ describe("WorkspaceService", () => {
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c2", "edges", "spell>copy"]]]);
+  });
+
+  it("keeps a link out of a reference when a link into it goes", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const both = category({ a: node(), r: reference("c2", "o") }, [
+      ["a", "r"],
+      ["r", "a"],
+    ]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: both } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = { ...both, edges: { ...both.edges } };
+      delete kept.edges["a>r"];
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "a>r"]]]);
+  });
+
+  it("keeps a link into a reference that a ring turns back into a node", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const ring = {
+      c1: category({ a: reference("c2", "b"), c: node() }, [["c", "a"]]),
+      c2: category({ b: reference("c1", "a") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: ring }));
+    fake?.writer.remove.mockImplementation(() => {
+      const open = { ...ring, c1: category({ a: node(), c: node() }, [["c", "a"]]) };
+      fake.store.read.mockReturnValue(library({ categories: open }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
   });
 
   it("turns the least reference of a ring back into a node", () => {

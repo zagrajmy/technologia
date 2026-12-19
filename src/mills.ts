@@ -131,10 +131,15 @@ export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginD
   return original && !("ref" in original) ? { ...node.ref, node: original } : null;
 }
 
-/** The links that end on a reference. A merge on another peer can leave one behind. */
-function linksIntoReferences(category: CategoryDTO): Id[] {
+/**
+ * The links that end on a reference. A merge on another peer can leave one
+ * behind. A node in `restored` stops being a reference, so links into it stay.
+ */
+function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet<Id>): Id[] {
   return Object.entries(withoutLooseLinks(category).edges)
-    .filter(([, edge]) => "ref" in (category.nodes[edge.target] ?? {}))
+    .filter(
+      ([, edge]) => "ref" in (category.nodes[edge.target] ?? {}) && !restored.has(edge.target),
+    )
     .map(([id]) => id);
 }
 
@@ -568,7 +573,7 @@ export class LibraryService implements LibraryServiceProtocol {
         if (categoryId === original.categoryId) continue;
         for (const [nodeId, node] of Object.entries(category.nodes)) {
           if (isCopy(node)) {
-            w.put(["categories", categoryId, "nodes", nodeId], { x: node.x, y: node.y, ref });
+            w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
           }
         }
       }
@@ -898,20 +903,27 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    * reports the change: the links that close a loop, the links that end on a
    * reference, and one reference of each ring of references. Imported files
    * can break the same rules. The loop check leaves out the links that miss a
-   * node, so a hidden link removes no other link.
+   * node and the links into a reference, so a hidden or forbidden link removes
+   * no other link. A link into a node that a ring gives back stays.
    */
   #updated(): void {
     const { categories } = this.#store.read();
+    const rings = referenceRings(categories);
     const removals: StorePath[] = [
-      ...Object.entries(categories).flatMap(([categoryId, category]) =>
-        [
-          ...new Set([
-            ...loopingEdges(withoutLooseLinks(category).edges),
-            ...linksIntoReferences(category),
-          ]),
-        ].map((id) => ["categories", categoryId, "edges", id] as const),
-      ),
-      ...referenceRings(categories),
+      ...Object.entries(categories).flatMap(([categoryId, category]) => {
+        const restored = new Set(
+          rings.filter((path) => path[1] === categoryId).map((path) => String(path[3])),
+        );
+        const forbidden = linksIntoReferences(category, restored);
+        const { edges } = withoutLooseLinks(category);
+        const allowed = Object.fromEntries(
+          Object.entries(edges).filter(([id]) => !forbidden.includes(id)),
+        );
+        return [...new Set([...loopingEdges(allowed), ...forbidden])].map(
+          (id) => ["categories", categoryId, "edges", id] as const,
+        );
+      }),
+      ...rings,
     ];
     if (removals.length > 0) {
       this.#store.batch((w) => {
