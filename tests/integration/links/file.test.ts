@@ -25,7 +25,11 @@ it("parses a file it would export", () => {
 });
 
 it("parses a file with a theme", () => {
-  const themed = { ...file, theme: { preset: "night", grid: false, node: "#12AB56" } };
+  const themed = {
+    ...file,
+    theme: { preset: "night", grid: false, node: "#12AB56" },
+    themes: { t1: { name: "Mine", preset: "paper", link: "#abcdef" } },
+  };
   expect(new BrowserFilePort().parse(JSON.stringify(themed))).toEqual(themed);
 });
 

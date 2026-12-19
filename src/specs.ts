@@ -65,6 +65,9 @@ export const THEMES = {
   },
 } as const;
 
+/** The key under which a library keeps its one unsaved theme among the saved themes. Every other key is a UUID. */
+export const UNSAVED_THEME_ID = "unsaved";
+
 /** The WCAG ratio below which text is hard to read on its background. */
 export const MIN_TEXT_CONTRAST = 4.5;
 /** The WCAG ratio below which a line or an outline is hard to see on its background. */

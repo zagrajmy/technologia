@@ -111,7 +111,20 @@ Open the library menu and choose **Theme…**.
   **Parchment** and **High contrast** look the same on every device.
 - To replace one colour, pick a theme other than **Device**, then click the
   colour. Click **Reset** beside a colour to take the colour of the theme
-  back. A new pre-made theme takes every colour back.
+  back.
+- To save the colours you changed, type a name and click **Save theme**. The
+  saved theme shows beside the pre-made themes. To change a saved theme, pick
+  it, change its colours and save them under the same name.
+- To delete a saved theme, pick it and click **Delete theme**. The canvas
+  keeps its colours.
+
+Colours that you changed and did not save show as **Unsaved**. When you pick
+another theme, the library keeps them: click **Unsaved** to take them back.
+The library keeps one unsaved theme. A later one replaces it.
+
+Saved themes belong to the library, as the theme does. Another library does
+not show them.
+
 - To hide or show the grid, clear or set **Grid on the canvas**.
 
 The panel warns you when two colours are hard to tell apart, for example the

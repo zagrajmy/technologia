@@ -16,6 +16,7 @@ the whole page and add your request at the end.
 file
 ├─ version      the number 1
 ├─ theme        optional: the look of the canvas
+├─ themes       optional: object: theme id → saved theme
 ├─ labels       object: label id → label
 └─ categories   object: category id → category
    └─ category
@@ -31,17 +32,18 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required, except `theme` and the colours in it. Add no other
-fields.
+Every field is required, except `theme`, `themes` and the colours in a theme.
+Add no other fields.
 
 ### File
 
-| Field        | Type   | Rule                                 |
-| ------------ | ------ | ------------------------------------ |
-| `version`    | number | Always `1`.                          |
-| `theme`      | object | Optional. See [Theme](#theme).       |
-| `labels`     | object | Label id → label. May be `{}`.       |
-| `categories` | object | Category id → category. May be `{}`. |
+| Field        | Type   | Rule                                       |
+| ------------ | ------ | ------------------------------------------ |
+| `version`    | number | Always `1`.                                |
+| `theme`      | object | Optional. See [Theme](#theme).             |
+| `themes`     | object | Optional. See [Saved theme](#saved-theme). |
+| `labels`     | object | Label id → label. May be `{}`.             |
+| `categories` | object | Category id → category. May be `{}`.       |
 
 ### Theme
 
@@ -73,6 +75,28 @@ colour of six digits: `"#2f9e44"`. The `"device"` preset ignores these fields.
 
 ```text
 "theme": { "preset": "night", "grid": false, "background": "#101418" }
+```
+
+### Saved theme
+
+`themes` holds the themes that a person saved under a name: theme id → saved
+theme. A person picks one in the theme panel to make it the theme of the
+library. An export of the whole library holds them. An export of one category
+does not.
+
+| Field    | Type   | Rule                                |
+| -------- | ------ | ----------------------------------- |
+| `name`   | string | Shown in the theme panel.           |
+| `preset` | string | As `preset` of the [theme](#theme). |
+
+A saved theme takes the same optional colour fields as the theme. It has no
+`grid`.
+
+The id `"unsaved"` holds the colours that a person changed and did not save.
+The panel shows it as **Unsaved** and ignores its `name`.
+
+```text
+"themes": { "t1": { "name": "Chalk", "preset": "night", "node": "#101418" } }
 ```
 
 ### Label
@@ -137,7 +161,8 @@ hides the links that break rule 4 and removes the links that break rule 5.
 Import replaces by id. A category or label in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
 content without touching what is there. A theme in the file replaces the whole
-theme of the library.
+theme of the library. A saved theme in the file replaces the saved theme with
+the same id.
 
 ## Layout
 

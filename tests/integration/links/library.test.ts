@@ -18,6 +18,7 @@ it("reads an empty library before anything is written", () => {
   expect(store.read()).toEqual({
     meta: { name: "" },
     theme: { preset: "device", grid: true },
+    themes: {},
     categories: {},
     labels: {},
   });
@@ -95,6 +96,7 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
   expect(store.read()).toEqual({
     meta: { name: "" },
     theme: { preset: "device", grid: true },
+    themes: {},
     categories: {
       bare: { name: "Magic", pinned: false, nodes: {}, edges: {} },
       odd: {
@@ -126,6 +128,7 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
   expect(store.read()).toEqual({
     meta: { name: "" },
     theme: { preset: "device", grid: true },
+    themes: {},
     categories: {
       good: {
         name: "Fire",
@@ -156,5 +159,15 @@ it("keeps a theme, takes a replaced colour back, and reads a broken theme as the
     putRaw(w, ["theme", "node"], "red;x:url(a)");
   });
   expect(store.read().theme).toEqual({ preset: "device", grid: true });
+  store.close();
+});
+
+it("keeps a saved theme and deletes it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const mine = { name: "Mine", preset: "paper", link: "#abcdef" } as const;
+  store.batch((w) => w.put(["themes", "t1"], mine));
+  expect(store.read().themes).toEqual({ t1: mine });
+  store.batch((w) => w.remove(["themes", "t1"]));
+  expect(store.read().themes).toEqual({});
   store.close();
 });

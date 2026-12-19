@@ -53,6 +53,7 @@ const category = (
 const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
   meta: { name: "lib" },
   theme: { preset: "device", grid: true },
+  themes: {},
   categories: {},
   labels: {},
   ...content,
@@ -584,6 +585,70 @@ describe("LibraryService", () => {
     ]);
   });
 
+  it("keeps unsaved colours when it takes another theme", () => {
+    const { store, writer } = fakeStore(
+      library({ theme: { preset: "parchment", grid: true, background: "#ffffff" } }),
+    );
+    const service = new LibraryService(() => store);
+    expect(service.themeChoices()).toEqual({ preset: null, saved: [], unsaved: "current" });
+    service.setThemePreset("night");
+    expect(writer.put.mock.calls).toEqual([
+      [["themes", "unsaved"], { name: "", preset: "parchment", background: "#ffffff" }],
+      [["theme", "preset"], "night"],
+    ]);
+  });
+
+  it("keeps nothing when the colours in use match a saved theme, and takes the unsaved theme back", () => {
+    const mine = { name: "Mine", preset: "parchment", background: "#ffffff" } as const;
+    const { store, writer } = fakeStore(
+      library({
+        theme: { preset: "parchment", grid: true, background: "#FFFFFF" },
+        themes: { t1: mine, unsaved: { name: "", preset: "night", node: "#123456" } },
+      }),
+    );
+    const service = new LibraryService(() => store);
+    expect(service.themeChoices()).toEqual({
+      preset: null,
+      saved: [{ id: "t1", name: "Mine", current: true }],
+      unsaved: "kept",
+    });
+    service.restoreUnsavedTheme();
+    expect(writer.put.mock.calls).toEqual([
+      [["theme", "preset"], "night"],
+      [["theme", "node"], "#123456"],
+    ]);
+  });
+
+  it("leaves unsaved colours in use when a person takes the unsaved theme", () => {
+    const { store } = fakeStore(
+      library({
+        theme: { preset: "paper", grid: true, node: "#654321" },
+        themes: { unsaved: { name: "", preset: "night", node: "#123456" } },
+      }),
+    );
+    new LibraryService(() => store).restoreUnsavedTheme();
+    expect(store.batch).not.toHaveBeenCalled();
+  });
+
+  it("saves the colours in use under a name, over a saved theme of that name", () => {
+    const { store, writer } = fakeStore(
+      library({
+        theme: { preset: "paper", grid: false, link: "#abcdef" },
+        themes: { t1: { name: "Mine", preset: "night" } },
+      }),
+    );
+    const service = new LibraryService(() => store);
+    service.saveTheme("  ");
+    expect(store.batch).not.toHaveBeenCalled();
+    service.saveTheme(" Mine ");
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(["themes", "t1"], {
+      name: "Mine",
+      preset: "paper",
+      link: "#abcdef",
+    });
+    expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["themes", "unsaved"]);
+  });
+
   it("replaces one colour of the theme and takes it back", () => {
     const { store, writer } = fakeStore(library({}));
     const service = new LibraryService(() => store);
@@ -682,14 +747,16 @@ describe("WorkspaceService", () => {
     );
   });
 
-  it("exports the library with its theme", () => {
+  it("exports the library with its theme and its saved themes", () => {
     const { service, files, opened } = setupWorkspace();
     const theme = { preset: "parchment", grid: false, link: "#abcdef" } as const;
-    opened.get("lib1")?.store.read.mockReturnValue(library({ theme }));
+    const themes = { t1: { name: "Mine", preset: "night" } } as const;
+    opened.get("lib1")?.store.read.mockReturnValue(library({ theme, themes }));
     service.exportLibrary();
     expect(files.download).toHaveBeenCalledExactlyOnceWith("lib.technologia.json", {
       version: 1,
       theme,
+      themes,
       categories: {},
       labels: {},
     });

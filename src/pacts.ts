@@ -70,9 +70,16 @@ export interface ThemeDTO extends Partial<Record<ThemeColour, string>> {
   grid: boolean;
 }
 
+/** A theme that the library keeps under a name: a pre-made theme and the colours that replace its own. */
+export interface SavedThemeDTO extends Partial<Record<ThemeColour, string>> {
+  name: string;
+  preset: ThemePreset;
+}
+
 export interface LibraryDTO {
   meta: { name: string };
   theme: ThemeDTO;
+  themes: Record<Id, SavedThemeDTO>;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
 }
@@ -83,6 +90,8 @@ export interface LibraryFileDTO {
   version: typeof FILE_VERSION;
   /** An export of one category leaves it out, and so does a file from before themes. */
   theme?: ThemeDTO;
+  /** An export of one category leaves them out, and so does a file from before saved themes. */
+  themes?: Record<Id, SavedThemeDTO>;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
 }
@@ -174,6 +183,19 @@ export interface PaletteDTO {
   lowContrast: Array<[ThemeColour, ThemeColour]>;
 }
 
+/** The themes of a library that a person can take beside the pre-made ones. */
+export interface ThemeChoicesDTO {
+  /** The pre-made theme in use with none of its colours replaced. Null when the colours in use differ from every one. */
+  preset: ThemePreset | null;
+  /** The saved themes in name order. `current` marks the one whose colours are in use. */
+  saved: Array<{ id: Id; name: string; current: boolean }>;
+  /**
+   * `current`: the colours in use match no pre-made and no saved theme.
+   * `kept`: the library keeps such colours from before the last change of theme.
+   */
+  unsaved: "current" | "kept" | null;
+}
+
 /** A rectangle on the canvas, in the units of node positions. */
 export interface AreaDTO {
   x: number;
@@ -203,6 +225,7 @@ export type StoreWrite =
   | [path: readonly ["theme", "preset"], value: ThemePreset]
   | [path: readonly ["theme", "grid"], value: boolean]
   | [path: readonly ["theme", ThemeColour], value: string]
+  | [path: readonly ["themes", Id], value: SavedThemeDTO]
   | [path: readonly ["categories", Id], value: CategoryDTO]
   | [path: readonly ["categories", Id, "name"], value: string]
   | [path: readonly ["categories", Id, "pinned"], value: boolean]
@@ -217,6 +240,7 @@ export type StoreWrite =
 /** A place in the library that holds a whole record, one label of a node, or one colour of the theme. */
 export type StorePath =
   | readonly ["theme", ThemeColour]
+  | readonly ["themes", Id]
   | readonly ["categories", Id]
   | readonly ["categories", Id, "nodes", Id]
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
@@ -319,8 +343,23 @@ export interface LibraryServiceProtocol {
   /** Every pinned category, laid out side by side. */
   board(): BoardCategoryDTO[];
 
-  /** Takes the colours of a pre-made theme and drops every replaced colour. */
+  /**
+   * Takes the colours of a pre-made theme and drops every replaced colour.
+   * Unsaved colours in use stay in the library as the one unsaved theme.
+   */
   setThemePreset(preset: ThemePreset): void;
+  /** Takes the colours of a saved theme. Unsaved colours in use stay in the library as the one unsaved theme. */
+  setSavedTheme(id: Id): void;
+  /** Takes the colours of the unsaved theme that the library keeps. Does nothing when the colours in use are unsaved. */
+  restoreUnsavedTheme(): void;
+  /**
+   * Saves the colours in use under `name` and drops the unsaved theme. A saved
+   * theme of the same name takes the colours. Does nothing when the name is blank.
+   */
+  saveTheme(name: string): void;
+  /** Deletes a saved theme. The colours in use stay. */
+  deleteTheme(id: Id): void;
+  themeChoices(): ThemeChoicesDTO;
   /**
    * Replaces one colour of the pre-made theme with `value`, a `#rrggbb` colour.
    * `null` takes the colour of the pre-made theme back.

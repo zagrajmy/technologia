@@ -36,13 +36,14 @@ const entries = <T extends z.ZodType>(entry: T) =>
     });
 // A theme colour becomes a CSS value, so a value that is not a hex colour is left out.
 const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
+const look = {
+  preset: z.enum(THEME_PRESETS).catch("device"),
+  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
+};
 const snapshotSchema = z.object({
   meta: z.object({ name: text }).catch({ name: "" }),
-  theme: z.object({
-    preset: z.enum(THEME_PRESETS).catch("device"),
-    grid: z.boolean().catch(true),
-    ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
-  }),
+  theme: z.object({ ...look, grid: z.boolean().catch(true) }),
+  themes: entries(z.object({ ...look, name: text })),
   categories: entries(
     z.object({
       name: text,
@@ -120,6 +121,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     this.#snapshot ??= snapshotSchema.parse({
       meta: this.#doc.getMap("meta").toJSON(),
       theme: this.#doc.getMap("theme").toJSON(),
+      themes: this.#doc.getMap("themes").toJSON(),
       categories: this.#doc.getMap("categories").toJSON(),
       labels: this.#doc.getMap("labels").toJSON(),
     });

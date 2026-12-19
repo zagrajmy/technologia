@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { THEME_COLOURS, THEME_PRESETS, type ThemeColour, type ThemePreset } from "../../../pacts";
 import { useServices, useWorkspace } from "./services";
 
@@ -20,31 +22,83 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
   unlocks: "Unlocked nodes",
 };
 
-/** The theme of the open library: a pre-made theme, its replaced colours and the grid. */
+/** The theme of the open library: a pre-made or saved theme, its replaced colours and the grid. */
 export function ThemePanel() {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { theme } = library;
   const { colours, lowContrast } = service.palette();
+  const choices = service.themeChoices();
+  const currentSaved = choices.saved.find((saved) => saved.current);
+  const [name, setName] = useState("");
 
   return (
     <div className="panel">
       <h2>Theme of this library</h2>
       <p>Everyone who shares the library sees the same canvas.</p>
       <fieldset className="chips">
-        <legend className="visually-hidden">Pre-made theme</legend>
+        <legend className="visually-hidden">Theme</legend>
         {THEME_PRESETS.map((preset) => (
           <button
             key={preset}
             type="button"
             className="chip theme-chip"
-            aria-pressed={theme.preset === preset}
+            aria-pressed={choices.preset === preset}
             onClick={() => service.setThemePreset(preset)}
           >
             {PRESET_NAMES[preset]}
           </button>
         ))}
+        {choices.saved.map((saved) => (
+          <button
+            key={saved.id}
+            type="button"
+            className="chip theme-chip"
+            aria-pressed={saved.current}
+            onClick={() => service.setSavedTheme(saved.id)}
+          >
+            {saved.name}
+          </button>
+        ))}
+        {choices.unsaved && (
+          <button
+            type="button"
+            className="chip theme-chip"
+            aria-pressed={choices.unsaved === "current"}
+            onClick={() => service.restoreUnsavedTheme()}
+          >
+            Unsaved
+          </button>
+        )}
       </fieldset>
+      {choices.unsaved === "current" && (
+        <form
+          className="theme-save"
+          onSubmit={(event) => {
+            event.preventDefault();
+            service.saveTheme(name);
+            setName("");
+          }}
+        >
+          <input
+            aria-label="Name of the new theme"
+            placeholder="Name of the new theme"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button type="submit">Save theme</button>
+        </form>
+      )}
+      {currentSaved && (
+        <button
+          type="button"
+          className="danger"
+          onClick={() => service.deleteTheme(currentSaved.id)}
+        >
+          Delete theme {currentSaved.name}
+        </button>
+      )}
       {colours ? (
         <ul className="theme-colours">
           {THEME_COLOURS.map((colour) => (

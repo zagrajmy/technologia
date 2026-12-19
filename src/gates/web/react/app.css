@@ -610,6 +610,16 @@ input.editing {
   align-items: center;
 }
 
+.theme-save {
+  display: flex;
+  gap: 6px;
+}
+
+.theme-save input {
+  flex: 1;
+  min-width: 0;
+}
+
 .theme-colours label,
 .theme-grid {
   display: flex;

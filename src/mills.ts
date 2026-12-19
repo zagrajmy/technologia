@@ -25,6 +25,7 @@ import {
   type ShareTicketDTO,
   type StoreWriterProtocol,
   THEME_COLOURS,
+  type ThemeChoicesDTO,
   type ThemeColour,
   type ThemeDTO,
   type ThemePreset,
@@ -49,6 +50,7 @@ import {
   NODE_HEIGHT,
   NODE_WIDTH,
   THEMES,
+  UNSAVED_THEME_ID,
 } from "./specs";
 
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
@@ -444,6 +446,37 @@ export function palette(theme: ThemeDTO): PaletteDTO {
   };
 }
 
+type ThemeLook = Pick<ThemeDTO, "preset" | ThemeColour>;
+
+/** Equal for two themes that paint the same. The `device` preset ignores replaced colours. */
+function lookKey(theme: ThemeLook): string {
+  if (theme.preset === "device") return theme.preset;
+  return [theme.preset, ...THEME_COLOURS.map((colour) => theme[colour]?.toLowerCase())].join();
+}
+
+/** Which pre-made or saved theme the colours in use match, and whether unsaved colours exist. */
+export function themeChoices({ theme, themes }: LibraryDTO): ThemeChoicesDTO {
+  const key = lookKey(theme);
+  const preset = key === theme.preset ? theme.preset : null;
+  const { [UNSAVED_THEME_ID]: kept, ...named } = themes;
+  let matched = preset !== null;
+  const saved = Object.entries(named)
+    .toSorted(([, a], [, b]) => a.name.localeCompare(b.name))
+    .map(([id, { name, ...look }]) => {
+      const current = !matched && lookKey(look) === key;
+      matched ||= current;
+      return { id, name, current };
+    });
+  return { preset, saved, unsaved: matched ? (kept ? "kept" : null) : "current" };
+}
+
+/** Keeps the colours in use as the one unsaved theme, when they match no pre-made and no saved theme. */
+function keepUnsaved(w: StoreWriterProtocol, library: LibraryDTO): void {
+  if (themeChoices(library).unsaved !== "current") return;
+  const { grid: _, ...look } = library.theme;
+  w.put(["themes", UNSAVED_THEME_ID], { name: "", ...look });
+}
+
 /** A theme replaces the one before it whole: a colour it does not name goes back to its preset. */
 function writeTheme(
   w: StoreWriterProtocol,
@@ -607,7 +640,57 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setThemePreset(preset: ThemePreset): void {
-    this.#store().batch((w) => writeTheme(w, { preset }));
+    const store = this.#store();
+    store.batch((w) => {
+      keepUnsaved(w, store.read());
+      writeTheme(w, { preset });
+    });
+  }
+
+  setSavedTheme(id: Id): void {
+    this.#takeTheme(id, true);
+  }
+
+  restoreUnsavedTheme(): void {
+    // Unsaved colours in use are newer than the kept ones, so they stay.
+    if (this.themeChoices().unsaved !== "kept") return;
+    this.#takeTheme(UNSAVED_THEME_ID, false);
+  }
+
+  #takeTheme(id: Id, keep: boolean): void {
+    const store = this.#store();
+    const library = store.read();
+    const saved = library.themes[id];
+    if (!saved) return;
+    const { name: _, ...look } = saved;
+    store.batch((w) => {
+      if (keep) keepUnsaved(w, library);
+      writeTheme(w, look);
+    });
+  }
+
+  saveTheme(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const store = this.#store();
+    const { theme, themes } = store.read();
+    const { grid: _, ...look } = theme;
+    const id =
+      Object.keys(themes).find(
+        (key) => key !== UNSAVED_THEME_ID && themes[key]?.name === trimmed,
+      ) ?? crypto.randomUUID();
+    store.batch((w) => {
+      w.put(["themes", id], { name: trimmed, ...look });
+      w.remove(["themes", UNSAVED_THEME_ID]);
+    });
+  }
+
+  deleteTheme(id: Id): void {
+    this.#store().batch((w) => w.remove(["themes", id]));
+  }
+
+  themeChoices(): ThemeChoicesDTO {
+    return themeChoices(this.#store().read());
   }
 
   setThemeColour(colour: ThemeColour, value: string | null): void {
@@ -752,6 +835,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { theme } = file;
     this.#store.batch((w) => {
       if (theme) writeTheme(w, theme);
+      for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
       for (const [id, category] of Object.entries(file.categories))
         w.put(["categories", id], category);
       for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
