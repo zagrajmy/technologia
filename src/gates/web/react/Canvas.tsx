@@ -87,15 +87,23 @@ const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory, selected, select, focus, commandsOpen } = useView();
+  const { nextLabel, newCategory, selected, select, focus, jumps, commandsOpen } = useView();
   const { menu, toast, rename } = useOverlays();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo =
-    focus && view.kind === "category" && parseFlowId(focus.id)[0] === view.categoryId
+    focus !== null && view.kind === "category" && parseFlowId(focus)[0] === view.categoryId
       ? focus
       : null;
   // A jump opens the canvas on its node, not on the whole category.
-  const [openedAt] = useState(() => (jumpedTo ? [{ id: jumpedTo.id }] : undefined));
+  // React Flow copies a changed `fitViewOptions` over the options of a waiting `fitView` call,
+  // so the object must stay the same between renders.
+  const [openingFit] = useState(() => ({
+    maxZoom: 1,
+    padding: 0.3,
+    nodes: jumpedTo === null ? undefined : [{ id: jumpedTo }],
+  }));
+  // The opening fit already shows the node of the jump that opened the canvas.
+  const [openingJump] = useState(jumps);
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
   const editable = view.kind === "category";
@@ -200,9 +208,9 @@ export function Canvas({ view }: { view: View }) {
     );
   }, [selected, setNodes]);
   useEffect(() => {
-    if (flow && jumpedTo)
-      void flow.fitView({ nodes: [{ id: jumpedTo.id }], maxZoom: 1, duration: 300 });
-  }, [flow, jumpedTo]);
+    if (flow && jumpedTo !== null && jumps !== openingJump)
+      void flow.fitView({ nodes: [{ id: jumpedTo }], maxZoom: 1, duration: 300 });
+  }, [flow, jumpedTo, jumps, openingJump]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
       const skills = chosen.filter((node) => node.type === "skill");
@@ -292,7 +300,7 @@ export function Canvas({ view }: { view: View }) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView={fitOnOpen}
-        fitViewOptions={{ maxZoom: 1, padding: 0.3, nodes: openedAt }}
+        fitViewOptions={openingFit}
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onInit={setFlow}
