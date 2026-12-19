@@ -731,7 +731,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** Takes the list as stored. Every decision about the list starts from this. */
+  /** Takes the list from the store. Every decision about the list starts from this. */
   #refresh(): void {
     this.#libraries = this.#index.libraries();
   }
@@ -750,7 +750,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#switch(next ? this.#open(next.id) : this.#create(DEFAULT_LIBRARY_NAME));
   }
 
-  /** Applies `edit` to the list as stored and saves the result. */
+  /** Applies `edit` to the list from the store and saves the result. */
   #edit(edit: ListEdit): void {
     this.#libraries = edit(this.#index.libraries());
     this.#index.saveLibraries(this.#libraries);
