@@ -15,9 +15,10 @@ import {
   ConflictError,
   type CategoryDTO,
   type FilePortProtocol,
+  type Id,
   type LibraryDTO,
-  type LibraryIndexDTO,
   type LibraryIndexProtocol,
+  type LibraryRefDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
   type NodeDTO,
@@ -79,25 +80,39 @@ function fakeStore(content: LibraryDTO) {
   return { store, writer };
 }
 
+interface Stored {
+  libraries: LibraryRefDTO[];
+  currentId: Id | null;
+}
+
 function setupWorkspace(
-  saved: LibraryIndexDTO = { libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" },
+  initial: Stored = { libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" },
 ) {
   const opened = new Map<string, ReturnType<typeof fakeStore>>();
   const otherTabs = new Set<() => void>();
+  // The two values of the real storage, shared by every tab.
+  let stored = initial;
   const index = {
-    load: vi.fn<LibraryIndexProtocol["load"]>(() => saved),
-    // Keeps what it is given, as the real storage does.
-    save: vi.fn<LibraryIndexProtocol["save"]>((next) => {
-      index.load.mockReturnValue(next);
+    libraries: vi.fn<LibraryIndexProtocol["libraries"]>(() => stored.libraries),
+    saveLibraries: vi.fn<LibraryIndexProtocol["saveLibraries"]>((libraries) => {
+      stored = { ...stored, libraries };
+    }),
+    currentId: vi.fn<LibraryIndexProtocol["currentId"]>(() => stored.currentId),
+    saveCurrentId: vi.fn<LibraryIndexProtocol["saveCurrentId"]>((currentId) => {
+      stored = { ...stored, currentId };
     }),
     subscribe: vi.fn<LibraryIndexProtocol["subscribe"]>((listener) => {
       otherTabs.add(listener);
       return () => otherTabs.delete(listener);
     }),
   };
-  /** What another tab does when it saves `index`. */
-  const saveInOtherTab = (other: LibraryIndexDTO) => {
-    index.load.mockReturnValue(other);
+  /** What another tab saved, before this tab hears of it. */
+  const changeInOtherTab = (other: Stored) => {
+    stored = other;
+  };
+  /** What another tab does when it saves the list. */
+  const saveInOtherTab = (other: Stored) => {
+    changeInOtherTab(other);
     for (const listener of otherTabs) listener();
   };
   const stores = {
@@ -113,7 +128,16 @@ function setupWorkspace(
     download: vi.fn<FilePortProtocol["download"]>(),
   };
   const service = new WorkspaceService(index, stores, files);
-  return { service, index, stores, files, opened, saveInOtherTab };
+  return {
+    service,
+    index,
+    stores,
+    files,
+    opened,
+    saveInOtherTab,
+    changeInOtherTab,
+    stored: () => stored,
+  };
 }
 
 describe("wouldCreateCycle", () => {
@@ -651,33 +675,64 @@ describe("WorkspaceService", () => {
     expect(opened.get("lib1")?.store.close).toHaveBeenCalled();
   });
 
-  it("saves the list only when it changes, so an old list cannot overwrite a newer one", () => {
-    const { service, index } = setupWorkspace();
-    expect(index.save).toHaveBeenCalledOnce();
-    service.renameLibrary("");
-    expect(index.save).toHaveBeenCalledOnce();
-  });
-
-  it("saves a delete of a library that another tab added", async () => {
-    const { service, index, saveInOtherTab } = setupWorkspace();
-    saveInOtherTab({
+  it("does not rewrite the list when it opens a library", () => {
+    const { service, index, stored } = setupWorkspace({
       libraries: [
         { id: "lib1", name: "Mine" },
         { id: "lib2", name: "Other" },
       ],
-      currentId: "lib2",
-    });
-    await service.deleteLibrary("lib2");
-    expect(index.save).toHaveBeenCalledTimes(2);
-    expect(index.save).toHaveBeenLastCalledWith({
-      libraries: [{ id: "lib1", name: "Mine" }],
       currentId: "lib1",
     });
+    service.openLibrary("lib2");
+    expect(index.saveLibraries).not.toHaveBeenCalled();
+    expect(stored().currentId).toBe("lib2");
+  });
+
+  it("keeps a library another tab created a moment before this tab deletes one", async () => {
+    const { service, stored, changeInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    changeInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+        { id: "lib3", name: "Theirs" },
+      ],
+      currentId: "lib3",
+    });
+    await service.deleteLibrary("lib2");
+    expect(stored().libraries).toEqual([
+      { id: "lib1", name: "Mine" },
+      { id: "lib3", name: "Theirs" },
+    ]);
+  });
+
+  it("keeps a library another tab created a moment before the library's name is copied", () => {
+    const { service, stored, opened, changeInOtherTab } = setupWorkspace();
+    changeInOtherTab({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib3", name: "Theirs" },
+      ],
+      currentId: "lib3",
+    });
+    const fake = opened.get("lib1");
+    fake?.store.read.mockReturnValue(library({ meta: { name: "Renamed" } }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(stored().libraries).toEqual([
+      { id: "lib1", name: "Renamed" },
+      { id: "lib3", name: "Theirs" },
+    ]);
+    expect(service.state().libraries).toEqual(stored().libraries);
   });
 
   it("keeps a library another tab created a moment before this tab creates one", () => {
-    const { service, index } = setupWorkspace();
-    index.load.mockReturnValue({
+    const { service, stored, changeInOtherTab } = setupWorkspace();
+    changeInOtherTab({
       libraries: [
         { id: "lib1", name: "Mine" },
         { id: "lib2", name: "Other" },
@@ -691,46 +746,58 @@ describe("WorkspaceService", () => {
       { id: "lib2", name: "Other" },
       { id: currentId, name: "New" },
     ];
-    expect(index.save).toHaveBeenLastCalledWith({ libraries: expected, currentId });
+    expect(stored()).toEqual({ libraries: expected, currentId });
     expect(service.state().libraries).toEqual(expected);
   });
 
-  it("keeps a library another tab created a moment before this tab opens one", () => {
-    const { service, index } = setupWorkspace({
-      libraries: [
-        { id: "lib1", name: "Mine" },
-        { id: "lib2", name: "Other" },
-      ],
-      currentId: "lib1",
-    });
-    const stored = [
-      { id: "lib1", name: "Mine" },
-      { id: "lib2", name: "Other" },
-      { id: "lib3", name: "Theirs" },
-    ];
-    index.load.mockReturnValue({ libraries: stored, currentId: "lib3" });
-    service.openLibrary("lib2");
-    expect(index.save).toHaveBeenLastCalledWith({ libraries: stored, currentId: "lib2" });
-  });
-
   it("leaves out a library another tab deleted a moment before this tab creates one", () => {
-    const { service, index } = setupWorkspace({
+    const { service, stored, changeInOtherTab } = setupWorkspace({
       libraries: [
         { id: "lib1", name: "Mine" },
         { id: "lib2", name: "Other" },
       ],
       currentId: "lib1",
     });
-    index.load.mockReturnValue({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
+    changeInOtherTab({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
     service.createLibrary("New");
     const { currentId } = service.state();
-    expect(index.save).toHaveBeenLastCalledWith({
+    expect(stored()).toEqual({
       libraries: [
         { id: "lib1", name: "Mine" },
         { id: currentId, name: "New" },
       ],
       currentId,
     });
+  });
+
+  it("does not reopen a library another tab deleted when this tab deletes the open one", async () => {
+    const { service, stored, changeInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib2",
+    });
+    changeInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    await service.deleteLibrary("lib2");
+    const { currentId, libraries } = service.state();
+    expect(currentId).not.toBe("lib1");
+    expect(libraries).toEqual([{ id: currentId, name: "My library" }]);
+    expect(stored()).toEqual({ libraries, currentId });
+  });
+
+  it("does not open a library another tab deleted", () => {
+    const { service, stores, changeInOtherTab } = setupWorkspace({
+      libraries: [
+        { id: "lib1", name: "Mine" },
+        { id: "lib2", name: "Other" },
+      ],
+      currentId: "lib1",
+    });
+    changeInOtherTab({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
+    service.openLibrary("lib2");
+    expect(stores.open).toHaveBeenCalledTimes(1);
+    expect(service.state().currentId).toBe("lib1");
   });
 
   it("removes a loop that two peers close at the same moment", () => {
@@ -831,7 +898,7 @@ describe("WorkspaceService", () => {
   });
 
   it("deletes the confirmed library when another one is open by then", async () => {
-    const { service, stores, index } = setupWorkspace({
+    const { service, stores, stored } = setupWorkspace({
       libraries: [
         { id: "lib1", name: "Mine" },
         { id: "lib2", name: "Other" },
@@ -840,10 +907,7 @@ describe("WorkspaceService", () => {
     });
     await service.deleteLibrary("lib2");
     expect(service.state().currentId).toBe("lib1");
-    expect(index.save).toHaveBeenLastCalledWith({
-      libraries: [{ id: "lib1", name: "Mine" }],
-      currentId: "lib1",
-    });
+    expect(stored()).toEqual({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
     expect(stores.destroy).toHaveBeenCalledExactlyOnceWith("lib2");
   });
 });

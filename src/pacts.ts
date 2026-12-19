@@ -57,11 +57,6 @@ export interface LibraryRefDTO {
   name: string;
 }
 
-export interface LibraryIndexDTO {
-  libraries: LibraryRefDTO[];
-  currentId: Id | null;
-}
-
 /** What a share link carries. `room` and `key` live for one sharing session. */
 export interface ShareTicketDTO {
   lib: Id;
@@ -197,10 +192,13 @@ export interface LibraryStoresProtocol {
   destroy(id: Id): Promise<void>;
 }
 
+/** The list and the open library are stored apart, so opening a library does not rewrite the list. */
 export interface LibraryIndexProtocol {
-  load(): LibraryIndexDTO;
-  save(index: LibraryIndexDTO): void;
-  /** Calls `listener` when another tab saves the index. */
+  libraries(): LibraryRefDTO[];
+  saveLibraries(libraries: LibraryRefDTO[]): void;
+  currentId(): Id | null;
+  saveCurrentId(id: Id): void;
+  /** Calls `listener` when another tab saves the list of libraries. */
   subscribe(listener: () => void): () => void;
 }
 
