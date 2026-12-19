@@ -16,10 +16,8 @@ export interface ViewState {
   select(flowId: string | null): void;
   /** Opens a category, selects one of its nodes and brings the node into sight. */
   jump(categoryId: Id, nodeId: Id): void;
-  /** The canvas id of the node the last jump went to. */
-  focus: string | null;
-  /** How many jumps ran. The canvas brings the focus into sight when this grows. */
-  jumps: number;
+  /** The node the canvas brings into sight. Each jump makes a new object. */
+  focus: { id: string } | null;
   /** Makes a category, opens it and starts renaming it. */
   newCategory(): void;
   /** True while the menu that holds the search and every action is open. */

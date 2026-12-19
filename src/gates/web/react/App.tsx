@@ -77,8 +77,7 @@ function LibraryView() {
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, select] = useState<string | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
-  const [jumps, setJumps] = useState(0);
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -114,8 +113,7 @@ function LibraryView() {
   const navigate = useCallback((next: View, nodeId: string | null) => {
     setChosen(next);
     select(nodeId);
-    setFocus(nodeId);
-    if (nodeId !== null) setJumps((count) => count + 1);
+    setFocus(nodeId === null ? null : { id: nodeId });
   }, []);
 
   const state = useMemo<ViewState>(
@@ -129,7 +127,6 @@ function LibraryView() {
       jump: (categoryId, nodeId) =>
         navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
       focus,
-      jumps,
       newCategory: () => {
         const categoryId = service.addCategory("New category");
         setChosen({ kind: "category", categoryId });
@@ -140,18 +137,7 @@ function LibraryView() {
       closeCommands: () => setCommandsOpen(false),
       importFile: () => fileInput.current?.click(),
     }),
-    [
-      view,
-      navigate,
-      nextLabel,
-      selected,
-      focus,
-      jumps,
-      commandsOpen,
-      library.labels,
-      service,
-      rename,
-    ],
+    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
   );
 
   return (

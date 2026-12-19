@@ -83,36 +83,51 @@ function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
 
 const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
 
+/**
+ * Where the canvas looks when it opens and after a jump.
+ * The opening values are kept from the first render: the canvas is rebuilt for each category.
+ */
+function useCanvasFocus(view: View, flow: ReactFlowInstance<FlowNode, Edge> | null) {
+  const { library } = useWorkspace();
+  const { focus } = useView();
+  // A focus left over from a category deleted since must not stop the next one fitting its nodes.
+  const jumpedTo =
+    focus && view.kind === "category" && parseFlowId(focus.id)[0] === view.categoryId
+      ? focus.id
+      : null;
+  const [opening] = useState(() => ({
+    focus,
+    // An empty canvas must not jump to its first node: the node stays where it was put.
+    fitOnOpen:
+      view.kind === "board" ||
+      Object.keys(library.categories[view.categoryId]?.nodes ?? {}).length > 0,
+    // React Flow copies a changed `fitViewOptions` over the options of a waiting `fitView` call,
+    // so the object must stay the same between renders.
+    fitViewOptions: {
+      maxZoom: 1,
+      padding: 0.3,
+      // A jump opens the canvas on its node, not on the whole category.
+      nodes: jumpedTo === null ? undefined : [{ id: jumpedTo }],
+    },
+  }));
+  // Each jump makes a new focus object. The opening fit already shows the jump that opened the canvas.
+  useEffect(() => {
+    if (flow && jumpedTo !== null && focus !== opening.focus)
+      void flow.fitView({ nodes: [{ id: jumpedTo }], maxZoom: 1, duration: 300 });
+  }, [flow, jumpedTo, focus, opening]);
+  return opening;
+}
+
 /** One category to edit, or the read-only board of every pinned category. */
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory, selected, select, focus, jumps, commandsOpen } = useView();
+  const { nextLabel, newCategory, selected, select, commandsOpen } = useView();
   const { menu, toast, rename } = useOverlays();
-  // A focus left over from a category deleted since must not stop the next one fitting its nodes.
-  const jumpedTo =
-    focus !== null && view.kind === "category" && parseFlowId(focus)[0] === view.categoryId
-      ? focus
-      : null;
-  // A jump opens the canvas on its node, not on the whole category.
-  // React Flow copies a changed `fitViewOptions` over the options of a waiting `fitView` call,
-  // so the object must stay the same between renders.
-  const [openingFit] = useState(() => ({
-    maxZoom: 1,
-    padding: 0.3,
-    nodes: jumpedTo === null ? undefined : [{ id: jumpedTo }],
-  }));
-  // The opening fit already shows the node of the jump that opened the canvas.
-  const [openingJump] = useState(jumps);
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
+  const { fitOnOpen, fitViewOptions } = useCanvasFocus(view, flow);
   const editable = view.kind === "category";
-  // An empty canvas must not jump to its first node: the node stays where it was put.
-  const [fitOnOpen] = useState(
-    () =>
-      view.kind === "board" ||
-      Object.keys(library.categories[view.categoryId]?.nodes ?? {}).length > 0,
-  );
 
   const [storeNodes, storeEdges] = useMemo(() => {
     // Worked out once for the selection, keyed by flow id, for the nodes and the links.
@@ -207,10 +222,6 @@ export function Canvas({ view }: { view: View }) {
         : shown.map((node) => ({ ...node, selected: node.id === selected })),
     );
   }, [selected, setNodes]);
-  useEffect(() => {
-    if (flow && jumpedTo !== null && jumps !== openingJump)
-      void flow.fitView({ nodes: [{ id: jumpedTo }], maxZoom: 1, duration: 300 });
-  }, [flow, jumpedTo, jumps, openingJump]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
       const skills = chosen.filter((node) => node.type === "skill");
@@ -300,7 +311,7 @@ export function Canvas({ view }: { view: View }) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView={fitOnOpen}
-        fitViewOptions={openingFit}
+        fitViewOptions={fitViewOptions}
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onInit={setFlow}
