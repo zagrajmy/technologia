@@ -6,7 +6,7 @@
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": ["error", { "allow": ["**/*.css", "fake-indexeddb/auto"] }]
   },
-  "ignorePatterns": ["dist"],
+  "ignorePatterns": ["dist", "site"],
   "overrides": [
     {
       "files": ["src/pacts.ts", "src/specs.ts"],

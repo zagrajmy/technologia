@@ -13,7 +13,7 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 
   const nodeCount = Object.keys(category.nodes).length;
   return [
-    { label: "Rename", onSelect: () => rename(`category:${categoryId}`) },
+    { label: "Rename", onSelect: () => rename({ kind: "category", id: categoryId }) },
     {
       label: "Pinned to the board",
       checked: category.pinned,
@@ -58,10 +58,10 @@ export function useLibraryItems(): MenuItem[] {
       separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
-        rename("library");
+        rename({ kind: "library" });
       },
     },
-    { label: "Rename", onSelect: () => rename("library") },
+    { label: "Rename", onSelect: () => rename({ kind: "library" }) },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
     {
