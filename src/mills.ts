@@ -109,11 +109,23 @@ function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
   return { ...library, categories };
 }
 
+/** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
+function nodeAt(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+): NodeDTO | ReferenceDTO | undefined {
+  const nodes = Object.hasOwn(categories, categoryId) ? categories[categoryId]?.nodes : undefined;
+  return nodes && Object.hasOwn(nodes, nodeId) ? nodes[nodeId] : undefined;
+}
+
 export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
-  const node = library.categories[categoryId]?.nodes[nodeId];
+  const node = nodeAt(library.categories, categoryId, nodeId);
   if (!node) return null;
   if (!("ref" in node)) return { categoryId, nodeId, node };
-  const original = library.categories[node.ref.categoryId]?.nodes[node.ref.nodeId];
+  // A reference to a node of its own category shows nothing, as the file format says.
+  if (node.ref.categoryId === categoryId) return null;
+  const original = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);
   // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
   return original && !("ref" in original) ? { ...node.ref, node: original } : null;
 }
@@ -454,7 +466,7 @@ export class LibraryService implements LibraryServiceProtocol {
 
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
     const { categoryId: fromId, nodeId } = original;
-    const node = this.#store().read().categories[fromId]?.nodes[nodeId];
+    const node = nodeAt(this.#store().read().categories, fromId, nodeId);
     if (!node || "ref" in node || fromId === categoryId) {
       throw new ConflictError("A reference needs a node of another category.");
     }
@@ -471,10 +483,10 @@ export class LibraryService implements LibraryServiceProtocol {
   mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void {
     const store = this.#store();
     const { categories } = store.read();
-    const home = categories[original.categoryId];
-    const kept = home?.nodes[original.nodeId];
-    const from = categories[duplicate.categoryId];
-    const merged = from?.nodes[duplicate.nodeId];
+    const kept = nodeAt(categories, original.categoryId, original.nodeId);
+    const merged = nodeAt(categories, duplicate.categoryId, duplicate.nodeId);
+    const home = kept && categories[original.categoryId];
+    const from = merged && categories[duplicate.categoryId];
     if (
       !home ||
       !from ||
@@ -667,7 +679,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   #isReference(categoryId: Id, nodeId: Id): boolean {
-    const node = this.#store().read().categories[categoryId]?.nodes[nodeId];
+    const node = nodeAt(this.#store().read().categories, categoryId, nodeId);
     return node !== undefined && "ref" in node;
   }
 

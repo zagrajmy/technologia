@@ -274,6 +274,30 @@ describe("origin", () => {
     expect(origin(lib, "magic", "lost")).toBeNull();
     expect(origin(lib, "magic", "chained")).toBeNull();
   });
+
+  it("gives nothing for a reference to a node of its own category", () => {
+    const own = library({
+      categories: { a: category({ s: node(), r: reference("a", "s") }) },
+    });
+    expect(origin(own, "a", "r")).toBeNull();
+  });
+
+  it("does not follow an id that names a built-in object property", () => {
+    const odd = library({
+      categories: {
+        a: category({
+          s: node(),
+          toCategory: reference("constructor", "s"),
+          toNode: reference("b", "constructor"),
+        }),
+        b: category({ t: node() }),
+      },
+    });
+    expect(origin(odd, "a", "toCategory")).toBeNull();
+    expect(origin(odd, "a", "toNode")).toBeNull();
+    expect(origin(odd, "a", "constructor")).toBeNull();
+    expect(nextSteps(odd, "a", "owned")).toEqual({ nodes: [], edges: [] });
+  });
 });
 
 describe("neighbours", () => {

@@ -76,7 +76,7 @@ categories. The original keeps its name. It gains the labels of the other
 copy, and the description of that copy when the two descriptions differ.
 Each reference to the other copy now leads to the original. A reference to
 the other copy in the category of the original goes away, and the original
-takes the links from it.
+takes the links from it. A link that would close a loop is dropped.
 
 The app refuses the merge when the copy that becomes a reference has
 prerequisites. Remove those links first, or keep that copy as the original.
