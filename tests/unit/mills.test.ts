@@ -685,7 +685,7 @@ describe("LibraryService", () => {
     expect(writer.put.mock.calls).toEqual([
       [["categories", "combat", "nodes", "skill", "description"], "Block a blow.\n\nTurn a blade."],
       [["categories", "combat", "nodes", "skill", "labels", "owned"], true],
-      [["categories", "magic", "nodes", "copy"], { x: 3, y: 4, ref: parry }],
+      [["categories", "magic", "nodes", "copy", "ref"], parry],
     ]);
     expect(writer.remove).not.toHaveBeenCalled();
   });
@@ -932,6 +932,56 @@ describe("WorkspaceService", () => {
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+  });
+
+  it("removes a link that ends on a reference after a merge on another peer", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const merged = category(
+      { skill: node(), spell: node(), copy: reference("c1", "skill"), other: node() },
+      [
+        ["spell", "copy"],
+        ["copy", "other"],
+        ["skill", "other"],
+      ],
+    );
+    fake?.store.read.mockReturnValue(library({ categories: { c2: merged } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = { ...merged, edges: { ...merged.edges } };
+      delete kept.edges["spell>copy"];
+      fake.store.read.mockReturnValue(library({ categories: { c2: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c2", "edges", "spell>copy"]]]);
+  });
+
+  it("turns the least reference of a ring back into a node", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const ring = {
+      c1: category({ a: reference("c2", "b"), self: node() }),
+      c2: category({ b: reference("c1", "a"), tail: reference("c1", "a") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: ring }));
+    fake?.writer.remove.mockImplementation(() => {
+      const open = { c1: category({ a: node(), self: node() }), c2: ring.c2 };
+      fake.store.read.mockReturnValue(library({ categories: open }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
+  it("leaves a chain of references that does not close", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const chain = {
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "c") }),
+      c3: category({ c: node() }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: chain }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove).not.toHaveBeenCalled();
   });
 
   it("hides a link that arrived before its node, and shows it once the node arrives", () => {

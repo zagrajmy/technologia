@@ -103,8 +103,8 @@ An edge says that one node is a prerequisite of another.
 The import checks that each field above is present and has the right type, and
 fails when one does not. It does not check the rules below, and a file that
 breaks one still imports, so the file must follow them. After the import, the app
-hides the links that break rule 4 and removes the links that break rule 5. It
-shows a reference that breaks rule 8 as "Missing node".
+hides the links that break rule 4 and removes the links that break rules 5 and 9. It shows a reference that breaks rule 8 as "Missing node". When references
+name each other in a ring, it turns one of them back into an empty node.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
    `"fire-magic"`, `"fireball"`.
@@ -122,7 +122,7 @@ shows a reference that breaks rule 8 as "Missing node".
 8. **A reference names a node of another category** that is in the file or
    already in the library, and that is not a reference itself.
 9. **A reference is never the `target` of an edge.** It can only be the
-   `source`.
+   `source`. The app removes a link that ends on a reference.
 
 Import replaces by id. A category or label in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add

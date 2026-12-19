@@ -26,6 +26,7 @@ import {
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
+  type StorePath,
   type UpdateLabelDict,
   type UpdateNodeDict,
   type WorkspaceDTO,
@@ -128,6 +129,47 @@ export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginD
   const original = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);
   // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
   return original && !("ref" in original) ? { ...node.ref, node: original } : null;
+}
+
+/** The links that end on a reference. A merge on another peer can leave one behind. */
+function linksIntoReferences(category: CategoryDTO): Id[] {
+  return Object.entries(withoutLooseLinks(category).edges)
+    .filter(([, edge]) => "ref" in (category.nodes[edge.target] ?? {}))
+    .map(([id]) => id);
+}
+
+/**
+ * The references that name each other in a ring. Two peers can each merge one
+ * of two nodes into the other, so both become references to each other. A
+ * node keeps its own data when it becomes a reference, so in each ring the
+ * reference with the least place stops being one and its data shows again.
+ * Every peer with the same nodes picks the same one.
+ */
+function referenceRings(categories: LibraryDTO["categories"]): StorePath[] {
+  const done = new Set<string>();
+  const rings: StorePath[] = [];
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const nodeId of Object.keys(category.nodes)) {
+      const walked = new Map<string, [Id, Id]>();
+      let at: [Id, Id] | undefined = [categoryId, nodeId];
+      while (at && !done.has(JSON.stringify(at))) {
+        const key = JSON.stringify(at);
+        if (walked.has(key)) {
+          const ring = [...walked.values()].slice([...walked.keys()].indexOf(key));
+          const [least] = ring.toSorted(([c1, n1], [c2, n2]) =>
+            c1 === c2 ? (n1 < n2 ? -1 : 1) : c1 < c2 ? -1 : 1,
+          );
+          if (least) rings.push(["categories", least[0], "nodes", least[1], "ref"]);
+          break;
+        }
+        walked.set(key, at);
+        const node = nodeAt(categories, at[0], at[1]);
+        at = node && "ref" in node ? [node.ref.categoryId, node.ref.nodeId] : undefined;
+      }
+      for (const key of walked.keys()) done.add(key);
+    }
+  }
+  return rings;
 }
 
 /** A reference carries the labels of its original. */
@@ -510,17 +552,15 @@ export class LibraryService implements LibraryServiceProtocol {
       node.ref.categoryId === duplicate.categoryId &&
       node.ref.nodeId === duplicate.nodeId;
     const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
+    const duplicatePath = ["categories", duplicate.categoryId, "nodes", duplicate.nodeId] as const;
     store.batch((w) => {
       if (merged.description !== "" && merged.description !== kept.description) {
         const both = [kept.description, merged.description].filter(Boolean).join("\n\n");
         w.put([...path, "description"], both);
       }
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
-      w.put(["categories", duplicate.categoryId, "nodes", duplicate.nodeId], {
-        x: merged.x,
-        y: merged.y,
-        ref,
-      });
+      // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
+      w.put([...duplicatePath, "ref"], ref);
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
@@ -854,20 +894,28 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   /**
-   * Removes the links that close a loop, then reports the change. Merged edits
-   * from two peers and imported files can hold loops. The loop check leaves out
-   * the links that miss a node, so a hidden link removes no other link.
+   * Removes what two peers can combine into a state the rules forbid, then
+   * reports the change: the links that close a loop, the links that end on a
+   * reference, and one reference of each ring of references. Imported files
+   * can break the same rules. The loop check leaves out the links that miss a
+   * node, so a hidden link removes no other link.
    */
   #updated(): void {
-    const looping = Object.entries(this.#store.read().categories).flatMap(
-      ([categoryId, category]) =>
-        loopingEdges(withoutLooseLinks(category).edges).map(
-          (id) => ["categories", categoryId, "edges", id] as const,
-        ),
-    );
-    if (looping.length > 0) {
+    const { categories } = this.#store.read();
+    const removals: StorePath[] = [
+      ...Object.entries(categories).flatMap(([categoryId, category]) =>
+        [
+          ...new Set([
+            ...loopingEdges(withoutLooseLinks(category).edges),
+            ...linksIntoReferences(category),
+          ]),
+        ].map((id) => ["categories", categoryId, "edges", id] as const),
+      ),
+      ...referenceRings(categories),
+    ];
+    if (removals.length > 0) {
       this.#store.batch((w) => {
-        for (const path of looping) w.remove(path);
+        for (const path of removals) w.remove(path);
       });
     }
     this.#changed();

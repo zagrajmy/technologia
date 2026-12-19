@@ -184,15 +184,17 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "name" | "description"], value: string]
   | [path: readonly ["categories", Id, "nodes", Id, "x" | "y"], value: number]
   | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
+  | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string];
 
-/** A place in the library that holds a whole record, or one label of a node. */
+/** A place in the library that holds a whole record, one label of a node, or the original of a reference. */
 export type StorePath =
   | readonly ["categories", Id]
   | readonly ["categories", Id, "nodes", Id]
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
+  | readonly ["categories", Id, "nodes", Id, "ref"]
   | readonly ["categories", Id, "edges", Id]
   | readonly ["labels", Id];
 

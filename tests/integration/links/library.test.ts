@@ -145,3 +145,18 @@ it("keeps a reference with its original and leaves out one that names no node", 
   expect(store.read().categories.c2?.nodes).toEqual({ r: reference, old: reference });
   store.close();
 });
+
+it("keeps the data of a node under its reference and shows it again when the reference goes", () => {
+  const store = stores.open(crypto.randomUUID());
+  const original = { categoryId: "c1", nodeId: "a" };
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: { a: node }, edges: {} });
+    w.put(["categories", "c2"], { name: "", pinned: false, nodes: { b: node }, edges: {} });
+    w.put(["categories", "c2", "nodes", "b", "ref"], original);
+  });
+  expect(store.read().categories.c2?.nodes.b).toEqual({ x: 1, y: 2, ref: original });
+
+  store.batch((w) => w.remove(["categories", "c2", "nodes", "b", "ref"]));
+  expect(store.read().categories.c2?.nodes.b).toEqual(node);
+  store.close();
+});
