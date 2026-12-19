@@ -1,5 +1,5 @@
 {
-  "ignorePatterns": ["site", "overrides/"],
+  "ignorePatterns": ["site", "overrides/", ".github/workflows/exemplar.yml"],
   "sortImports": {
     "groups": [
       "type-import",
