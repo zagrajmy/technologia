@@ -489,7 +489,7 @@ export class LibraryService implements LibraryServiceProtocol {
     const ends = Object.entries(from.edges).filter(([, edge]) => edge.target === duplicate.nodeId);
     if (ends.some(([, edge]) => Object.hasOwn(from.nodes, edge.source))) {
       throw new ConflictError(
-        "A reference cannot have prerequisites. Remove the prerequisites of the duplicate, or keep it as the original.",
+        "A reference cannot have prerequisites. Remove the prerequisites of the duplicate, or merge the other way round.",
       );
     }
     const ref = { categoryId: original.categoryId, nodeId: original.nodeId };
