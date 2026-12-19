@@ -268,6 +268,16 @@ export interface LibraryServiceProtocol {
    * is a node of another category that is not a reference itself.
    */
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
+  /**
+   * Turns `duplicate` into a reference to `original`, and keeps its place and
+   * the links from it. `original` gains the labels of `duplicate`, and its
+   * description when the two differ. A reference to `duplicate` becomes a
+   * reference to `original`. In the category of `original` such a reference
+   * goes, and `original` takes the links from it. Raises `ConflictError`
+   * unless the two are nodes of different categories and neither is a
+   * reference, and when `duplicate` has prerequisites.
+   */
+  mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void;
   /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
   deleteNode(categoryId: Id, nodeId: Id): void;

@@ -52,6 +52,24 @@ const withReference = (skillLabels: string[] = []) =>
 
 const named = (name: string, description = ""): NodeDTO => ({ ...node(), name, description });
 
+/** "copy" in "magic" repeats "skill" of "combat", and "spell" requires it. */
+const withDuplicate = (more: Partial<LibraryDTO["categories"]> = {}) =>
+  library({
+    categories: {
+      combat: category({ skill: named("Parry", "Block a blow.") }),
+      magic: category(
+        {
+          copy: { ...named("Parry", "Turn a blade."), x: 3, y: 4, labels: { owned: true } },
+          spell: node(),
+        },
+        [["copy", "spell"]],
+      ),
+      ...more,
+    },
+  });
+const parry = { categoryId: "combat", nodeId: "skill" };
+const parryCopy = { categoryId: "magic", nodeId: "copy" };
+
 const category = (
   nodes: Record<string, NodeDTO | ReferenceDTO>,
   links: Array<[string, string]> = [],
@@ -635,6 +653,70 @@ describe("LibraryService", () => {
     const service = new LibraryService(() => store);
     expect(() => service.addReference(categoryId, original, { x: 0, y: 0 })).toThrow(ConflictError);
     expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("merges a duplicate into the original and leaves a reference in its place", () => {
+    const { store, writer } = fakeStore(withDuplicate());
+    new LibraryService(() => store).mergeNodes(parry, parryCopy);
+    expect(writer.put.mock.calls).toEqual([
+      [["categories", "combat", "nodes", "skill", "description"], "Block a blow.\n\nTurn a blade."],
+      [["categories", "combat", "nodes", "skill", "labels", "owned"], true],
+      [["categories", "magic", "nodes", "copy"], { x: 3, y: 4, ref: parry }],
+    ]);
+    expect(writer.remove).not.toHaveBeenCalled();
+  });
+
+  it("points the references to a merged duplicate at the original", () => {
+    const { store, writer } = fakeStore(
+      withDuplicate({
+        combat: category(
+          { skill: node(), old: reference("magic", "copy"), strike: node(), guard: node() },
+          [
+            ["old", "strike"],
+            ["old", "skill"],
+            ["guard", "skill"],
+            ["old", "guard"],
+          ],
+        ),
+        craft: category({ far: { ...reference("magic", "copy"), x: 8 } }),
+      }),
+    );
+    new LibraryService(() => store).mergeNodes(parry, parryCopy);
+    expect(writer.put).toHaveBeenCalledWith(["categories", "craft", "nodes", "far"], {
+      x: 8,
+      y: 0,
+      ref: parry,
+    });
+    // The original takes the links of the reference in its own category, but no link that closes a loop.
+    expect(writer.remove.mock.calls).toEqual([
+      [["categories", "combat", "nodes", "old"]],
+      [["categories", "combat", "edges", "old>strike"]],
+      [["categories", "combat", "edges", "old>skill"]],
+      [["categories", "combat", "edges", "old>guard"]],
+    ]);
+    const links = writer.put.mock.calls.filter(([path]) => path[2] === "edges");
+    expect(links).toEqual([
+      [["categories", "combat", "edges", "skill>strike"], { source: "skill", target: "strike" }],
+    ]);
+  });
+
+  it.each([
+    ["a node of the same category", parry, { categoryId: "combat", nodeId: "skill" }],
+    ["a reference", parry, { categoryId: "craft", nodeId: "far" }],
+    ["a missing node", parry, { categoryId: "magic", nodeId: "gone" }],
+    ["a duplicate that has prerequisites", parryCopy, { categoryId: "craft", nodeId: "needy" }],
+  ])("refuses to merge %s", (_case, original, duplicate) => {
+    const { store, writer } = fakeStore(
+      withDuplicate({
+        craft: category({ far: reference("magic", "copy"), base: node(), needy: node() }, [
+          ["base", "needy"],
+        ]),
+      }),
+    );
+    const service = new LibraryService(() => store);
+    expect(() => service.mergeNodes(original, duplicate)).toThrow(ConflictError);
+    expect(writer.put).not.toHaveBeenCalled();
+    expect(writer.remove).not.toHaveBeenCalled();
   });
 
   it("highlights the node behind a reference only when the original carries the label", () => {

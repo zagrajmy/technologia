@@ -171,6 +171,10 @@ export function Canvas({ view }: { view: View }) {
   const { nextLabel, newCategory, selected, select, jump, commandsOpen } = useView();
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);
+  /** The node that looks for its duplicate, and whether it stays the original. */
+  const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
+    null,
+  );
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
@@ -306,6 +310,19 @@ export function Canvas({ view }: { view: View }) {
     }
   };
 
+  const mergeWith = (other: NodeRefDTO) => {
+    if (!merging) return;
+    const [original, duplicate] = merging.keeps ? [merging.node, other] : [other, merging.node];
+    try {
+      service.mergeNodes(original, duplicate);
+      const category = library.categories[duplicate.categoryId]?.name || "Untitled";
+      toast(`The node in “${category}” is now a reference.`);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      toast(error.message);
+    }
+  };
+
   const centre = (): Point | null => {
     const pane = wrapper.current?.getBoundingClientRect();
     return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
@@ -368,6 +385,15 @@ export function Canvas({ view }: { view: View }) {
         separated: index === 0,
         onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
       })),
+      ...(editable
+        ? [true, false].map((keeps, index) => ({
+            label: keeps
+              ? "Merge a duplicate into this node…"
+              : "Merge this node into a duplicate…",
+            separated: index === 0,
+            onSelect: () => setMerging({ node: { categoryId, nodeId }, name: node.name, keeps }),
+          }))
+        : []),
       ...remove("Delete node"),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
@@ -523,6 +549,20 @@ export function Canvas({ view }: { view: View }) {
           categoryId={view.categoryId}
           onPick={(original) => addReferenceAt(referenceAt, original)}
           onClose={() => setReferenceAt(null)}
+        />
+      )}
+      {merging && (
+        <ReferencePicker
+          categoryId={merging.node.categoryId}
+          label="Choose the duplicate"
+          prompt={
+            merging.keeps
+              ? "Search for the duplicate that becomes a reference"
+              : "Search for the node that stays the original"
+          }
+          initial={merging.name}
+          onPick={mergeWith}
+          onClose={() => setMerging(null)}
         />
       )}
     </main>

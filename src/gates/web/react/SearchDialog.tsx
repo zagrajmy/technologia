@@ -67,19 +67,22 @@ export function nodeRow(library: LibraryDTO, hit: NodeHitDTO, run: () => void): 
 export function SearchDialog({
   label,
   prompt,
+  initial = "",
   onClose,
   sections,
   empty,
 }: {
   label: string;
   prompt: string;
+  /** The text the search box starts with. */
+  initial?: string;
   onClose(): void;
   /** The rows for the text in the search box. */
   sections(query: string): Section[];
   /** What the list says when no row matches the text in the search box. */
   empty(query: string): string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
   const [active, setActive] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);

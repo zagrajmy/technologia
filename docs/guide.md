@@ -60,6 +60,27 @@ from "Combat".
 - To delete a reference, right-click it and choose **Delete reference**. The
   original stays.
 
+### Merge duplicates
+
+When two categories each hold a copy of the same node, merge the copies. One
+copy stays the original. The other copy becomes a reference to it and keeps
+its place and the links from it.
+
+- Right-click the copy that stays and choose **Merge a duplicate into this
+  node…**. Then choose the other copy.
+- Or right-click the copy that becomes a reference and choose **Merge this
+  node into a duplicate…**. Then choose the copy that stays.
+
+The search starts with the name of the node, and shows the nodes of the other
+categories. The original keeps its name. It gains the labels of the other
+copy, and the description of that copy when the two descriptions differ.
+Each reference to the other copy now leads to the original. A reference to
+the other copy in the category of the original goes away, and the original
+takes the links from it.
+
+The app refuses the merge when the copy that becomes a reference has
+prerequisites. Remove those links first, or keep that copy as the original.
+
 A reference has a dashed border. It shows the name and the labels of the
 original, and you change them only on the original. The next-steps highlight
 counts a reference as a node that carries the labels of its original.

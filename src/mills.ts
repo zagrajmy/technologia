@@ -19,8 +19,10 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type NodeDTO,
   type NodeRefDTO,
   type OriginDTO,
+  type ReferenceDTO,
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
@@ -464,6 +466,78 @@ export class LibraryService implements LibraryServiceProtocol {
       }),
     );
     return id;
+  }
+
+  mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void {
+    const store = this.#store();
+    const { categories } = store.read();
+    const home = categories[original.categoryId];
+    const kept = home?.nodes[original.nodeId];
+    const from = categories[duplicate.categoryId];
+    const merged = from?.nodes[duplicate.nodeId];
+    if (
+      !home ||
+      !from ||
+      !kept ||
+      !merged ||
+      "ref" in kept ||
+      "ref" in merged ||
+      original.categoryId === duplicate.categoryId
+    ) {
+      throw new ConflictError("A merge needs two nodes of different categories.");
+    }
+    const ends = Object.entries(from.edges).filter(([, edge]) => edge.target === duplicate.nodeId);
+    if (ends.some(([, edge]) => Object.hasOwn(from.nodes, edge.source))) {
+      throw new ConflictError(
+        "A reference cannot have prerequisites. Remove the prerequisites of the duplicate, or keep it as the original.",
+      );
+    }
+    const ref = { categoryId: original.categoryId, nodeId: original.nodeId };
+    const isCopy = (node: NodeDTO | ReferenceDTO): node is ReferenceDTO =>
+      "ref" in node &&
+      node.ref.categoryId === duplicate.categoryId &&
+      node.ref.nodeId === duplicate.nodeId;
+    const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
+    store.batch((w) => {
+      if (merged.description !== "" && merged.description !== kept.description) {
+        const both = [kept.description, merged.description].filter(Boolean).join("\n\n");
+        w.put([...path, "description"], both);
+      }
+      for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
+      w.put(["categories", duplicate.categoryId, "nodes", duplicate.nodeId], {
+        x: merged.x,
+        y: merged.y,
+        ref,
+      });
+      // A hidden link that ends on the duplicate would end on a reference when its node arrives.
+      for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
+
+      for (const [categoryId, category] of Object.entries(categories)) {
+        if (categoryId === original.categoryId) continue;
+        for (const [nodeId, node] of Object.entries(category.nodes)) {
+          if (isCopy(node)) {
+            w.put(["categories", categoryId, "nodes", nodeId], { x: node.x, y: node.y, ref });
+          }
+        }
+      }
+
+      // A reference cannot name a node of its own category: the original takes its place.
+      const links = Object.values(home.edges);
+      for (const [nodeId, node] of Object.entries(home.nodes)) {
+        if (!isCopy(node)) continue;
+        w.remove(["categories", original.categoryId, "nodes", nodeId]);
+        for (const [id, { source, target }] of Object.entries(home.edges)) {
+          if (source !== nodeId && target !== nodeId) continue;
+          w.remove(["categories", original.categoryId, "edges", id]);
+          const loops =
+            target === original.nodeId || wouldCreateCycle(links, original.nodeId, target);
+          if (source !== nodeId || loops) continue;
+          const link = { source: original.nodeId, target };
+          w.put(["categories", original.categoryId, "edges", edgeId(link.source, target)], link);
+          links.push(link);
+        }
+      }
+    });
   }
 
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
