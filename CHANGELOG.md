@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
+- References: a node can require a node of another category through a
+  reference on the canvas. The reference shows the name and the labels of the
+  original, leads to it, and counts in the next-steps highlight. The file
+  format gains a reference entry in `nodes`, which holds a position and the
+  field `ref`. Version 1 files stay valid.
+- Merge duplicates: the menu of a node turns a copy of it in another category
+  into a reference. The original gains the labels and the description of the
+  copy.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
   `docs/` with `mise run site:build`.
 - Phone layout: the sidebar slides in from a top bar, and the labels and the

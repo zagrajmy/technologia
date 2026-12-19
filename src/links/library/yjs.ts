@@ -19,6 +19,7 @@ const databaseName = (id: Id) => `technologia:${id}`;
 // the wrong type takes a default, and an entry that is not an object is left
 // out, so no copy can crash the interface or hide the valid entries.
 const text = z.string().catch("");
+const position = z.number().catch(0);
 const entries = <T extends z.ZodType>(entry: T) =>
   z
     .record(z.string(), z.unknown())
@@ -38,13 +39,22 @@ const snapshotSchema = z.object({
       name: text,
       pinned: z.boolean().catch(false),
       nodes: entries(
-        z.object({
-          name: text,
-          description: text,
-          x: z.number().catch(0),
-          y: z.number().catch(0),
-          labels: entries(z.literal(true)),
-        }),
+        z.union([
+          z.object({
+            x: position,
+            y: position,
+            ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+          }),
+          z.object({
+            name: text,
+            description: text,
+            x: position,
+            y: position,
+            labels: entries(z.literal(true)),
+            // A reference that names no original fails both shapes: it has nothing to show, so it is left out.
+            ref: z.never().optional(),
+          }),
+        ]),
       ),
       edges: entries(z.object({ source: z.string(), target: z.string() })),
     }),

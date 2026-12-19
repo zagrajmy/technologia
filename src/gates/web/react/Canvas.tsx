@@ -18,52 +18,98 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { View } from "./view";
 
-import { ConflictError, type Id } from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
-import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { originName } from "./origin";
+import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { ReferencePicker } from "./ReferencePicker";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
 /** How a node stands to the selected node: it is required by it, or unlocked by it. */
 type Relation = "requires" | "unlocks";
-type SkillNode = Node<
-  { emphasis: "none" | "next" | "dim"; relation: Relation | null; editable: boolean },
-  "skill"
->;
+interface SkillData extends Record<string, unknown> {
+  emphasis: "none" | "next" | "dim";
+  relation: Relation | null;
+  editable: boolean;
+}
+type SkillNode = Node<SkillData, "skill">;
+type ReferenceNode = Node<SkillData, "reference">;
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
-type FlowNode = SkillNode | HeadingNode;
+type FlowNode = SkillNode | ReferenceNode | HeadingNode;
+
+const skillClass = (kind: string, { emphasis, relation }: SkillData) =>
+  `skill ${kind} ${emphasis} ${relation ?? ""}`;
+
+/** The labels of the node a canvas node shows. */
+function Stickers({ categoryId, nodeId }: { categoryId: Id; nodeId: Id }) {
+  const { library: service } = useServices();
+  const { library } = useWorkspace();
+  return (
+    <div className="stickers">
+      {Object.keys(service.origin(categoryId, nodeId)?.node.labels ?? {}).map((labelId) => {
+        const label = library.labels[labelId];
+        return label && <Sign key={labelId} label={label} named />;
+      })}
+    </div>
+  );
+}
 
 function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
-  if (!node) return null;
+  if (!node || "ref" in node) return null;
 
   return (
-    <>
-      <div className={`skill ${data.emphasis} ${data.relation ?? ""}`}>
-        <Handle type="target" position={Position.Top} isConnectable={data.editable} />
-        <EditableText
-          editKey={{ kind: "node", id }}
-          className="skill-name"
-          value={node.name}
-          placeholder="Untitled"
-          label="Node name"
-          onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
-        />
-        <div className="stickers">
-          {Object.keys(node.labels).map((labelId) => {
-            const label = library.labels[labelId];
-            return label && <Sign key={labelId} label={label} named />;
-          })}
-        </div>
-        <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
-      </div>
-    </>
+    <div className={skillClass("", data)}>
+      <Handle type="target" position={Position.Top} isConnectable={data.editable} />
+      <EditableText
+        editKey={{ kind: "node", id }}
+        className="skill-name"
+        value={node.name}
+        placeholder="Untitled"
+        label="Node name"
+        onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
+      />
+      <Stickers categoryId={categoryId} nodeId={nodeId} />
+      <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
+    </div>
+  );
+}
+
+/** A reference shows its original, and has no top handle: nothing can be its prerequisite. */
+function ReferenceNodeView({ id, data }: NodeProps<ReferenceNode>) {
+  const { library: service } = useServices();
+  const { library } = useWorkspace();
+  const { jump } = useView();
+  const [categoryId, nodeId] = parseFlowId(id);
+  const node = library.categories[categoryId]?.nodes[nodeId];
+  if (!node || !("ref" in node)) return null;
+  const origin = service.origin(categoryId, nodeId);
+  const from = origin && (library.categories[origin.categoryId]?.name || "Untitled");
+
+  return (
+    <div className={skillClass("reference", data)}>
+      <span className="skill-name">{originName(origin)}</span>
+      {origin && (
+        <button
+          type="button"
+          className="reference-from nodrag"
+          title={`Go to the original in “${from}”`}
+          onClick={() => jump(origin.categoryId, origin.nodeId)}
+        >
+          <span aria-hidden="true">↗ </span>
+          {from}
+        </button>
+      )}
+      <Stickers categoryId={categoryId} nodeId={nodeId} />
+      <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
+    </div>
   );
 }
 
@@ -81,7 +127,7 @@ function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
   );
 }
 
-const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
+const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView, heading: HeadingNodeView };
 
 /**
  * Where the canvas looks when it opens and after a jump.
@@ -122,7 +168,13 @@ function useCanvasFocus(view: View, flow: ReactFlowInstance<FlowNode, Edge> | nu
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory, selected, select, commandsOpen } = useView();
+  const { nextLabel, newCategory, selected, select, jump, commandsOpen } = useView();
+  /** Where on the screen the reference goes, while the person picks its original. */
+  const [referenceAt, setReferenceAt] = useState<Point | null>(null);
+  /** The node that looks for its duplicate, and whether it stays the original. */
+  const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
+    null,
+  );
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
@@ -162,10 +214,11 @@ export function Canvas({ view }: { view: View }) {
       }
       for (const [nodeId, node] of Object.entries(category.nodes)) {
         const id = flowId(categoryId, nodeId);
-        const marked = nextLabel !== null && node.labels[nextLabel] === true;
+        const marked =
+          nextLabel !== null && service.origin(categoryId, nodeId)?.node.labels[nextLabel] === true;
         flowNodes.push({
           id,
-          type: "skill",
+          type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
           data: {
             emphasis: steps === null || marked ? "none" : nextNodes.has(nodeId) ? "next" : "dim",
@@ -224,19 +277,55 @@ export function Canvas({ view }: { view: View }) {
   }, [selected, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
-      const skills = chosen.filter((node) => node.type === "skill");
+      const skills = chosen.filter((node) => node.type !== "heading");
       select(skills.length === 1 ? (skills[0]?.id ?? null) : null);
     },
     [select],
   );
 
-  const addNodeAt = (clientX: number, clientY: number) => {
-    if (!flow || view.kind !== "category") return;
-    const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
-    const nodeId = service.addNode(view.categoryId, { x: at.x - 90, y: at.y - 24 });
+  /** The canvas position of a node whose centre is at `point` on the screen. */
+  const nodeAt = (point: Point) => {
+    const at = flow?.screenToFlowPosition(point);
+    return at && { x: at.x - 90, y: at.y - 24 };
+  };
+
+  const addNodeAt = (point: Point) => {
+    const at = nodeAt(point);
+    if (!at || view.kind !== "category") return;
+    const nodeId = service.addNode(view.categoryId, at);
     const id = flowId(view.categoryId, nodeId);
     select(id);
     rename({ kind: "node", id });
+  };
+
+  const addReferenceAt = (point: Point, original: NodeRefDTO) => {
+    const at = nodeAt(point);
+    if (!at || view.kind !== "category") return;
+    try {
+      const nodeId = service.addReference(view.categoryId, original, at);
+      select(flowId(view.categoryId, nodeId));
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      toast(error.message);
+    }
+  };
+
+  const mergeWith = (other: NodeRefDTO) => {
+    if (!merging) return;
+    const [original, duplicate] = merging.keeps ? [merging.node, other] : [other, merging.node];
+    try {
+      service.mergeNodes(original, duplicate);
+      const category = library.categories[duplicate.categoryId]?.name || "Untitled";
+      toast(`The node in “${category}” is now a reference.`);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      toast(error.message);
+    }
+  };
+
+  const centre = (): Point | null => {
+    const pane = wrapper.current?.getBoundingClientRect();
+    return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
   };
 
   /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
@@ -260,6 +349,34 @@ export function Canvas({ view }: { view: View }) {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return null;
+    const remove = (label: string): MenuItem[] =>
+      editable
+        ? [
+            {
+              label,
+              danger: true,
+              separated: true,
+              onSelect: () => service.deleteNode(categoryId, nodeId),
+            },
+          ]
+        : [];
+    if ("ref" in node) {
+      const origin = service.origin(categoryId, nodeId);
+      return {
+        title: `Reference: ${originName(origin)}`,
+        items: [
+          ...(origin
+            ? [
+                {
+                  label: "Go to the original",
+                  onSelect: () => jump(origin.categoryId, origin.nodeId),
+                },
+              ]
+            : []),
+          ...remove("Delete reference"),
+        ],
+      };
+    }
     const items: MenuItem[] = [
       { label: "Rename", onSelect: () => rename({ kind: "node", id }) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
@@ -269,15 +386,15 @@ export function Canvas({ view }: { view: View }) {
         onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
       })),
       ...(editable
-        ? [
-            {
-              label: "Delete node",
-              danger: true,
-              separated: true,
-              onSelect: () => service.deleteNode(categoryId, nodeId),
-            },
-          ]
+        ? [true, false].map((keeps, index) => ({
+            label: keeps
+              ? "Merge a duplicate into this node…"
+              : "Merge this node into a duplicate…",
+            separated: index === 0,
+            onSelect: () => setMerging({ node: { categoryId, nodeId }, name: node.name, keeps }),
+          }))
         : []),
+      ...remove("Delete node"),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
   };
@@ -291,10 +408,11 @@ export function Canvas({ view }: { view: View }) {
           {
             label: "New node",
             onSelect: () => {
-              const pane = wrapper.current?.getBoundingClientRect();
-              if (pane) addNodeAt(pane.left + pane.width / 2, pane.top + pane.height / 2);
+              const at = centre();
+              if (at) addNodeAt(at);
             },
           },
+          { label: "New reference…", onSelect: () => setReferenceAt(centre()) },
           { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
         ],
       });
@@ -324,7 +442,7 @@ export function Canvas({ view }: { view: View }) {
         onDoubleClick={(event) => {
           const { target } = event;
           if (target instanceof Element && target.classList.contains("react-flow__pane")) {
-            addNodeAt(event.clientX, event.clientY);
+            addNodeAt({ x: event.clientX, y: event.clientY });
           }
         }}
         onPaneContextMenu={(event) => {
@@ -333,7 +451,14 @@ export function Canvas({ view }: { view: View }) {
           menu({ x: clientX, y: clientY }, [
             ...(editable
               ? [
-                  { label: "Add a node here", onSelect: () => addNodeAt(clientX, clientY) },
+                  {
+                    label: "Add a node here",
+                    onSelect: () => addNodeAt({ x: clientX, y: clientY }),
+                  },
+                  {
+                    label: "Add a reference here…",
+                    onSelect: () => setReferenceAt({ x: clientX, y: clientY }),
+                  },
                   { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
                 ]
               : []),
@@ -341,9 +466,10 @@ export function Canvas({ view }: { view: View }) {
           ]);
         }}
         onNodeContextMenu={(event, node) => {
-          if (node.type !== "skill") return;
+          if (node.type === "heading") return;
           event.preventDefault();
-          menu({ x: event.clientX, y: event.clientY }, nodeMenu(node.id)?.items ?? []);
+          const items = nodeMenu(node.id)?.items ?? [];
+          if (items.length > 0) menu({ x: event.clientX, y: event.clientY }, items);
         }}
         onEdgeContextMenu={(event, edge) => {
           if (!editable) return;
@@ -391,7 +517,8 @@ export function Canvas({ view }: { view: View }) {
               className="canvas-action touch-only"
               onClick={() => {
                 const pane = wrapper.current?.getBoundingClientRect();
-                if (pane) addNodeAt(pane.left + pane.width / 2, pane.top + pane.height / 2);
+                if (pane)
+                  addNodeAt({ x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 });
               }}
             >
               Add a node
@@ -417,6 +544,27 @@ export function Canvas({ view }: { view: View }) {
         )}
       </ReactFlow>
       {commandsOpen && <CommandMenu canvas={commandGroups} />}
+      {referenceAt && view.kind === "category" && (
+        <ReferencePicker
+          categoryId={view.categoryId}
+          onPick={(original) => addReferenceAt(referenceAt, original)}
+          onClose={() => setReferenceAt(null)}
+        />
+      )}
+      {merging && (
+        <ReferencePicker
+          categoryId={merging.node.categoryId}
+          label="Choose the duplicate"
+          prompt={
+            merging.keeps
+              ? "Search for the duplicate that becomes a reference"
+              : "Search for the node that stays the original"
+          }
+          initial={merging.name}
+          onPick={mergeWith}
+          onClose={() => setMerging(null)}
+        />
+      )}
     </main>
   );
 }

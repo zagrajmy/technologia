@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 
-import type { CategoryDTO, Id, NodeDTO } from "../../../pacts";
+import type { CategoryDTO, Id, NodeDTO, ReferenceDTO } from "../../../pacts";
 
 import { parseFlowId } from "./flowid";
 import { useWorkspace } from "./services";
@@ -43,7 +43,7 @@ export interface SelectedNode {
   categoryId: Id;
   nodeId: Id;
   category: CategoryDTO;
-  node: NodeDTO;
+  node: NodeDTO | ReferenceDTO;
 }
 
 /** Null when nothing is selected or the selected node is gone. */

@@ -19,6 +19,10 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type NodeDTO,
+  type NodeRefDTO,
+  type OriginDTO,
+  type ReferenceDTO,
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
@@ -105,11 +109,23 @@ function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
   return { ...library, categories };
 }
 
-export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
-  const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
+export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
+  const node = library.categories[categoryId]?.nodes[nodeId];
+  if (!node) return null;
+  if (!("ref" in node)) return { categoryId, nodeId, node };
+  const original = library.categories[node.ref.categoryId]?.nodes[node.ref.nodeId];
+  // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
+  return original && !("ref" in original) ? { ...node.ref, node: original } : null;
+}
+
+/** A reference carries the labels of its original. */
+export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): NextStepsDTO {
+  const category = library.categories[categoryId];
+  if (!category) return { nodes: [], edges: [] };
+  const has = (nodeId: Id) => origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
   const nodes = new Set<Id>();
   const edges: Id[] = [];
-  for (const [id, edge] of Object.entries(category.edges)) {
+  for (const [id, edge] of Object.entries(withoutLooseLinks(category).edges)) {
     if (has(edge.source) && !has(edge.target)) {
       nodes.add(edge.target);
       edges.push(id);
@@ -142,6 +158,8 @@ export function search(library: LibraryDTO, query: string): SearchResultDTO {
     const inCategory = find(category.name);
     if (inCategory) categories.push({ categoryId, ...inCategory });
     for (const [nodeId, node] of Object.entries(category.nodes)) {
+      // A reference has no text of its own: the search finds its original instead.
+      if ("ref" in node) continue;
       const inName = find(node.name);
       const found = inName ?? find(node.description);
       if (!found) continue;
@@ -434,8 +452,102 @@ export class LibraryService implements LibraryServiceProtocol {
     return id;
   }
 
+  addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
+    const { categoryId: fromId, nodeId } = original;
+    const node = this.#store().read().categories[fromId]?.nodes[nodeId];
+    if (!node || "ref" in node || fromId === categoryId) {
+      throw new ConflictError("A reference needs a node of another category.");
+    }
+    const id = crypto.randomUUID();
+    this.#store().batch((w) =>
+      w.put(["categories", categoryId, "nodes", id], {
+        ...at,
+        ref: { categoryId: fromId, nodeId },
+      }),
+    );
+    return id;
+  }
+
+  mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void {
+    const store = this.#store();
+    const { categories } = store.read();
+    const home = categories[original.categoryId];
+    const kept = home?.nodes[original.nodeId];
+    const from = categories[duplicate.categoryId];
+    const merged = from?.nodes[duplicate.nodeId];
+    if (
+      !home ||
+      !from ||
+      !kept ||
+      !merged ||
+      "ref" in kept ||
+      "ref" in merged ||
+      original.categoryId === duplicate.categoryId
+    ) {
+      throw new ConflictError("A merge needs two nodes of different categories.");
+    }
+    const ends = Object.entries(from.edges).filter(([, edge]) => edge.target === duplicate.nodeId);
+    if (ends.some(([, edge]) => Object.hasOwn(from.nodes, edge.source))) {
+      throw new ConflictError(
+        "A reference cannot have prerequisites. Remove the prerequisites of the duplicate, or merge the other way round.",
+      );
+    }
+    const ref = { categoryId: original.categoryId, nodeId: original.nodeId };
+    const isCopy = (node: NodeDTO | ReferenceDTO): node is ReferenceDTO =>
+      "ref" in node &&
+      node.ref.categoryId === duplicate.categoryId &&
+      node.ref.nodeId === duplicate.nodeId;
+    const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
+    store.batch((w) => {
+      if (merged.description !== "" && merged.description !== kept.description) {
+        const both = [kept.description, merged.description].filter(Boolean).join("\n\n");
+        w.put([...path, "description"], both);
+      }
+      for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
+      w.put(["categories", duplicate.categoryId, "nodes", duplicate.nodeId], {
+        x: merged.x,
+        y: merged.y,
+        ref,
+      });
+      // A hidden link that ends on the duplicate would end on a reference when its node arrives.
+      for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
+
+      for (const [categoryId, category] of Object.entries(categories)) {
+        if (categoryId === original.categoryId) continue;
+        for (const [nodeId, node] of Object.entries(category.nodes)) {
+          if (isCopy(node)) {
+            w.put(["categories", categoryId, "nodes", nodeId], { x: node.x, y: node.y, ref });
+          }
+        }
+      }
+
+      // A reference cannot name a node of its own category: the original takes its place.
+      const links = Object.values(home.edges);
+      for (const [nodeId, node] of Object.entries(home.nodes)) {
+        if (!isCopy(node)) continue;
+        w.remove(["categories", original.categoryId, "nodes", nodeId]);
+        for (const [id, { source, target }] of Object.entries(home.edges)) {
+          if (source !== nodeId && target !== nodeId) continue;
+          w.remove(["categories", original.categoryId, "edges", id]);
+          const loops =
+            target === original.nodeId || wouldCreateCycle(links, original.nodeId, target);
+          if (source !== nodeId || loops) continue;
+          const link = { source: original.nodeId, target };
+          w.put(["categories", original.categoryId, "edges", edgeId(link.source, target)], link);
+          links.push(link);
+        }
+      }
+    });
+  }
+
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
     const path = ["categories", categoryId, "nodes", nodeId] as const;
+    const renames = data.name !== undefined || data.description !== undefined;
+    if (renames && this.#isReference(categoryId, nodeId)) {
+      throw new ConflictError(
+        "A reference has no name or description of its own. Change the original.",
+      );
+    }
     this.#store().batch((w) => {
       for (const field of ["name", "description"] as const) {
         const value = data[field];
@@ -462,17 +574,12 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   canConnect(categoryId: Id, source: Id, target: Id): boolean {
-    // Stored links, hidden ones too: their missing node can still arrive.
-    const category = this.#store().read().categories[categoryId];
-    return (
-      category !== undefined && !wouldCreateCycle(Object.values(category.edges), source, target)
-    );
+    return this.#linkRefusal(categoryId, source, target) === null;
   }
 
   connect(categoryId: Id, source: Id, target: Id): void {
-    if (!this.canConnect(categoryId, source, target)) {
-      throw new ConflictError("This link would make a loop of prerequisites.");
-    }
+    const refusal = this.#linkRefusal(categoryId, source, target);
+    if (refusal !== null) throw new ConflictError(refusal);
     this.#store().batch((w) =>
       w.put(["categories", categoryId, "edges", edgeId(source, target)], { source, target }),
     );
@@ -515,7 +622,7 @@ export class LibraryService implements LibraryServiceProtocol {
       w.remove(["labels", id]);
       for (const [categoryId, category] of categories) {
         for (const [nodeId, node] of Object.entries(category.nodes)) {
-          if (node.labels[id]) {
+          if (!("ref" in node) && node.labels[id]) {
             w.remove(["categories", categoryId, "nodes", nodeId, "labels", id]);
           }
         }
@@ -524,13 +631,19 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void {
+    if (this.#isReference(categoryId, nodeId)) {
+      throw new ConflictError("A reference has no labels of its own. Change the original.");
+    }
     const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
 
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null {
+    return origin(this.#store().read(), categoryId, nodeId);
+  }
+
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
-    const category = this.#category(categoryId);
-    return category ? nextSteps(category, labelId) : { nodes: [], edges: [] };
+    return nextSteps(this.#store().read(), categoryId, labelId);
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
@@ -551,6 +664,25 @@ export class LibraryService implements LibraryServiceProtocol {
   #category(id: Id): CategoryDTO | undefined {
     const category = this.#store().read().categories[id];
     return category && withoutLooseLinks(category);
+  }
+
+  #isReference(categoryId: Id, nodeId: Id): boolean {
+    const node = this.#store().read().categories[categoryId]?.nodes[nodeId];
+    return node !== undefined && "ref" in node;
+  }
+
+  /** Why a link from `source` to `target` is refused, or null when it is allowed. */
+  #linkRefusal(categoryId: Id, source: Id, target: Id): string | null {
+    const category = this.#store().read().categories[categoryId];
+    if (!category) return "The category of this link is gone.";
+    if (this.#isReference(categoryId, target)) {
+      return "A reference cannot have prerequisites. Add them to the original.";
+    }
+    // Stored links, hidden ones too: their missing node can still arrive.
+    if (wouldCreateCycle(Object.values(category.edges), source, target)) {
+      return "This link would make a loop of prerequisites.";
+    }
+    return null;
   }
 }
 
