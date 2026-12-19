@@ -14,9 +14,6 @@ import {
   SheetTitle,
 } from "@/gates/web/react/ui/sheet";
 
-const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
-
 type SidebarContextProps = {
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
@@ -35,7 +32,7 @@ function useSidebar() {
   return context;
 }
 
-function SidebarProvider({ className, style, children, ...props }: React.ComponentProps<"div">) {
+function SidebarProvider({ className, children, ...props }: React.ComponentProps<"div">) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
 
@@ -50,14 +47,8 @@ function SidebarProvider({ className, style, children, ...props }: React.Compone
     <SidebarContext.Provider value={contextValue}>
       <div
         data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            ...style,
-          } as React.CSSProperties
-        }
         className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
+          "group/sidebar-wrapper flex [--sidebar-width:16rem] min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
           className,
         )}
         {...props}
@@ -91,12 +82,7 @@ function Sidebar({
           data-mobile="true"
           // A rename that opens the sheet keeps the focus on its input.
           initialFocus="input.editing"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
+          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [--sidebar-width:18rem] [&>button]:hidden"
           side={side}
         >
           <SheetHeader className="sr-only">
