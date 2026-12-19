@@ -567,6 +567,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #unsubscribe: () => void;
   #share: ShareDTO | null = null;
   #state: WorkspaceDTO | null = null;
+  /** The name the open library's content had when `#changed` last ran. */
+  #seenName: string | null = null;
 
   constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
     this.#index = index;
@@ -590,12 +592,17 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   state(): WorkspaceDTO {
-    this.#state ??= {
-      libraries: this.#libraries,
-      currentId: this.#currentId,
-      library: withoutLooseLinksIn(this.#store.read()),
-      share: this.#share,
-    };
+    if (!this.#state) {
+      const library = withoutLooseLinksIn(this.#store.read());
+      // The list holds a name another tab gave, which this tab's content may not hold yet.
+      const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
+      this.#state = {
+        libraries: this.#libraries,
+        currentId: this.#currentId,
+        library: { ...library, meta: { ...library.meta, name: listed?.name || library.meta.name } },
+        share: this.#share,
+      };
+    }
     return this.#state;
   }
 
@@ -615,6 +622,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   renameLibrary(name: string): void {
+    this.#seenName = null;
     this.#store.batch((w) => w.put(["meta", "name"], name));
   }
 
@@ -695,6 +703,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#unsubscribe();
     this.#store.close();
     this.#share = null;
+    this.#seenName = null;
     [this.#currentId, this.#store] = opened;
     this.#index.saveCurrentId(this.#currentId);
     this.#unsubscribe = this.#store.subscribe(() => this.#updated());
@@ -752,8 +761,9 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Applies `edit` to the list from the store and saves the result. */
   #edit(edit: ListEdit): void {
-    this.#libraries = edit(this.#index.libraries());
-    this.#index.saveLibraries(this.#libraries);
+    const edited = edit(this.#index.libraries());
+    this.#index.saveLibraries(edited);
+    this.#libraries = edited;
   }
 
   #add(added: LibraryRefDTO): void {
@@ -762,12 +772,18 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     );
   }
 
-  /** Copies the library's own name into the list of libraries, then notifies. */
+  /**
+   * Copies the library's own name into the list of libraries, then notifies.
+   * Copies only a name that changed in the content, so a name from another tab
+   * that this tab's content has not received stays in the list.
+   */
   #changed(): void {
     const name = this.#store.read().meta.name;
+    const renamed = name !== this.#seenName;
+    this.#seenName = name;
     const id = this.#currentId;
     const listed = this.#libraries.find((ref) => ref.id === id);
-    if (name && listed && listed.name !== name) {
+    if (renamed && name && listed && listed.name !== name) {
       this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, name } : ref)));
     }
     this.#notify();

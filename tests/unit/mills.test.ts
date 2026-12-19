@@ -730,6 +730,45 @@ describe("WorkspaceService", () => {
     expect(service.state().libraries).toEqual(stored().libraries);
   });
 
+  it("keeps its list as stored when the browser refuses to save the list", () => {
+    const { service, index, stored } = setupWorkspace();
+    index.saveLibraries.mockImplementationOnce(() => {
+      throw new Error("QuotaExceeded");
+    });
+    expect(() => service.createLibrary("New")).toThrow("QuotaExceeded");
+    expect(service.state().libraries).toEqual(stored().libraries);
+  });
+
+  it("does not write its old name over a rename made in another tab", () => {
+    const { service, index, stored, opened, saveInOtherTab } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.read.mockReturnValue(library({ meta: { name: "Mine" } }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    saveInOtherTab({ libraries: [{ id: "lib1", name: "Renamed" }], currentId: "lib1" });
+    index.saveLibraries.mockClear();
+    // The open library's content changes, but its name stays "Mine".
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(index.saveLibraries).not.toHaveBeenCalled();
+    expect(stored().libraries).toEqual([{ id: "lib1", name: "Renamed" }]);
+    expect(service.state().library.meta.name).toBe("Renamed");
+  });
+
+  it("shows the name another tab gave the open library", () => {
+    const { service, saveInOtherTab } = setupWorkspace();
+    saveInOtherTab({ libraries: [{ id: "lib1", name: "Renamed" }], currentId: "lib1" });
+    expect(service.state().library.meta.name).toBe("Renamed");
+  });
+
+  it("renames the open library in the list", () => {
+    const { service, stored, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.read.mockReturnValue(library({ meta: { name: "Mine" } }));
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    fake?.store.read.mockReturnValue(library({ meta: { name: "Next" } }));
+    service.renameLibrary("Next");
+    expect(stored().libraries).toEqual([{ id: "lib1", name: "Next" }]);
+  });
+
   it("keeps a library another tab created a moment before this tab creates one", () => {
     const { service, stored, changeInOtherTab } = setupWorkspace();
     changeInOtherTab({

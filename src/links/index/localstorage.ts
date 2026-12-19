@@ -8,16 +8,22 @@ const CURRENT_KEY = "technologia:current-library";
 const librariesSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 // Version 0.1.0 stored `{ libraries, currentId }` under the list key.
 const storedSchema = z.union([
-  librariesSchema,
-  z.object({ libraries: librariesSchema }).transform((old) => old.libraries),
+  librariesSchema.transform((libraries) => ({ libraries, currentId: null })),
+  z
+    .object({ libraries: librariesSchema, currentId: z.string().nullish() })
+    .transform((old) => ({ libraries: old.libraries, currentId: old.currentId ?? null })),
 ]);
 
 export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
   libraries(): LibraryRefDTO[] {
+    return this.#stored().libraries;
+  }
+
+  #stored(): { libraries: LibraryRefDTO[]; currentId: Id | null } {
     try {
       return storedSchema.parse(JSON.parse(localStorage.getItem(LIBRARIES_KEY) ?? ""));
     } catch {
-      return [];
+      return { libraries: [], currentId: null };
     }
   }
 
@@ -26,7 +32,7 @@ export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
   }
 
   currentId(): Id | null {
-    return localStorage.getItem(CURRENT_KEY);
+    return localStorage.getItem(CURRENT_KEY) ?? this.#stored().currentId;
   }
 
   saveCurrentId(id: Id): void {
