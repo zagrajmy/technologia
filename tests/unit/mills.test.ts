@@ -577,6 +577,7 @@ describe("LibraryService", () => {
       "theme/node",
       "theme/text",
       "theme/link",
+      "theme/ink",
       "theme/selected",
       "theme/requires",
       "theme/unlocks",
@@ -674,7 +675,7 @@ describe("WorkspaceService", () => {
       [["theme", "grid"], false],
       [["theme", "node"], "#123456"],
     ]);
-    expect(writer?.remove).toHaveBeenCalledTimes(7);
+    expect(writer?.remove).toHaveBeenCalledTimes(8);
     // The removals come first, so they cannot take the colour of the file away.
     expect(writer?.remove.mock.invocationCallOrder.at(-1)).toBeLessThan(
       writer?.put.mock.invocationCallOrder.at(-1) ?? 0,

@@ -60,15 +60,16 @@ device is set. The other presets look the same on every device.
 Each field below is optional. It replaces one colour of the preset with a hex
 colour of six digits: `"#2f9e44"`. The `"device"` preset ignores these fields.
 
-| Field        | Type   | Colour of                                  |
-| ------------ | ------ | ------------------------------------------ |
-| `background` | string | The canvas.                                |
-| `node`       | string | The fill of a node.                        |
-| `text`       | string | The text and the outline of a node.        |
-| `link`       | string | The links and the grid.                    |
-| `selected`   | string | The selected node.                         |
-| `requires`   | string | The nodes that the selected node requires. |
-| `unlocks`    | string | The nodes that the selected node unlocks.  |
+| Field        | Type   | Colour of                                   |
+| ------------ | ------ | ------------------------------------------- |
+| `background` | string | The canvas.                                 |
+| `node`       | string | The fill of a node.                         |
+| `text`       | string | The text and the outline of a node.         |
+| `link`       | string | The links and the grid.                     |
+| `ink`        | string | The next-step links and the board headings. |
+| `selected`   | string | The selected node.                          |
+| `requires`   | string | The nodes that the selected node requires.  |
+| `unlocks`    | string | The nodes that the selected node unlocks.   |
 
 ```text
 "theme": { "preset": "night", "grid": false, "background": "#101418" }

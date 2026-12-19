@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import {
   FILE_VERSION,
+  HEX_COLOUR,
   InvalidFileError,
   THEME_COLOURS,
   THEME_PRESETS,
@@ -9,7 +10,7 @@ import {
   type LibraryFileDTO,
 } from "../../pacts";
 
-const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
+const colour = z.string().regex(HEX_COLOUR);
 
 const fileSchema = z.object({
   version: z.literal(FILE_VERSION),

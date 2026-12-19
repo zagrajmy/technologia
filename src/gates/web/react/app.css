@@ -21,6 +21,7 @@
   --node-ink: var(--ink);
   --link: var(--faint);
   --on-canvas: var(--ink);
+  --selected: var(--blue);
   --shadow: 0 6px 24px light-dark(rgb(22 35 59 / 16%), rgb(0 0 0 / 50%));
   font:
     400 16px/1.35 "Barlow Semi Condensed",
@@ -697,7 +698,7 @@ input.editing {
   --xy-background-color: var(--canvas);
   --xy-background-pattern-color: var(--grid);
   --xy-edge-stroke: var(--link);
-  --xy-edge-stroke-selected: var(--blue);
+  --xy-edge-stroke-selected: var(--selected);
   --xy-handle-background-color: var(--node);
   --xy-handle-border-color: var(--link);
   background: var(--canvas);
@@ -717,8 +718,8 @@ input.editing {
 }
 
 .react-flow__node.selected .skill {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 2.5px var(--blue);
+  border-color: var(--selected);
+  box-shadow: 0 0 0 2.5px var(--selected);
 }
 
 .skill.requires {
@@ -832,7 +833,7 @@ input.editing {
 }
 
 .board-heading:hover {
-  color: var(--blue);
+  color: var(--selected);
 }
 
 .coach {

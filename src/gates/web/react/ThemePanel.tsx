@@ -14,6 +14,7 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
   node: "Node fill",
   text: "Node text",
   link: "Links",
+  ink: "Next steps and board headings",
   selected: "Selected node",
   requires: "Required nodes",
   unlocks: "Unlocked nodes",

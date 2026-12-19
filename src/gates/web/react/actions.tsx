@@ -66,7 +66,10 @@ export function useLibraryItems(): MenuItem[] {
     {
       label: "Theme…",
       // Beside the sidebar, so the canvas stays in sight while its colours change.
-      onSelect: () => popover({ x: 256, y: 16 }, <ThemePanel />),
+      onSelect: () => {
+        const rail = document.querySelector(".rail")?.getBoundingClientRect();
+        popover({ x: (rail?.right ?? 0) + 8, y: 16 }, <ThemePanel />);
+      },
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },

@@ -421,6 +421,7 @@ function contrast(a: string, b: string): number {
 const CONTRAST_PAIRS: Array<[ThemeColour, ThemeColour, number]> = [
   ["text", "node", MIN_TEXT_CONTRAST],
   ["link", "background", MIN_LINE_CONTRAST],
+  ["ink", "background", MIN_TEXT_CONTRAST],
   ["selected", "background", MIN_LINE_CONTRAST],
   ["requires", "background", MIN_LINE_CONTRAST],
   ["unlocks", "background", MIN_LINE_CONTRAST],
@@ -443,8 +444,18 @@ export function palette(theme: ThemeDTO): PaletteDTO {
   };
 }
 
-function removeThemeColours(w: StoreWriterProtocol): void {
+/** A theme replaces the one before it whole: a colour it does not name goes back to its preset. */
+function writeTheme(
+  w: StoreWriterProtocol,
+  theme: Partial<ThemeDTO> & Pick<ThemeDTO, "preset">,
+): void {
+  w.put(["theme", "preset"], theme.preset);
+  if (theme.grid !== undefined) w.put(["theme", "grid"], theme.grid);
   for (const colour of THEME_COLOURS) w.remove(["theme", colour]);
+  for (const colour of THEME_COLOURS) {
+    const value = theme[colour];
+    if (value !== undefined) w.put(["theme", colour], value);
+  }
 }
 
 export class LibraryService implements LibraryServiceProtocol {
@@ -596,10 +607,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setThemePreset(preset: ThemePreset): void {
-    this.#store().batch((w) => {
-      w.put(["theme", "preset"], preset);
-      removeThemeColours(w);
-    });
+    this.#store().batch((w) => writeTheme(w, { preset }));
   }
 
   setThemeColour(colour: ThemeColour, value: string | null): void {
@@ -743,15 +751,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const file = this.#files.parse(text);
     const { theme } = file;
     this.#store.batch((w) => {
-      if (theme) {
-        w.put(["theme", "preset"], theme.preset);
-        w.put(["theme", "grid"], theme.grid);
-        removeThemeColours(w);
-        for (const colour of THEME_COLOURS) {
-          const value = theme[colour];
-          if (value !== undefined) w.put(["theme", colour], value);
-        }
-      }
+      if (theme) writeTheme(w, theme);
       for (const [id, category] of Object.entries(file.categories))
         w.put(["categories", id], category);
       for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);

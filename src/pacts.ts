@@ -46,15 +46,23 @@ export const THEME_COLOURS = [
   "node",
   "text",
   "link",
+  "ink",
   "selected",
   "requires",
   "unlocks",
 ] as const;
 export type ThemeColour = (typeof THEME_COLOURS)[number];
 
+/** A colour of a theme: `#rrggbb`. */
+export const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
 /**
  * How the canvas of a library looks. A colour given here, as `#rrggbb`,
  * replaces that colour of the pre-made theme. The `device` preset uses none.
+ *
+ * The colours stay flat beside `preset` and `grid`, one key each. A nested
+ * group would have to exist before a peer sets its first colour, and two peers
+ * that create it at once would lose one of the colours.
  */
 export interface ThemeDTO extends Partial<Record<ThemeColour, string>> {
   preset: ThemePreset;

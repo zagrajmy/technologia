@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import * as z from "zod";
 
 import {
+  HEX_COLOUR,
   THEME_COLOURS,
   THEME_PRESETS,
   type Id,
@@ -34,11 +35,7 @@ const entries = <T extends z.ZodType>(entry: T) =>
       return kept;
     });
 // A theme colour becomes a CSS value, so a value that is not a hex colour is left out.
-const colour = z
-  .string()
-  .regex(/^#[0-9a-f]{6}$/i)
-  .optional()
-  .catch(undefined);
+const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
 const snapshotSchema = z.object({
   meta: z.object({ name: text }).catch({ name: "" }),
   theme: z.object({

@@ -90,8 +90,8 @@ function themeStyle(colours: PaletteDTO["colours"]): CSSProperties | undefined {
     "--node": colours.node,
     "--node-ink": colours.text,
     "--link": colours.link,
-    "--on-canvas": colours.link,
-    "--blue": colours.selected,
+    "--on-canvas": colours.ink,
+    "--selected": colours.selected,
     "--requires": colours.requires,
     "--unlocks": colours.unlocks,
   };
