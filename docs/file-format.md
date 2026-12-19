@@ -20,7 +20,7 @@ file
    └─ category
       ├─ name
       ├─ pinned
-      ├─ nodes   object: node id → node
+      ├─ nodes   object: node id → node or reference
       └─ edges   object: edge id → edge
 ```
 
@@ -30,7 +30,7 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required, except `ref` of a node. Add no other fields.
+Every field is required. Add no other fields.
 
 ### File
 
@@ -68,7 +68,6 @@ A label marks nodes: "owned", "memorized by Habib", "planned".
 | `x`           | number | Position of the left edge. Grows to the right.                         |
 | `y`           | number | Position of the top edge. Grows downward.                              |
 | `labels`      | object | Label id → `true`, for each label the node carries. Use `{}` for none. |
-| `ref`         | object | Optional. Makes the node a [reference](#reference).                    |
 
 ### Reference
 
@@ -76,14 +75,19 @@ A reference stands for a node of another category, its original. Use it when
 a node requires a node of another category: put a reference to that node in
 the category, then add an edge from the reference.
 
-A reference is a node with the field `ref`. The app shows the name and the
-labels of the original on it. Give the reference `""` for `name` and
-`description`, and `{}` for `labels`.
+A reference sits in `nodes` next to the nodes. It holds only its position and
+its original. The app shows the name and the labels of the original on it.
 
-| Field        | Type   | Rule                                      |
-| ------------ | ------ | ----------------------------------------- |
-| `categoryId` | string | Id of the category of the original.       |
-| `nodeId`     | string | Id of the original node in that category. |
+| Field | Type   | Rule                                                      |
+| ----- | ------ | --------------------------------------------------------- |
+| `x`   | number | Position of the left edge, as on a node.                  |
+| `y`   | number | Position of the top edge, as on a node.                   |
+| `ref` | object | The original: `categoryId` and `nodeId`, both as strings. |
+
+| Field of `ref` | Type   | Rule                                      |
+| -------------- | ------ | ----------------------------------------- |
+| `categoryId`   | string | Id of the category of the original.       |
+| `nodeId`       | string | Id of the original node in that category. |
 
 ### Edge
 
@@ -209,11 +213,8 @@ reference.
       "pinned": false,
       "nodes": {
         "spark-ref": {
-          "name": "",
-          "description": "",
           "x": 0,
           "y": 0,
-          "labels": {},
           "ref": { "categoryId": "magic", "nodeId": "spark" }
         },
         "campfire": {

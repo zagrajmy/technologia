@@ -24,71 +24,92 @@ import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { ReferencePicker } from "./ReferencePicker";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
 /** How a node stands to the selected node: it is required by it, or unlocked by it. */
 type Relation = "requires" | "unlocks";
-type SkillNode = Node<
-  { emphasis: "none" | "next" | "dim"; relation: Relation | null; editable: boolean },
-  "skill"
->;
+interface SkillData extends Record<string, unknown> {
+  emphasis: "none" | "next" | "dim";
+  relation: Relation | null;
+  editable: boolean;
+}
+type SkillNode = Node<SkillData, "skill">;
+type ReferenceNode = Node<SkillData, "reference">;
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
-type FlowNode = SkillNode | HeadingNode;
+type FlowNode = SkillNode | ReferenceNode | HeadingNode;
+
+const skillClass = (kind: string, { emphasis, relation }: SkillData) =>
+  `skill ${kind} ${emphasis} ${relation ?? ""}`;
+
+/** The labels of the node a canvas node shows. */
+function Stickers({ categoryId, nodeId }: { categoryId: Id; nodeId: Id }) {
+  const { library: service } = useServices();
+  const { library } = useWorkspace();
+  return (
+    <div className="stickers">
+      {Object.keys(service.origin(categoryId, nodeId)?.node.labels ?? {}).map((labelId) => {
+        const label = library.labels[labelId];
+        return label && <Sign key={labelId} label={label} named />;
+      })}
+    </div>
+  );
+}
 
 function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
+  const { library: service } = useServices();
+  const { library } = useWorkspace();
+  const [categoryId, nodeId] = parseFlowId(id);
+  const node = library.categories[categoryId]?.nodes[nodeId];
+  if (!node || "ref" in node) return null;
+
+  return (
+    <div className={skillClass("", data)}>
+      <Handle type="target" position={Position.Top} isConnectable={data.editable} />
+      <EditableText
+        editKey={`node:${id}`}
+        className="skill-name"
+        value={node.name}
+        placeholder="Untitled"
+        label="Node name"
+        onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
+      />
+      <Stickers categoryId={categoryId} nodeId={nodeId} />
+      <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
+    </div>
+  );
+}
+
+/** A reference shows its original, and has no top handle: nothing can be its prerequisite. */
+function ReferenceNodeView({ id, data }: NodeProps<ReferenceNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { jump } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
-  if (!node) return null;
+  if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
   const from = origin && (library.categories[origin.categoryId]?.name || "Untitled");
 
   return (
-    <>
-      <div
-        className={`skill ${node.ref ? "reference" : ""} ${data.emphasis} ${data.relation ?? ""}`}
-      >
-        {node.ref ? (
-          <>
-            <span className="skill-name">{originName(origin)}</span>
-            {origin && (
-              <button
-                type="button"
-                className="reference-from nodrag"
-                title={`Go to the original in “${from}”`}
-                onClick={() => jump(origin.categoryId, origin.nodeId)}
-              >
-                <span aria-hidden="true">↗ </span>
-                {from}
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <Handle type="target" position={Position.Top} isConnectable={data.editable} />
-            <EditableText
-              editKey={`node:${id}`}
-              className="skill-name"
-              value={node.name}
-              placeholder="Untitled"
-              label="Node name"
-              onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
-            />
-          </>
-        )}
-        <div className="stickers">
-          {Object.keys(origin?.node.labels ?? {}).map((labelId) => {
-            const label = library.labels[labelId];
-            return label && <Sign key={labelId} label={label} named />;
-          })}
-        </div>
-        <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
-      </div>
-    </>
+    <div className={skillClass("reference", data)}>
+      <span className="skill-name">{originName(origin)}</span>
+      {origin && (
+        <button
+          type="button"
+          className="reference-from nodrag"
+          title={`Go to the original in “${from}”`}
+          onClick={() => jump(origin.categoryId, origin.nodeId)}
+        >
+          <span aria-hidden="true">↗ </span>
+          {from}
+        </button>
+      )}
+      <Stickers categoryId={categoryId} nodeId={nodeId} />
+      <Handle type="source" position={Position.Bottom} isConnectable={data.editable} />
+    </div>
   );
 }
 
@@ -106,7 +127,7 @@ function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
   );
 }
 
-const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
+const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView, heading: HeadingNodeView };
 
 /** One category to edit, or the read-only board of every pinned category. */
 export function Canvas({ view }: { view: View }) {
@@ -170,7 +191,7 @@ export function Canvas({ view }: { view: View }) {
           nextLabel !== null && service.origin(categoryId, nodeId)?.node.labels[nextLabel] === true;
         flowNodes.push({
           id,
-          type: "skill",
+          type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
           data: {
             emphasis: steps === null || marked ? "none" : nextNodes.has(nodeId) ? "next" : "dim",
@@ -233,29 +254,32 @@ export function Canvas({ view }: { view: View }) {
   }, [flow, jumpedTo]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: FlowNode[] }) => {
-      const skills = chosen.filter((node) => node.type === "skill");
+      const skills = chosen.filter((node) => node.type !== "heading");
       select(skills.length === 1 ? (skills[0]?.id ?? null) : null);
     },
     [select],
   );
 
-  const addNodeAt = (clientX: number, clientY: number) => {
-    if (!flow || view.kind !== "category") return;
-    const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
-    const nodeId = service.addNode(view.categoryId, { x: at.x - 90, y: at.y - 24 });
+  /** The canvas position of a node whose centre is at `point` on the screen. */
+  const nodeAt = (point: Point) => {
+    const at = flow?.screenToFlowPosition(point);
+    return at && { x: at.x - 90, y: at.y - 24 };
+  };
+
+  const addNodeAt = (point: Point) => {
+    const at = nodeAt(point);
+    if (!at || view.kind !== "category") return;
+    const nodeId = service.addNode(view.categoryId, at);
     const id = flowId(view.categoryId, nodeId);
     select(id);
     rename(`node:${id}`);
   };
 
   const addReferenceAt = (point: Point, original: NodeRefDTO) => {
-    if (!flow || view.kind !== "category") return;
-    const at = flow.screenToFlowPosition(point);
+    const at = nodeAt(point);
+    if (!at || view.kind !== "category") return;
     try {
-      const nodeId = service.addReference(view.categoryId, original, {
-        x: at.x - 90,
-        y: at.y - 24,
-      });
+      const nodeId = service.addReference(view.categoryId, original, at);
       select(flowId(view.categoryId, nodeId));
     } catch (error) {
       if (!(error instanceof ConflictError)) throw error;
@@ -300,7 +324,7 @@ export function Canvas({ view }: { view: View }) {
             },
           ]
         : [];
-    if (node.ref) {
+    if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
       return {
         title: `Reference: ${originName(origin)}`,
@@ -340,7 +364,7 @@ export function Canvas({ view }: { view: View }) {
             label: "New node",
             onSelect: () => {
               const at = centre();
-              if (at) addNodeAt(at.x, at.y);
+              if (at) addNodeAt(at);
             },
           },
           { label: "New reference…", onSelect: () => setReferenceAt(centre()) },
@@ -373,7 +397,7 @@ export function Canvas({ view }: { view: View }) {
         onDoubleClick={(event) => {
           const { target } = event;
           if (target instanceof Element && target.classList.contains("react-flow__pane")) {
-            addNodeAt(event.clientX, event.clientY);
+            addNodeAt({ x: event.clientX, y: event.clientY });
           }
         }}
         onPaneContextMenu={(event) => {
@@ -382,7 +406,10 @@ export function Canvas({ view }: { view: View }) {
           menu({ x: clientX, y: clientY }, [
             ...(editable
               ? [
-                  { label: "Add a node here", onSelect: () => addNodeAt(clientX, clientY) },
+                  {
+                    label: "Add a node here",
+                    onSelect: () => addNodeAt({ x: clientX, y: clientY }),
+                  },
                   {
                     label: "Add a reference here…",
                     onSelect: () => setReferenceAt({ x: clientX, y: clientY }),
@@ -394,7 +421,7 @@ export function Canvas({ view }: { view: View }) {
           ]);
         }}
         onNodeContextMenu={(event, node) => {
-          if (node.type !== "skill") return;
+          if (node.type === "heading") return;
           event.preventDefault();
           const items = nodeMenu(node.id)?.items ?? [];
           if (items.length > 0) menu({ x: event.clientX, y: event.clientY }, items);
@@ -459,12 +486,11 @@ export function Canvas({ view }: { view: View }) {
         )}
       </ReactFlow>
       {commandsOpen && <CommandMenu canvas={commandGroups} />}
-      {referenceAt && (
-        <CommandMenu
-          pick={{
-            onPick: (original) => addReferenceAt(referenceAt, original),
-            onClose: () => setReferenceAt(null),
-          }}
+      {referenceAt && view.kind === "category" && (
+        <ReferencePicker
+          categoryId={view.categoryId}
+          onPick={(original) => addReferenceAt(referenceAt, original)}
+          onClose={() => setReferenceAt(null)}
         />
       )}
     </main>

@@ -20,14 +20,7 @@ const file: LibraryFileDTO = {
       name: "Combat",
       pinned: false,
       nodes: {
-        r: {
-          name: "",
-          description: "",
-          x: 0,
-          y: 0,
-          labels: {},
-          ref: { categoryId: "c1", nodeId: "a" },
-        },
+        r: { x: 0, y: 0, ref: { categoryId: "c1", nodeId: "a" } },
       },
       edges: {},
     },
@@ -82,7 +75,7 @@ it("parses the example of the file format page and finds its rules kept", () => 
       expect(category.nodes).toHaveProperty([edge.target]);
     }
     for (const node of Object.values(category.nodes)) {
-      for (const labelId of Object.keys(node.labels))
+      for (const labelId of Object.keys("ref" in node ? {} : node.labels))
         expect(parsed.labels).toHaveProperty([labelId]);
     }
   }

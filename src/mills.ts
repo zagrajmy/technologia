@@ -110,21 +110,20 @@ function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
 export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node) return null;
-  if (!node.ref) return { categoryId, nodeId, node };
+  if (!("ref" in node)) return { categoryId, nodeId, node };
   const original = library.categories[node.ref.categoryId]?.nodes[node.ref.nodeId];
   // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
-  return original && !original.ref ? { ...node.ref, node: original } : null;
+  return original && !("ref" in original) ? { ...node.ref, node: original } : null;
 }
 
-/** `has` tells whether a node carries the label. Without it, a node carries its own labels. */
-export function nextSteps(
-  category: CategoryDTO,
-  labelId: Id,
-  has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true,
-): NextStepsDTO {
+/** A reference carries the labels of its original. */
+export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): NextStepsDTO {
+  const category = library.categories[categoryId];
+  if (!category) return { nodes: [], edges: [] };
+  const has = (nodeId: Id) => origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
   const nodes = new Set<Id>();
   const edges: Id[] = [];
-  for (const [id, edge] of Object.entries(category.edges)) {
+  for (const [id, edge] of Object.entries(withoutLooseLinks(category).edges)) {
     if (has(edge.source) && !has(edge.target)) {
       nodes.add(edge.target);
       edges.push(id);
@@ -157,6 +156,8 @@ export function search(library: LibraryDTO, query: string): SearchResultDTO {
     const inCategory = find(category.name);
     if (inCategory) categories.push({ categoryId, ...inCategory });
     for (const [nodeId, node] of Object.entries(category.nodes)) {
+      // A reference has no text of its own: the search finds its original instead.
+      if ("ref" in node) continue;
       const inName = find(node.name);
       const found = inName ?? find(node.description);
       if (!found) continue;
@@ -452,16 +453,13 @@ export class LibraryService implements LibraryServiceProtocol {
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
     const { categoryId: fromId, nodeId } = original;
     const node = this.#store().read().categories[fromId]?.nodes[nodeId];
-    if (!node || node.ref || fromId === categoryId) {
+    if (!node || "ref" in node || fromId === categoryId) {
       throw new ConflictError("A reference needs a node of another category.");
     }
     const id = crypto.randomUUID();
     this.#store().batch((w) =>
       w.put(["categories", categoryId, "nodes", id], {
-        name: "",
-        description: "",
         ...at,
-        labels: {},
         ref: { categoryId: fromId, nodeId },
       }),
     );
@@ -470,9 +468,14 @@ export class LibraryService implements LibraryServiceProtocol {
 
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
     const path = ["categories", categoryId, "nodes", nodeId] as const;
-    const reference = this.#isReference(categoryId, nodeId);
+    const renames = data.name !== undefined || data.description !== undefined;
+    if (renames && this.#isReference(categoryId, nodeId)) {
+      throw new ConflictError(
+        "A reference has no name or description of its own. Change the original.",
+      );
+    }
     this.#store().batch((w) => {
-      for (const field of reference ? [] : (["name", "description"] as const)) {
+      for (const field of ["name", "description"] as const) {
         const value = data[field];
         if (value !== undefined) w.put([...path, field], value);
       }
@@ -497,22 +500,12 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   canConnect(categoryId: Id, source: Id, target: Id): boolean {
-    // Stored links, hidden ones too: their missing node can still arrive.
-    const category = this.#store().read().categories[categoryId];
-    return (
-      category !== undefined &&
-      !category.nodes[target]?.ref &&
-      !wouldCreateCycle(Object.values(category.edges), source, target)
-    );
+    return this.#linkRefusal(categoryId, source, target) === null;
   }
 
   connect(categoryId: Id, source: Id, target: Id): void {
-    if (this.#isReference(categoryId, target)) {
-      throw new ConflictError("A reference cannot have prerequisites. Add them to the original.");
-    }
-    if (!this.canConnect(categoryId, source, target)) {
-      throw new ConflictError("This link would make a loop of prerequisites.");
-    }
+    const refusal = this.#linkRefusal(categoryId, source, target);
+    if (refusal !== null) throw new ConflictError(refusal);
     this.#store().batch((w) =>
       w.put(["categories", categoryId, "edges", edgeId(source, target)], { source, target }),
     );
@@ -555,7 +548,7 @@ export class LibraryService implements LibraryServiceProtocol {
       w.remove(["labels", id]);
       for (const [categoryId, category] of categories) {
         for (const [nodeId, node] of Object.entries(category.nodes)) {
-          if (node.labels[id]) {
+          if (!("ref" in node) && node.labels[id]) {
             w.remove(["categories", categoryId, "nodes", nodeId, "labels", id]);
           }
         }
@@ -564,7 +557,9 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void {
-    if (this.#isReference(categoryId, nodeId)) return;
+    if (this.#isReference(categoryId, nodeId)) {
+      throw new ConflictError("A reference has no labels of its own. Change the original.");
+    }
     const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
@@ -574,13 +569,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
-    const category = this.#category(categoryId);
-    if (!category) return { nodes: [], edges: [] };
-    return nextSteps(
-      category,
-      labelId,
-      (nodeId) => this.origin(categoryId, nodeId)?.node.labels[labelId] === true,
-    );
+    return nextSteps(this.#store().read(), categoryId, labelId);
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
@@ -604,7 +593,22 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   #isReference(categoryId: Id, nodeId: Id): boolean {
-    return this.#store().read().categories[categoryId]?.nodes[nodeId]?.ref !== undefined;
+    const node = this.#store().read().categories[categoryId]?.nodes[nodeId];
+    return node !== undefined && "ref" in node;
+  }
+
+  /** Why a link from `source` to `target` is refused, or null when it is allowed. */
+  #linkRefusal(categoryId: Id, source: Id, target: Id): string | null {
+    const category = this.#store().read().categories[categoryId];
+    if (!category) return "The category of this link is gone.";
+    if (this.#isReference(categoryId, target)) {
+      return "A reference cannot have prerequisites. Add them to the original.";
+    }
+    // Stored links, hidden ones too: their missing node can still arrive.
+    if (wouldCreateCycle(Object.values(category.edges), source, target)) {
+      return "This link would make a loop of prerequisites.";
+    }
+    return null;
   }
 }
 

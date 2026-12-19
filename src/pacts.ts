@@ -22,12 +22,16 @@ export interface NodeDTO {
   y: number;
   /** Set of label ids. */
   labels: Record<Id, true>;
-  /**
-   * Present on a reference: the original node, in another category. A
-   * reference shows the name and the labels of its original and keeps none of
-   * its own.
-   */
-  ref?: NodeRefDTO;
+}
+
+/**
+ * A node that stands for a node of another category, its original. It shows
+ * the name and the labels of the original and keeps only its own position.
+ */
+export interface ReferenceDTO {
+  x: number;
+  y: number;
+  ref: NodeRefDTO;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -44,7 +48,8 @@ export interface CategoryDTO {
   name: string;
   /** Pinned categories appear together on the board. */
   pinned: boolean;
-  nodes: Record<Id, NodeDTO>;
+  /** `"ref" in node` tells a reference from a node. */
+  nodes: Record<Id, NodeDTO | ReferenceDTO>;
   edges: Record<Id, EdgeDTO>;
 }
 
@@ -175,7 +180,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id], value: CategoryDTO]
   | [path: readonly ["categories", Id, "name"], value: string]
   | [path: readonly ["categories", Id, "pinned"], value: boolean]
-  | [path: readonly ["categories", Id, "nodes", Id], value: NodeDTO]
+  | [path: readonly ["categories", Id, "nodes", Id], value: NodeDTO | ReferenceDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "name" | "description"], value: string]
   | [path: readonly ["categories", Id, "nodes", Id, "x" | "y"], value: number]
   | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
@@ -263,7 +268,7 @@ export interface LibraryServiceProtocol {
    * is a node of another category that is not a reference itself.
    */
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
-  /** Changes only the position of a reference. */
+  /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
   /** False when the edge would close a cycle, or when `target` is a reference. */
@@ -281,7 +286,7 @@ export interface LibraryServiceProtocol {
   addLabel(data: LabelDTO): Id;
   updateLabel(id: Id, data: UpdateLabelDict): void;
   deleteLabel(id: Id): void;
-  /** Does nothing on a reference. */
+  /** Raises `ConflictError` on a reference. */
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
 
   /** Null when the node is gone, or when it is a reference whose original is gone. */

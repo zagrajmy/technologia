@@ -37,7 +37,7 @@ export function NodePanel() {
       </ul>
     );
 
-  if (node.ref) {
+  if ("ref" in node) {
     const origin = service.origin(categoryId, nodeId);
     return (
       <section className="node-panel" aria-label="Selected reference">

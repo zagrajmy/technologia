@@ -22,6 +22,7 @@ import {
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
   type NodeDTO,
+  type ReferenceDTO,
   type StoreWriterProtocol,
 } from "../../src/pacts";
 import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
@@ -34,9 +35,9 @@ const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   labels: Object.fromEntries(labels.map((id) => [id, true as const])),
 });
 
-const reference = (categoryId: string, nodeId: string): NodeDTO => ({
-  ...node(),
-  name: "",
+const reference = (categoryId: string, nodeId: string): ReferenceDTO => ({
+  x: 0,
+  y: 0,
   ref: { categoryId, nodeId },
 });
 
@@ -52,7 +53,7 @@ const withReference = (skillLabels: string[] = []) =>
 const named = (name: string, description = ""): NodeDTO => ({ ...node(), name, description });
 
 const category = (
-  nodes: Record<string, NodeDTO>,
+  nodes: Record<string, NodeDTO | ReferenceDTO>,
   links: Array<[string, string]> = [],
   pinned = false,
 ): CategoryDTO => ({
@@ -199,12 +200,25 @@ describe("nextSteps", () => {
         ["b", "e"],
       ],
     );
-    expect(nextSteps(c, "owned")).toEqual({ nodes: ["b"], edges: ["a>b"] });
+    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
+      nodes: ["b"],
+      edges: ["a>b"],
+    });
   });
 
   it("ignores other labels", () => {
     const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
-    expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
+      nodes: [],
+      edges: [],
+    });
+  });
+
+  it("counts the labels of the original on a reference", () => {
+    expect(nextSteps(withReference(["owned"]), "magic", "owned")).toEqual({
+      nodes: ["spell"],
+      edges: ["ref>spell"],
+    });
   });
 });
 
@@ -295,6 +309,16 @@ describe("search", () => {
     expect(search(turkish, "X").categories).toEqual([{ categoryId: "road", start: 1, length: 1 }]);
     expect(search(turkish, "ROAD").nodes).toEqual([
       { categoryId: "road", nodeId: "way", field: "name", start: 9, length: 4 },
+    ]);
+  });
+
+  it("leaves out a reference, even one that holds a text of its own", () => {
+    const stray = Object.assign(reference("tools", "axe"), { name: "Stone axe" });
+    const withStray = library({
+      categories: { ...lib.categories, camp: category({ stray }) },
+    });
+    expect(search(withStray, "Stone").nodes).toEqual([
+      { categoryId: "tools", nodeId: "axe", field: "name", start: 0, length: 5 },
     ]);
   });
 
@@ -596,11 +620,8 @@ describe("LibraryService", () => {
       { x: 5, y: 6 },
     );
     expect(writer.put).toHaveBeenCalledExactlyOnceWith(["categories", "magic", "nodes", id], {
-      name: "",
-      description: "",
       x: 5,
       y: 6,
-      labels: {},
       ref: { categoryId: "combat", nodeId: "skill" },
     });
   });
@@ -634,15 +655,25 @@ describe("LibraryService", () => {
     expect(writer.put).not.toHaveBeenCalled();
   });
 
-  it("moves a reference and changes nothing else on it", () => {
+  it("moves a reference", () => {
     const { store, writer } = fakeStore(withReference());
-    const service = new LibraryService(() => store);
-    service.updateNode("magic", "ref", { name: "Mine", description: "Copy", x: 7 });
-    service.setNodeLabel("magic", "ref", "owned", true);
+    new LibraryService(() => store).updateNode("magic", "ref", { x: 7 });
     expect(writer.put).toHaveBeenCalledExactlyOnceWith(
       ["categories", "magic", "nodes", "ref", "x"],
       7,
     );
+  });
+
+  it("refuses a name, a description and a label on a reference", () => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() => service.updateNode("magic", "ref", { name: "Mine", x: 7 })).toThrow(ConflictError);
+    expect(() => service.updateNode("magic", "ref", { description: "Copy" })).toThrow(
+      ConflictError,
+    );
+    expect(() => service.setNodeLabel("magic", "ref", "owned", true)).toThrow(ConflictError);
+    expect(writer.put).not.toHaveBeenCalled();
+    expect(writer.remove).not.toHaveBeenCalled();
   });
 
   it("puts only pinned categories on the board", () => {
