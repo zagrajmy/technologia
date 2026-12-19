@@ -14,7 +14,7 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 
   const nodeCount = Object.keys(category.nodes).length;
   return [
-    { label: "Rename", onSelect: () => rename(`category:${categoryId}`) },
+    { label: "Rename", onSelect: () => rename({ kind: "category", id: categoryId }) },
     {
       label: "Pinned to the board",
       checked: category.pinned,
@@ -59,16 +59,16 @@ export function useLibraryItems(): MenuItem[] {
       separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
-        rename("library");
+        rename({ kind: "library" });
       },
     },
-    { label: "Rename", onSelect: () => rename("library") },
+    { label: "Rename", onSelect: () => rename({ kind: "library" }) },
     {
       label: "Theme…",
       // Beside the sidebar, so the canvas stays in sight while its colours change.
       onSelect: () => {
-        const rail = document.querySelector(".rail")?.getBoundingClientRect();
-        popover({ x: (rail?.right ?? 0) + 8, y: 16 }, <ThemePanel />);
+        const sidebar = document.querySelector('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+        popover({ x: (sidebar?.right ?? 0) + 8, y: 16 }, <ThemePanel />);
       },
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
