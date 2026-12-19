@@ -15,6 +15,7 @@ the whole page and add your request at the end.
 ```text
 file
 ├─ version      the number 1
+├─ theme        optional: the look of the canvas
 ├─ labels       object: label id → label
 └─ categories   object: category id → category
    └─ category
@@ -30,15 +31,49 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required. Add no other fields.
+Every field is required, except `theme` and the colours in it. Add no other
+fields.
 
 ### File
 
 | Field        | Type   | Rule                                 |
 | ------------ | ------ | ------------------------------------ |
 | `version`    | number | Always `1`.                          |
+| `theme`      | object | Optional. See [Theme](#theme).       |
 | `labels`     | object | Label id → label. May be `{}`.       |
 | `categories` | object | Category id → category. May be `{}`. |
+
+### Theme
+
+The theme sets the colours and the grid of the canvas. Leave `theme` out to
+keep the theme of the library that imports the file. An export of the whole
+library holds the theme. An export of one category does not.
+
+| Field    | Type    | Rule                                                             |
+| -------- | ------- | ---------------------------------------------------------------- |
+| `preset` | string  | `"device"`, `"paper"`, `"night"`, `"parchment"` or `"contrast"`. |
+| `grid`   | boolean | `true` draws the grid on the canvas.                             |
+
+`"device"` is the look of a library without a theme: light or dark, as the
+device is set. The other presets look the same on every device.
+
+Each field below is optional. It replaces one colour of the preset with a hex
+colour of six digits: `"#2f9e44"`. The `"device"` preset ignores these fields.
+
+| Field        | Type   | Colour of                                   |
+| ------------ | ------ | ------------------------------------------- |
+| `background` | string | The canvas.                                 |
+| `node`       | string | The fill of a node.                         |
+| `text`       | string | The text and the outline of a node.         |
+| `link`       | string | The links and the grid.                     |
+| `ink`        | string | The next-step links and the board headings. |
+| `selected`   | string | The selected node.                          |
+| `requires`   | string | The nodes that the selected node requires.  |
+| `unlocks`    | string | The nodes that the selected node unlocks.   |
+
+```text
+"theme": { "preset": "night", "grid": false, "background": "#101418" }
+```
 
 ### Label
 
@@ -101,7 +136,8 @@ hides the links that break rule 4 and removes the links that break rule 5.
 
 Import replaces by id. A category or label in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
-content without touching what is there.
+content without touching what is there. A theme in the file replaces the whole
+theme of the library.
 
 ## Layout
 

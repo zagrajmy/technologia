@@ -36,8 +36,43 @@ export interface CategoryDTO {
   edges: Record<Id, EdgeDTO>;
 }
 
+/** `device` is the look without a theme: it follows the light or dark setting of the device. */
+export const THEME_PRESETS = ["device", "paper", "night", "parchment", "contrast"] as const;
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
+/** The colours of the canvas that a theme sets. */
+export const THEME_COLOURS = [
+  "background",
+  "node",
+  "text",
+  "link",
+  "ink",
+  "selected",
+  "requires",
+  "unlocks",
+] as const;
+export type ThemeColour = (typeof THEME_COLOURS)[number];
+
+/** A colour of a theme: `#rrggbb`. */
+export const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * How the canvas of a library looks. A colour given here, as `#rrggbb`,
+ * replaces that colour of the pre-made theme. The `device` preset uses none.
+ *
+ * The colours stay flat beside `preset` and `grid`, one key each. A nested
+ * group would have to exist before a peer sets its first colour, and two peers
+ * that create it at once would lose one of the colours.
+ */
+export interface ThemeDTO extends Partial<Record<ThemeColour, string>> {
+  preset: ThemePreset;
+  /** Whether the canvas draws its grid. */
+  grid: boolean;
+}
+
 export interface LibraryDTO {
   meta: { name: string };
+  theme: ThemeDTO;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
 }
@@ -46,6 +81,8 @@ export const FILE_VERSION = 1;
 
 export interface LibraryFileDTO {
   version: typeof FILE_VERSION;
+  /** An export of one category leaves it out, and so does a file from before themes. */
+  theme?: ThemeDTO;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
 }
@@ -129,6 +166,14 @@ export interface BoardCategoryDTO {
   dy: number;
 }
 
+/** What the canvas paints with. */
+export interface PaletteDTO {
+  /** Null when the canvas follows the device. */
+  colours: Record<ThemeColour, string> | null;
+  /** Each pair of colours that is hard to tell apart where one lies on the other. */
+  lowContrast: Array<[ThemeColour, ThemeColour]>;
+}
+
 /** A rectangle on the canvas, in the units of node positions. */
 export interface AreaDTO {
   x: number;
@@ -155,6 +200,9 @@ export class InvalidFileError extends Error {}
 /** A place in the library and the value it takes. A path the library does not have is a type error. */
 export type StoreWrite =
   | [path: readonly ["meta", "name"], value: string]
+  | [path: readonly ["theme", "preset"], value: ThemePreset]
+  | [path: readonly ["theme", "grid"], value: boolean]
+  | [path: readonly ["theme", ThemeColour], value: string]
   | [path: readonly ["categories", Id], value: CategoryDTO]
   | [path: readonly ["categories", Id, "name"], value: string]
   | [path: readonly ["categories", Id, "pinned"], value: boolean]
@@ -166,8 +214,9 @@ export type StoreWrite =
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string];
 
-/** A place in the library that holds a whole record, or one label of a node. */
+/** A place in the library that holds a whole record, one label of a node, or one colour of the theme. */
 export type StorePath =
+  | readonly ["theme", ThemeColour]
   | readonly ["categories", Id]
   | readonly ["categories", Id, "nodes", Id]
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
@@ -269,6 +318,16 @@ export interface LibraryServiceProtocol {
   search(query: string): SearchResultDTO;
   /** Every pinned category, laid out side by side. */
   board(): BoardCategoryDTO[];
+
+  /** Takes the colours of a pre-made theme and drops every replaced colour. */
+  setThemePreset(preset: ThemePreset): void;
+  /**
+   * Replaces one colour of the pre-made theme with `value`, a `#rrggbb` colour.
+   * `null` takes the colour of the pre-made theme back.
+   */
+  setThemeColour(colour: ThemeColour, value: string | null): void;
+  setGrid(on: boolean): void;
+  palette(): PaletteDTO;
 }
 
 export interface ServicesProtocol {

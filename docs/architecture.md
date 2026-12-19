@@ -27,13 +27,13 @@ through `useWorkspace()`.
 
 ## Model
 
-- A library holds categories and labels. A category is one canvas of nodes
+- A library holds categories, labels and one theme. A category is one canvas of nodes
   and edges.
 - A tree has no record. It is a group of linked nodes.
 - The store snapshot (`LibraryDTO`) and the export file (`LibraryFileDTO`)
-  share the categories and the labels, so [the file format](file-format.md) also describes that part of
+  share the categories, the labels and the theme, so [the file format](file-format.md) also describes that part of
   the stored data. The snapshot also holds the library name. The file holds a
-  version number instead.
+  version number instead, and its theme is optional.
 - Every change to the content of a library goes through a service in `mills`,
   then through `LibraryStoreProtocol.batch`. The list of libraries and the
   deletion of a library do not use `batch`.

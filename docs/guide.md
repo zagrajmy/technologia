@@ -97,6 +97,29 @@ The pinned board shows every pinned category on one canvas, side by side.
 On the board you can rename a node and set its labels. To add, move, link or
 delete nodes, open the category.
 
+## Theme
+
+The theme sets the colours and the grid of the canvas. It belongs to the
+library: every category and the pinned board use it, and everyone who shares
+the library sees it. The sidebar, the right bar and the menus keep the colours
+of your device.
+
+Open the library menu and choose **Theme…**.
+
+- To pick a pre-made theme, click its name. **Device** is the look of a new
+  library: light or dark, as each device is set. **Paper**, **Night**,
+  **Parchment** and **High contrast** look the same on every device.
+- To replace one colour, pick a theme other than **Device**, then click the
+  colour. Click **Reset** beside a colour to take the colour of the theme
+  back. A new pre-made theme takes every colour back.
+- To hide or show the grid, clear or set **Grid on the canvas**.
+
+The panel warns you when two colours are hard to tell apart, for example the
+node text on the node fill. The colours still apply.
+
+The yellow of the next steps and the colours of the labels stay the same in
+every theme.
+
 ## Libraries
 
 A library holds categories and labels. The browser keeps each library on your

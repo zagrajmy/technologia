@@ -19,9 +19,15 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type PaletteDTO,
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
+  type StoreWriterProtocol,
+  THEME_COLOURS,
+  type ThemeColour,
+  type ThemeDTO,
+  type ThemePreset,
   type UpdateLabelDict,
   type UpdateNodeDict,
   type WorkspaceDTO,
@@ -38,8 +44,11 @@ import {
   BOARD_GAP,
   DEFAULT_LIBRARY_NAME,
   JOINED_LIBRARY_NAME,
+  MIN_LINE_CONTRAST,
+  MIN_TEXT_CONTRAST,
   NODE_HEIGHT,
   NODE_WIDTH,
+  THEMES,
 } from "./specs";
 
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
@@ -394,6 +403,61 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
 
 const edgeId = (source: Id, target: Id) => `${source}>${target}`;
 
+/** The WCAG relative luminance of a `#rrggbb` colour. */
+function luminance(colour: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(colour.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [low = 0, high = 0] = [luminance(a), luminance(b)].toSorted((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Each colour that lies on another one, and the contrast the pair needs. */
+const CONTRAST_PAIRS: Array<[ThemeColour, ThemeColour, number]> = [
+  ["text", "node", MIN_TEXT_CONTRAST],
+  ["link", "background", MIN_LINE_CONTRAST],
+  ["ink", "background", MIN_TEXT_CONTRAST],
+  ["selected", "background", MIN_LINE_CONTRAST],
+  ["requires", "background", MIN_LINE_CONTRAST],
+  ["unlocks", "background", MIN_LINE_CONTRAST],
+];
+
+/**
+ * The colours a theme paints with: those of its pre-made theme, with the
+ * replaced ones on top. The `device` preset ignores replaced colours, because
+ * a fixed colour cannot fit both the light and the dark look.
+ */
+export function palette(theme: ThemeDTO): PaletteDTO {
+  if (theme.preset === "device") return { colours: null, lowContrast: [] };
+  const colours: Record<ThemeColour, string> = { ...THEMES[theme.preset] };
+  for (const colour of THEME_COLOURS) colours[colour] = theme[colour] ?? colours[colour];
+  return {
+    colours,
+    lowContrast: CONTRAST_PAIRS.filter(
+      ([over, under, least]) => contrast(colours[over], colours[under]) < least,
+    ).map(([over, under]) => [over, under]),
+  };
+}
+
+/** A theme replaces the one before it whole: a colour it does not name goes back to its preset. */
+function writeTheme(
+  w: StoreWriterProtocol,
+  theme: Partial<ThemeDTO> & Pick<ThemeDTO, "preset">,
+): void {
+  w.put(["theme", "preset"], theme.preset);
+  if (theme.grid !== undefined) w.put(["theme", "grid"], theme.grid);
+  for (const colour of THEME_COLOURS) w.remove(["theme", colour]);
+  for (const colour of THEME_COLOURS) {
+    const value = theme[colour];
+    if (value !== undefined) w.put(["theme", colour], value);
+  }
+}
+
 export class LibraryService implements LibraryServiceProtocol {
   readonly #store: () => LibraryStoreProtocol;
 
@@ -542,6 +606,25 @@ export class LibraryService implements LibraryServiceProtocol {
     return search(this.#store().read(), query);
   }
 
+  setThemePreset(preset: ThemePreset): void {
+    this.#store().batch((w) => writeTheme(w, { preset }));
+  }
+
+  setThemeColour(colour: ThemeColour, value: string | null): void {
+    this.#store().batch((w) => {
+      if (value === null) w.remove(["theme", colour]);
+      else w.put(["theme", colour], value);
+    });
+  }
+
+  setGrid(on: boolean): void {
+    this.#store().batch((w) => w.put(["theme", "grid"], on));
+  }
+
+  palette(): PaletteDTO {
+    return palette(this.#store().read().theme);
+  }
+
   board(): BoardCategoryDTO[] {
     return boardLayout(
       Object.entries(this.#store().read().categories).filter(([, category]) => category.pinned),
@@ -660,12 +743,15 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { categories, labels } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
+    // The theme belongs to the library, so a file of one category must not carry it into another library.
     this.#download(category.name, { categories: { [categoryId]: category }, labels });
   }
 
   importFile(text: string): void {
     const file = this.#files.parse(text);
+    const { theme } = file;
     this.#store.batch((w) => {
+      if (theme) writeTheme(w, theme);
       for (const [id, category] of Object.entries(file.categories))
         w.put(["categories", id], category);
       for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);

@@ -20,3 +20,52 @@ export const ARRANGE_SWEEPS = 4;
 // shortcut: a tree with more links keeps its row order, because counting crossings compares every
 // pair of links; count them a faster way if large trees need untangling.
 export const ARRANGE_MAX_SWEPT_LINKS = 1000;
+
+/** The colours of each pre-made theme. The `device` preset has none: the stylesheet holds its two looks. */
+export const THEMES = {
+  paper: {
+    background: "#eef2f6",
+    node: "#ffffff",
+    text: "#16233b",
+    link: "#5b6b83",
+    ink: "#16233b",
+    selected: "#2b59c3",
+    requires: "#7048e8",
+    unlocks: "#0c8599",
+  },
+  night: {
+    background: "#0f1b30",
+    node: "#172742",
+    text: "#e6ecf5",
+    link: "#9db0cc",
+    ink: "#e6ecf5",
+    selected: "#8fb1ff",
+    requires: "#b197fc",
+    unlocks: "#66d9e8",
+  },
+  parchment: {
+    background: "#2a2118",
+    node: "#f0e2c0",
+    text: "#2b1d0e",
+    link: "#b39b74",
+    ink: "#f0e2c0",
+    selected: "#e8b23a",
+    requires: "#e0664f",
+    unlocks: "#7bb36a",
+  },
+  contrast: {
+    background: "#000000",
+    node: "#ffffff",
+    text: "#000000",
+    link: "#ffffff",
+    ink: "#ffffff",
+    selected: "#ffd400",
+    requires: "#ff7ad9",
+    unlocks: "#3ddcff",
+  },
+} as const;
+
+/** The WCAG ratio below which text is hard to read on its background. */
+export const MIN_TEXT_CONTRAST = 4.5;
+/** The WCAG ratio below which a line or an outline is hard to see on its background. */
+export const MIN_LINE_CONTRAST = 3;
