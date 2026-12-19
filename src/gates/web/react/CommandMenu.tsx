@@ -1,3 +1,4 @@
+import { bindPersistentLayer } from "@ui-sdk/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { CategoryHitDTO, MatchDTO, NodeHitDTO } from "../../../pacts";
@@ -53,8 +54,14 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
   // Closing before React removes the dialog lets the browser give focus back to the opener.
   useLayoutEffect(() => {
     const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
+    if (!element) return;
+    element.showModal();
+    // An open sheet makes the page inert. This keeps the menu usable above it.
+    const release = bindPersistentLayer(element);
+    return () => {
+      release();
+      element.close();
+    };
   }, []);
 
   const openId = view?.kind === "category" ? view.categoryId : "";
