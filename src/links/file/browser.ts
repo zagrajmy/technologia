@@ -3,12 +3,23 @@ import * as z from "zod";
 import {
   FILE_VERSION,
   InvalidFileError,
+  THEME_COLOURS,
+  THEME_PRESETS,
   type FilePortProtocol,
   type LibraryFileDTO,
 } from "../../pacts";
 
+const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
+
 const fileSchema = z.object({
   version: z.literal(FILE_VERSION),
+  theme: z
+    .object({
+      preset: z.enum(THEME_PRESETS),
+      grid: z.boolean(),
+      ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional()])),
+    })
+    .optional(),
   categories: z.record(
     z.string(),
     z.object({

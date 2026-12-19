@@ -14,6 +14,13 @@
   --requires: light-dark(#7048e8, #b197fc);
   --unlocks: light-dark(#0c8599, #66d9e8);
   --danger: light-dark(#c92a2a, #ff8787);
+  /* What a library theme replaces on the canvas. */
+  --canvas: var(--paper);
+  --grid: var(--rule);
+  --node: var(--sheet);
+  --node-ink: var(--ink);
+  --link: var(--faint);
+  --on-canvas: var(--ink);
   --shadow: 0 6px 24px light-dark(rgb(22 35 59 / 16%), rgb(0 0 0 / 50%));
   font:
     400 16px/1.35 "Barlow Semi Condensed",
@@ -641,24 +648,68 @@ input.editing {
   outline-offset: 2px;
 }
 
+.theme-chip {
+  padding-left: 10px;
+}
+
+.theme-colours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-colours li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.theme-colours label,
+.theme-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-colours input {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+}
+
+.theme-colours .ghost {
+  padding: 0 8px;
+  font-size: 0.85rem;
+}
+
+.panel .chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Canvas */
 
 .react-flow {
-  --xy-background-color: var(--paper);
-  --xy-background-pattern-color: var(--rule);
-  --xy-edge-stroke: var(--faint);
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: var(--grid);
+  --xy-edge-stroke: var(--link);
   --xy-edge-stroke-selected: var(--blue);
-  --xy-handle-background-color: var(--sheet);
-  --xy-handle-border-color: var(--faint);
-  background: var(--paper);
+  --xy-handle-background-color: var(--node);
+  --xy-handle-border-color: var(--link);
+  background: var(--canvas);
 }
 
 .skill {
   position: relative;
   width: 180px;
   padding: 10px 12px;
-  background: var(--sheet);
-  border: 1.5px solid var(--ink);
+  background: var(--node);
+  color: var(--node-ink);
+  border: 1.5px solid var(--node-ink);
   border-radius: 4px 14px 4px 14px;
   transition:
     opacity 0.2s,
@@ -672,13 +723,13 @@ input.editing {
 
 .skill.requires {
   border-color: var(--requires);
-  background: color-mix(in srgb, var(--requires) 14%, var(--sheet));
+  background: color-mix(in srgb, var(--requires) 14%, var(--node));
   box-shadow: 0 0 0 1.5px var(--requires);
 }
 
 .skill.unlocks {
   border-color: var(--unlocks);
-  background: color-mix(in srgb, var(--unlocks) 14%, var(--sheet));
+  background: color-mix(in srgb, var(--unlocks) 14%, var(--node));
   box-shadow: 0 0 0 1.5px var(--unlocks);
 }
 
@@ -696,6 +747,10 @@ input.editing {
 
 .skill.dim {
   opacity: 0.4;
+}
+
+.skill input.editing {
+  background: var(--node);
 }
 
 .skill-name {
@@ -717,7 +772,7 @@ input.editing {
 
 .stickers .sign {
   margin-left: -5px;
-  border: 2px solid var(--sheet);
+  border: 2px solid var(--node);
   font-size: 0.95rem;
 }
 
@@ -757,7 +812,7 @@ input.editing {
 }
 
 .react-flow__edge.next .react-flow__edge-path {
-  stroke: var(--ink);
+  stroke: var(--on-canvas);
   stroke-width: 2.5;
 }
 
@@ -771,6 +826,7 @@ input.editing {
   pointer-events: all;
   border: 0;
   padding: 0;
+  color: var(--on-canvas);
   font-size: 1.8rem;
   font-weight: 600;
 }
@@ -784,7 +840,7 @@ input.editing {
   max-width: 34ch;
   font-size: 1.15rem;
   text-align: center;
-  color: var(--faint);
+  color: var(--link);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,6 +7,7 @@ import {
   loopingEdges,
   neighbours,
   nextSteps,
+  palette,
   search,
   WorkspaceService,
   wouldCreateCycle,
@@ -22,8 +23,9 @@ import {
   type LibraryStoresProtocol,
   type NodeDTO,
   type StoreWriterProtocol,
+  THEME_PRESETS,
 } from "../../src/pacts";
-import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
+import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH, THEMES } from "../../src/specs";
 
 const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   name: "n",
@@ -50,6 +52,7 @@ const category = (
 
 const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
   meta: { name: "lib" },
+  theme: { preset: "device", grid: true },
   categories: {},
   labels: {},
   ...content,
@@ -252,6 +255,34 @@ describe("search", () => {
     });
     expect(search(symbols, "+b (").nodes).toEqual([
       { categoryId: "c", nodeId: "n", field: "name", start: 1, length: 4 },
+    ]);
+  });
+});
+
+describe("palette", () => {
+  it("gives no colours to a library that follows the device, whatever it replaced", () => {
+    expect(palette({ preset: "device", grid: true, text: "#ffffff" })).toEqual({
+      colours: null,
+      lowContrast: [],
+    });
+  });
+
+  it("puts a replaced colour on top of the pre-made theme", () => {
+    expect(palette({ preset: "night", grid: true, background: "#101010" }).colours).toEqual({
+      ...THEMES.night,
+      background: "#101010",
+    });
+  });
+
+  it.each(THEME_PRESETS)("finds every pair of the %s theme easy to read", (preset) => {
+    expect(palette({ preset, grid: true }).lowContrast).toEqual([]);
+  });
+
+  it("names each pair that is hard to tell apart", () => {
+    const theme = { preset: "paper", grid: true, text: "#fefefe", unlocks: "#e0e6ee" } as const;
+    expect(palette(theme).lowContrast).toEqual([
+      ["text", "node"],
+      ["unlocks", "background"],
     ]);
   });
 });
@@ -536,6 +567,31 @@ describe("LibraryService", () => {
     ]);
   });
 
+  it("drops every replaced colour when it takes a pre-made theme", () => {
+    const { store, writer } = fakeStore(library({}));
+    new LibraryService(() => store).setThemePreset("night");
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(["theme", "preset"], "night");
+    expect(writer.remove.mock.calls.map(([path]) => path.join("/"))).toEqual([
+      "theme/background",
+      "theme/node",
+      "theme/text",
+      "theme/link",
+      "theme/selected",
+      "theme/requires",
+      "theme/unlocks",
+    ]);
+  });
+
+  it("replaces one colour of the theme and takes it back", () => {
+    const { store, writer } = fakeStore(library({}));
+    const service = new LibraryService(() => store);
+    service.setThemeColour("node", "#123456");
+    service.setThemeColour("node", null);
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(["theme", "node"], "#123456");
+    expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["theme", "node"]);
+  });
+
   it("puts only pinned categories on the board", () => {
     const { store } = fakeStore(
       library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
@@ -601,6 +657,41 @@ describe("WorkspaceService", () => {
       [["categories", "c1"], c],
       [["labels", "l1"], owned],
     ]);
+  });
+
+  it("takes the theme of an imported file and drops the colours the file does not replace", () => {
+    const { service, files, opened } = setupWorkspace();
+    files.parse.mockReturnValue({
+      version: 1,
+      theme: { preset: "night", grid: false, node: "#123456" },
+      categories: {},
+      labels: {},
+    });
+    service.importFile("{}");
+    const writer = opened.get("lib1")?.writer;
+    expect(writer?.put.mock.calls).toEqual([
+      [["theme", "preset"], "night"],
+      [["theme", "grid"], false],
+      [["theme", "node"], "#123456"],
+    ]);
+    expect(writer?.remove).toHaveBeenCalledTimes(7);
+    // The removals come first, so they cannot take the colour of the file away.
+    expect(writer?.remove.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      writer?.put.mock.invocationCallOrder.at(-1) ?? 0,
+    );
+  });
+
+  it("exports the library with its theme", () => {
+    const { service, files, opened } = setupWorkspace();
+    const theme = { preset: "parchment", grid: false, link: "#abcdef" } as const;
+    opened.get("lib1")?.store.read.mockReturnValue(library({ theme }));
+    service.exportLibrary();
+    expect(files.download).toHaveBeenCalledExactlyOnceWith("lib.technologia.json", {
+      version: 1,
+      theme,
+      categories: {},
+      labels: {},
+    });
   });
 
   it("exports one category with every label", () => {
