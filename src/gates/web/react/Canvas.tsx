@@ -18,11 +18,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { View } from "./view";
 
-import { ConflictError, type Id } from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
-import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { originName } from "./origin";
+import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
@@ -39,24 +40,48 @@ type FlowNode = SkillNode | HeadingNode;
 function SkillNodeView({ id, data }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
+  const { jump } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node) return null;
+  const origin = service.origin(categoryId, nodeId);
+  const from = origin && (library.categories[origin.categoryId]?.name || "Untitled");
 
   return (
     <>
-      <div className={`skill ${data.emphasis} ${data.relation ?? ""}`}>
-        <Handle type="target" position={Position.Top} isConnectable={data.editable} />
-        <EditableText
-          editKey={`node:${id}`}
-          className="skill-name"
-          value={node.name}
-          placeholder="Untitled"
-          label="Node name"
-          onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
-        />
+      <div
+        className={`skill ${node.ref ? "reference" : ""} ${data.emphasis} ${data.relation ?? ""}`}
+      >
+        {node.ref ? (
+          <>
+            <span className="skill-name">{originName(origin)}</span>
+            {origin && (
+              <button
+                type="button"
+                className="reference-from nodrag"
+                title={`Go to the original in “${from}”`}
+                onClick={() => jump(origin.categoryId, origin.nodeId)}
+              >
+                <span aria-hidden="true">↗ </span>
+                {from}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <Handle type="target" position={Position.Top} isConnectable={data.editable} />
+            <EditableText
+              editKey={`node:${id}`}
+              className="skill-name"
+              value={node.name}
+              placeholder="Untitled"
+              label="Node name"
+              onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
+            />
+          </>
+        )}
         <div className="stickers">
-          {Object.keys(node.labels).map((labelId) => {
+          {Object.keys(origin?.node.labels ?? {}).map((labelId) => {
             const label = library.labels[labelId];
             return label && <Sign key={labelId} label={label} named />;
           })}
@@ -87,7 +112,9 @@ const nodeTypes = { skill: SkillNodeView, heading: HeadingNodeView };
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { nextLabel, newCategory, selected, select, focus, commandsOpen } = useView();
+  const { nextLabel, newCategory, selected, select, jump, focus, commandsOpen } = useView();
+  /** Where on the screen the reference goes, while the person picks its original. */
+  const [referenceAt, setReferenceAt] = useState<Point | null>(null);
   const { menu, toast, rename } = useOverlays();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo =
@@ -139,7 +166,8 @@ export function Canvas({ view }: { view: View }) {
       }
       for (const [nodeId, node] of Object.entries(category.nodes)) {
         const id = flowId(categoryId, nodeId);
-        const marked = nextLabel !== null && node.labels[nextLabel] === true;
+        const marked =
+          nextLabel !== null && service.origin(categoryId, nodeId)?.node.labels[nextLabel] === true;
         flowNodes.push({
           id,
           type: "skill",
@@ -220,6 +248,26 @@ export function Canvas({ view }: { view: View }) {
     rename(`node:${id}`);
   };
 
+  const addReferenceAt = (point: Point, original: NodeRefDTO) => {
+    if (!flow || view.kind !== "category") return;
+    const at = flow.screenToFlowPosition(point);
+    try {
+      const nodeId = service.addReference(view.categoryId, original, {
+        x: at.x - 90,
+        y: at.y - 24,
+      });
+      select(flowId(view.categoryId, nodeId));
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      toast(error.message);
+    }
+  };
+
+  const centre = (): Point | null => {
+    const pane = wrapper.current?.getBoundingClientRect();
+    return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
+  };
+
   /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
   const arrangeToView = () => {
     const pane = wrapper.current?.getBoundingClientRect();
@@ -241,6 +289,34 @@ export function Canvas({ view }: { view: View }) {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return null;
+    const remove = (label: string): MenuItem[] =>
+      editable
+        ? [
+            {
+              label,
+              danger: true,
+              separated: true,
+              onSelect: () => service.deleteNode(categoryId, nodeId),
+            },
+          ]
+        : [];
+    if (node.ref) {
+      const origin = service.origin(categoryId, nodeId);
+      return {
+        title: `Reference: ${originName(origin)}`,
+        items: [
+          ...(origin
+            ? [
+                {
+                  label: "Go to the original",
+                  onSelect: () => jump(origin.categoryId, origin.nodeId),
+                },
+              ]
+            : []),
+          ...remove("Delete reference"),
+        ],
+      };
+    }
     const items: MenuItem[] = [
       { label: "Rename", onSelect: () => rename(`node:${id}`) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
@@ -249,16 +325,7 @@ export function Canvas({ view }: { view: View }) {
         separated: index === 0,
         onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
       })),
-      ...(editable
-        ? [
-            {
-              label: "Delete node",
-              danger: true,
-              separated: true,
-              onSelect: () => service.deleteNode(categoryId, nodeId),
-            },
-          ]
-        : []),
+      ...remove("Delete node"),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
   };
@@ -272,10 +339,11 @@ export function Canvas({ view }: { view: View }) {
           {
             label: "New node",
             onSelect: () => {
-              const pane = wrapper.current?.getBoundingClientRect();
-              if (pane) addNodeAt(pane.left + pane.width / 2, pane.top + pane.height / 2);
+              const at = centre();
+              if (at) addNodeAt(at.x, at.y);
             },
           },
+          { label: "New reference…", onSelect: () => setReferenceAt(centre()) },
           { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
         ],
       });
@@ -315,6 +383,10 @@ export function Canvas({ view }: { view: View }) {
             ...(editable
               ? [
                   { label: "Add a node here", onSelect: () => addNodeAt(clientX, clientY) },
+                  {
+                    label: "Add a reference here…",
+                    onSelect: () => setReferenceAt({ x: clientX, y: clientY }),
+                  },
                   { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
                 ]
               : []),
@@ -324,7 +396,8 @@ export function Canvas({ view }: { view: View }) {
         onNodeContextMenu={(event, node) => {
           if (node.type !== "skill") return;
           event.preventDefault();
-          menu({ x: event.clientX, y: event.clientY }, nodeMenu(node.id)?.items ?? []);
+          const items = nodeMenu(node.id)?.items ?? [];
+          if (items.length > 0) menu({ x: event.clientX, y: event.clientY }, items);
         }}
         onEdgeContextMenu={(event, edge) => {
           if (!editable) return;
@@ -386,6 +459,14 @@ export function Canvas({ view }: { view: View }) {
         )}
       </ReactFlow>
       {commandsOpen && <CommandMenu canvas={commandGroups} />}
+      {referenceAt && (
+        <CommandMenu
+          pick={{
+            onPick: (original) => addReferenceAt(referenceAt, original),
+            onClose: () => setReferenceAt(null),
+          }}
+        />
+      )}
     </main>
   );
 }

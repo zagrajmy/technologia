@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
+- References: a node can require a node of another category through a
+  reference on the canvas. The reference shows the name and the labels of the
+  original, leads to it, and counts in the next-steps highlight. The file
+  format gains the optional node field `ref`, and version 1 files stay valid.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
   `docs/` with `mise run site:build`.
 

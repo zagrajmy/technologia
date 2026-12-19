@@ -1,6 +1,7 @@
 import type { Id } from "../../../pacts";
 
 import { flowId, parseFlowId } from "./flowid";
+import { originName } from "./origin";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
@@ -9,7 +10,7 @@ import { useView } from "./view";
 export function NodePanel() {
   const { library: service } = useServices();
   const { library } = useWorkspace();
-  const { selected, select } = useView();
+  const { selected, select, jump } = useView();
 
   const [categoryId, nodeId] = selected === null ? ["", ""] : parseFlowId(selected);
   const category = library.categories[categoryId];
@@ -29,12 +30,36 @@ export function NodePanel() {
         {ids.map((id) => (
           <li key={id}>
             <button type="button" onClick={() => select(flowId(categoryId, id))}>
-              {category.nodes[id]?.name || "Untitled"}
+              {originName(service.origin(categoryId, id))}
             </button>
           </li>
         ))}
       </ul>
     );
+
+  if (node.ref) {
+    const origin = service.origin(categoryId, nodeId);
+    return (
+      <section className="node-panel" aria-label="Selected reference">
+        <h2 className="node-title">{originName(origin)}</h2>
+        {origin ? (
+          <>
+            <p className="side-hint">
+              A reference to a node in “{library.categories[origin.categoryId]?.name || "Untitled"}
+              ”. Change the node there.
+            </p>
+            <button type="button" onClick={() => jump(origin.categoryId, origin.nodeId)}>
+              Go to the original
+            </button>
+          </>
+        ) : (
+          <p className="side-hint">The node of this reference is gone. Delete the reference.</p>
+        )}
+        <h3>Unlocks</h3>
+        {nodeList(unlocks, "unlocks", "Nothing yet.")}
+      </section>
+    );
+  }
 
   return (
     <section className="node-panel" aria-label="Selected node">

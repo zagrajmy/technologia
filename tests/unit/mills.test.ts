@@ -7,6 +7,7 @@ import {
   loopingEdges,
   neighbours,
   nextSteps,
+  origin,
   search,
   WorkspaceService,
   wouldCreateCycle,
@@ -32,6 +33,21 @@ const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   y,
   labels: Object.fromEntries(labels.map((id) => [id, true as const])),
 });
+
+const reference = (categoryId: string, nodeId: string): NodeDTO => ({
+  ...node(),
+  name: "",
+  ref: { categoryId, nodeId },
+});
+
+/** "spell" in "magic" requires "skill" of "combat" through the reference "ref". */
+const withReference = (skillLabels: string[] = []) =>
+  library({
+    categories: {
+      combat: category({ skill: node(0, 0, skillLabels) }),
+      magic: category({ ref: reference("combat", "skill"), spell: node() }, [["ref", "spell"]]),
+    },
+  });
 
 const named = (name: string, description = ""): NodeDTO => ({ ...node(), name, description });
 
@@ -189,6 +205,42 @@ describe("nextSteps", () => {
   it("ignores other labels", () => {
     const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
     expect(nextSteps(c, "owned")).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("origin", () => {
+  const skill = node(0, 0, ["owned"]);
+  const lib = library({
+    categories: {
+      combat: category({ skill, again: reference("magic", "ref") }),
+      magic: category({
+        ref: reference("combat", "skill"),
+        lost: reference("combat", "gone"),
+        chained: reference("combat", "again"),
+      }),
+    },
+  });
+
+  it("gives a plain node as its own origin", () => {
+    expect(origin(lib, "combat", "skill")).toEqual({
+      categoryId: "combat",
+      nodeId: "skill",
+      node: skill,
+    });
+  });
+
+  it("gives the original of a reference", () => {
+    expect(origin(lib, "magic", "ref")).toEqual({
+      categoryId: "combat",
+      nodeId: "skill",
+      node: skill,
+    });
+  });
+
+  it("gives nothing for a missing node, a lost original and a reference to a reference", () => {
+    expect(origin(lib, "magic", "nowhere")).toBeNull();
+    expect(origin(lib, "magic", "lost")).toBeNull();
+    expect(origin(lib, "magic", "chained")).toBeNull();
   });
 });
 
@@ -534,6 +586,63 @@ describe("LibraryService", () => {
       "categories/c1/nodes/b/x",
       "categories/c1/nodes/b/y",
     ]);
+  });
+
+  it("stores a reference as a node that names its original", () => {
+    const { store, writer } = fakeStore(withReference());
+    const id = new LibraryService(() => store).addReference(
+      "magic",
+      { categoryId: "combat", nodeId: "skill" },
+      { x: 5, y: 6 },
+    );
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(["categories", "magic", "nodes", id], {
+      name: "",
+      description: "",
+      x: 5,
+      y: 6,
+      labels: {},
+      ref: { categoryId: "combat", nodeId: "skill" },
+    });
+  });
+
+  it.each([
+    ["a node of the same category", "magic", { categoryId: "magic", nodeId: "spell" }],
+    ["another reference", "combat", { categoryId: "magic", nodeId: "ref" }],
+    ["a missing node", "magic", { categoryId: "combat", nodeId: "gone" }],
+  ])("refuses a reference to %s", (_case, categoryId, original) => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() => service.addReference(categoryId, original, { x: 0, y: 0 })).toThrow(ConflictError);
+    expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("highlights the node behind a reference only when the original carries the label", () => {
+    const locked = new LibraryService(() => fakeStore(withReference()).store);
+    const unlocked = new LibraryService(() => fakeStore(withReference(["owned"])).store);
+    expect(locked.nextSteps("magic", "owned")).toEqual({ nodes: [], edges: [] });
+    expect(unlocked.nextSteps("magic", "owned")).toEqual({
+      nodes: ["spell"],
+      edges: ["ref>spell"],
+    });
+  });
+
+  it("refuses a link that ends on a reference", () => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(service.canConnect("magic", "spell", "ref")).toBe(false);
+    expect(() => service.connect("magic", "spell", "ref")).toThrow(ConflictError);
+    expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("moves a reference and changes nothing else on it", () => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    service.updateNode("magic", "ref", { name: "Mine", description: "Copy", x: 7 });
+    service.setNodeLabel("magic", "ref", "owned", true);
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(
+      ["categories", "magic", "nodes", "ref", "x"],
+      7,
+    );
   });
 
   it("puts only pinned categories on the board", () => {

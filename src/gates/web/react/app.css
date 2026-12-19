@@ -698,6 +698,30 @@ input.editing {
   opacity: 0.4;
 }
 
+/* A reference: the look of a node, with a broken edge to say that the node lives elsewhere. */
+.skill.reference {
+  border-style: dashed;
+}
+
+.reference-from {
+  display: block;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.reference-from:hover {
+  opacity: 1;
+}
+
 .skill-name {
   display: block;
   font-size: 1.1rem;

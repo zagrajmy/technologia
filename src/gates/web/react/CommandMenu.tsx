@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import type { CategoryHitDTO, MatchDTO, NodeHitDTO } from "../../../pacts";
+import type { CategoryHitDTO, MatchDTO, NodeHitDTO, NodeRefDTO } from "../../../pacts";
 import type { MenuGroup } from "./overlays";
 
 import { useCategoryItems, useLibraryItems } from "./actions";
@@ -36,14 +36,25 @@ function Marked({ text, hit }: { text: string; hit: MatchDTO }) {
   );
 }
 
+/** The search alone, to choose the original of a reference among the nodes of the other categories. */
+interface Pick {
+  onPick(original: NodeRefDTO): void;
+  onClose(): void;
+}
+
 /**
  * Every action of the app, and a search through the categories and nodes of
- * the library. `canvas` gives the actions that only the canvas can do.
+ * the library. `canvas` gives the actions that only the canvas can do. With
+ * `pick`, the menu holds only the nodes that a reference can point to.
  */
-export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
+export function CommandMenu({ canvas, pick }: { canvas?: () => MenuGroup[]; pick?: Pick }) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { view, show, jump, newCategory, nextLabel, setNextLabel, closeCommands } = useView();
+  const close = pick?.onClose ?? closeCommands;
+  const prompt = pick
+    ? "Search for the node to reference"
+    : "Search the library, or name an action";
   const libraryItems = useLibraryItems();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -116,12 +127,12 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
           </>
         ),
       detail: category.name || "Untitled",
-      run: () => jump(hit.categoryId, hit.nodeId),
+      run: () => (pick ? pick.onPick(hit) : jump(hit.categoryId, hit.nodeId)),
     };
   };
 
   const filled: Section[] = [
-    ...groups.map((group) => ({
+    ...(pick ? [] : groups).map((group) => ({
       title: group.title,
       rows: group.items
         .filter((item) => item.label.toLowerCase().includes(wanted))
@@ -134,8 +145,17 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
           run: item.onSelect,
         })),
     })),
-    { title: "Categories", rows: hits.categories.map(categoryRow).filter((row) => row !== null) },
-    { title: "Nodes", rows: hits.nodes.map(nodeRow).filter((row) => row !== null) },
+    {
+      title: "Categories",
+      rows: pick ? [] : hits.categories.map(categoryRow).filter((row) => row !== null),
+    },
+    {
+      title: "Nodes",
+      rows: hits.nodes
+        .filter((hit) => !pick || hit.categoryId !== openId)
+        .map(nodeRow)
+        .filter((row) => row !== null),
+    },
   ].filter((section) => section.rows.length > 0);
   // The rows of all the sections in one list, for the keyboard. `start` places a section in it.
   const rows: Row[] = [];
@@ -154,7 +174,7 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
 
   const run = (row: Row | undefined) => {
     if (!row) return;
-    closeCommands();
+    close();
     row.run();
   };
 
@@ -163,13 +183,13 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
       ref={dialog}
       // nokey: React Flow must not delete the selected node on Backspace in a row.
       className="commands nokey"
-      aria-label="Search and actions"
-      onCancel={closeCommands}
+      aria-label={pick ? "Choose a node to reference" : "Search and actions"}
+      onCancel={close}
     >
       <input
         type="search"
-        aria-label="Search the library, or name an action"
-        placeholder="Search the library, or name an action"
+        aria-label={prompt}
+        placeholder={prompt}
         autoComplete="off"
         value={query}
         onChange={(event) => {
@@ -221,7 +241,13 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
             })}
           </section>
         ))}
-        {rows.length === 0 && <p className="command-empty">Nothing matches “{query.trim()}”.</p>}
+        {rows.length === 0 && (
+          <p className="command-empty">
+            {pick && wanted === ""
+              ? "Type the name of a node in another category."
+              : `Nothing matches “${query.trim()}”.`}
+          </p>
+        )}
       </div>
     </dialog>
   );

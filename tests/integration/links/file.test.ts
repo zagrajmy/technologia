@@ -16,6 +16,21 @@ const file: LibraryFileDTO = {
       },
       edges: { "a>b": { source: "a", target: "b" } },
     },
+    c2: {
+      name: "Combat",
+      pinned: false,
+      nodes: {
+        r: {
+          name: "",
+          description: "",
+          x: 0,
+          y: 0,
+          labels: {},
+          ref: { categoryId: "c1", nodeId: "a" },
+        },
+      },
+      edges: {},
+    },
   },
   labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
 };
@@ -34,6 +49,18 @@ it.each([
       ...file,
       categories: {
         c1: { ...file.categories.c1, nodes: { a: { name: "Spark", description: "", labels: {} } } },
+      },
+    }),
+  ],
+  [
+    "a reference without a node id",
+    JSON.stringify({
+      ...file,
+      categories: {
+        c2: {
+          ...file.categories.c2,
+          nodes: { r: { ...file.categories.c2?.nodes.r, ref: { categoryId: "c1" } } },
+        },
       },
     }),
   ],

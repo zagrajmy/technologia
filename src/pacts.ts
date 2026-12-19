@@ -9,6 +9,12 @@ export interface LabelDTO {
   colour: string;
 }
 
+/** The place of a node in the library. */
+export interface NodeRefDTO {
+  categoryId: Id;
+  nodeId: Id;
+}
+
 export interface NodeDTO {
   name: string;
   description: string;
@@ -16,6 +22,12 @@ export interface NodeDTO {
   y: number;
   /** Set of label ids. */
   labels: Record<Id, true>;
+  /**
+   * Present on a reference: the original node, in another category. A
+   * reference shows the name and the labels of its original and keeps none of
+   * its own.
+   */
+  ref?: NodeRefDTO;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -91,6 +103,11 @@ export interface NextStepsDTO {
 export interface NeighboursDTO {
   requires: Id[];
   unlocks: Id[];
+}
+
+/** The node that holds what a node shows: the node itself, or the original of a reference. */
+export interface OriginDTO extends NodeRefDTO {
+  node: NodeDTO;
 }
 
 /** The place of a match in a text. */
@@ -241,10 +258,17 @@ export interface LibraryServiceProtocol {
   deleteCategory(id: Id): void;
 
   addNode(categoryId: Id, at: { x: number; y: number }): Id;
+  /**
+   * Adds a reference to `original`. Raises `ConflictError` unless `original`
+   * is a node of another category that is not a reference itself.
+   */
+  addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
+  /** Changes only the position of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
+  /** False when the edge would close a cycle, or when `target` is a reference. */
   canConnect(categoryId: Id, source: Id, target: Id): boolean;
-  /** Raises `ConflictError` when the edge would close a cycle. */
+  /** Raises `ConflictError` when `canConnect` is false. */
   connect(categoryId: Id, source: Id, target: Id): void;
   disconnect(categoryId: Id, edgeId: Id): void;
   /**
@@ -257,11 +281,15 @@ export interface LibraryServiceProtocol {
   addLabel(data: LabelDTO): Id;
   updateLabel(id: Id, data: UpdateLabelDict): void;
   deleteLabel(id: Id): void;
+  /** Does nothing on a reference. */
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
 
+  /** Null when the node is gone, or when it is a reference whose original is gone. */
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null;
   /**
    * Nodes without the label that have at least one prerequisite carrying it,
-   * and the links from those prerequisites.
+   * and the links from those prerequisites. A reference carries the labels of
+   * its original.
    */
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;

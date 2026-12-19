@@ -44,6 +44,8 @@ const snapshotSchema = z.object({
           x: z.number().catch(0),
           y: z.number().catch(0),
           labels: entries(z.literal(true)),
+          // A reference that names no original has nothing to show, so its entry is left out.
+          ref: z.object({ categoryId: z.string(), nodeId: z.string() }).optional(),
         }),
       ),
       edges: entries(z.object({ source: z.string(), target: z.string() })),

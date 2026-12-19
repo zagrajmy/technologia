@@ -22,6 +22,7 @@ const fileSchema = z.object({
           x: z.number(),
           y: z.number(),
           labels: z.record(z.string(), z.literal(true)),
+          ref: z.object({ categoryId: z.string(), nodeId: z.string() }).optional(),
         }),
       ),
       edges: z.record(z.string(), z.object({ source: z.string(), target: z.string() })),

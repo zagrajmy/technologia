@@ -30,6 +30,9 @@ through `useWorkspace()`.
 - A library holds categories and labels. A category is one canvas of nodes
   and edges.
 - A tree has no record. It is a group of linked nodes.
+- A reference is a node that names a node of another category, its original.
+  It keeps a position and links of its own. The name and the labels come from
+  the original when they are read.
 - The store snapshot (`LibraryDTO`) and the export file (`LibraryFileDTO`)
   share the categories and the labels, so [the file format](file-format.md) also describes that part of
   the stored data. The snapshot also holds the library name. The file holds a

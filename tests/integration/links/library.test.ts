@@ -131,3 +131,15 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
   });
   store.close();
 });
+
+it("keeps a reference with its original and leaves out one that names no node", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { ...node, name: "", ref: { categoryId: "c1", nodeId: "a" } };
+  store.batch((w) => {
+    w.put(["categories", "c2"], { name: "", pinned: false, nodes: { r: reference }, edges: {} });
+    putRaw(w, ["categories", "c2", "nodes", "bad"], { ...node, ref: { categoryId: "c1" } });
+  });
+
+  expect(store.read().categories.c2?.nodes).toEqual({ r: reference });
+  store.close();
+});

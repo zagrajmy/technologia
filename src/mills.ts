@@ -19,6 +19,8 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type NodeRefDTO,
+  type OriginDTO,
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
@@ -105,8 +107,21 @@ function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
   return { ...library, categories };
 }
 
-export function nextSteps(category: CategoryDTO, labelId: Id): NextStepsDTO {
-  const has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true;
+export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
+  const node = library.categories[categoryId]?.nodes[nodeId];
+  if (!node) return null;
+  if (!node.ref) return { categoryId, nodeId, node };
+  const original = library.categories[node.ref.categoryId]?.nodes[node.ref.nodeId];
+  // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
+  return original && !original.ref ? { ...node.ref, node: original } : null;
+}
+
+/** `has` tells whether a node carries the label. Without it, a node carries its own labels. */
+export function nextSteps(
+  category: CategoryDTO,
+  labelId: Id,
+  has = (nodeId: Id) => category.nodes[nodeId]?.labels[labelId] === true,
+): NextStepsDTO {
   const nodes = new Set<Id>();
   const edges: Id[] = [];
   for (const [id, edge] of Object.entries(category.edges)) {
@@ -434,10 +449,30 @@ export class LibraryService implements LibraryServiceProtocol {
     return id;
   }
 
+  addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
+    const { categoryId: fromId, nodeId } = original;
+    const node = this.#store().read().categories[fromId]?.nodes[nodeId];
+    if (!node || node.ref || fromId === categoryId) {
+      throw new ConflictError("A reference needs a node of another category.");
+    }
+    const id = crypto.randomUUID();
+    this.#store().batch((w) =>
+      w.put(["categories", categoryId, "nodes", id], {
+        name: "",
+        description: "",
+        ...at,
+        labels: {},
+        ref: { categoryId: fromId, nodeId },
+      }),
+    );
+    return id;
+  }
+
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void {
     const path = ["categories", categoryId, "nodes", nodeId] as const;
+    const reference = this.#isReference(categoryId, nodeId);
     this.#store().batch((w) => {
-      for (const field of ["name", "description"] as const) {
+      for (const field of reference ? [] : (["name", "description"] as const)) {
         const value = data[field];
         if (value !== undefined) w.put([...path, field], value);
       }
@@ -465,11 +500,16 @@ export class LibraryService implements LibraryServiceProtocol {
     // Stored links, hidden ones too: their missing node can still arrive.
     const category = this.#store().read().categories[categoryId];
     return (
-      category !== undefined && !wouldCreateCycle(Object.values(category.edges), source, target)
+      category !== undefined &&
+      !category.nodes[target]?.ref &&
+      !wouldCreateCycle(Object.values(category.edges), source, target)
     );
   }
 
   connect(categoryId: Id, source: Id, target: Id): void {
+    if (this.#isReference(categoryId, target)) {
+      throw new ConflictError("A reference cannot have prerequisites. Add them to the original.");
+    }
     if (!this.canConnect(categoryId, source, target)) {
       throw new ConflictError("This link would make a loop of prerequisites.");
     }
@@ -524,13 +564,23 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void {
+    if (this.#isReference(categoryId, nodeId)) return;
     const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
 
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null {
+    return origin(this.#store().read(), categoryId, nodeId);
+  }
+
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
     const category = this.#category(categoryId);
-    return category ? nextSteps(category, labelId) : { nodes: [], edges: [] };
+    if (!category) return { nodes: [], edges: [] };
+    return nextSteps(
+      category,
+      labelId,
+      (nodeId) => this.origin(categoryId, nodeId)?.node.labels[labelId] === true,
+    );
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
@@ -551,6 +601,10 @@ export class LibraryService implements LibraryServiceProtocol {
   #category(id: Id): CategoryDTO | undefined {
     const category = this.#store().read().categories[id];
     return category && withoutLooseLinks(category);
+  }
+
+  #isReference(categoryId: Id, nodeId: Id): boolean {
+    return this.#store().read().categories[categoryId]?.nodes[nodeId]?.ref !== undefined;
   }
 }
 
