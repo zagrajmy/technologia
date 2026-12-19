@@ -65,7 +65,15 @@ type = "regex_count"
 group = "typing"
 description = "Type assertions other than `as const`."
 pattern = '\bas\s+(?!const\b)[A-Z{\[(a-z]'
-ignore_lines = ['^\s*import\b', '^\s*export\b.*\bfrom\b']
+# The third pattern skips comment lines. The last one skips a capitalised alias on
+# its own line of a multi-line import, and with it a cast between two capitalised
+# names that fills a whole line.
+ignore_lines = [
+  '^\s*import\b',
+  '^\s*export\b.*\bfrom\b',
+  '^\s*(//|/\*(?!.*\*/\s*\S)|\*(\s|/|$))',
+  '^\s*[A-Z]\w*\s+as\s+[A-Z]\w*,?\s*$',
+]
 ranges = ["ts-src"]
 
 [[metrics]]

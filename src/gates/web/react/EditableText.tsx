@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { useOverlays } from "./overlays";
+import { sameRenameKey, useOverlays, type RenameKey } from "./overlays";
 
 interface EditableTextProps {
   /** Names this text among all texts that can be renamed. */
-  editKey: string;
+  editKey: RenameKey;
   value: string;
   placeholder: string;
   label: string;
@@ -20,7 +20,7 @@ export function EditableText(props: EditableTextProps) {
   const { renaming, rename } = useOverlays();
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
-  const editing = renaming === editKey;
+  const editing = sameRenameKey(renaming, editKey);
 
   useEffect(() => {
     if (!editing) return;
