@@ -513,7 +513,9 @@ export class LibraryService implements LibraryServiceProtocol {
 
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
     const { categoryId: fromId, nodeId } = original;
-    const node = nodeAt(this.#store().read().categories, fromId, nodeId);
+    const { categories } = this.#store().read();
+    if (!categories[categoryId]) throw new ConflictError("The category of this reference is gone.");
+    const node = nodeAt(categories, fromId, nodeId);
     if (!node || "ref" in node || fromId === categoryId) {
       throw new ConflictError("A reference needs a node of another category.");
     }
@@ -915,9 +917,10 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
           rings.filter((path) => path[1] === categoryId).map((path) => String(path[3])),
         );
         const forbidden = linksIntoReferences(category, restored);
+        const forbiddenIds = new Set(forbidden);
         const { edges } = withoutLooseLinks(category);
         const allowed = Object.fromEntries(
-          Object.entries(edges).filter(([id]) => !forbidden.includes(id)),
+          Object.entries(edges).filter(([id]) => !forbiddenIds.has(id)),
         );
         return [...new Set([...loopingEdges(allowed), ...forbidden])].map(
           (id) => ["categories", categoryId, "edges", id] as const,
