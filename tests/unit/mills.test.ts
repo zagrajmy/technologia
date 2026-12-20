@@ -780,7 +780,7 @@ describe("WorkspaceService", () => {
     const themes = { t1: { name: "Mine", preset: "night" } } as const;
     opened.get("lib1")?.store.read.mockReturnValue(library({ theme, themes }));
     service.exportLibrary();
-    expect(files.download).toHaveBeenCalledExactlyOnceWith("lib.technologia.json", {
+    expect(files.download).toHaveBeenCalledExactlyOnceWith("Mine.technologia.json", {
       version: 1,
       theme,
       themes,
