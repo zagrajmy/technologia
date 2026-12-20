@@ -514,7 +514,8 @@ export class LibraryService implements LibraryServiceProtocol {
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id {
     const { categoryId: fromId, nodeId } = original;
     const { categories } = this.#store().read();
-    if (!categories[categoryId]) throw new ConflictError("The category of this reference is gone.");
+    if (!Object.hasOwn(categories, categoryId))
+      throw new ConflictError("The category of this reference is gone.");
     const node = nodeAt(categories, fromId, nodeId);
     if (!node || "ref" in node || fromId === categoryId) {
       throw new ConflictError("A reference needs a node of another category.");

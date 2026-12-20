@@ -679,14 +679,17 @@ describe("LibraryService", () => {
     expect(writer.put).not.toHaveBeenCalled();
   });
 
-  it("refuses a reference into a category that is gone", () => {
-    const { store, writer } = fakeStore(withReference());
-    const service = new LibraryService(() => store);
-    expect(() =>
-      service.addReference("gone", { categoryId: "combat", nodeId: "skill" }, { x: 0, y: 0 }),
-    ).toThrow(ConflictError);
-    expect(writer.put).not.toHaveBeenCalled();
-  });
+  it.each(["gone", "constructor"])(
+    "refuses a reference into the category %s that is gone",
+    (id) => {
+      const { store, writer } = fakeStore(withReference());
+      const service = new LibraryService(() => store);
+      expect(() =>
+        service.addReference(id, { categoryId: "combat", nodeId: "skill" }, { x: 0, y: 0 }),
+      ).toThrow(ConflictError);
+      expect(writer.put).not.toHaveBeenCalled();
+    },
+  );
 
   it("merges a duplicate into the original and leaves a reference in its place", () => {
     const { store, writer } = fakeStore(withDuplicate());
