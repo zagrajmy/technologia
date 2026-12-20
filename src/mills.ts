@@ -540,8 +540,6 @@ export class LibraryService implements LibraryServiceProtocol {
     if (
       !home ||
       !from ||
-      !kept ||
-      !merged ||
       "ref" in kept ||
       "ref" in merged ||
       original.categoryId === duplicate.categoryId
@@ -575,9 +573,7 @@ export class LibraryService implements LibraryServiceProtocol {
       for (const [categoryId, category] of Object.entries(categories)) {
         if (categoryId === original.categoryId) continue;
         for (const [nodeId, node] of Object.entries(category.nodes)) {
-          if (isCopy(node)) {
-            w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
-          }
+          if (isCopy(node)) w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
         }
       }
 
