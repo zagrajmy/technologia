@@ -19,9 +19,16 @@ import {
   type LibraryStoresProtocol,
   type NeighboursDTO,
   type NextStepsDTO,
+  type PaletteDTO,
   type SearchResultDTO,
   type ShareDTO,
   type ShareTicketDTO,
+  type StoreWriterProtocol,
+  THEME_COLOURS,
+  type ThemeChoicesDTO,
+  type ThemeColour,
+  type ThemeDTO,
+  type ThemePreset,
   type UpdateLabelDict,
   type UpdateNodeDict,
   type WorkspaceDTO,
@@ -38,8 +45,12 @@ import {
   BOARD_GAP,
   DEFAULT_LIBRARY_NAME,
   JOINED_LIBRARY_NAME,
+  MIN_LINE_CONTRAST,
+  MIN_TEXT_CONTRAST,
   NODE_HEIGHT,
   NODE_WIDTH,
+  THEMES,
+  UNSAVED_THEME_ID,
 } from "./specs";
 
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
@@ -394,6 +405,92 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
 
 const edgeId = (source: Id, target: Id) => `${source}>${target}`;
 
+/** The WCAG relative luminance of a `#rrggbb` colour. */
+function luminance(colour: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(colour.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [low = 0, high = 0] = [luminance(a), luminance(b)].toSorted((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Each colour that lies on another one, and the contrast the pair needs. */
+const CONTRAST_PAIRS: Array<[ThemeColour, ThemeColour, number]> = [
+  ["text", "node", MIN_TEXT_CONTRAST],
+  ["link", "background", MIN_LINE_CONTRAST],
+  ["ink", "background", MIN_TEXT_CONTRAST],
+  ["selected", "background", MIN_LINE_CONTRAST],
+  ["requires", "background", MIN_LINE_CONTRAST],
+  ["unlocks", "background", MIN_LINE_CONTRAST],
+];
+
+/**
+ * The colours a theme paints with: those of its pre-made theme, with the
+ * replaced ones on top. The `device` preset ignores replaced colours, because
+ * a fixed colour cannot fit both the light and the dark look.
+ */
+export function palette(theme: ThemeDTO): PaletteDTO {
+  if (theme.preset === "device") return { colours: null, lowContrast: [] };
+  const colours: Record<ThemeColour, string> = { ...THEMES[theme.preset] };
+  for (const colour of THEME_COLOURS) colours[colour] = theme[colour] ?? colours[colour];
+  return {
+    colours,
+    lowContrast: CONTRAST_PAIRS.filter(
+      ([over, under, least]) => contrast(colours[over], colours[under]) < least,
+    ).map(([over, under]) => [over, under]),
+  };
+}
+
+type ThemeLook = Pick<ThemeDTO, "preset" | ThemeColour>;
+
+/** Equal for two themes that paint the same. The `device` preset ignores replaced colours. */
+function lookKey(theme: ThemeLook): string {
+  if (theme.preset === "device") return theme.preset;
+  return [theme.preset, ...THEME_COLOURS.map((colour) => theme[colour]?.toLowerCase())].join();
+}
+
+/** Which pre-made or saved theme the colours in use match, and whether unsaved colours exist. */
+export function themeChoices({ theme, themes }: LibraryDTO): ThemeChoicesDTO {
+  const key = lookKey(theme);
+  const preset = key === theme.preset ? theme.preset : null;
+  const { [UNSAVED_THEME_ID]: kept, ...named } = themes;
+  let matched = preset !== null;
+  const saved = Object.entries(named)
+    .toSorted(([, a], [, b]) => a.name.localeCompare(b.name))
+    .map(([id, { name, ...look }]) => {
+      const current = !matched && lookKey(look) === key;
+      matched ||= current;
+      return { id, name, current };
+    });
+  return { preset, saved, unsaved: matched ? (kept ? "kept" : null) : "current" };
+}
+
+/** Keeps the colours in use as the one unsaved theme, when they match no pre-made and no saved theme. */
+function keepUnsaved(w: StoreWriterProtocol, library: LibraryDTO): void {
+  if (themeChoices(library).unsaved !== "current") return;
+  const { grid: _, ...look } = library.theme;
+  w.put(["themes", UNSAVED_THEME_ID], { name: "", ...look });
+}
+
+/** A theme replaces the one before it whole: a colour it does not name goes back to its preset. */
+function writeTheme(
+  w: StoreWriterProtocol,
+  theme: Partial<ThemeDTO> & Pick<ThemeDTO, "preset">,
+): void {
+  w.put(["theme", "preset"], theme.preset);
+  if (theme.grid !== undefined) w.put(["theme", "grid"], theme.grid);
+  for (const colour of THEME_COLOURS) w.remove(["theme", colour]);
+  for (const colour of THEME_COLOURS) {
+    const value = theme[colour];
+    if (value !== undefined) w.put(["theme", colour], value);
+  }
+}
+
 export class LibraryService implements LibraryServiceProtocol {
   readonly #store: () => LibraryStoreProtocol;
 
@@ -542,6 +639,75 @@ export class LibraryService implements LibraryServiceProtocol {
     return search(this.#store().read(), query);
   }
 
+  setThemePreset(preset: ThemePreset): void {
+    const store = this.#store();
+    store.batch((w) => {
+      keepUnsaved(w, store.read());
+      writeTheme(w, { preset });
+    });
+  }
+
+  setSavedTheme(id: Id): void {
+    this.#takeTheme(id, true);
+  }
+
+  restoreUnsavedTheme(): void {
+    // Unsaved colours in use are newer than the kept ones, so they stay.
+    if (this.themeChoices().unsaved !== "kept") return;
+    this.#takeTheme(UNSAVED_THEME_ID, false);
+  }
+
+  #takeTheme(id: Id, keep: boolean): void {
+    const store = this.#store();
+    const library = store.read();
+    const saved = library.themes[id];
+    if (!saved) return;
+    const { name: _, ...look } = saved;
+    store.batch((w) => {
+      if (keep) keepUnsaved(w, library);
+      writeTheme(w, look);
+    });
+  }
+
+  saveTheme(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const store = this.#store();
+    const { theme, themes } = store.read();
+    const { grid: _, ...look } = theme;
+    const id =
+      Object.keys(themes).find(
+        (key) => key !== UNSAVED_THEME_ID && themes[key]?.name === trimmed,
+      ) ?? crypto.randomUUID();
+    store.batch((w) => {
+      w.put(["themes", id], { name: trimmed, ...look });
+      w.remove(["themes", UNSAVED_THEME_ID]);
+    });
+  }
+
+  deleteTheme(id: Id): void {
+    this.#store().batch((w) => w.remove(["themes", id]));
+  }
+
+  themeChoices(): ThemeChoicesDTO {
+    return themeChoices(this.#store().read());
+  }
+
+  setThemeColour(colour: ThemeColour, value: string | null): void {
+    this.#store().batch((w) => {
+      if (value === null) w.remove(["theme", colour]);
+      else w.put(["theme", colour], value);
+    });
+  }
+
+  setGrid(on: boolean): void {
+    this.#store().batch((w) => w.put(["theme", "grid"], on));
+  }
+
+  palette(): PaletteDTO {
+    return palette(this.#store().read().theme);
+  }
+
   board(): BoardCategoryDTO[] {
     return boardLayout(
       Object.entries(this.#store().read().categories).filter(([, category]) => category.pinned),
@@ -669,12 +835,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { categories, labels } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
+    // The theme belongs to the library, so a file of one category must not carry it into another library.
     this.#download(category.name, { categories: { [categoryId]: category }, labels });
   }
 
   importFile(text: string): void {
     const file = this.#files.parse(text);
+    const { theme } = file;
     this.#store.batch((w) => {
+      if (theme) writeTheme(w, theme);
+      for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
       for (const [id, category] of Object.entries(file.categories))
         w.put(["categories", id], category);
       for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);

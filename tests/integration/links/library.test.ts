@@ -15,7 +15,13 @@ const node = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
 
 it("reads an empty library before anything is written", () => {
   const store = stores.open(crypto.randomUUID());
-  expect(store.read()).toEqual({ meta: { name: "" }, categories: {}, labels: {} });
+  expect(store.read()).toEqual({
+    meta: { name: "" },
+    theme: { preset: "device", grid: true },
+    themes: {},
+    categories: {},
+    labels: {},
+  });
   store.close();
 });
 
@@ -89,6 +95,8 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
 
   expect(store.read()).toEqual({
     meta: { name: "" },
+    theme: { preset: "device", grid: true },
+    themes: {},
     categories: {
       bare: { name: "Magic", pinned: false, nodes: {}, edges: {} },
       odd: {
@@ -119,6 +127,8 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
 
   expect(store.read()).toEqual({
     meta: { name: "" },
+    theme: { preset: "device", grid: true },
+    themes: {},
     categories: {
       good: {
         name: "Fire",
@@ -129,5 +139,35 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
     },
     labels: { l1: { name: "owned", sign: "★", colour: "#fff" } },
   });
+  store.close();
+});
+
+it("keeps a theme, takes a replaced colour back, and reads a broken theme as the look of today", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["theme", "preset"], "night");
+    w.put(["theme", "grid"], false);
+    w.put(["theme", "node"], "#123456");
+    w.put(["theme", "text"], "#ffffff");
+    w.remove(["theme", "text"]);
+  });
+  expect(store.read().theme).toEqual({ preset: "night", grid: false, node: "#123456" });
+
+  store.batch((w) => {
+    putRaw(w, ["theme", "preset"], "neon");
+    putRaw(w, ["theme", "grid"], "no");
+    putRaw(w, ["theme", "node"], "red;x:url(a)");
+  });
+  expect(store.read().theme).toEqual({ preset: "device", grid: true });
+  store.close();
+});
+
+it("keeps a saved theme and deletes it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const mine = { name: "Mine", preset: "paper", link: "#abcdef" } as const;
+  store.batch((w) => w.put(["themes", "t1"], mine));
+  expect(store.read().themes).toEqual({ t1: mine });
+  store.batch((w) => w.remove(["themes", "t1"]));
+  expect(store.read().themes).toEqual({});
   store.close();
 });

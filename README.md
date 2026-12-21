@@ -43,6 +43,8 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   one canvas.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
   library and can change it. Each person keeps a copy.
+- **Themes.** Pick a pre-made theme for the canvas of a library, replace
+  single colours, save them as a named theme and hide the grid. Everyone who shares the library sees it.
 - **Libraries.** A library holds categories and labels. Create, rename,
   switch and delete libraries in the menu at the top of the sidebar.
 - **Files.** Export a library or one category to a JSON file. Import adds the
