@@ -1,4 +1,6 @@
 import "fake-indexeddb/auto";
+import type { Doc } from "yjs";
+
 import { expect, it, vi } from "vitest";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
@@ -13,12 +15,15 @@ const providers = vi.hoisted(() => {
   class FakeProvider {
     static readonly made: FakeProvider[] = [];
     readonly room: string;
+    readonly doc: Doc;
     readonly options: unknown;
+    readonly disconnect = vi.fn<() => void>();
     readonly destroy = vi.fn<() => void>();
     peers: (event: Peers) => void = () => {};
 
-    constructor(room: string, _doc: unknown, options: unknown) {
+    constructor(room: string, doc: Doc, options: unknown) {
       this.room = room;
+      this.doc = doc;
       this.options = options;
       FakeProvider.made.push(this);
     }
@@ -55,8 +60,21 @@ it("ends a sharing session before it starts the next one, and when the library c
   store.share("second", "key", () => {});
   const second = providers.made.at(-1);
 
+  // `destroy` alone leaves the document a moment later; `disconnect` leaves it at once.
+  expect(first?.disconnect).toHaveBeenCalledOnce();
   expect(first?.destroy).toHaveBeenCalledOnce();
+  expect(second?.disconnect).not.toHaveBeenCalled();
   expect(second?.destroy).not.toHaveBeenCalled();
   store.close();
+  expect(second?.disconnect).toHaveBeenCalledOnce();
   expect(second?.destroy).toHaveBeenCalledOnce();
+});
+
+it("destroys the document when the library closes", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.share("room", "key", () => {});
+  const doc = providers.made.at(-1)?.doc;
+  expect(doc?.isDestroyed).toBe(false);
+  store.close();
+  expect(doc?.isDestroyed).toBe(true);
 });

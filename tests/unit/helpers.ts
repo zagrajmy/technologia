@@ -1,0 +1,88 @@
+import { vi } from "vitest";
+
+import type {
+  CategoryDTO,
+  LibraryDTO,
+  LibraryStoreProtocol,
+  NodeDTO,
+  ReferenceDTO,
+  StoreWriterProtocol,
+} from "../../src/pacts";
+
+export const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
+  name: "n",
+  description: "",
+  x,
+  y,
+  labels: Object.fromEntries(labels.map((id) => [id, true as const])),
+});
+
+export const reference = (categoryId: string, nodeId: string): ReferenceDTO => ({
+  x: 0,
+  y: 0,
+  ref: { categoryId, nodeId },
+});
+
+export const named = (name: string, description = ""): NodeDTO => ({
+  ...node(),
+  name,
+  description,
+});
+
+export const category = (
+  nodes: Record<string, NodeDTO | ReferenceDTO>,
+  links: Array<[string, string]> = [],
+  pinned = false,
+): CategoryDTO => ({
+  name: "c",
+  pinned,
+  nodes,
+  edges: Object.fromEntries(
+    links.map(([source, target]) => [`${source}>${target}`, { source, target }]),
+  ),
+});
+
+export const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
+  meta: { name: "lib" },
+  theme: { preset: "device", grid: true },
+  themes: {},
+  categories: {},
+  labels: {},
+  ...content,
+});
+
+/** "spell" in "magic" requires "skill" of "combat" through the reference "ref". */
+export const withReference = (skillLabels: string[] = []) =>
+  library({
+    categories: {
+      combat: category({ skill: node(0, 0, skillLabels) }),
+      magic: category({ ref: reference("combat", "skill"), spell: node() }, [["ref", "spell"]]),
+    },
+  });
+
+export const many = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`n${i}`, node(i)]));
+
+export function fakeStore(content: LibraryDTO) {
+  const writer = {
+    put: vi.fn<StoreWriterProtocol["put"]>(),
+    remove: vi.fn<StoreWriterProtocol["remove"]>(),
+  };
+  const listeners = new Set<() => void>();
+  const store = {
+    read: vi.fn<LibraryStoreProtocol["read"]>(() => content),
+    subscribe: vi.fn<LibraryStoreProtocol["subscribe"]>((listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }),
+    // Notifies inside the write, as the real store does.
+    batch: vi.fn<LibraryStoreProtocol["batch"]>((write) => {
+      write(writer);
+      for (const listener of listeners) listener();
+    }),
+    share: vi.fn<LibraryStoreProtocol["share"]>(),
+    stopSharing: vi.fn<LibraryStoreProtocol["stopSharing"]>(),
+    close: vi.fn<LibraryStoreProtocol["close"]>(),
+  };
+  return { store, writer };
+}

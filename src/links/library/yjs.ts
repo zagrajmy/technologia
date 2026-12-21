@@ -88,26 +88,21 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#write(path, (map, key) => map.set(key, toShared(value)));
+    this.#parent(path)?.set(path.at(-1)!, toShared(value));
   }
 
   remove(path: StorePath): void {
-    this.#write(path, (map, key) => map.delete(key));
+    this.#parent(path)?.delete(path.at(-1)!);
   }
 
-  /** Runs `write` on the map that holds the last key of `path`, when every map on the way exists. */
-  #write(
-    [root, first, ...rest]: readonly [string, string, ...string[]],
-    write: (map: Y.Map<unknown>, key: string) => void,
-  ): void {
+  /** The map that holds the last key of `path`, when every map on the way exists. */
+  #parent([root, ...keys]: readonly [string, string, ...string[]]): Y.Map<unknown> | undefined {
     let map: unknown = this.#doc.getMap(root);
-    let last = first;
-    for (const key of rest) {
-      if (!(map instanceof Y.Map)) return;
-      map = map.get(last);
-      last = key;
+    for (const key of keys.slice(0, -1)) {
+      if (!(map instanceof Y.Map)) return undefined;
+      map = map.get(key);
     }
-    if (map instanceof Y.Map) write(map, last);
+    return map instanceof Y.Map ? map : undefined;
   }
 }
 
@@ -162,12 +157,15 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   stopSharing(): void {
+    // `destroy` leaves the document only after its key resolves, and keeps the signaling connection open.
+    this.#provider?.disconnect();
     this.#provider?.destroy();
     this.#provider = null;
   }
 
   close(): void {
     this.stopSharing();
+    this.#listeners.clear();
     void this.#persistence.destroy();
     this.#doc.destroy();
   }

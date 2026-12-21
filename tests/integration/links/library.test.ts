@@ -66,6 +66,13 @@ it("drops a write whose parent is gone", () => {
   store.close();
 });
 
+it("drops a removal whose parent is gone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.remove(["categories", "deleted", "nodes", "a"]));
+  expect(store.read().categories).toEqual({});
+  store.close();
+});
+
 it("keeps a library on the device between sessions and forgets a destroyed one", async () => {
   const id = crypto.randomUUID();
   const first = stores.open(id);
@@ -213,6 +220,15 @@ it("tells no listener after it closes", () => {
   const listener = vi.fn<() => void>();
   store.subscribe(listener);
   store.close();
+  store.batch((w) => w.put(["meta", "name"], "Mine"));
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it("tells no further listener once one of them closes the library", () => {
+  const store = stores.open(crypto.randomUUID());
+  const listener = vi.fn<() => void>();
+  store.subscribe(() => store.close());
+  store.subscribe(listener);
   store.batch((w) => w.put(["meta", "name"], "Mine"));
   expect(listener).not.toHaveBeenCalled();
 });

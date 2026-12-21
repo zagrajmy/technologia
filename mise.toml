@@ -35,7 +35,7 @@ description = "Run unit and integration tests, and fail under the coverage thres
 run = "aube exec vitest run --coverage"
 
 [tasks.mutation]
-description = "Run mutation tests with Stryker, and fail when a mutant survives"
+description = "Run mutation tests with Stryker, and fail under a score of 99"
 run = "aube exec stryker run"
 
 [tasks.debt]

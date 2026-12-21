@@ -141,18 +141,10 @@ export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginD
  * behind. A node in `restored` stops being a reference, so links into it stay.
  */
 export function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet<Id>): Id[] {
-  const references = new Set(
-    Object.entries(category.nodes)
-      .filter(([, node]) => "ref" in node)
-      .map(([id]) => id),
-  );
   return Object.entries(withoutLooseLinks(category).edges)
-    .filter(([, edge]) => references.has(edge.target) && !restored.has(edge.target))
+    .filter(([, edge]) => "ref" in category.nodes[edge.target]! && !restored.has(edge.target))
     .map(([id]) => id);
 }
-
-/** The least of `ids` in the order every peer shares. `ids` holds at least one id. */
-const least = (ids: Id[]): Id => ids.toSorted()[0]!;
 
 /**
  * The references that name each other in a ring. Two peers can each merge one
@@ -171,10 +163,9 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
       while (at && !done.has(JSON.stringify(at))) {
         const key = JSON.stringify(at);
         if (walked.has(key)) {
-          const ring = [...walked.values()].slice([...walked.keys()].indexOf(key));
-          const leastCategory = least(ring.map(([inCategory]) => inCategory));
-          const inLeast = ring.filter(([inCategory]) => inCategory === leastCategory);
-          const leastNode = least(inLeast.map(([, id]) => id));
+          const keys = [...walked.keys()];
+          const [least] = keys.slice(keys.indexOf(key)).toSorted();
+          const [leastCategory, leastNode] = walked.get(least!)!;
           rings.push(["categories", leastCategory, "nodes", leastNode, "ref"]);
           break;
         }

@@ -290,16 +290,6 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setSavedTheme(id: Id): void {
-    this.#takeTheme(id);
-  }
-
-  restoreUnsavedTheme(): void {
-    // Unsaved colours in use are newer than the kept ones, so they stay.
-    if (this.themeChoices().unsaved !== "kept") return;
-    this.#takeTheme(UNSAVED_THEME_ID);
-  }
-
-  #takeTheme(id: Id): void {
     const store = this.#store();
     const library = store.read();
     const saved = library.themes[id];
@@ -309,6 +299,12 @@ export class LibraryService implements LibraryServiceProtocol {
       keepUnsaved(w, library);
       writeTheme(w, look);
     });
+  }
+
+  restoreUnsavedTheme(): void {
+    // Unsaved colours in use are newer than the kept ones, so they stay.
+    if (this.themeChoices().unsaved !== "kept") return;
+    this.setSavedTheme(UNSAVED_THEME_ID);
   }
 
   saveTheme(name: string): void {

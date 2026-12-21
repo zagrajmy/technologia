@@ -51,12 +51,10 @@ interface Vertex extends Point {
   id: Id;
   parents: Vertex[];
   children: Vertex[];
-  /** The top node of the tree that holds this node. */
+  /** The top node of the tree that holds this node. A node without links has none. */
   tree?: Vertex;
   /** How many ranks lie above this node. */
   depth?: number;
-  /** The first row of the rank of this node. */
-  row: number;
 }
 
 /** How wide a row can be and how far apart the nodes stand. */
@@ -86,8 +84,8 @@ function depthOf(vertex: Vertex, path: Set<Vertex>): number {
 function rowsOf(tree: Vertex[]): Vertex[][] {
   const ranks: Vertex[][] = [];
   for (const vertex of tree) (ranks[depthOf(vertex, new Set())] ??= []).push(vertex);
-  // A loop can leave a depth without a node. `flatMap` leaves such a depth out.
-  return ranks.flatMap((rank) => [rank]);
+  // A loop can leave a depth without a node.
+  return ranks.filter(Boolean);
 }
 
 /** A rank longer than `perRow` continues on the next row; each row stands around the middle. */
@@ -96,26 +94,23 @@ function slotX({ perRow, stepX }: Grid, index: number, count: number): number {
   return (index - start - (Math.min(perRow, count - start) - 1) / 2) * stepX;
 }
 
-/** Gives each node of a rank its place in the block, in the order of `rank`. */
-function stand(grid: Grid, rank: Vertex[]): void {
-  rank.forEach((vertex, index) => {
-    vertex.x = slotX(grid, index, rank.length);
-    vertex.y = (vertex.row + Math.floor(index / grid.perRow)) * grid.stepY;
-  });
-}
-
 /** Gives each node its place in the block, and returns the number of rows. */
 function place(grid: Grid, order: Vertex[][]): number {
   let rows = 0;
   for (const rank of order) {
-    for (const vertex of rank) vertex.row = rows;
-    stand(grid, rank);
+    for (const [index, vertex] of rank.entries()) {
+      vertex.x = slotX(grid, index, rank.length);
+      vertex.y = (rows + Math.floor(index / grid.perRow)) * grid.stepY;
+    }
     rows += Math.ceil(rank.length / grid.perRow);
   }
   return rows;
 }
 
-/** One pass over the ranks: each node moves to the middle of its neighbours in the rank before. */
+/**
+ * One pass over the ranks: each node moves to the middle of its neighbours in the rank before.
+ * It moves `x` only, which the next rank reads; `place` gives the new order its places.
+ */
 function sweep(grid: Grid, order: Vertex[][], down: boolean): Vertex[][] {
   const settle = (before: Vertex[]) => {
     const rank = before
@@ -127,7 +122,7 @@ function sweep(grid: Grid, order: Vertex[][], down: boolean): Vertex[][] {
       })
       .toSorted(([, a], [, b]) => a - b)
       .map(([vertex]) => vertex);
-    stand(grid, rank);
+    for (const [index, vertex] of rank.entries()) vertex.x = slotX(grid, index, rank.length);
     return rank;
   };
   return down ? order.map(settle) : order.toReversed().map(settle).toReversed();
@@ -146,7 +141,9 @@ function untangle(grid: Grid, tree: Vertex[]): Vertex[][] {
   place(grid, order);
   let fewest = crossings(links);
   for (const down of SWEEPS) {
+    if (fewest === 0) break;
     order = sweep(grid, order, down);
+    place(grid, order);
     const count = crossings(links);
     if (count < fewest) [best, fewest] = [order, count];
   }
@@ -166,7 +163,7 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
   // In the order of the current places, which every order below starts from.
   const vertices = Object.entries(category.nodes)
     .toSorted(([, a], [, b]) => a.y - b.y || a.x - b.x)
-    .map(([id]): Vertex => ({ id, parents: [], children: [], x: 0, y: 0, row: 0 }));
+    .map(([id]): Vertex => ({ id, parents: [], children: [], x: 0, y: 0 }));
   const byId = new Map(vertices.map((vertex) => [vertex.id, vertex]));
   for (const { source, target } of Object.values(category.edges)) {
     const from = byId.get(source);
@@ -177,28 +174,28 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
     to.parents.push(from);
   }
 
-  // The trees stand in the order of their top nodes. The nodes without links share one block.
-  const blocks: Vertex[][] = [];
-  const alone: Vertex[] = [];
   for (const top of vertices) {
-    if (top.tree) continue;
-    const queue = [top];
+    // A copy from a peer could link a node to itself. Such a link joins it to no other node.
+    const linked = [...top.parents, ...top.children].some((beside) => beside !== top);
+    const queue = linked ? [top] : [];
     for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
       if (next.tree) continue;
       next.tree = top;
       queue.push(...next.parents, ...next.children);
     }
-    const tree = vertices.filter((vertex) => vertex.tree === top);
-    if (tree.length > 1) blocks.push(tree);
-    else {
-      if (alone.length === 0) blocks.push(alone);
-      alone.push(top);
-    }
+  }
+
+  // The blocks stand in the order of their first nodes. The nodes without a tree share one block.
+  const blocks = new Map<Vertex | undefined, Vertex[]>();
+  for (const vertex of vertices) {
+    const block = blocks.get(vertex.tree);
+    if (block) block.push(vertex);
+    else blocks.set(vertex.tree, [vertex]);
   }
 
   // The row order of each tree is worked out at the first size and kept for the larger ones.
   const first = gridOf(ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y, area.width);
-  const orders = blocks.map((tree) => untangle(first, tree));
+  const orders = Array.from(blocks.values(), (tree) => untangle(first, tree));
 
   /** Lays the blocks out in an area `scale` times the size of the real one. */
   const pack = (stepX: number, stepY: number, scale: number) => {

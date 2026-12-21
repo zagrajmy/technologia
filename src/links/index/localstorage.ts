@@ -21,8 +21,7 @@ export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
 
   #stored(): { libraries: LibraryRefDTO[]; currentId: Id | null } {
     try {
-      // With nothing stored the text is "null", which the schema refuses.
-      return storedSchema.parse(JSON.parse(String(localStorage.getItem(LIBRARIES_KEY))));
+      return storedSchema.parse(JSON.parse(localStorage.getItem(LIBRARIES_KEY) ?? ""));
     } catch {
       return { libraries: [], currentId: null };
     }

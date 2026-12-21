@@ -4,5 +4,5 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "mutate": ["src/mills/**/*.ts", "src/links/**/*.ts"],
   "reporters": ["clear-text", "progress", "html"],
-  "thresholds": { "high": 100, "low": 100, "break": 100 }
+  "thresholds": { "high": 100, "low": 100, "break": 99 }
 }

@@ -1,9 +1,8 @@
 import { expect, it, vi } from "vitest";
 
-import type { CategoryDTO } from "../../src/pacts";
-
 import { arrange, crossings } from "../../src/mills/layout";
 import { palette } from "../../src/mills/themes";
+import { category, node } from "./helpers";
 
 // Low limits, so that a small case stands exactly on each of them.
 vi.mock("../../src/specs", async (original) => ({
@@ -13,16 +12,8 @@ vi.mock("../../src/specs", async (original) => ({
   MIN_LINE_CONTRAST: 21,
 }));
 
-const category = (ids: string[], links: Array<[string, string]>): CategoryDTO => ({
-  name: "c",
-  pinned: false,
-  nodes: Object.fromEntries(
-    ids.map((id, x) => [id, { name: id, description: "", x, y: 0, labels: {} }]),
-  ),
-  edges: Object.fromEntries(
-    links.map(([source, target]) => [`${source}>${target}`, { source, target }]),
-  ),
-});
+/** The nodes `ids` in a row, in the order given. */
+const row = (ids: string[]) => Object.fromEntries(ids.map((id, x) => [id, node(x)]));
 
 it("untangles a tree with as many links as the limit", () => {
   const links: Array<[string, string]> = [
@@ -30,7 +21,7 @@ it("untangles a tree with as many links as the limit", () => {
     ["b", "underB"],
     ["a", "underB"],
   ];
-  const at = arrange(category(["a", "b", "underB", "underA"], links), {
+  const at = arrange(category(row(["a", "b", "underB", "underA"]), links), {
     x: 0,
     y: 0,
     width: 1000,
@@ -45,7 +36,7 @@ it("stops growing the layout at the largest scale", () => {
     ["c", "d"],
   ];
   // The two blocks fit side by side only in an area 1.2 times as wide.
-  const at = arrange(category(["a", "c", "b", "d"], links), {
+  const at = arrange(category(row(["a", "c", "b", "d"]), links), {
     x: 0,
     y: 0,
     width: 350,
