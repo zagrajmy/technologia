@@ -142,6 +142,35 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
   store.close();
 });
 
+it("keeps a reference with its original and leaves out one that names no node", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  store.batch((w) => {
+    w.put(["categories", "c2"], { name: "", pinned: false, nodes: { r: reference }, edges: {} });
+    putRaw(w, ["categories", "c2", "nodes", "old"], { ...node, ...reference, name: "" });
+    putRaw(w, ["categories", "c2", "nodes", "bad"], { ...node, ref: { categoryId: "c1" } });
+  });
+
+  // A reference stored with a name, a description and labels reads without them.
+  expect(store.read().categories.c2?.nodes).toEqual({ r: reference, old: reference });
+  store.close();
+});
+
+it("keeps the data of a node under its reference and shows it again when the reference goes", () => {
+  const store = stores.open(crypto.randomUUID());
+  const original = { categoryId: "c1", nodeId: "a" };
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: { a: node }, edges: {} });
+    w.put(["categories", "c2"], { name: "", pinned: false, nodes: { b: node }, edges: {} });
+    w.put(["categories", "c2", "nodes", "b", "ref"], original);
+  });
+  expect(store.read().categories.c2?.nodes.b).toEqual({ x: 1, y: 2, ref: original });
+
+  store.batch((w) => w.remove(["categories", "c2", "nodes", "b", "ref"]));
+  expect(store.read().categories.c2?.nodes.b).toEqual(node);
+  store.close();
+});
+
 it("keeps a theme, takes a replaced colour back, and reads a broken theme as the look of today", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => {

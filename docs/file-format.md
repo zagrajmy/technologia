@@ -22,7 +22,7 @@ file
    └─ category
       ├─ name
       ├─ pinned
-      ├─ nodes   object: node id → node
+      ├─ nodes   object: node id → node or reference
       └─ edges   object: edge id → edge
 ```
 
@@ -128,6 +128,26 @@ A label marks nodes: "owned", "memorized by Habib", "planned".
 | `y`           | number | Position of the top edge. Grows downward.                              |
 | `labels`      | object | Label id → `true`, for each label the node carries. Use `{}` for none. |
 
+### Reference
+
+A reference stands for a node of another category, its original. Use it when
+a node requires a node of another category: put a reference to that node in
+the category, then add an edge from the reference.
+
+A reference sits in `nodes` next to the nodes. It holds only its position and
+its original. The app shows the name and the labels of the original on it.
+
+| Field | Type   | Rule                                                      |
+| ----- | ------ | --------------------------------------------------------- |
+| `x`   | number | Position of the left edge, as on a node.                  |
+| `y`   | number | Position of the top edge, as on a node.                   |
+| `ref` | object | The original: `categoryId` and `nodeId`, both as strings. |
+
+| Field of `ref` | Type   | Rule                                      |
+| -------------- | ------ | ----------------------------------------- |
+| `categoryId`   | string | Id of the category of the original.       |
+| `nodeId`       | string | Id of the original node in that category. |
+
 ### Edge
 
 An edge says that one node is a prerequisite of another.
@@ -142,7 +162,8 @@ An edge says that one node is a prerequisite of another.
 The import checks that each field above is present and has the right type, and
 fails when one does not. It does not check the rules below, and a file that
 breaks one still imports, so the file must follow them. After the import, the app
-hides the links that break rule 4 and removes the links that break rule 5.
+hides the links that break rule 4 and removes the links that break rules 5 and 9. It shows a reference that breaks rule 8 as "Missing node". When references
+name each other in a ring, it turns one of them back into an empty node.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
    `"fire-magic"`, `"fireball"`.
@@ -157,6 +178,10 @@ hides the links that break rule 4 and removes the links that break rule 5.
    nodes. The app removes one link of each loop it finds.
 6. **A node's label ids exist** in the file's `labels`.
 7. **A node may have several prerequisites** and may unlock several nodes.
+8. **A reference names a node of another category** that is in the file or
+   already in the library, and that is not a reference itself.
+9. **A reference is never the `target` of an edge.** It can only be the
+   `source`. The app removes a link that ends on a reference.
 
 Import replaces by id. A category or label in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
@@ -178,7 +203,8 @@ anywhere.
 ## Example
 
 Two trees in one category, and a second category. "Spark" carries the label
-"owned".
+"owned". "Campfire" requires "Spark" of the other category through a
+reference.
 
 ```json
 {
@@ -247,15 +273,22 @@ Two trees in one category, and a second category. "Spark" carries the label
       "name": "Crafting",
       "pinned": false,
       "nodes": {
+        "spark-ref": {
+          "x": 0,
+          "y": 0,
+          "ref": { "categoryId": "magic", "nodeId": "spark" }
+        },
         "campfire": {
           "name": "Campfire",
           "description": "",
           "x": 0,
-          "y": 0,
+          "y": 140,
           "labels": {}
         }
       },
-      "edges": {}
+      "edges": {
+        "spark-ref>campfire": { "source": "spark-ref", "target": "campfire" }
+      }
     }
   }
 }
@@ -273,5 +306,6 @@ spells of D&D 5e, levels 1 to 3, one category per school">.
 - Answer with one JSON object and nothing else.
 - Before you answer, check: each edge id is "source>target", each edge joins
   two nodes of its own category, no loop exists, each label id on a node
-  exists in "labels".
+  exists in "labels", each reference names a node of another category and
+  no edge ends on a reference.
 ```

@@ -9,6 +9,12 @@ export interface LabelDTO {
   colour: string;
 }
 
+/** The place of a node in the library. */
+export interface NodeRefDTO {
+  categoryId: Id;
+  nodeId: Id;
+}
+
 export interface NodeDTO {
   name: string;
   description: string;
@@ -16,6 +22,16 @@ export interface NodeDTO {
   y: number;
   /** Set of label ids. */
   labels: Record<Id, true>;
+}
+
+/**
+ * A node that stands for a node of another category, its original. It shows
+ * the name and the labels of the original and keeps only its own position.
+ */
+export interface ReferenceDTO {
+  x: number;
+  y: number;
+  ref: NodeRefDTO;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -32,7 +48,8 @@ export interface CategoryDTO {
   name: string;
   /** Pinned categories appear together on the board. */
   pinned: boolean;
-  nodes: Record<Id, NodeDTO>;
+  /** `"ref" in node` tells a reference from a node. */
+  nodes: Record<Id, NodeDTO | ReferenceDTO>;
   edges: Record<Id, EdgeDTO>;
 }
 
@@ -134,6 +151,11 @@ export interface NeighboursDTO {
   unlocks: Id[];
 }
 
+/** The node that holds what a node shows: the node itself, or the original of a reference. */
+export interface OriginDTO extends NodeRefDTO {
+  node: NodeDTO;
+}
+
 /** The place of a match in a text. */
 export interface MatchDTO {
   start: number;
@@ -224,21 +246,26 @@ export type StoreWrite =
   | [path: readonly ["categories", Id], value: CategoryDTO]
   | [path: readonly ["categories", Id, "name"], value: string]
   | [path: readonly ["categories", Id, "pinned"], value: boolean]
-  | [path: readonly ["categories", Id, "nodes", Id], value: NodeDTO]
+  | [path: readonly ["categories", Id, "nodes", Id], value: NodeDTO | ReferenceDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "name" | "description"], value: string]
   | [path: readonly ["categories", Id, "nodes", Id, "x" | "y"], value: number]
   | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
+  | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string];
 
-/** A place in the library that holds a whole record, one label of a node, or one colour of the theme. */
+/**
+ * A place in the library that holds a whole record, one label of a node, the
+ * original of a reference, or one colour of the theme.
+ */
 export type StorePath =
   | readonly ["theme", ThemeColour]
   | readonly ["themes", Id]
   | readonly ["categories", Id]
   | readonly ["categories", Id, "nodes", Id]
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
+  | readonly ["categories", Id, "nodes", Id, "ref"]
   | readonly ["categories", Id, "edges", Id]
   | readonly ["labels", Id];
 
@@ -312,10 +339,27 @@ export interface LibraryServiceProtocol {
   deleteCategory(id: Id): void;
 
   addNode(categoryId: Id, at: { x: number; y: number }): Id;
+  /**
+   * Adds a reference to `original`. Raises `ConflictError` unless `original`
+   * is a node of another category that is not a reference itself.
+   */
+  addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
+  /**
+   * Turns `duplicate` into a reference to `original`, and keeps its place and
+   * the links from it. `original` gains the labels of `duplicate`, and its
+   * description when the two differ. A reference to `duplicate` becomes a
+   * reference to `original`. In the category of `original` such a reference
+   * goes, and `original` takes the links from it. Raises `ConflictError`
+   * unless the two are nodes of different categories and neither is a
+   * reference, and when `duplicate` has prerequisites.
+   */
+  mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void;
+  /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
+  /** False when the edge would close a cycle, or when `target` is a reference. */
   canConnect(categoryId: Id, source: Id, target: Id): boolean;
-  /** Raises `ConflictError` when the edge would close a cycle. */
+  /** Raises `ConflictError` when `canConnect` is false. */
   connect(categoryId: Id, source: Id, target: Id): void;
   disconnect(categoryId: Id, edgeId: Id): void;
   /**
@@ -328,11 +372,15 @@ export interface LibraryServiceProtocol {
   addLabel(data: LabelDTO): Id;
   updateLabel(id: Id, data: UpdateLabelDict): void;
   deleteLabel(id: Id): void;
+  /** Raises `ConflictError` on a reference. */
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
 
+  /** Null when the node is gone, or when it is a reference whose original is gone. */
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null;
   /**
    * Nodes without the label that have at least one prerequisite carrying it,
-   * and the links from those prerequisites.
+   * and the links from those prerequisites. A reference carries the labels of
+   * its original.
    */
   nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;

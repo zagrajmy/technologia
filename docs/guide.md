@@ -45,6 +45,50 @@ A node may have several prerequisites and may unlock several nodes.
 The app hides a link while one of its nodes is missing. When you share a
 library, a link can arrive before its node. The link shows once the node arrives.
 
+## References
+
+A reference stands for a node of another category. Use it when a node
+requires a node of another category: a spell in "Magic" that needs a skill
+from "Combat".
+
+- To add a reference, right-click the canvas and choose **Add a reference
+  here…**. Then type the name of the node and choose it.
+- To make the reference a prerequisite, drag from its bottom dot to the top
+  dot of the node that requires it. A reference has no top dot: add the
+  prerequisites of a node to the original.
+- To open the original, click the category name on the reference.
+- To delete a reference, right-click it and choose **Delete reference**. The
+  original stays.
+
+### Merge duplicates
+
+When two categories each hold a copy of the same node, merge the copies. One
+copy stays the original. The other copy becomes a reference to it and keeps
+its place and the links from it.
+
+- Right-click the copy that stays and choose **Merge a duplicate into this
+  node…**. Then choose the other copy.
+- Or right-click the copy that becomes a reference and choose **Merge this
+  node into a duplicate…**. Then choose the copy that stays.
+
+The search starts with the name of the node, and shows the nodes of the other
+categories. The original keeps its name. It gains the labels of the other
+copy, and the description of that copy when the two descriptions differ.
+Each reference to the other copy now leads to the original. A reference to
+the other copy in the category of the original goes away, and the original
+takes the links from it. A link that would close a loop is dropped.
+
+The app refuses the merge when the copy that becomes a reference has
+prerequisites. Remove those links first, or keep that copy as the original.
+
+A reference has a dashed border. It shows the name and the labels of the
+original, and you change them only on the original. The next-steps highlight
+counts a reference as a node that carries the labels of its original.
+
+When the original or its category is deleted, the reference shows "Missing
+node". The same happens when you import a category without the category of
+the original. Delete such a reference, or bring the original back.
+
 ## Arrange
 
 **Arrange to fit** moves the nodes of the open category. It appears in the

@@ -11,6 +11,7 @@ import { flowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
+import { originName } from "./origin";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { parseShareHash } from "./sharelink";
@@ -188,6 +189,7 @@ const SIDE_PANEL_LABEL = "Labels and the selected node";
 
 /** The bar above the canvas on a phone. Its button opens the side panel as a sheet. */
 function PhoneHeader() {
+  const { library: service } = useServices();
   const { library } = useWorkspace();
   const { view } = useView();
   const selection = useSelectedNode();
@@ -212,7 +214,11 @@ function PhoneHeader() {
         aria-haspopup="dialog"
         onClick={() => setPanelOpen(true)}
       >
-        <span className="truncate">{selection ? selection.node.name || "Untitled" : "Labels"}</span>
+        <span className="truncate">
+          {selection
+            ? originName(service.origin(selection.categoryId, selection.nodeId))
+            : "Labels"}
+        </span>
       </Button>
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
         <SheetContent side="bottom" className="max-h-[80svh] gap-5 overflow-y-auto p-4 text-base">

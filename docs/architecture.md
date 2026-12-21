@@ -16,7 +16,7 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | ------------------------------- | -------------------------------------------------- | ------------------------------------------ |
 | `src/pacts.ts`                  | DTOs, write shapes, protocols, errors              | Nothing                                    |
 | `src/specs.ts`                  | Business constants                                 | Nothing                                    |
-| `src/mills.ts`                  | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
+| `src/mills/{noun}.ts`           | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
 | `src/gates/web/react/`          | The interface                                      | `pacts`. No Yjs or zod.                    |
 | `src/inits.tsx`                 | Builds the services, renders the app and reads env | Every layer                                |
@@ -30,6 +30,9 @@ through `useWorkspace()`.
 - A library holds categories, labels, one theme and the saved themes. A category is one canvas of nodes
   and edges.
 - A tree has no record. It is a group of linked nodes.
+- A reference names a node of another category, its original. It sits among
+  the nodes but holds only a position and the original. It has links of its
+  own. The name and the labels come from the original when they are read.
 - The store snapshot (`LibraryDTO`) and the export file (`LibraryFileDTO`)
   share the categories, the labels, the theme and the saved themes, so [the file format](file-format.md) also describes that part of
   the stored data. The snapshot also holds the library name. The file holds a

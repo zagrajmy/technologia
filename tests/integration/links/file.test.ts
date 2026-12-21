@@ -16,6 +16,14 @@ const file: LibraryFileDTO = {
       },
       edges: { "a>b": { source: "a", target: "b" } },
     },
+    c2: {
+      name: "Combat",
+      pinned: false,
+      nodes: {
+        r: { x: 0, y: 0, ref: { categoryId: "c1", nodeId: "a" } },
+      },
+      edges: {},
+    },
   },
   labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
 };
@@ -54,6 +62,18 @@ it.each([
       },
     }),
   ],
+  [
+    "a reference without a node id",
+    JSON.stringify({
+      ...file,
+      categories: {
+        c2: {
+          ...file.categories.c2,
+          nodes: { r: { ...file.categories.c2?.nodes.r, ref: { categoryId: "c1" } } },
+        },
+      },
+    }),
+  ],
 ])("rejects %s", (_case, text) => {
   expect(() => new BrowserFilePort().parse(text)).toThrow(InvalidFileError);
 });
@@ -72,7 +92,7 @@ it("parses the example of the file format page and finds its rules kept", () => 
       expect(category.nodes).toHaveProperty([edge.target]);
     }
     for (const node of Object.values(category.nodes)) {
-      for (const labelId of Object.keys(node.labels))
+      for (const labelId of Object.keys("ref" in node ? {} : node.labels))
         expect(parsed.labels).toHaveProperty([labelId]);
     }
   }
