@@ -15,6 +15,8 @@ the whole page and add your request at the end.
 ```text
 file
 ├─ version      the number 1
+├─ theme        optional: the look of the canvas
+├─ themes       optional: object: theme id → saved theme
 ├─ labels       object: label id → label
 └─ categories   object: category id → category
    └─ category
@@ -30,15 +32,72 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required. Add no other fields.
+Every field is required, except `theme`, `themes` and the colours in a theme.
+Add no other fields.
 
 ### File
 
-| Field        | Type   | Rule                                 |
-| ------------ | ------ | ------------------------------------ |
-| `version`    | number | Always `1`.                          |
-| `labels`     | object | Label id → label. May be `{}`.       |
-| `categories` | object | Category id → category. May be `{}`. |
+| Field        | Type   | Rule                                       |
+| ------------ | ------ | ------------------------------------------ |
+| `version`    | number | Always `1`.                                |
+| `theme`      | object | Optional. See [Theme](#theme).             |
+| `themes`     | object | Optional. See [Saved theme](#saved-theme). |
+| `labels`     | object | Label id → label. May be `{}`.             |
+| `categories` | object | Category id → category. May be `{}`.       |
+
+### Theme
+
+The theme sets the colours and the grid of the canvas. Leave `theme` out to
+keep the theme of the library that imports the file. An export of the whole
+library holds the theme. An export of one category does not.
+
+| Field    | Type    | Rule                                                             |
+| -------- | ------- | ---------------------------------------------------------------- |
+| `preset` | string  | `"device"`, `"paper"`, `"night"`, `"parchment"` or `"contrast"`. |
+| `grid`   | boolean | `true` draws the grid on the canvas.                             |
+
+`"device"` is the look of a library without a theme: light or dark, as the
+device is set. The other presets look the same on every device.
+
+Each field below is optional. It replaces one colour of the preset with a hex
+colour of six digits: `"#2f9e44"`. The `"device"` preset ignores these fields.
+
+| Field        | Type   | Colour of                                   |
+| ------------ | ------ | ------------------------------------------- |
+| `background` | string | The canvas.                                 |
+| `node`       | string | The fill of a node.                         |
+| `text`       | string | The text and the outline of a node.         |
+| `link`       | string | The links and the grid.                     |
+| `ink`        | string | The next-step links and the board headings. |
+| `selected`   | string | The selected node.                          |
+| `requires`   | string | The nodes that the selected node requires.  |
+| `unlocks`    | string | The nodes that the selected node unlocks.   |
+
+```text
+"theme": { "preset": "night", "grid": false, "background": "#101418" }
+```
+
+### Saved theme
+
+`themes` holds the themes that a person saved under a name: theme id → saved
+theme. A person picks one in the theme panel to make it the theme of the
+library. An export of the whole library holds them. An export of one category
+does not.
+
+| Field    | Type   | Rule                                |
+| -------- | ------ | ----------------------------------- |
+| `name`   | string | Shown in the theme panel.           |
+| `preset` | string | As `preset` of the [theme](#theme). |
+
+A saved theme takes the same optional colour fields as the theme. It has no
+`grid`.
+
+The id `"unsaved"` holds the colours that a person changed and did not save.
+The panel shows it as **Unsaved** and ignores its `name`.
+
+```text
+"themes": { "t1": { "name": "Chalk", "preset": "night", "node": "#101418" } }
+```
 
 ### Label
 
@@ -126,7 +185,9 @@ name each other in a ring, it turns one of them back into an empty node.
 
 Import replaces by id. A category or label in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
-content without touching what is there.
+content without touching what is there. A theme in the file replaces the whole
+theme of the library. A saved theme in the file replaces the saved theme with
+the same id.
 
 ## Layout
 

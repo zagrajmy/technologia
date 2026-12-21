@@ -3,14 +3,17 @@ import { WebrtcProvider } from "y-webrtc";
 import * as Y from "yjs";
 import * as z from "zod";
 
-import type {
-  Id,
-  LibraryDTO,
-  LibraryStoreProtocol,
-  LibraryStoresProtocol,
-  StorePath,
-  StoreWrite,
-  StoreWriterProtocol,
+import {
+  HEX_COLOUR,
+  THEME_COLOURS,
+  THEME_PRESETS,
+  type Id,
+  type LibraryDTO,
+  type LibraryStoreProtocol,
+  type LibraryStoresProtocol,
+  type StorePath,
+  type StoreWrite,
+  type StoreWriterProtocol,
 } from "../../pacts";
 
 const databaseName = (id: Id) => `technologia:${id}`;
@@ -32,8 +35,16 @@ const entries = <T extends z.ZodType>(entry: T) =>
       }
       return kept;
     });
+// A theme colour becomes a CSS value, so a value that is not a hex colour is left out.
+const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
+const look = {
+  preset: z.enum(THEME_PRESETS).catch("device"),
+  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
+};
 const snapshotSchema = z.object({
   meta: z.object({ name: text }).catch({ name: "" }),
+  theme: z.object({ ...look, grid: z.boolean().catch(true) }),
+  themes: entries(z.object({ ...look, name: text })),
   categories: entries(
     z.object({
       name: text,
@@ -119,6 +130,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     // once a library is large enough for typing to lag.
     this.#snapshot ??= snapshotSchema.parse({
       meta: this.#doc.getMap("meta").toJSON(),
+      theme: this.#doc.getMap("theme").toJSON(),
+      themes: this.#doc.getMap("themes").toJSON(),
       categories: this.#doc.getMap("categories").toJSON(),
       labels: this.#doc.getMap("labels").toJSON(),
     });

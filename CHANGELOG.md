@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning].
 - Merge duplicates: the menu of a node turns a copy of it in another category
   into a reference. The original gains the labels and the description of the
   copy.
+- Library themes. **Library menu → Theme…** picks one of four pre-made themes
+  for the canvas, replaces single colours and turns the grid on or off. The
+  theme syncs to everyone who shares the library and travels in an export of
+  the whole library. The file format gains the optional `theme` field and
+  stays version 1.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
   `docs/` with `mise run site:build`.
 - Phone layout: the sidebar slides in from a top bar, and the labels and the

@@ -14,11 +14,11 @@ import {
   type NodeProps,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { View } from "./view";
 
-import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO, type PaletteDTO } from "../../../pacts";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
@@ -127,6 +127,23 @@ function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
   );
 }
 
+/** The CSS variables that paint the canvas with a theme. Nothing when the canvas follows the device. */
+function themeStyle(colours: PaletteDTO["colours"]): CSSProperties | undefined {
+  if (!colours) return undefined;
+  const variables: Record<`--${string}`, string> = {
+    "--canvas": colours.background,
+    "--grid": `color-mix(in srgb, ${colours.link} 25%, ${colours.background})`,
+    "--node": colours.node,
+    "--node-ink": colours.text,
+    "--link": colours.link,
+    "--on-canvas": colours.ink,
+    "--selected": colours.selected,
+    "--requires": colours.requires,
+    "--unlocks": colours.unlocks,
+  };
+  return variables;
+}
+
 const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView, heading: HeadingNodeView };
 
 /**
@@ -180,6 +197,7 @@ export function Canvas({ view }: { view: View }) {
   const wrapper = useRef<HTMLElement>(null);
   const { fitOnOpen, fitViewOptions } = useCanvasFocus(view, flow);
   const editable = view.kind === "category";
+  const style = themeStyle(service.palette().colours);
 
   const [storeNodes, storeEdges] = useMemo(() => {
     // Worked out once for the selection, keyed by flow id, for the nodes and the links.
@@ -428,6 +446,7 @@ export function Canvas({ view }: { view: View }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        style={style}
         fitView={fitOnOpen}
         fitViewOptions={fitViewOptions}
         minZoom={0.1}
@@ -508,7 +527,7 @@ export function Canvas({ view }: { view: View }) {
           for (const edge of deleted) service.disconnect(...parseFlowId(edge.id));
         }}
       >
-        <Background variant={BackgroundVariant.Lines} gap={32} />
+        {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
         <Controls showInteractive={false} />
         {editable && (
           <Panel position="top-left" className="canvas-actions">
