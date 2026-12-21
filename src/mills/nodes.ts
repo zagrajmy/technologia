@@ -14,6 +14,8 @@ import type {
   StorePath,
 } from "../pacts";
 
+import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
+
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
   const targets = successors.get(source);
   if (targets) targets.push(target);
@@ -38,6 +40,39 @@ export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: I
   const successors = new Map<Id, Id[]>();
   for (const edge of edges) addSuccessor(successors, edge);
   return leadsTo(successors, target, source);
+}
+
+export const edgeId = (source: Id, target: Id) => `${source}>${target}`;
+
+/**
+ * The link to offer when `nodeId` is dropped at `at`: from the nearest node
+ * within reach, the upper one first. Null when that link exists or would
+ * close a loop.
+ */
+export function nearLink(
+  category: CategoryDTO,
+  nodeId: Id,
+  at: { x: number; y: number },
+): EdgeDTO | null {
+  let nearest: { id: Id; y: number } | null = null;
+  let nearestGap = LINK_OFFER_GAP;
+  for (const [id, node] of Object.entries(category.nodes)) {
+    if (id === nodeId) continue;
+    const gap = Math.hypot(
+      Math.max(0, Math.abs(node.x - at.x) - NODE_WIDTH),
+      Math.max(0, Math.abs(node.y - at.y) - NODE_HEIGHT),
+    );
+    if (gap <= nearestGap) {
+      nearest = { id, y: node.y };
+      nearestGap = gap;
+    }
+  }
+  if (!nearest) return null;
+  const [source, target] = nearest.y < at.y ? [nearest.id, nodeId] : [nodeId, nearest.id];
+  return edgeId(source, target) in category.edges ||
+    wouldCreateCycle(Object.values(category.edges), source, target)
+    ? null
+    : { source, target };
 }
 
 /**

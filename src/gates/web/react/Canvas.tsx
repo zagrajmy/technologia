@@ -181,6 +181,18 @@ function useCanvasFocus(view: View, flow: ReactFlowInstance<FlowNode, Edge> | nu
   return opening;
 }
 
+/** The arrowhead takes its colour from the link, not from the style sheet. */
+const withBlueArrow = (edge: Edge): Edge => ({
+  ...edge,
+  markerEnd: { type: MarkerType.ArrowClosed, color: "var(--blue)" },
+});
+
+/** The items from the store, with the selection of the same items that are shown now. */
+function keepSelection<T extends { id: string; selected?: boolean }>(shown: T[], fresh: T[]): T[] {
+  const kept = new Set(shown.filter((item) => item.selected).map((item) => item.id));
+  return fresh.map((item) => ({ ...item, selected: kept.has(item.id) }));
+}
+
 /** One category to edit, or the read-only board of every pinned category. */
 export function Canvas({ view }: { view: View }) {
   const { library: service } = useServices();
@@ -277,12 +289,23 @@ export function Canvas({ view }: { view: View }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(storeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
   useEffect(() => {
-    setNodes((shown) => {
-      const kept = new Set(shown.filter((node) => node.selected).map((node) => node.id));
-      return storeNodes.map((node) => ({ ...node, selected: kept.has(node.id) }));
-    });
+    setNodes((shown) => keepSelection(shown, storeNodes));
   }, [storeNodes, setNodes]);
-  useEffect(() => setEdges(storeEdges), [storeEdges, setEdges]);
+  useEffect(() => {
+    setEdges((shown) => keepSelection(shown, storeEdges));
+  }, [storeEdges, setEdges]);
+  const shownEdges = edges.map((edge) => (edge.selected ? withBlueArrow(edge) : edge));
+
+  /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
+  const linkOnDrop = (dragged: FlowNode[]) => {
+    const [node] = dragged;
+    if (!node || dragged.length > 1) return null;
+    const [categoryId, nodeId] = parseFlowId(node.id);
+    const link = service.nearLink(categoryId, nodeId, node.position);
+    return link && { categoryId, ...link };
+  };
+  // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
+  const offer = linkOnDrop(nodes.filter((node) => node.dragging));
 
   // The side panel and a new node can ask for a node: this selects it here.
   useEffect(() => {
@@ -444,7 +467,20 @@ export function Canvas({ view }: { view: View }) {
     <main className="canvas" ref={wrapper}>
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={
+          offer
+            ? [
+                ...shownEdges,
+                withBlueArrow({
+                  id: "offer",
+                  source: flowId(offer.categoryId, offer.source),
+                  target: flowId(offer.categoryId, offer.target),
+                  className: "offer",
+                  selectable: false,
+                }),
+              ]
+            : shownEdges
+        }
         nodeTypes={nodeTypes}
         style={style}
         fitView={fitOnOpen}
@@ -506,6 +542,8 @@ export function Canvas({ view }: { view: View }) {
             const [categoryId, nodeId] = parseFlowId(node.id);
             service.updateNode(categoryId, nodeId, node.position);
           }
+          const link = linkOnDrop(dragged);
+          if (link) service.connect(link.categoryId, link.source, link.target);
         }}
         isValidConnection={({ source, target }) => {
           const [categoryId, sourceId] = parseFlowId(source);

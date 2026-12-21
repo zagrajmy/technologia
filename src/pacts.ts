@@ -364,6 +364,12 @@ export interface LibraryServiceProtocol {
   connect(categoryId: Id, source: Id, target: Id): void;
   disconnect(categoryId: Id, edgeId: Id): void;
   /**
+   * The link to offer for a node held at `at`: the link with its nearest node,
+   * from the upper of the two to the lower. Null when that node is too far,
+   * the two are linked already, or the link would close a cycle.
+   */
+  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null;
+  /**
    * Moves the nodes of a category into rows: a node sits below everything it
    * requires. The rows fill `area` when the nodes fit in it and run past it
    * when they do not.

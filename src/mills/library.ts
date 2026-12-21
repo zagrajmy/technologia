@@ -3,6 +3,7 @@ import {
   type AreaDTO,
   type BoardCategoryDTO,
   type CategoryDTO,
+  type EdgeDTO,
   type Id,
   type LabelDTO,
   type LibraryServiceProtocol,
@@ -24,6 +25,8 @@ import {
 import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout } from "./layout";
 import {
+  edgeId,
+  nearLink,
   neighbours,
   nextSteps,
   nodeAt,
@@ -33,8 +36,6 @@ import {
   wouldCreateCycle,
 } from "./nodes";
 import { keepUnsaved, palette, themeChoices, writeTheme } from "./themes";
-
-const edgeId = (source: Id, target: Id) => `${source}>${target}`;
 
 export class LibraryService implements LibraryServiceProtocol {
   readonly #store: () => LibraryStoreProtocol;
@@ -206,6 +207,12 @@ export class LibraryService implements LibraryServiceProtocol {
 
   disconnect(categoryId: Id, id: Id): void {
     this.#store().batch((w) => w.remove(["categories", categoryId, "edges", id]));
+  }
+
+  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null {
+    // Stored links, hidden ones too, as in `canConnect`.
+    const category = this.#store().read().categories[categoryId];
+    return category ? nearLink(category, nodeId, at) : null;
   }
 
   arrangeNodes(categoryId: Id, area: AreaDTO): void {
