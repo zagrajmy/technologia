@@ -24,10 +24,27 @@ it("parses a file it would export", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(file))).toEqual(file);
 });
 
+it("parses a file with a theme", () => {
+  const themed = {
+    ...file,
+    theme: { preset: "night", grid: false, node: "#12AB56" },
+    themes: { t1: { name: "Mine", preset: "paper", link: "#abcdef" } },
+  };
+  expect(new BrowserFilePort().parse(JSON.stringify(themed))).toEqual(themed);
+});
+
 it.each([
   ["text that is not JSON", "not json"],
   ["another version", JSON.stringify({ ...file, version: 2 })],
   ["a missing collection", JSON.stringify({ version: 1, categories: {} })],
+  [
+    "a theme the app does not have",
+    JSON.stringify({ ...file, theme: { preset: "x", grid: true } }),
+  ],
+  [
+    "a theme colour that is not a hex colour",
+    JSON.stringify({ ...file, theme: { preset: "night", grid: true, node: "red;x:url(a)" } }),
+  ],
   [
     "a node without a position",
     JSON.stringify({
