@@ -1132,6 +1132,11 @@ describe("LibraryService", () => {
     ]);
   });
 
+  it("offers no link in a category that does not exist", () => {
+    const { store } = fakeStore(library({}));
+    expect(new LibraryService(() => store).nearLink("missing", "a", { x: 0, y: 0 })).toBeNull();
+  });
+
   it("stores a reference as a node that names its original", () => {
     const { store, writer } = fakeStore(withReference());
     const id = new LibraryService(() => store).addReference(
