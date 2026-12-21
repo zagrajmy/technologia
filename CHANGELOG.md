@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - References: a node can require a node of another category through a
@@ -22,6 +24,11 @@ and this project adheres to [Semantic Versioning].
   theme syncs to everyone who shares the library and travels in an export of
   the whole library. The file format gains the optional `theme` field and
   stays version 1.
+- Saved themes: the theme panel saves the colours in use under a name. Saved
+  themes sync with the library and travel in an export of the whole library,
+  in the optional `themes` field.
+- Command menu: `Ctrl+K`, or **Search and actions** in the sidebar, lists the
+  actions and finds categories and nodes by name or description.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
   `docs/` with `mise run site:build`.
 - Phone layout: the sidebar slides in from a top bar, and the labels and the
@@ -31,15 +38,12 @@ and this project adheres to [Semantic Versioning].
   from the upper node to the lower one. Dropping the node adds that link.
 - A selected link is thick and blue.
 
-### Changed
-
-- The sidebar is built on shadcn components.
-
 ### Fixed
 
 - Live sharing no longer loses a link that a peer receives before one of its
-  nodes. The app hides a link that misses a node instead of removing it, and
-  shows it once the node arrives. An export leaves such a link out.
+  nodes. An export leaves out a link that misses a node.
+- Two tabs that change the list of libraries at the same moment both keep
+  their change.
 
 ## [0.1.0] - 2026-12-04
 
@@ -73,5 +77,6 @@ and this project adheres to [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.1.0...HEAD
+[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/zagrajmy/technologia/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zagrajmy/technologia/releases/tag/v0.1.0
