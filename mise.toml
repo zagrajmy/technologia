@@ -31,8 +31,12 @@ description = "Type-check with tsc"
 run = "aube exec tsc --noEmit"
 
 [tasks.test]
-description = "Run unit and integration tests"
-run = "aube exec vitest run"
+description = "Run unit and integration tests, and fail under the coverage thresholds"
+run = "aube exec vitest run --coverage"
+
+[tasks.mutation]
+description = "Run mutation tests with Stryker, and fail under a score of 99"
+run = "aube exec stryker run"
 
 [tasks.debt]
 description = "Fail if the branch added debt that tingle measures"

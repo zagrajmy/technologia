@@ -35,13 +35,119 @@ type Point = { x: number; y: number };
 const side = (a: Point, b: Point, c: Point) =>
   Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
 
-/** One tree laid out alone: `x` is measured from the middle of the block, `y` from its top. */
-interface Block {
-  at: Record<Id, Point>;
-  width: number;
-  height: number;
-  /** The current place of the top node. It keeps the order of the blocks stable. */
-  from: Point;
+/** How many pairs of lines cross. Two lines that only touch, as at a shared end, do not cross. */
+export function crossings(lines: ReadonlyArray<readonly [Point, Point]>): number {
+  let count = 0;
+  for (const [index, [p, q]] of lines.entries()) {
+    for (const [r, s] of lines.slice(index + 1)) {
+      if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) count += 1;
+    }
+  }
+  return count;
+}
+
+/** A node while it is arranged. `x` is measured from the middle of its block, `y` from the top. */
+interface Vertex extends Point {
+  id: Id;
+  parents: Vertex[];
+  children: Vertex[];
+  /** The top node of the tree that holds this node. A node without links has none. */
+  tree?: Vertex;
+  /** How many ranks lie above this node. */
+  depth?: number;
+}
+
+/** How wide a row can be and how far apart the nodes stand. */
+interface Grid {
+  perRow: number;
+  stepX: number;
+  stepY: number;
+}
+
+/** The grid with as many nodes in a row as `width` holds. */
+const gridOf = (stepX: number, stepY: number, width: number): Grid => ({
+  perRow: Math.max(1, Math.floor((width - NODE_WIDTH) / stepX) + 1),
+  stepX,
+  stepY,
+});
+
+function depthOf(vertex: Vertex, path: Set<Vertex>): number {
+  if (vertex.depth !== undefined) return vertex.depth;
+  // A loop cannot be stored through the service; a copy from a peer could hold one.
+  if (path.has(vertex)) return 0;
+  path.add(vertex);
+  vertex.depth = Math.max(-1, ...vertex.parents.map((parent) => depthOf(parent, path))) + 1;
+  return vertex.depth;
+}
+
+/** The rows of a tree: a node goes below its deepest prerequisite, and keeps the order of `tree`. */
+function rowsOf(tree: Vertex[]): Vertex[][] {
+  const ranks: Vertex[][] = [];
+  for (const vertex of tree) (ranks[depthOf(vertex, new Set())] ??= []).push(vertex);
+  // A loop can leave a depth without a node.
+  return ranks.filter(Boolean);
+}
+
+/** A rank longer than `perRow` continues on the next row; each row stands around the middle. */
+function slotX({ perRow, stepX }: Grid, index: number, count: number): number {
+  const start = index - (index % perRow);
+  return (index - start - (Math.min(perRow, count - start) - 1) / 2) * stepX;
+}
+
+/** Gives each node its place in the block, and returns the number of rows. */
+function place(grid: Grid, order: Vertex[][]): number {
+  let rows = 0;
+  for (const rank of order) {
+    for (const [index, vertex] of rank.entries()) {
+      vertex.x = slotX(grid, index, rank.length);
+      vertex.y = (rows + Math.floor(index / grid.perRow)) * grid.stepY;
+    }
+    rows += Math.ceil(rank.length / grid.perRow);
+  }
+  return rows;
+}
+
+/**
+ * One pass over the ranks: each node moves to the middle of its neighbours in the rank before.
+ * It moves `x` only, which the next rank reads; `place` gives the new order its places.
+ */
+function sweep(grid: Grid, order: Vertex[][], down: boolean): Vertex[][] {
+  const settle = (before: Vertex[]) => {
+    const rank = before
+      .map((vertex) => {
+        const xs = (down ? vertex.parents : vertex.children).map((beside) => beside.x);
+        // A node without neighbours on that side keeps its place.
+        const middle = xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : vertex.x;
+        return [vertex, middle] as const;
+      })
+      .toSorted(([, a], [, b]) => a - b)
+      .map(([vertex]) => vertex);
+    for (const [index, vertex] of rank.entries()) vertex.x = slotX(grid, index, rank.length);
+    return rank;
+  };
+  return down ? order.map(settle) : order.toReversed().map(settle).toReversed();
+}
+
+/** A pass down the ranks, then a pass up, and so on. */
+const SWEEPS = Array.from({ length: 2 * ARRANGE_SWEEPS }, (_, pass) => pass % 2 === 0);
+
+/** The order inside the rows with the fewest crossing links among the tried ones. */
+function untangle(grid: Grid, tree: Vertex[]): Vertex[][] {
+  // The current order comes first, so a layout without a better one stays as it is.
+  let order = rowsOf(tree);
+  let best = order;
+  const links = tree.flatMap((vertex) => vertex.children.map((child) => [vertex, child] as const));
+  if (links.length > ARRANGE_MAX_SWEPT_LINKS) return best;
+  place(grid, order);
+  let fewest = crossings(links);
+  for (const down of SWEEPS) {
+    if (fewest === 0) break;
+    order = sweep(grid, order, down);
+    place(grid, order);
+    const count = crossings(links);
+    if (count < fewest) [best, fewest] = [order, count];
+  }
+  return best;
 }
 
 /**
@@ -54,161 +160,64 @@ interface Block {
  * so one zoom step shows all of it.
  */
 export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point> {
-  const ids = Object.keys(category.nodes);
-  if (ids.length === 0) return {};
-  const parents = new Map<Id, Id[]>(ids.map((id) => [id, []]));
-  const children = new Map<Id, Id[]>(ids.map((id) => [id, []]));
-  const linked = new Map<Id, Id[]>(ids.map((id) => [id, []]));
+  // In the order of the current places, which every order below starts from.
+  const vertices = Object.entries(category.nodes)
+    .toSorted(([, a], [, b]) => a.y - b.y || a.x - b.x)
+    .map(([id]): Vertex => ({ id, parents: [], children: [], x: 0, y: 0 }));
+  const byId = new Map(vertices.map((vertex) => [vertex.id, vertex]));
   for (const { source, target } of Object.values(category.edges)) {
-    parents.get(target)?.push(source);
-    children.get(source)?.push(target);
-    linked.get(source)?.push(target);
-    linked.get(target)?.push(source);
+    const from = byId.get(source);
+    const to = byId.get(target);
+    // A link can arrive before its node.
+    if (!from || !to) continue;
+    from.children.push(to);
+    to.parents.push(from);
   }
 
-  const depths = new Map<Id, number>();
-  const depthOf = (id: Id, path: Set<Id>): number => {
-    const known = depths.get(id);
-    if (known !== undefined) return known;
-    // A loop cannot be stored through the service; a copy from a peer could hold one.
-    if (path.has(id)) return 0;
-    path.add(id);
-    const depth = Math.max(-1, ...(parents.get(id) ?? []).map((p) => depthOf(p, path))) + 1;
-    path.delete(id);
-    depths.set(id, depth);
-    return depth;
-  };
-
-  const seen = new Set<Id>();
-  const groups: Id[][] = [];
-  const alone: Id[] = [];
-  for (const id of ids) {
-    if (seen.has(id)) continue;
-    const group: Id[] = [];
-    const queue = [id];
+  for (const top of vertices) {
+    // A copy from a peer could link a node to itself. Such a link joins it to no other node.
+    const linked = [...top.parents, ...top.children].some((beside) => beside !== top);
+    const queue = linked ? [top] : [];
     for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      group.push(next);
-      queue.push(...(linked.get(next) ?? []));
+      if (next.tree) continue;
+      next.tree = top;
+      queue.push(...next.parents, ...next.children);
     }
-    if (group.length > 1) groups.push(group);
-    else alone.push(id);
   }
-  if (alone.length > 0) groups.push(alone);
 
-  /** The row order of each tree, worked out at the first size and kept for the larger ones. */
-  const orders = new Map<Id[], Id[][]>();
-  const current = (id: Id): Point => category.nodes[id] ?? { x: 0, y: 0 };
-  const byPlace = (a: Id, b: Id) => current(a).y - current(b).y || current(a).x - current(b).x;
+  // The blocks stand in the order of their first nodes. The nodes without a tree share one block.
+  const blocks = new Map<Vertex | undefined, Vertex[]>();
+  for (const vertex of vertices) {
+    const block = blocks.get(vertex.tree);
+    if (block) block.push(vertex);
+    else blocks.set(vertex.tree, [vertex]);
+  }
 
-  const block = (group: Id[], perRow: number, stepX: number, stepY: number): Block => {
-    const ranks: Id[][] = [];
-    for (const id of group) (ranks[depthOf(id, new Set())] ??= []).push(id);
-
-    /** A rank longer than `perRow` continues on the next row; each row stands around the middle. */
-    const slotX = (index: number, count: number) => {
-      const start = index - (index % perRow);
-      return (index - start - (Math.min(perRow, count - start) - 1) / 2) * stepX;
-    };
-    const place = (order: Id[][]) => {
-      const at: Record<Id, Point> = {};
-      let rows = 0;
-      for (const rank of order) {
-        rank.forEach((id, index) => {
-          at[id] = {
-            x: slotX(index, rank.length),
-            y: (rows + Math.floor(index / perRow)) * stepY,
-          };
-        });
-        rows += Math.ceil(rank.length / perRow);
-      }
-      return { at, rows };
-    };
-
-    const links = group.flatMap((source) =>
-      (children.get(source) ?? []).map((target) => [source, target] as const),
-    );
-    const crossings = (at: Record<Id, Point>) => {
-      let count = 0;
-      for (let i = 0; i < links.length; i += 1) {
-        for (let j = i + 1; j < links.length; j += 1) {
-          const [a, b] = links[i]!;
-          const [c, d] = links[j]!;
-          const [p, q, r, s] = [at[a], at[b], at[c], at[d]];
-          if (!p || !q || !r || !s || a === c || b === d || a === d || b === c) continue;
-          if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) count += 1;
-        }
-      }
-      return count;
-    };
-
-    /** One pass over the ranks: each node moves to the middle of its neighbours in the rank before. */
-    const sweep = (order: Id[][], before: Record<Id, Point>, down: boolean) => {
-      const beside = down ? parents : children;
-      const x = new Map<Id, number>();
-      const next = [...order];
-      const indexes = order.map((_, index) => (down ? index : order.length - 1 - index));
-      for (const index of indexes) {
-        const middle = new Map(
-          (order[index] ?? []).map((id) => {
-            const xs = (beside.get(id) ?? []).flatMap((n) => x.get(n) ?? []);
-            // A node without neighbours on that side keeps its place.
-            const own = before[id]?.x ?? 0;
-            return [id, xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : own];
-          }),
-        );
-        const rank = (order[index] ?? []).toSorted(
-          (a, b) => (middle.get(a) ?? 0) - (middle.get(b) ?? 0),
-        );
-        rank.forEach((id, slot) => x.set(id, slotX(slot, rank.length)));
-        next[index] = rank;
-      }
-      return next;
-    };
-
-    const untangle = () => {
-      // The current order comes first, so a layout without a better one stays as it is.
-      let order = ranks.flatMap((rank) => (rank ? [rank.toSorted(byPlace)] : []));
-      let best = order;
-      if (links.length > ARRANGE_MAX_SWEPT_LINKS) return best;
-      let last = place(order).at;
-      let fewest = crossings(last);
-      for (let pass = 0; pass < 2 * ARRANGE_SWEEPS && fewest > 0; pass += 1) {
-        order = sweep(order, last, pass % 2 === 0);
-        last = place(order).at;
-        const count = crossings(last);
-        if (count < fewest) [best, fewest] = [order, count];
-      }
-      return best;
-    };
-
-    const order = orders.get(group) ?? untangle();
-    orders.set(group, order);
-    const best = place(order);
-    const top = group.toSorted(byPlace)[0];
-    return {
-      at: best.at,
-      width:
-        (Math.min(perRow, Math.max(...order.map((rank) => rank.length))) - 1) * stepX + NODE_WIDTH,
-      height: (best.rows - 1) * stepY + NODE_HEIGHT,
-      from: top === undefined ? { x: 0, y: 0 } : current(top),
-    };
-  };
+  // The row order of each tree is worked out at the first size and kept for the larger ones.
+  const first = gridOf(ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y, area.width);
+  const orders = Array.from(blocks.values(), (tree) => untangle(first, tree));
 
   /** Lays the blocks out in an area `scale` times the size of the real one. */
   const pack = (stepX: number, stepY: number, scale: number) => {
     const width = area.width * scale;
-    const perRow = Math.max(1, Math.floor((width - NODE_WIDTH) / stepX) + 1);
+    const grid = gridOf(stepX, stepY, width);
     const gapX = 2 * (stepX - NODE_WIDTH);
     const gapY = 2 * (stepY - NODE_HEIGHT);
-    const blocks = groups
-      .map((group) => block(group, perRow, stepX, stepY))
-      .toSorted((a, b) => b.height - a.height || a.from.y - b.from.y || a.from.x - b.from.x);
+    const placed = orders
+      .map((order) => {
+        const rows = place(grid, order);
+        const longest = Math.max(...order.map((rank) => rank.length));
+        return {
+          at: order.flat().map(({ id, x, y }) => ({ id, x, y })),
+          width: (Math.min(grid.perRow, longest) - 1) * stepX + NODE_WIDTH,
+          height: (rows - 1) * stepY + NODE_HEIGHT,
+        };
+      })
+      .toSorted((a, b) => b.height - a.height);
 
-    const lines: Block[][] = [];
+    const lines: (typeof placed)[] = [];
     let used = 0;
-    for (const next of blocks) {
+    for (const next of placed) {
       const line = lines.at(-1);
       if (line && used + gapX + next.width <= width) {
         line.push(next);
@@ -225,11 +234,9 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
     for (const line of lines) {
       const lineWidth = line.reduce((sum, b) => sum + b.width, (line.length - 1) * gapX);
       let x = -lineWidth / 2;
-      for (const placed of line) {
-        for (const [id, p] of Object.entries(placed.at)) {
-          at[id] = { x: x + placed.width / 2 + p.x, y: y + p.y };
-        }
-        x += placed.width + gapX;
+      for (const block of line) {
+        for (const p of block.at) at[p.id] = { x: x + block.width / 2 + p.x, y: y + p.y };
+        x += block.width + gapX;
       }
       widest = Math.max(widest, lineWidth);
       y += Math.max(...line.map((b) => b.height)) + gapY;

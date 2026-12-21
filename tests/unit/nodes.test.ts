@@ -1,0 +1,367 @@
+import { describe, expect, it } from "vitest";
+
+import { arrange } from "../../src/mills/layout";
+import {
+  loopingEdges,
+  nearLink,
+  neighbours,
+  nextSteps,
+  origin,
+  referenceRings,
+  search,
+  wouldCreateCycle,
+} from "../../src/mills/nodes";
+import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
+import { category, library, many, named, node, reference, withReference } from "./helpers";
+
+describe("wouldCreateCycle", () => {
+  const edges = [
+    { source: "a", target: "b" },
+    { source: "b", target: "c" },
+  ];
+
+  it("rejects an edge back to an ancestor", () => {
+    expect(wouldCreateCycle(edges, "c", "a")).toBe(true);
+  });
+
+  it("rejects an edge from a node to itself", () => {
+    expect(wouldCreateCycle(edges, "a", "a")).toBe(true);
+  });
+
+  it("allows a second path forward", () => {
+    expect(wouldCreateCycle(edges, "a", "c")).toBe(false);
+  });
+
+  it("follows every link out of a node", () => {
+    const fork = [
+      { source: "a", target: "b" },
+      { source: "a", target: "c" },
+      { source: "b", target: "d" },
+      { source: "c", target: "e" },
+    ];
+    expect(wouldCreateCycle(fork, "d", "a")).toBe(true);
+    expect(wouldCreateCycle(fork, "e", "a")).toBe(true);
+  });
+
+  it("ends on a stored loop that the new link does not touch", () => {
+    const looped = [
+      { source: "a", target: "b" },
+      { source: "b", target: "a" },
+    ];
+    expect(wouldCreateCycle(looped, "x", "a")).toBe(false);
+  });
+
+  it("allows a link when two paths meet and neither leads back", () => {
+    const diamond = [
+      { source: "a", target: "b" },
+      { source: "a", target: "c" },
+      { source: "b", target: "d" },
+      { source: "c", target: "d" },
+    ];
+    expect(wouldCreateCycle(diamond, "x", "a")).toBe(false);
+  });
+});
+
+describe("loopingEdges", () => {
+  it("removes the later of two opposite links", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["b", "a"],
+          ["a", "b"],
+        ]).edges,
+      ),
+    ).toEqual(["b>a"]);
+  });
+
+  it("removes one link of a longer loop and keeps the links outside it", () => {
+    const { edges } = category({}, [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "a"],
+      ["c", "d"],
+    ]);
+    expect(loopingEdges(edges)).toEqual(["c>a"]);
+  });
+
+  it("removes a link from a node to itself", () => {
+    expect(loopingEdges(category({}, [["a", "a"]]).edges)).toEqual(["a>a"]);
+  });
+
+  it("removes nothing from a tree without loops", () => {
+    expect(
+      loopingEdges(
+        category({}, [
+          ["a", "b"],
+          ["a", "c"],
+          ["b", "d"],
+          ["c", "d"],
+        ]).edges,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("nextSteps", () => {
+  it("returns unlabelled nodes with at least one labelled prerequisite, and the links there", () => {
+    const c = category(
+      { a: node(0, 0, ["owned"]), b: node(), c: node(), d: node(0, 0, ["owned"]), e: node() },
+      [
+        ["a", "b"],
+        ["c", "b"],
+        ["a", "d"],
+        ["b", "e"],
+      ],
+    );
+    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
+      nodes: ["b"],
+      edges: ["a>b"],
+    });
+  });
+
+  it("ignores other labels", () => {
+    const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
+    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
+      nodes: [],
+      edges: [],
+    });
+  });
+
+  it("counts the labels of the original on a reference", () => {
+    expect(nextSteps(withReference(["owned"]), "magic", "owned")).toEqual({
+      nodes: ["spell"],
+      edges: ["ref>spell"],
+    });
+  });
+
+  it("takes a reference without an original as a node without the label", () => {
+    const lost = library({
+      categories: {
+        c1: category({ a: node(0, 0, ["owned"]), r: reference("gone", "x") }, [["a", "r"]]),
+      },
+    });
+    expect(nextSteps(lost, "c1", "owned")).toEqual({ nodes: ["r"], edges: ["a>r"] });
+  });
+
+  it("gives nothing for a category that is gone", () => {
+    expect(nextSteps(library({}), "gone", "owned")).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("origin", () => {
+  const skill = node(0, 0, ["owned"]);
+  const lib = library({
+    categories: {
+      combat: category({ skill, again: reference("magic", "ref") }),
+      magic: category({
+        ref: reference("combat", "skill"),
+        lost: reference("combat", "gone"),
+        chained: reference("combat", "again"),
+      }),
+    },
+  });
+
+  it("gives a plain node as its own origin", () => {
+    expect(origin(lib, "combat", "skill")).toEqual({
+      categoryId: "combat",
+      nodeId: "skill",
+      node: skill,
+    });
+  });
+
+  it("gives the original of a reference", () => {
+    expect(origin(lib, "magic", "ref")).toEqual({
+      categoryId: "combat",
+      nodeId: "skill",
+      node: skill,
+    });
+  });
+
+  it("gives nothing for a missing node, a lost original and a reference to a reference", () => {
+    expect(origin(lib, "magic", "nowhere")).toBeNull();
+    expect(origin(lib, "magic", "lost")).toBeNull();
+    expect(origin(lib, "magic", "chained")).toBeNull();
+  });
+
+  it("gives nothing for a reference to a node of its own category", () => {
+    const own = library({
+      categories: { a: category({ s: node(), r: reference("a", "s") }) },
+    });
+    expect(origin(own, "a", "r")).toBeNull();
+  });
+
+  it("does not follow an id that names a built-in object property", () => {
+    const odd = library({
+      categories: {
+        a: category({
+          s: node(),
+          toCategory: reference("constructor", "s"),
+          toNode: reference("b", "constructor"),
+        }),
+        b: category({ t: node() }),
+      },
+    });
+    expect(origin(odd, "a", "toCategory")).toBeNull();
+    expect(origin(odd, "a", "toNode")).toBeNull();
+    expect(origin(odd, "a", "constructor")).toBeNull();
+    expect(nextSteps(odd, "a", "owned")).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("referenceRings", () => {
+  it("picks the least reference of a ring inside one category", () => {
+    const ring = {
+      c1: category({ c: reference("c1", "a"), b: reference("c1", "c"), a: reference("c1", "b") }),
+    };
+    expect(referenceRings(ring)).toEqual([["categories", "c1", "nodes", "a", "ref"]]);
+  });
+
+  it("leaves a reference that leads into a ring and is not part of it", () => {
+    const tailed = {
+      c0: category({ tail: reference("c1", "a") }),
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c1", "a") }),
+    };
+    expect(referenceRings(tailed)).toEqual([["categories", "c1", "nodes", "a", "ref"]]);
+  });
+
+  it("picks a node of the least category, even when another category holds a lesser node", () => {
+    const ring = {
+      c1: category({ z: reference("c2", "a") }),
+      c2: category({ a: reference("c1", "z") }),
+    };
+    expect(referenceRings(ring)).toEqual([["categories", "c1", "nodes", "z", "ref"]]);
+  });
+
+  it("picks the reference of the least category of a ring across categories", () => {
+    const ring = {
+      c3: category({ n: reference("c1", "n") }),
+      c2: category({ n: reference("c3", "n") }),
+      c1: category({ n: reference("c2", "n") }),
+    };
+    expect(referenceRings(ring)).toEqual([["categories", "c1", "nodes", "n", "ref"]]);
+  });
+});
+
+describe("neighbours", () => {
+  it("returns what a node requires and what it unlocks", () => {
+    const c = category({ a: node(), b: node(), c: node(), d: node() }, [
+      ["a", "b"],
+      ["b", "c"],
+      ["b", "d"],
+    ]);
+    expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
+  });
+});
+
+describe("search", () => {
+  const lib = library({
+    categories: {
+      tools: {
+        ...category({ axe: named("Stone axe", "Cuts wood"), fire: named("Fire") }),
+        name: "Tools",
+      },
+      wood: {
+        ...category({
+          plank: named("Plank", "Sawn WOOD"),
+          bow: named("Wooden bow", "wood and string"),
+        }),
+        name: "Woodwork",
+      },
+    },
+  });
+
+  it("returns categories apart from nodes, and nodes by name first", () => {
+    expect(search(lib, " Wood ")).toEqual({
+      categories: [{ categoryId: "wood", start: 0, length: 4 }],
+      nodes: [
+        { categoryId: "wood", nodeId: "bow", field: "name", start: 0, length: 4 },
+        { categoryId: "tools", nodeId: "axe", field: "description", start: 5, length: 4 },
+        { categoryId: "wood", nodeId: "plank", field: "description", start: 5, length: 4 },
+      ],
+    });
+  });
+
+  it("matches nothing for an empty query or a text the library does not hold", () => {
+    expect(search(lib, "  ")).toEqual({ categories: [], nodes: [] });
+    expect(search(lib, "iron")).toEqual({ categories: [], nodes: [] });
+  });
+
+  it("gives the match offsets in the text as written", () => {
+    const turkish = library({
+      categories: { road: { ...category({ way: named("İstanbul road") }), name: "İX" } },
+    });
+    expect(search(turkish, "X").categories).toEqual([{ categoryId: "road", start: 1, length: 1 }]);
+    expect(search(turkish, "ROAD").nodes).toEqual([
+      { categoryId: "road", nodeId: "way", field: "name", start: 9, length: 4 },
+    ]);
+  });
+
+  it("leaves out a reference, even one that holds a text of its own", () => {
+    const stray = Object.assign(reference("tools", "axe"), { name: "Stone axe" });
+    const withStray = library({
+      categories: { ...lib.categories, camp: category({ stray }) },
+    });
+    expect(search(withStray, "Stone").nodes).toEqual([
+      { categoryId: "tools", nodeId: "axe", field: "name", start: 0, length: 5 },
+    ]);
+  });
+
+  it("matches the query as plain text", () => {
+    const symbols = library({
+      categories: { c: { ...category({ n: named("a+b (c)") }), name: "" } },
+    });
+    expect(search(symbols, "+b (").nodes).toEqual([
+      { categoryId: "c", nodeId: "n", field: "name", start: 1, length: 4 },
+    ]);
+  });
+});
+
+describe("nearLink", () => {
+  const below = NODE_HEIGHT + LINK_OFFER_GAP;
+
+  it("offers a link from the upper node to the lower one", () => {
+    const c = category({ a: node(), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
+    expect(nearLink(c, "a", { x: 0, y: -below })).toEqual({ source: "a", target: "b" });
+  });
+
+  it("measures from the place where the node is held, not from its saved place", () => {
+    const c = category({ a: node(5000, 5000), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
+    expect(nearLink(category({ a: node(0, below), b: node() }), "a", { x: 5000, y: 0 })).toBeNull();
+  });
+
+  it("offers nothing past the gap", () => {
+    const c = category({ a: node(), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below + 1 })).toBeNull();
+    expect(nearLink(c, "a", { x: NODE_WIDTH + LINK_OFFER_GAP + 1, y: 0 })).toBeNull();
+  });
+
+  it("takes the nearest node", () => {
+    const c = category({ a: node(), b: node(), c: node(0, below - 10) });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "c", target: "a" });
+  });
+
+  it("offers nothing for a link that exists or would close a loop", () => {
+    const nodes = { a: node(), b: node() };
+    const held = { x: 0, y: below };
+    expect(nearLink(category(nodes, [["b", "a"]]), "a", held)).toBeNull();
+    expect(nearLink(category(nodes, [["a", "b"]]), "a", held)).toBeNull();
+  });
+
+  it("offers nothing for a small move in an arranged category", () => {
+    const nodes = many(13);
+    const links = Object.keys(nodes)
+      .slice(1)
+      .map((id): [string, string] => ["n0", id]);
+    const at = arrange(category(nodes, links), { x: 0, y: 0, width: 900, height: 600 });
+    const arranged = category(
+      Object.fromEntries(Object.entries(at).map(([id, p]) => [id, node(p.x, p.y)])),
+      links,
+    );
+    for (const [id, p] of Object.entries(at)) {
+      expect(nearLink(arranged, id, { x: p.x, y: p.y + 5 })).toBeNull();
+    }
+  });
+});

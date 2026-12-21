@@ -42,7 +42,7 @@ const look = {
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
 };
 const snapshotSchema = z.object({
-  meta: z.object({ name: text }).catch({ name: "" }),
+  meta: z.object({ name: text }),
   theme: z.object({ ...look, grid: z.boolean().catch(true) }),
   themes: entries(z.object({ ...look, name: text })),
   categories: entries(
@@ -80,6 +80,10 @@ function toShared(value: unknown): unknown {
   return map;
 }
 
+function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
+  return rest.at(-1) ?? first;
+}
+
 class YjsWriter implements StoreWriterProtocol {
   readonly #doc: Y.Doc;
 
@@ -88,19 +92,17 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#parent(path)?.set(path.at(-1) ?? "", toShared(value));
+    this.#parent(path)?.set(lastKey(path), toShared(value));
   }
 
   remove(path: StorePath): void {
-    this.#parent(path)?.delete(path.at(-1) ?? "");
+    this.#parent(path)?.delete(lastKey(path));
   }
 
   /** The map that holds the last key of `path`, when every map on the way exists. */
-  #parent(path: readonly string[]): Y.Map<unknown> | undefined {
-    const [root, ...keys] = path.slice(0, -1);
-    if (root === undefined) return undefined;
+  #parent([root, ...keys]: readonly [string, string, ...string[]]): Y.Map<unknown> | undefined {
     let map: unknown = this.#doc.getMap(root);
-    for (const key of keys) {
+    for (const key of keys.slice(0, -1)) {
       if (!(map instanceof Y.Map)) return undefined;
       map = map.get(key);
     }
@@ -159,6 +161,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   stopSharing(): void {
+    // `destroy` leaves the document only after its key resolves, and keeps the signaling connection open.
+    this.#provider?.disconnect();
     this.#provider?.destroy();
     this.#provider = null;
   }

@@ -155,7 +155,8 @@ exposed port 8080. The GitHub Environment holds three settings:
 <!-- --8<-- [start:develop] -->
 
 ```bash
-mise run fullcheck    # the gate before a commit: format, lint, types, tests
+mise run fullcheck    # the gate before a commit: format, lint, types, tests with coverage
+mise run mutation     # mutation tests, about two minutes; fails below a score of 99
 mise run debt         # fails when the branch adds debt that tingle measures
 mise run site:dev     # the documentation site, with live reload
 mise run site:build   # the documentation site, into site/

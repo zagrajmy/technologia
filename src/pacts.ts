@@ -281,6 +281,7 @@ export interface LibraryStoreProtocol {
   subscribe(listener: () => void): () => void;
   /** Peers receive the writes of one batch together. */
   batch(write: (writer: StoreWriterProtocol) => void): void;
+  /** Ends the sharing session before it, when there is one. */
   share(room: string, key: string, onPeers: (count: number) => void): void;
   stopSharing(): void;
   close(): void;

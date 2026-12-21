@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import page from "../../../docs/file-format.md?raw";
 import { BrowserFilePort } from "../../../src/links/file/browser";
@@ -27,6 +27,31 @@ const file: LibraryFileDTO = {
   },
   labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("downloads a file that it parses back, and frees the address it made", async () => {
+  const anchor = { href: "", download: "", click: vi.fn<() => void>() };
+  const createElement = vi.fn<(tag: string) => unknown>(() => anchor);
+  vi.stubGlobal("document", { createElement });
+  const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:made");
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
+  const port = new BrowserFilePort();
+
+  port.download("magic.technologia.json", file);
+
+  expect(createElement).toHaveBeenCalledExactlyOnceWith("a");
+  expect(anchor).toMatchObject({ href: "blob:made", download: "magic.technologia.json" });
+  expect(anchor.click).toHaveBeenCalledOnce();
+  expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:made");
+  const blob = create.mock.lastCall?.[0];
+  expect(blob).toBeInstanceOf(Blob);
+  expect(blob).toHaveProperty("type", "application/json");
+  expect(port.parse(blob instanceof Blob ? await blob.text() : "")).toEqual(file);
+});
 
 it("parses a file it would export", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(file))).toEqual(file);
@@ -76,6 +101,14 @@ it.each([
   ],
 ])("rejects %s", (_case, text) => {
   expect(() => new BrowserFilePort().parse(text)).toThrow(InvalidFileError);
+});
+
+it("says whether a file is not JSON or is not an export", () => {
+  const port = new BrowserFilePort();
+  expect(() => port.parse("not json")).toThrow(new InvalidFileError("The file is not JSON."));
+  expect(() => port.parse("{}")).toThrow(
+    new InvalidFileError("The file is not a Technologia export."),
+  );
 });
 
 it("parses the example of the file format page and finds its rules kept", () => {

@@ -17,7 +17,9 @@ import type {
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
 
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
-  successors.set(source, [...(successors.get(source) ?? []), target]);
+  const targets = successors.get(source);
+  if (targets) targets.push(target);
+  else successors.set(source, [target]);
 }
 
 function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
@@ -27,7 +29,8 @@ function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
     if (node === to) return true;
     if (seen.has(node)) continue;
     seen.add(node);
-    queue.push(...(successors.get(node) ?? []));
+    const next = successors.get(node);
+    if (next) queue.push(...next);
   }
   return false;
 }
@@ -80,8 +83,7 @@ export function nearLink(
 export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
   const successors = new Map<Id, Id[]>();
   const looping: Id[] = [];
-  const ordered = Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  for (const [id, edge] of ordered) {
+  for (const [id, edge] of Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : 1))) {
     if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
     else addSuccessor(successors, edge);
   }
@@ -118,8 +120,8 @@ export function nodeAt(
   categoryId: Id,
   nodeId: Id,
 ): NodeDTO | ReferenceDTO | undefined {
-  const nodes = Object.hasOwn(categories, categoryId) ? categories[categoryId]?.nodes : undefined;
-  return nodes && Object.hasOwn(nodes, nodeId) ? nodes[nodeId] : undefined;
+  const category = Object.hasOwn(categories, categoryId) ? categories[categoryId] : undefined;
+  return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
 export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
@@ -139,9 +141,7 @@ export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginD
  */
 export function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet<Id>): Id[] {
   return Object.entries(withoutLooseLinks(category).edges)
-    .filter(
-      ([, edge]) => "ref" in (category.nodes[edge.target] ?? {}) && !restored.has(edge.target),
-    )
+    .filter(([, edge]) => "ref" in category.nodes[edge.target]! && !restored.has(edge.target))
     .map(([id]) => id);
 }
 
@@ -162,11 +162,9 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
       while (at && !done.has(JSON.stringify(at))) {
         const key = JSON.stringify(at);
         if (walked.has(key)) {
-          const ring = [...walked.values()].slice([...walked.keys()].indexOf(key));
-          const [least] = ring.toSorted(([c1, n1], [c2, n2]) =>
-            c1 === c2 ? (n1 < n2 ? -1 : 1) : c1 < c2 ? -1 : 1,
-          );
-          if (least) rings.push(["categories", least[0], "nodes", least[1], "ref"]);
+          const ring = [...walked].slice([...walked.keys()].indexOf(key));
+          const [, [leastCategory, leastNode]] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
+          rings.push(["categories", leastCategory, "nodes", leastNode, "ref"]);
           break;
         }
         walked.set(key, at);
