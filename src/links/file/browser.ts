@@ -28,13 +28,21 @@ const fileSchema = z.object({
       pinned: z.boolean(),
       nodes: z.record(
         z.string(),
-        z.object({
-          name: z.string(),
-          description: z.string(),
-          x: z.number(),
-          y: z.number(),
-          labels: z.record(z.string(), z.literal(true)),
-        }),
+        z.union([
+          z.object({
+            x: z.number(),
+            y: z.number(),
+            ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+          }),
+          z.object({
+            name: z.string(),
+            description: z.string(),
+            x: z.number(),
+            y: z.number(),
+            labels: z.record(z.string(), z.literal(true)),
+            ref: z.never().optional(),
+          }),
+        ]),
       ),
       edges: z.record(z.string(), z.object({ source: z.string(), target: z.string() })),
     }),
