@@ -150,12 +150,10 @@ export class LibraryService implements LibraryServiceProtocol {
         for (const [id, { source, target }] of Object.entries(home.edges)) {
           if (source !== nodeId && target !== nodeId) continue;
           w.remove(["categories", original.categoryId, "edges", id]);
-          const loops =
-            target === original.nodeId || wouldCreateCycle(links, original.nodeId, target);
-          if (source !== nodeId || loops) continue;
+          // A link to the original itself counts as a loop.
+          if (source !== nodeId || wouldCreateCycle(links, original.nodeId, target)) continue;
           const link = { source: original.nodeId, target };
           w.put(["categories", original.categoryId, "edges", edgeId(link.source, target)], link);
-          links.push(link);
         }
       }
     });
@@ -285,23 +283,23 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   setSavedTheme(id: Id): void {
-    this.#takeTheme(id, true);
+    this.#takeTheme(id);
   }
 
   restoreUnsavedTheme(): void {
     // Unsaved colours in use are newer than the kept ones, so they stay.
     if (this.themeChoices().unsaved !== "kept") return;
-    this.#takeTheme(UNSAVED_THEME_ID, false);
+    this.#takeTheme(UNSAVED_THEME_ID);
   }
 
-  #takeTheme(id: Id, keep: boolean): void {
+  #takeTheme(id: Id): void {
     const store = this.#store();
     const library = store.read();
     const saved = library.themes[id];
     if (!saved) return;
     const { name: _, ...look } = saved;
     store.batch((w) => {
-      if (keep) keepUnsaved(w, library);
+      keepUnsaved(w, library);
       writeTheme(w, look);
     });
   }
@@ -312,10 +310,10 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const { theme, themes } = store.read();
     const { grid: _, ...look } = theme;
-    const id =
-      Object.keys(themes).find(
-        (key) => key !== UNSAVED_THEME_ID && themes[key]?.name === trimmed,
-      ) ?? crypto.randomUUID();
+    const sameName = Object.entries(themes).find(
+      ([key, saved]) => key !== UNSAVED_THEME_ID && saved.name === trimmed,
+    );
+    const id = sameName?.[0] ?? crypto.randomUUID();
     store.batch((w) => {
       w.put(["themes", id], { name: trimmed, ...look });
       w.remove(["themes", UNSAVED_THEME_ID]);

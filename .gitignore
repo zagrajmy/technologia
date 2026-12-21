@@ -156,6 +156,10 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
+# Stryker mutation tests
+/reports
+.stryker-tmp
+
 # MkDocs build output
 /site
 

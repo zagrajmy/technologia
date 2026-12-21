@@ -5,7 +5,8 @@ signaling server.
 
 ## Commands
 
-- Gate before commit: `mise run fullcheck` (oxfmt, oxlint, `tsc --noEmit`, Vitest).
+- Gate before commit: `mise run fullcheck` (oxfmt, oxlint, `tsc --noEmit`, Vitest with coverage thresholds).
+- Mutation tests: `mise run mutation` (Stryker, about two minutes). It fails when a mutant survives. The report lands in `reports/mutation/`.
 - Narrow runs: `aube exec oxlint <path>`, `aube exec vitest run <path>`.
 - Packages: `aube add <pkg>`, `aube add -D <pkg>`. Not npm, pnpm or yarn.
 - App: `mise run dev`. Signaling: `mise run signaling`.

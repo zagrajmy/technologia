@@ -184,7 +184,6 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   #connect(ticket: ShareTicketDTO): void {
-    this.#store.stopSharing();
     this.#share = { ticket, peers: 0 };
     this.#store.share(ticket.room, ticket.key, (peers) => {
       this.#share = { ticket, peers };

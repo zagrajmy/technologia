@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -8,6 +8,16 @@ export default defineConfig({
   server: {
     // The page asks its own origin for /signaling; `mise run signaling` answers.
     proxy: { "/signaling": { target: "http://localhost:4444", ws: true } },
+  },
+  test: {
+    // Stryker copies the tests into its working folder, and a stopped run leaves the copy behind.
+    exclude: [...configDefaults.exclude, ".stryker-tmp/**"],
+    coverage: {
+      // The interface has no automated tests, so it would only hide a drop in the rest.
+      include: ["src/mills/**", "src/links/**"],
+      reporter: ["text", "html", "lcov"],
+      thresholds: { 100: true },
+    },
   },
   build: {
     rolldownOptions: {

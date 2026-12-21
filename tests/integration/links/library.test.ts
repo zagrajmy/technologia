@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type { StoreWriterProtocol } from "../../../src/pacts";
 
@@ -78,6 +78,11 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   await vi.waitFor(() => expect(second.read().meta.name).toBe("Mine"));
   second.close();
 
+  const other = stores.open(crypto.randomUUID());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(other.read().meta.name).toBe("");
+  other.close();
+
   await stores.destroy(id);
   const third = stores.open(id);
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -91,6 +96,7 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
     putRaw(w, ["categories", "bare"], { name: "Magic", pinned: false });
     putRaw(w, ["categories", "odd"], { name: 7, nodes: { a: { name: "Spark", x: "left" } } });
     putRaw(w, ["labels", "l1"], { name: "owned" });
+    putRaw(w, ["meta", "name"], null);
   });
 
   expect(store.read()).toEqual({
@@ -125,7 +131,8 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
     putRaw(w, ["labels", "bad"], "owned");
   });
 
-  expect(store.read()).toEqual({
+  // A left-out entry has no key at all, which only the strict comparison checks.
+  expect(store.read()).toStrictEqual({
     meta: { name: "" },
     theme: { preset: "device", grid: true },
     themes: {},
@@ -199,4 +206,48 @@ it("keeps a saved theme and deletes it", () => {
   store.batch((w) => w.remove(["themes", "t1"]));
   expect(store.read().themes).toEqual({});
   store.close();
+});
+
+it("tells no listener after it closes", () => {
+  const store = stores.open(crypto.randomUUID());
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+  store.close();
+  store.batch((w) => w.put(["meta", "name"], "Mine"));
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it("stops telling a listener that left", () => {
+  const store = stores.open(crypto.randomUUID());
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener)();
+  store.batch((w) => w.put(["meta", "name"], "Mine"));
+  expect(listener).not.toHaveBeenCalled();
+  store.close();
+});
+
+it("drops a write under a value that holds no fields", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["meta", "name"], "Mine");
+    putRaw(w, ["meta", "name", "first"], "M");
+  });
+  expect(store.read().meta).toEqual({ name: "Mine" });
+  store.close();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("fails to forget a library when the browser refuses to delete its data", async () => {
+  const refused = new Error("refused");
+  const request = Object.assign(new EventTarget(), { error: refused });
+  vi.stubGlobal("indexedDB", {
+    deleteDatabase: () => {
+      queueMicrotask(() => request.dispatchEvent(new Event("error")));
+      return request;
+    },
+  });
+  await expect(stores.destroy(crypto.randomUUID())).rejects.toBe(refused);
 });

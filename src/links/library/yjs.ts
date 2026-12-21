@@ -42,7 +42,7 @@ const look = {
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
 };
 const snapshotSchema = z.object({
-  meta: z.object({ name: text }).catch({ name: "" }),
+  meta: z.object({ name: text }),
   theme: z.object({ ...look, grid: z.boolean().catch(true) }),
   themes: entries(z.object({ ...look, name: text })),
   categories: entries(
@@ -88,23 +88,26 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#parent(path)?.set(path.at(-1) ?? "", toShared(value));
+    this.#write(path, (map, key) => map.set(key, toShared(value)));
   }
 
   remove(path: StorePath): void {
-    this.#parent(path)?.delete(path.at(-1) ?? "");
+    this.#write(path, (map, key) => map.delete(key));
   }
 
-  /** The map that holds the last key of `path`, when every map on the way exists. */
-  #parent(path: readonly string[]): Y.Map<unknown> | undefined {
-    const [root, ...keys] = path.slice(0, -1);
-    if (root === undefined) return undefined;
+  /** Runs `write` on the map that holds the last key of `path`, when every map on the way exists. */
+  #write(
+    [root, first, ...rest]: readonly [string, string, ...string[]],
+    write: (map: Y.Map<unknown>, key: string) => void,
+  ): void {
     let map: unknown = this.#doc.getMap(root);
-    for (const key of keys) {
-      if (!(map instanceof Y.Map)) return undefined;
-      map = map.get(key);
+    let last = first;
+    for (const key of rest) {
+      if (!(map instanceof Y.Map)) return;
+      map = map.get(last);
+      last = key;
     }
-    return map instanceof Y.Map ? map : undefined;
+    if (map instanceof Y.Map) write(map, last);
   }
 }
 
@@ -165,7 +168,6 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 
   close(): void {
     this.stopSharing();
-    this.#listeners.clear();
     void this.#persistence.destroy();
     this.#doc.destroy();
   }
