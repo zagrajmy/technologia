@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning].
 - Phone layout: the sidebar slides in from a top bar, and the labels and the
   selected node open in a sheet at the bottom.
 - "Add a node" button on touch screens.
+- Dragging a node next to another node shows a dashed link with an arrowhead
+  from the upper node to the lower one. Dropping the node adds that link.
+- A selected link is thick and blue.
 
 ### Changed
 

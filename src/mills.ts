@@ -395,6 +395,28 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
 
 const edgeId = (source: Id, target: Id) => `${source}>${target}`;
 
+export function nearLink(category: CategoryDTO, nodeId: Id, at: Point): EdgeDTO | null {
+  let nearest: { id: Id; y: number } | null = null;
+  let nearestGap = LINK_OFFER_GAP;
+  for (const [id, node] of Object.entries(category.nodes)) {
+    if (id === nodeId) continue;
+    const gap = Math.hypot(
+      Math.max(0, Math.abs(node.x - at.x) - NODE_WIDTH),
+      Math.max(0, Math.abs(node.y - at.y) - NODE_HEIGHT),
+    );
+    if (gap <= nearestGap) {
+      nearest = { id, y: node.y };
+      nearestGap = gap;
+    }
+  }
+  if (!nearest) return null;
+  const [source, target] = nearest.y < at.y ? [nearest.id, nodeId] : [nodeId, nearest.id];
+  return edgeId(source, target) in category.edges ||
+    wouldCreateCycle(Object.values(category.edges), source, target)
+    ? null
+    : { source, target };
+}
+
 export class LibraryService implements LibraryServiceProtocol {
   readonly #store: () => LibraryStoreProtocol;
 
@@ -483,27 +505,10 @@ export class LibraryService implements LibraryServiceProtocol {
     this.#store().batch((w) => w.remove(["categories", categoryId, "edges", id]));
   }
 
-  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null {
+  nearLink(categoryId: Id, nodeId: Id, at: Point): EdgeDTO | null {
+    // Stored links, hidden ones too, as in `canConnect`.
     const category = this.#store().read().categories[categoryId];
-    if (!category) return null;
-    let nearest: { id: Id; y: number } | null = null;
-    let nearestGap = LINK_OFFER_GAP;
-    for (const [id, node] of Object.entries(category.nodes)) {
-      if (id === nodeId) continue;
-      const gap = Math.hypot(
-        Math.max(0, Math.abs(node.x - at.x) - NODE_WIDTH),
-        Math.max(0, Math.abs(node.y - at.y) - NODE_HEIGHT),
-      );
-      if (gap <= nearestGap) {
-        nearest = { id, y: node.y };
-        nearestGap = gap;
-      }
-    }
-    if (!nearest) return null;
-    const [source, target] = nearest.y < at.y ? [nearest.id, nodeId] : [nodeId, nearest.id];
-    return edgeId(source, target) in category.edges || !this.canConnect(categoryId, source, target)
-      ? null
-      : { source, target };
+    return category ? nearLink(category, nodeId, at) : null;
   }
 
   arrangeNodes(categoryId: Id, area: AreaDTO): void {

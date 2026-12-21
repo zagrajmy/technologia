@@ -5,6 +5,7 @@ import {
   boardLayout,
   LibraryService,
   loopingEdges,
+  nearLink,
   neighbours,
   nextSteps,
   search,
@@ -554,6 +555,7 @@ describe("LibraryService", () => {
     expect(service.neighbours("c1", "a")).toEqual({ requires: [], unlocks: [] });
     // The missing node can still arrive, so the loop check counts its links.
     expect(service.canConnect("c1", "a", "b")).toBe(false);
+    expect(service.nearLink("c1", "a", { x: 0, y: 0 })).toBeNull();
     service.arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
     expect(writer.put.mock.calls.map(([path]) => path.join("/"))).toEqual([
       "categories/c1/nodes/a/x",
@@ -571,35 +573,52 @@ describe("LibraryService", () => {
   });
 });
 
-const offered = (nodes: Record<string, NodeDTO>, links: Array<[string, string]> = []) => {
-  const { store } = fakeStore(library({ categories: { c1: category(nodes, links) } }));
-  const { x, y } = nodes["a"] ?? node();
-  return new LibraryService(() => store).nearLink("c1", "a", { x, y });
-};
-
 describe("nearLink", () => {
   const below = NODE_HEIGHT + LINK_OFFER_GAP;
 
   it("offers a link from the upper node to the lower one", () => {
-    expect(offered({ a: node(0, below), b: node() })).toEqual({ source: "b", target: "a" });
-    expect(offered({ a: node(), b: node(0, below) })).toEqual({ source: "a", target: "b" });
+    const c = category({ a: node(), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
+    expect(nearLink(c, "a", { x: 0, y: -below })).toEqual({ source: "a", target: "b" });
+  });
+
+  it("measures from the place where the node is held, not from its saved place", () => {
+    const c = category({ a: node(5000, 5000), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
+    expect(nearLink(category({ a: node(0, below), b: node() }), "a", { x: 5000, y: 0 })).toBeNull();
   });
 
   it("offers nothing past the gap", () => {
-    expect(offered({ a: node(0, below + 1), b: node() })).toBeNull();
-    expect(offered({ a: node(NODE_WIDTH + LINK_OFFER_GAP + 1, 0), b: node() })).toBeNull();
+    const c = category({ a: node(), b: node() });
+    expect(nearLink(c, "a", { x: 0, y: below + 1 })).toBeNull();
+    expect(nearLink(c, "a", { x: NODE_WIDTH + LINK_OFFER_GAP + 1, y: 0 })).toBeNull();
   });
 
   it("takes the nearest node", () => {
-    expect(offered({ a: node(0, below), b: node(), c: node(0, 10) })).toEqual({
-      source: "c",
-      target: "a",
-    });
+    const c = category({ a: node(), b: node(), c: node(0, below - 10) });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "c", target: "a" });
   });
 
   it("offers nothing for a link that exists or would close a loop", () => {
-    expect(offered({ a: node(0, below), b: node() }, [["b", "a"]])).toBeNull();
-    expect(offered({ a: node(0, below), b: node() }, [["a", "b"]])).toBeNull();
+    const nodes = { a: node(), b: node() };
+    const held = { x: 0, y: below };
+    expect(nearLink(category(nodes, [["b", "a"]]), "a", held)).toBeNull();
+    expect(nearLink(category(nodes, [["a", "b"]]), "a", held)).toBeNull();
+  });
+
+  it("offers nothing for a small move in an arranged category", () => {
+    const nodes = many(13);
+    const links = Object.keys(nodes)
+      .slice(1)
+      .map((id): [string, string] => ["n0", id]);
+    const at = arrange(category(nodes, links), { x: 0, y: 0, width: 900, height: 600 });
+    const arranged = category(
+      Object.fromEntries(Object.entries(at).map(([id, p]) => [id, node(p.x, p.y)])),
+      links,
+    );
+    for (const [id, p] of Object.entries(at)) {
+      expect(nearLink(arranged, id, { x: p.x, y: p.y + 5 })).toBeNull();
+    }
   });
 });
 
