@@ -5,6 +5,9 @@ export const NODE_HEIGHT = 70;
 /** Horizontal space between two trees on the board. */
 export const BOARD_GAP = 200;
 
+/** A dragged node is offered a link to the nearest node when the space between the two is at most this. */
+export const LINK_OFFER_GAP = 40;
+
 export const DEFAULT_LIBRARY_NAME = "My library";
 export const JOINED_LIBRARY_NAME = "Shared library";
 

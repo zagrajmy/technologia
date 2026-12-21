@@ -37,6 +37,9 @@ A link says that one node is a prerequisite of another.
 
 - To add a link, drag from the bottom dot of the prerequisite to the top dot
   of the node it unlocks.
+- You can also drag a node next to another node. A dashed line shows the link
+  the app offers: the upper node becomes the prerequisite. Drop the node to
+  add the link, or move it away to add none.
 - To remove a link, right-click it and choose **Remove this link**. You can
   also select it and press Delete or Backspace.
 

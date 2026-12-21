@@ -698,9 +698,25 @@ input.editing {
   stroke-width: 2.5;
 }
 
+.react-flow__edge.offer .react-flow__edge-path {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+  stroke-dasharray: 6;
+}
+
 .react-flow__edge.next .react-flow__edge-path {
   stroke: var(--ink);
   stroke-width: 2.5;
+}
+
+.react-flow__edge.selected {
+  opacity: 1;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--blue);
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--blue) 60%, transparent));
 }
 
 .canvas-actions {

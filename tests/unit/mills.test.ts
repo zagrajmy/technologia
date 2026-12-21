@@ -24,7 +24,7 @@ import {
   type NodeDTO,
   type StoreWriterProtocol,
 } from "../../src/pacts";
-import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
+import { BOARD_GAP, LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
 
 const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   name: "n",
@@ -568,6 +568,38 @@ describe("LibraryService", () => {
       library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
     );
     expect(new LibraryService(() => store).board().map((item) => item.categoryId)).toEqual(["c1"]);
+  });
+});
+
+const offered = (nodes: Record<string, NodeDTO>, links: Array<[string, string]> = []) => {
+  const { store } = fakeStore(library({ categories: { c1: category(nodes, links) } }));
+  const { x, y } = nodes["a"] ?? node();
+  return new LibraryService(() => store).nearLink("c1", "a", { x, y });
+};
+
+describe("nearLink", () => {
+  const below = NODE_HEIGHT + LINK_OFFER_GAP;
+
+  it("offers a link from the upper node to the lower one", () => {
+    expect(offered({ a: node(0, below), b: node() })).toEqual({ source: "b", target: "a" });
+    expect(offered({ a: node(), b: node(0, below) })).toEqual({ source: "a", target: "b" });
+  });
+
+  it("offers nothing past the gap", () => {
+    expect(offered({ a: node(0, below + 1), b: node() })).toBeNull();
+    expect(offered({ a: node(NODE_WIDTH + LINK_OFFER_GAP + 1, 0), b: node() })).toBeNull();
+  });
+
+  it("takes the nearest node", () => {
+    expect(offered({ a: node(0, below), b: node(), c: node(0, 10) })).toEqual({
+      source: "c",
+      target: "a",
+    });
+  });
+
+  it("offers nothing for a link that exists or would close a loop", () => {
+    expect(offered({ a: node(0, below), b: node() }, [["b", "a"]])).toBeNull();
+    expect(offered({ a: node(0, below), b: node() }, [["a", "b"]])).toBeNull();
   });
 });
 
