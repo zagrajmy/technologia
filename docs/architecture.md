@@ -16,7 +16,7 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | ------------------------------- | -------------------------------------------------- | ------------------------------------------ |
 | `src/pacts.ts`                  | DTOs, write shapes, protocols, errors              | Nothing                                    |
 | `src/specs.ts`                  | Business constants                                 | Nothing                                    |
-| `src/mills.ts`                  | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
+| `src/mills/{noun}.ts`           | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
 | `src/gates/web/react/`          | The interface                                      | `pacts`. No Yjs or zod.                    |
 | `src/inits.tsx`                 | Builds the services, renders the app and reads env | Every layer                                |

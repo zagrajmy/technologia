@@ -18,7 +18,7 @@
       }
     },
     {
-      "files": ["src/mills.ts"],
+      "files": ["src/mills/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -45,7 +45,7 @@
           {
             "patterns": [
               {
-                "group": ["**/mills", "**/specs", "**/gates/**", "**/inits", "**/edges/**"],
+                "group": ["**/mills/**", "**/specs", "**/gates/**", "**/inits", "**/edges/**"],
                 "message": "links import pacts only."
               },
               {
@@ -65,7 +65,7 @@
           {
             "patterns": [
               {
-                "group": ["**/mills", "**/specs", "**/links/**", "**/inits", "**/edges/**"],
+                "group": ["**/mills/**", "**/specs", "**/links/**", "**/inits", "**/edges/**"],
                 "message": "gates import pacts only."
               },
               { "group": ["yjs", "y-*", "zod"], "message": "Storage and sync belong to links." }

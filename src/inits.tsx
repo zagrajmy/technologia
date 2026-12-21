@@ -8,7 +8,8 @@ import { ServicesContext } from "./gates/web/react/services";
 import { BrowserFilePort } from "./links/file/browser";
 import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
-import { LibraryService, WorkspaceService } from "./mills";
+import { LibraryService } from "./mills/library";
+import { WorkspaceService } from "./mills/workspace";
 
 const signaling: string =
   import.meta.env.VITE_SIGNALING_URL ||

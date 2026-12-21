@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { arrange, boardLayout } from "../../src/mills/layout";
+import { LibraryService } from "../../src/mills/library";
 import {
-  arrange,
-  boardLayout,
-  LibraryService,
   loopingEdges,
   neighbours,
   nextSteps,
   origin,
-  palette,
   search,
-  WorkspaceService,
   wouldCreateCycle,
-} from "../../src/mills";
+} from "../../src/mills/nodes";
+import { palette } from "../../src/mills/themes";
+import { WorkspaceService } from "../../src/mills/workspace";
 import {
   ConflictError,
   type CategoryDTO,

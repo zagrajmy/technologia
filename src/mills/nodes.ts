@@ -1,0 +1,197 @@
+import type {
+  CategoryDTO,
+  CategoryHitDTO,
+  EdgeDTO,
+  Id,
+  LibraryDTO,
+  NeighboursDTO,
+  NextStepsDTO,
+  NodeDTO,
+  NodeHitDTO,
+  OriginDTO,
+  ReferenceDTO,
+  SearchResultDTO,
+  StorePath,
+} from "../pacts";
+
+function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
+  successors.set(source, [...(successors.get(source) ?? []), target]);
+}
+
+function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
+  const seen = new Set<Id>();
+  const queue = [from];
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+    if (node === to) return true;
+    if (seen.has(node)) continue;
+    seen.add(node);
+    queue.push(...(successors.get(node) ?? []));
+  }
+  return false;
+}
+
+/** True when `target` already leads to `source`, so the new edge would close a loop. */
+export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: Id): boolean {
+  const successors = new Map<Id, Id[]>();
+  for (const edge of edges) addSuccessor(successors, edge);
+  return leadsTo(successors, target, source);
+}
+
+/**
+ * The edges to remove so that no loop is left. Edges are taken in id order and
+ * an edge is removed when the edges kept before it already lead from its
+ * target to its source. Every peer with the same edges removes the same ones.
+ */
+export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
+  const successors = new Map<Id, Id[]>();
+  const looping: Id[] = [];
+  const ordered = Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [id, edge] of ordered) {
+    if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
+    else addSuccessor(successors, edge);
+  }
+  return looping;
+}
+
+/**
+ * `category` without the links that miss a node. A peer can receive a link
+ * before its node, and cannot tell that from a link to a deleted node, so
+ * such a link stays in the store and every reader leaves it out.
+ */
+// shortcut: a link to a deleted node stays in the store forever, and the loop
+// check still counts it; clean such links up if people report a refused link.
+export function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
+  const { nodes } = category;
+  const edges = Object.fromEntries(
+    Object.entries(category.edges).filter(
+      ([, edge]) => Object.hasOwn(nodes, edge.source) && Object.hasOwn(nodes, edge.target),
+    ),
+  );
+  return { ...category, edges };
+}
+
+export function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
+  const categories = Object.fromEntries(
+    Object.entries(library.categories).map(([id, category]) => [id, withoutLooseLinks(category)]),
+  );
+  return { ...library, categories };
+}
+
+/** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
+export function nodeAt(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+): NodeDTO | ReferenceDTO | undefined {
+  const nodes = Object.hasOwn(categories, categoryId) ? categories[categoryId]?.nodes : undefined;
+  return nodes && Object.hasOwn(nodes, nodeId) ? nodes[nodeId] : undefined;
+}
+
+export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
+  const node = nodeAt(library.categories, categoryId, nodeId);
+  if (!node) return null;
+  if (!("ref" in node)) return { categoryId, nodeId, node };
+  // A reference to a node of its own category shows nothing, as the file format says.
+  if (node.ref.categoryId === categoryId) return null;
+  const original = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);
+  // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
+  return original && !("ref" in original) ? { ...node.ref, node: original } : null;
+}
+
+/**
+ * The links that end on a reference. A merge on another peer can leave one
+ * behind. A node in `restored` stops being a reference, so links into it stay.
+ */
+export function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet<Id>): Id[] {
+  return Object.entries(withoutLooseLinks(category).edges)
+    .filter(
+      ([, edge]) => "ref" in (category.nodes[edge.target] ?? {}) && !restored.has(edge.target),
+    )
+    .map(([id]) => id);
+}
+
+/**
+ * The references that name each other in a ring. Two peers can each merge one
+ * of two nodes into the other, so both become references to each other. A
+ * node keeps its own data when it becomes a reference, so in each ring the
+ * reference with the least place stops being one and its data shows again.
+ * Every peer with the same nodes picks the same one.
+ */
+export function referenceRings(categories: LibraryDTO["categories"]): StorePath[] {
+  const done = new Set<string>();
+  const rings: StorePath[] = [];
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const nodeId of Object.keys(category.nodes)) {
+      const walked = new Map<string, [Id, Id]>();
+      let at: [Id, Id] | undefined = [categoryId, nodeId];
+      while (at && !done.has(JSON.stringify(at))) {
+        const key = JSON.stringify(at);
+        if (walked.has(key)) {
+          const ring = [...walked.values()].slice([...walked.keys()].indexOf(key));
+          const [least] = ring.toSorted(([c1, n1], [c2, n2]) =>
+            c1 === c2 ? (n1 < n2 ? -1 : 1) : c1 < c2 ? -1 : 1,
+          );
+          if (least) rings.push(["categories", least[0], "nodes", least[1], "ref"]);
+          break;
+        }
+        walked.set(key, at);
+        const node = nodeAt(categories, at[0], at[1]);
+        at = node && "ref" in node ? [node.ref.categoryId, node.ref.nodeId] : undefined;
+      }
+      for (const key of walked.keys()) done.add(key);
+    }
+  }
+  return rings;
+}
+
+/** A reference carries the labels of its original. */
+export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): NextStepsDTO {
+  const category = library.categories[categoryId];
+  if (!category) return { nodes: [], edges: [] };
+  const has = (nodeId: Id) => origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
+  const nodes = new Set<Id>();
+  const edges: Id[] = [];
+  for (const [id, edge] of Object.entries(withoutLooseLinks(category).edges)) {
+    if (has(edge.source) && !has(edge.target)) {
+      nodes.add(edge.target);
+      edges.push(id);
+    }
+  }
+  return { nodes: [...nodes], edges };
+}
+
+export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
+  const edges = Object.values(category.edges);
+  return {
+    requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
+    unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
+  };
+}
+
+export function search(library: LibraryDTO, query: string): SearchResultDTO {
+  const wanted = query.trim();
+  if (wanted === "") return { categories: [], nodes: [] };
+  // Matched on the text as written: lower-casing can change its length and shift the offsets.
+  const pattern = new RegExp(wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu");
+  const find = (text: string) => {
+    const match = pattern.exec(text);
+    return match ? { start: match.index, length: match[0].length } : null;
+  };
+  const categories: CategoryHitDTO[] = [];
+  const names: NodeHitDTO[] = [];
+  const descriptions: NodeHitDTO[] = [];
+  for (const [categoryId, category] of Object.entries(library.categories)) {
+    const inCategory = find(category.name);
+    if (inCategory) categories.push({ categoryId, ...inCategory });
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      // A reference has no text of its own: the search finds its original instead.
+      if ("ref" in node) continue;
+      const inName = find(node.name);
+      const found = inName ?? find(node.description);
+      if (!found) continue;
+      const field = inName ? "name" : "description";
+      (inName ? names : descriptions).push({ categoryId, nodeId, field, ...found });
+    }
+  }
+  return { categories, nodes: [...names, ...descriptions] };
+}
