@@ -37,6 +37,7 @@ export function NodePanel() {
 
   if ("ref" in node) {
     const origin = service.origin(categoryId, nodeId);
+    const marks = labels.filter(([labelId]) => origin?.node.labels[labelId] === true);
     return (
       <section className="node-panel" aria-label="Selected reference">
         <h2 className="node-title">{originName(origin)}</h2>
@@ -52,6 +53,19 @@ export function NodePanel() {
           </>
         ) : (
           <p className="side-hint">The node of this reference is gone. Delete the reference.</p>
+        )}
+        {marks.length > 0 && (
+          <>
+            <h3>Marked as</h3>
+            <ul className="legend-list">
+              {marks.map(([labelId, label]) => (
+                <li key={labelId} className="chip">
+                  <Sign label={label} />
+                  {label.name}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         <h3>Unlocks</h3>
         {nodeList(unlocks, "unlocks", "Nothing yet.")}
