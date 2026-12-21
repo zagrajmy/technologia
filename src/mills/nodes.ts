@@ -83,8 +83,7 @@ export function nearLink(
 export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
   const successors = new Map<Id, Id[]>();
   const looping: Id[] = [];
-  for (const id of Object.keys(edges).toSorted()) {
-    const edge = edges[id]!;
+  for (const [id, edge] of Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : 1))) {
     if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
     else addSuccessor(successors, edge);
   }
@@ -163,9 +162,8 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
       while (at && !done.has(JSON.stringify(at))) {
         const key = JSON.stringify(at);
         if (walked.has(key)) {
-          const keys = [...walked.keys()];
-          const [least] = keys.slice(keys.indexOf(key)).toSorted();
-          const [leastCategory, leastNode] = walked.get(least!)!;
+          const ring = [...walked].slice([...walked.keys()].indexOf(key));
+          const [, [leastCategory, leastNode]] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
           rings.push(["categories", leastCategory, "nodes", leastNode, "ref"]);
           break;
         }

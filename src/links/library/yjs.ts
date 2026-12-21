@@ -80,6 +80,10 @@ function toShared(value: unknown): unknown {
   return map;
 }
 
+function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
+  return rest.at(-1) ?? first;
+}
+
 class YjsWriter implements StoreWriterProtocol {
   readonly #doc: Y.Doc;
 
@@ -88,11 +92,11 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#parent(path)?.set(path.at(-1)!, toShared(value));
+    this.#parent(path)?.set(lastKey(path), toShared(value));
   }
 
   remove(path: StorePath): void {
-    this.#parent(path)?.delete(path.at(-1)!);
+    this.#parent(path)?.delete(lastKey(path));
   }
 
   /** The map that holds the last key of `path`, when every map on the way exists. */
