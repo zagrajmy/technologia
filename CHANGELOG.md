@@ -42,8 +42,8 @@ and this project adheres to [Semantic Versioning].
 
 - Live sharing no longer loses a link that a peer receives before one of its
   nodes. An export leaves out a link that misses a node.
-- Two tabs that change the list of libraries at the same moment both keep
-  their change.
+- Two tabs that change the list of libraries, one shortly after the other, both
+  keep their change.
 
 ## [0.1.0] - 2026-12-04
 

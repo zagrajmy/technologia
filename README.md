@@ -42,8 +42,9 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   <!-- --8<-- [end:labels] -->
 - **Next steps.** Click a label in the top right corner. The canvas highlights
   every node you can reach next from the nodes that carry the label.
-- **Search and actions.** Ctrl+K opens one menu. It lists every action and
-  finds categories and nodes by name or description.
+- **Search and actions.** Ctrl+K opens one menu. It lists the actions of the
+  canvas, the selected node, the open category and the library, and the label
+  highlights. It also finds categories and nodes by name or description.
 - **Pinned board.** Pin the categories you use. The board shows all of them on
   one canvas.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole
