@@ -144,6 +144,17 @@ The pinned board shows every pinned category on one canvas, side by side.
 On the board you can rename a node and set its labels. To add, move, link or
 delete nodes, open the category.
 
+## Search and actions
+
+Press Ctrl+K, or click **Search and actions** in the sidebar. The menu lists
+the actions of the canvas, the selected node, the open category and the
+library, and the label highlights.
+
+- To find an action, type a part of its name.
+- To find a category or a node, type a part of its name or its description.
+- To go to a result, click it. A node result opens its category, selects the
+  node and puts it in the middle of the canvas.
+
 ## Theme
 
 The theme sets the colours and the grid of the canvas. It belongs to the
