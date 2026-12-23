@@ -137,7 +137,7 @@ textarea {
 /* Rail */
 
 .library-button,
-.share-button,
+.rail-button,
 .commands-button {
   display: flex;
   justify-content: space-between;
@@ -159,7 +159,7 @@ textarea {
   font-size: 0.85rem;
 }
 
-.share-button.live {
+.rail-button.live {
   background: var(--marker);
   border-color: var(--marker);
   color: #16233b;

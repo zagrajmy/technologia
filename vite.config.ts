@@ -6,8 +6,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { tsconfigPaths: true },
   server: {
-    // The page asks its own origin for /signaling; `mise run signaling` answers.
-    proxy: { "/signaling": { target: "http://localhost:4444", ws: true } },
+    // The page asks its own origin for /signaling and /api; `mise run signaling` and
+    // `mise run service` answer.
+    proxy: {
+      "/signaling": { target: "http://localhost:4444", ws: true },
+      "/api": "http://localhost:4445",
+    },
   },
   test: {
     // Stryker copies the tests into its working folder, and a stopped run leaves the copy behind.
