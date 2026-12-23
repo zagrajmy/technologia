@@ -17,10 +17,6 @@
     {
       "matchManagers": ["npm"],
       "enabled": false
-    },
-    {
-      "matchPackageNames": ["fancysnake/exemplar"],
-      "enabled": false
     }
   ]
 }
