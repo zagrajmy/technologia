@@ -7,6 +7,7 @@ import {
   type OwnerServiceProtocol,
   type OwnerStoreProtocol,
   type PasskeyPortProtocol,
+  type PasskeyPromptDTO,
 } from "../pacts";
 import { CHALLENGE_MINUTES, LOGIN_DAYS, OWNER_CREATIONS_PER_HOUR, PASSKEY_LABEL } from "../specs";
 
@@ -14,16 +15,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/**
- * The address of the browser, as the save service sees it behind `hops` proxies.
- * Each proxy adds the address it heard from to the end of `forwarded`, so the
- * entry `hops` from the end is the first one that no client could write.
- */
-export function clientAddress(socket: string, forwarded: string | undefined, hops: number): string {
-  if (hops === 0) return socket;
-  const heard = (forwarded ?? "").split(",").map((address) => address.trim());
-  return heard.at(-hops) || socket;
-}
+/** Where the one-hour sign-up window starts. The cleanup and the limit both count from here. */
+const hourBefore = (now: Date): Date => new Date(now.getTime() - HOUR);
 
 async function hash(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
@@ -47,7 +40,7 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async beginCreation(address: string): Promise<object> {
     const now = this.#now();
-    await this.#store.prune(now, new Date(now.getTime() - HOUR));
+    await this.#store.prune(now, hourBefore(now));
     // Refused here too, so the person makes no passkey that the service then turns down.
     await this.#refuseBusy(address, now);
     const ownerId = crypto.randomUUID();
@@ -68,7 +61,7 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async beginLogin(): Promise<object> {
     const now = this.#now();
-    await this.#store.prune(now, new Date(now.getTime() - HOUR));
+    await this.#store.prune(now, hourBefore(now));
     return this.#prompt(await this.#passkeys.loginPrompt(), null, now);
   }
 
@@ -95,7 +88,7 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async #refuseBusy(address: string, now: Date): Promise<void> {
-    const created = await this.#store.creationsSince(address, new Date(now.getTime() - HOUR));
+    const created = await this.#store.creationsSince(address, hourBefore(now));
     if (created >= OWNER_CREATIONS_PER_HOUR) {
       throw new TooManyOwnersError(
         "Too many people signed up from this network. Try again in an hour.",
@@ -103,11 +96,7 @@ export class OwnerService implements OwnerServiceProtocol {
     }
   }
 
-  async #prompt(
-    prompt: { options: object; challenge: string },
-    ownerId: Id | null,
-    now: Date,
-  ): Promise<object> {
+  async #prompt(prompt: PasskeyPromptDTO, ownerId: Id | null, now: Date): Promise<object> {
     const expires = new Date(now.getTime() + CHALLENGE_MINUTES * MINUTE);
     await this.#store.saveChallenge(prompt.challenge, ownerId, expires);
     return prompt.options;

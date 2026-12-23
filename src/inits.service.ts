@@ -1,11 +1,10 @@
 import { serve } from "@hono/node-server";
-import { getConnInfo } from "@hono/node-server/conninfo";
 import { env } from "node:process";
 
 import { createApi } from "./gates/api/hono/app";
 import { PostgresOwnerStore, type SqlProtocol } from "./links/owners/postgres";
 import { SimpleWebAuthnPasskeys } from "./links/passkey/simplewebauthn";
-import { clientAddress, OwnerService } from "./mills/owners";
+import { OwnerService } from "./mills/owners";
 
 const SITE_NAME = "Technologia";
 
@@ -13,7 +12,10 @@ const SITE_NAME = "Technologia";
 async function database(): Promise<SqlProtocol> {
   if (env.DATABASE_URL) {
     const { Pool } = await import("pg");
-    return new Pool({ connectionString: env.DATABASE_URL });
+    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    // An idle connection that fails emits an error that would else end the process.
+    pool.on("error", (error) => console.error(error));
+    return pool;
   }
   const { PGlite } = await import("@electric-sql/pglite");
   return new PGlite(".service-data");
@@ -27,15 +29,7 @@ const owners = new OwnerService(
   await PostgresOwnerStore.open(await database()),
   new SimpleWebAuthnPasskeys(SITE_NAME, origin),
 );
-const api = createApi(owners, {
-  origin,
-  address: (context) =>
-    clientAddress(
-      getConnInfo(context).remote.address ?? "",
-      context.req.header("X-Forwarded-For"),
-      hops,
-    ),
-});
+const api = createApi(owners, { origin, hops });
 
 serve({ fetch: api.fetch, port: Number(env.PORT || 4445) }, ({ port }) => {
   console.log(`The save service listens on port ${port} for the app at ${origin}.`);

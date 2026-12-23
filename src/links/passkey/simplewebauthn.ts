@@ -36,12 +36,24 @@ const claimSchema = z.object({
 });
 const clientDataSchema = z.object({ challenge: z.string() });
 
+const invalid = (error: unknown) =>
+  new PasskeyError("The passkey response is not valid.", { cause: error });
+
 /** Runs a check that throws on a bad response, and names every failure a `PasskeyError`. */
 async function checked<Result>(check: () => Result | Promise<Result>): Promise<Result> {
   try {
     return await check();
   } catch (error) {
-    throw new PasskeyError("The passkey response is not valid.", { cause: error });
+    throw invalid(error);
+  }
+}
+
+/** `checked` for a check that does not wait. */
+function checkedSync<Result>(check: () => Result): Result {
+  try {
+    return check();
+  } catch (error) {
+    throw invalid(error);
   }
 }
 
@@ -81,13 +93,11 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
   }
 
   claim(response: unknown): PasskeyClaimDTO {
-    try {
+    return checkedSync(() => {
       const { id, response: signed } = claimSchema.parse(response);
       const clientData = JSON.parse(isoBase64URL.toUTF8String(signed.clientDataJSON));
       return { challenge: clientDataSchema.parse(clientData).challenge, credentialId: id };
-    } catch (error) {
-      throw new PasskeyError("The passkey response is not valid.", { cause: error });
-    }
+    });
   }
 
   verifyCreation(response: unknown, challenge: string): Promise<Omit<PasskeyDTO, "ownerId">> {

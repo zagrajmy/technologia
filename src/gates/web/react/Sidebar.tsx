@@ -195,7 +195,7 @@ function ShareButton() {
   return (
     <button
       type="button"
-      className={share ? "share-button live" : "share-button"}
+      className={share ? "rail-button live" : "rail-button"}
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}
@@ -254,24 +254,24 @@ function SharePanel() {
 
 /** Absent while no save service answers. */
 function LoginButton() {
-  const { available, owner } = useLogin();
+  const login = useLogin();
   const { popover } = useOverlays();
 
-  if (!available) return null;
+  if (!login) return null;
   return (
     <button
       type="button"
-      className="share-button"
+      className="rail-button"
       onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
     >
-      {owner ? "Logged in" : "Log in"}
+      {login.owner ? "Logged in" : "Log in"}
     </button>
   );
 }
 
 function LoginPanel() {
   const { login } = useServices();
-  const { owner } = useLogin();
+  const owner = useLogin()?.owner;
   const { toast } = useOverlays();
   const [busy, setBusy] = useState(false);
 

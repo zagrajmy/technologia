@@ -35,12 +35,6 @@ it("keeps what it holds when it opens again", async () => {
   expect(await again.passkey("a")).toEqual(passkey("a"));
 });
 
-it("runs each migration once", async () => {
-  await PostgresOwnerStore.open(database);
-  const { rows } = await database.query("select count(*)::int as count from migrations");
-  expect(rows).toEqual([{ count: 1 }]);
-});
-
 it("gives a challenge once, with the owner it creates", async () => {
   await store.saveChallenge("create", OWNER, later(SECOND));
   await store.saveChallenge("login", null, later(SECOND));
@@ -115,6 +109,13 @@ it("saves the counter of one passkey", async () => {
   await store.saveCounter("a", 4_000_000_000);
   expect(await store.passkey("a")).toEqual({ ...passkey("a"), counter: 4_000_000_000 });
   expect(await store.passkey("b")).toEqual(passkey("b", OTHER_OWNER));
+});
+
+it("keeps the higher counter when a lower one arrives later", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.saveCounter("a", 7);
+  await store.saveCounter("a", 5);
+  expect((await store.passkey("a"))?.counter).toBe(7);
 });
 
 it("gives the owner of a login until the login ends", async () => {

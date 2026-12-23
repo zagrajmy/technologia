@@ -7,12 +7,8 @@ export interface SqlProtocol {
   query(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
 }
 
-/**
- * Each entry is one statement. The store runs the entries that it has not run yet, in order.
- * Add an entry to change a table; never edit an entry that has shipped.
- */
-const MIGRATIONS = [
-  `do $$ begin
+/** One statement, so the driver accepts it without parameters. Every start runs it. */
+const SCHEMA = `do $$ begin
   create table if not exists owners (
     id uuid primary key,
     created_at timestamptz not null
@@ -37,8 +33,7 @@ const MIGRATIONS = [
     address text not null,
     created_at timestamptz not null
   );
-end $$`,
-];
+end $$`;
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
@@ -67,18 +62,9 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     this.#sql = sql;
   }
 
-  /** Runs the migrations that the database has not run yet. */
+  /** Creates the tables that are missing. */
   static async open(sql: SqlProtocol): Promise<PostgresOwnerStore> {
-    await sql.query("create table if not exists migrations (applied_at timestamptz not null)");
-    const [{ count: done }] = countRows.parse(
-      (await sql.query("select count(*) from migrations")).rows,
-    );
-    // Each migration waits for the one before it.
-    await MIGRATIONS.slice(done).reduce(async (before, migration) => {
-      await before;
-      await sql.query(migration);
-      await sql.query("insert into migrations (applied_at) values ($1)", [new Date()]);
-    }, Promise.resolve());
+    await sql.query(SCHEMA);
     return new PostgresOwnerStore(sql);
   }
 
@@ -134,10 +120,10 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
   }
 
   async saveCounter(credentialId: string, counter: number): Promise<void> {
-    await this.#sql.query("update passkeys set counter = $2 where credential_id = $1", [
-      credentialId,
-      counter,
-    ]);
+    await this.#sql.query(
+      "update passkeys set counter = greatest(counter, $2) where credential_id = $1",
+      [credentialId, counter],
+    );
   }
 
   async saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void> {

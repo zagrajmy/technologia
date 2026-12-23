@@ -14,6 +14,10 @@ export interface PasskeyPromptsProtocol {
   login: typeof startAuthentication;
 }
 
+type Options<Prompt extends keyof PasskeyPromptsProtocol> = Parameters<
+  PasskeyPromptsProtocol[Prompt]
+>[0]["optionsJSON"];
+
 const sessionSchema = z.object({ owner: z.object({ id: z.string() }).nullable() });
 const loggedInSchema = z.object({ owner: z.object({ id: z.string() }) });
 const refusalSchema = z.object({ error: z.string() });
@@ -51,14 +55,14 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
 
   async create(): Promise<OwnerDTO | null> {
     // The browser checks the options itself, so they pass through unread.
-    const optionsJSON = await this.#call("POST", "/api/owners/options");
+    const optionsJSON = (await this.#call("POST", "/api/owners/options")) as Options<"create">;
     const response = await answered(this.#prompts.create({ optionsJSON }));
     if (!response) return null;
     return loggedInSchema.parse(await this.#call("POST", "/api/owners", response)).owner;
   }
 
   async login(): Promise<OwnerDTO | null> {
-    const optionsJSON = await this.#call("POST", "/api/session/options");
+    const optionsJSON = (await this.#call("POST", "/api/session/options")) as Options<"login">;
     const response = await answered(this.#prompts.login({ optionsJSON }));
     if (!response) return null;
     return loggedInSchema.parse(await this.#call("POST", "/api/session", response)).owner;
@@ -69,7 +73,7 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
   }
 
   /** The JSON body of the answer, or null when it has none. */
-  async #call(method: string, path: string, body?: object) {
+  async #call(method: string, path: string, body?: object): Promise<unknown> {
     const answer = await this.#request(path, {
       method,
       ...(body && {

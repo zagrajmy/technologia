@@ -258,11 +258,8 @@ export interface LoginDTO {
   expires: Date;
 }
 
-export interface LoginStateDTO {
-  /** False while no save service answers. The app then offers no login. */
-  available: boolean;
-  owner: OwnerDTO | null;
-}
+/** Null while no save service answers. The app then offers no login. */
+export type LoginStateDTO = { owner: OwnerDTO | null } | null;
 
 // Write shapes
 

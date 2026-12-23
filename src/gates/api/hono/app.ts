@@ -1,3 +1,4 @@
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -10,12 +11,13 @@ import {
   type LoginDTO,
   type OwnerServiceProtocol,
 } from "../../../pacts";
+import { clientAddress } from "./address";
 
 export interface SiteOptions {
   /** The address of the app page, such as `https://example.org`. Only that page may change anything. */
   origin: string;
-  /** The network address of the browser that sent the request. */
-  address(context: Context): string;
+  /** How many proxies stand between the browsers and the service. */
+  hops: number;
 }
 
 const COOKIE = "login";
@@ -24,6 +26,13 @@ const PATH = "/api";
 const MAX_BODY_BYTES = 64 * 1024;
 
 /** A body that is not JSON reads as null, which the service refuses as a bad response. */
+const address = (context: Context, hops: number): string =>
+  clientAddress(
+    getConnInfo(context).remote.address ?? "",
+    context.req.header("X-Forwarded-For"),
+    hops,
+  );
+
 const body = (context: Context): Promise<unknown> => context.req.json().catch(() => null);
 
 export function createApi(owners: OwnerServiceProtocol, site: SiteOptions): Hono {
@@ -67,11 +76,15 @@ export function createApi(owners: OwnerServiceProtocol, site: SiteOptions): Hono
   });
 
   api.post("/owners/options", async (context) =>
-    context.json(await owners.beginCreation(site.address(context))),
+    context.json(await owners.beginCreation(address(context, site.hops))),
   );
 
   api.post("/owners", async (context) =>
-    loggedIn(context, await owners.finishCreation(site.address(context), await body(context)), 201),
+    loggedIn(
+      context,
+      await owners.finishCreation(address(context, site.hops), await body(context)),
+      201,
+    ),
   );
 
   api.post("/session/options", async (context) => context.json(await owners.beginLogin()));

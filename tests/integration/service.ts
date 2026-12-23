@@ -17,14 +17,15 @@ export async function startService(origin = ORIGIN) {
   await database.query("truncate owners, challenges, owner_creations cascade");
   const owners = new OwnerService(store, new SimpleWebAuthnPasskeys("Technologia", origin));
   const visitor = { address: "203.0.113.1" };
-  const api = createApi(owners, { origin, address: () => visitor.address });
+  const api = createApi(owners, { origin, hops: 0 });
 
   let cookie = "";
   const request: typeof fetch = async (path, init) => {
-    const answer = await api.request(String(path), {
-      ...init,
-      headers: { ...init?.headers, Cookie: cookie, Origin: origin },
-    });
+    const answer = await api.request(
+      String(path),
+      { ...init, headers: { ...init?.headers, Cookie: cookie, Origin: origin } },
+      { incoming: { socket: { remoteAddress: visitor.address } } },
+    );
     const [set] = answer.headers.getSetCookie();
     if (set) cookie = set.slice(0, set.indexOf(";"));
     return answer;

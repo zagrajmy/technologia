@@ -3,7 +3,7 @@ import type { LoginServiceProtocol, LoginStateDTO, OwnerDTO, OwnerGatewayProtoco
 export class LoginService implements LoginServiceProtocol {
   readonly #gateway: OwnerGatewayProtocol;
   readonly #listeners = new Set<() => void>();
-  #state: LoginStateDTO = { available: false, owner: null };
+  #state: LoginStateDTO = null;
 
   constructor(gateway: OwnerGatewayProtocol) {
     this.#gateway = gateway;
@@ -39,7 +39,7 @@ export class LoginService implements LoginServiceProtocol {
   }
 
   #show(owner: OwnerDTO | null): void {
-    this.#state = { available: true, owner };
+    this.#state = { owner };
     for (const listener of this.#listeners) listener();
   }
 }

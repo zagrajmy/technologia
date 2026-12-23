@@ -28,26 +28,26 @@ it("offers no login before the save service answers", () => {
     login: async () => OWNER,
     logout: async () => {},
   });
-  expect(service.state()).toEqual({ available: false, owner: null });
+  expect(service.state()).toEqual(null);
 });
 
 it("offers no login when no save service answers", async () => {
   const { service, listener } = await setupLogin(async () => {
     throw new Error("404");
   });
-  expect(service.state()).toEqual({ available: false, owner: null });
+  expect(service.state()).toEqual(null);
   expect(listener).not.toHaveBeenCalled();
 });
 
 it("offers a login when the save service knows nobody", async () => {
   const { service, listener } = await setupLogin();
-  expect(service.state()).toEqual({ available: true, owner: null });
+  expect(service.state()).toEqual({ owner: null });
   expect(listener).toHaveBeenCalledOnce();
 });
 
 it("shows the owner that the save service still knows", async () => {
   const { service } = await setupLogin(async () => OWNER);
-  expect(service.state()).toEqual({ available: true, owner: OWNER });
+  expect(service.state()).toEqual({ owner: OWNER });
 });
 
 it("gives the same state until the login changes", async () => {
@@ -62,7 +62,7 @@ it.each(["create", "login"] as const)("shows the owner after %s", async (action)
   const { service, gateway, listener } = await setupLogin();
   await service[action]();
   expect(gateway[action]).toHaveBeenCalledOnce();
-  expect(service.state()).toEqual({ available: true, owner: OWNER });
+  expect(service.state()).toEqual({ owner: OWNER });
   expect(listener).toHaveBeenCalledTimes(2);
 });
 
@@ -82,14 +82,14 @@ it.each(["create", "login"] as const)("passes on a refusal of %s", async (action
   const { service, gateway } = await setupLogin();
   gateway[action].mockRejectedValueOnce(new PasskeyError("refused"));
   await expect(service[action]()).rejects.toThrow(new PasskeyError("refused"));
-  expect(service.state()).toEqual({ available: true, owner: null });
+  expect(service.state()).toEqual({ owner: null });
 });
 
 it("shows nobody after logout", async () => {
   const { service, gateway, listener } = await setupLogin(async () => OWNER);
   await service.logout();
   expect(gateway.logout).toHaveBeenCalledOnce();
-  expect(service.state()).toEqual({ available: true, owner: null });
+  expect(service.state()).toEqual({ owner: null });
   expect(listener).toHaveBeenCalledTimes(2);
 });
 

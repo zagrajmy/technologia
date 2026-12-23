@@ -175,7 +175,9 @@ docker run -p 8080:8080 \
 
 The service makes its tables in the database when it starts. The image sets
 `PROXY_HOPS` to 2, for Caddy and one proxy in front of it. Change it if more
-proxies stand in front of the image.
+proxies stand in front of the image. Each proxy must trust the one before it,
+or it drops the forwarded address, and then all browsers share one sign-up
+limit.
 
 <!-- --8<-- [end:docker] -->
 

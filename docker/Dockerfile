@@ -10,8 +10,8 @@ RUN mise trust && mise install aube node
 FROM tools AS deps
 
 # The signaling server and the save service run from node_modules and need no
-# build tools. aube
-# links packages to a cache outside /app unless the global store is off.
+# build tools. aube links packages to a cache outside /app unless the global
+# store is off.
 RUN mise exec -- aube install --prod --frozen-lockfile --disable-global-virtual-store
 
 FROM tools AS build
