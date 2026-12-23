@@ -3,8 +3,9 @@ import { createRoot } from "react-dom/client";
 
 import type { ServicesProtocol } from "./pacts";
 
+import { version } from "../package.json";
 import { App } from "./gates/web/react/App";
-import { ServicesContext } from "./gates/web/react/services";
+import { ServicesContext, VersionContext } from "./gates/web/react/services";
 import { BrowserFilePort } from "./links/file/browser";
 import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
@@ -30,7 +31,9 @@ if (!root) throw new Error("#root is missing from index.html");
 createRoot(root).render(
   <StrictMode>
     <ServicesContext value={services}>
-      <App />
+      <VersionContext value={version}>
+        <App />
+      </VersionContext>
     </ServicesContext>
   </StrictMode>,
 );

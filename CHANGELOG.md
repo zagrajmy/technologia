@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- The sidebar shows the version, the author, the license, and links to the
+  documentation and the source.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
