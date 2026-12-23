@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning].
   in an hour. The app shows no login when no service answers at `/api`.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
+- The sidebar shows the version, the author, the license, and links to the
+  documentation and the source.
 
 ## [0.2.0] - 2026-12-21
 
