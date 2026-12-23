@@ -8,7 +8,9 @@ import { ServicesContext } from "./gates/web/react/services";
 import { BrowserFilePort } from "./links/file/browser";
 import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
+import { HttpOwnerGateway } from "./links/login/http";
 import { LibraryService } from "./mills/library";
+import { LoginService } from "./mills/login";
 import { WorkspaceService } from "./mills/workspace";
 
 const signaling: string =
@@ -23,6 +25,7 @@ const workspace = new WorkspaceService(
 const services: ServicesProtocol = {
   workspace,
   library: new LibraryService(() => workspace.store()),
+  login: new LoginService(new HttpOwnerGateway()),
 };
 
 const root = document.getElementById("root");

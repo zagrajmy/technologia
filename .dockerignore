@@ -4,6 +4,7 @@
 # Allow what the build needs
 !aube-lock.yaml
 !docker/Caddyfile
+!docker/start.sh
 !index.html
 !mise.toml
 !package.json

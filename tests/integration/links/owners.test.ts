@@ -1,0 +1,136 @@
+import { PGlite } from "@electric-sql/pglite";
+import { beforeEach, expect, it } from "vitest";
+
+import type { PasskeyDTO } from "../../../src/pacts";
+
+import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
+
+const OWNER = "0d4b5d0e-6b6c-4a39-9d5e-0a3f0a1b2c3d";
+const OTHER_OWNER = "7a0c2f8e-1f52-4a64-8f0b-5e6d7c8b9a10";
+const NOON = new Date("2026-12-22T12:00:00Z");
+const SECOND = 1000;
+const later = (ms: number) => new Date(NOON.getTime() + ms);
+
+const passkey = (credentialId: string, ownerId = OWNER): PasskeyDTO => ({
+  credentialId,
+  ownerId,
+  publicKey: `key-of-${credentialId}`,
+  counter: 0,
+});
+
+// One database for the file: a new one takes seconds to start. The wait
+// happens here, outside the time limit of a test.
+const database = new PGlite();
+await database.waitReady;
+let store: PostgresOwnerStore;
+
+beforeEach(async () => {
+  store = await PostgresOwnerStore.open(database);
+  await database.query("truncate owners, challenges, owner_creations cascade");
+});
+
+it("keeps what it holds when it opens again", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  const again = await PostgresOwnerStore.open(database);
+  expect(await again.passkey("a")).toEqual(passkey("a"));
+});
+
+it("gives a challenge once, with the owner it creates", async () => {
+  await store.saveChallenge("create", OWNER, later(SECOND));
+  await store.saveChallenge("login", null, later(SECOND));
+  expect(await store.takeChallenge("create", NOON)).toEqual({ ownerId: OWNER });
+  expect(await store.takeChallenge("create", NOON)).toBeNull();
+  expect(await store.takeChallenge("login", NOON)).toEqual({ ownerId: null });
+  expect(await store.takeChallenge("unknown", NOON)).toBeNull();
+});
+
+it("gives no challenge at the moment it ends", async () => {
+  await store.saveChallenge("create", OWNER, later(SECOND));
+  expect(await store.takeChallenge("create", later(SECOND))).toBeNull();
+  expect(await store.takeChallenge("create", later(SECOND - 1))).toEqual({ ownerId: OWNER });
+});
+
+it("forgets the challenges that ended and keeps the others", async () => {
+  await store.saveChallenge("ended", OWNER, NOON);
+  await store.saveChallenge("open", OWNER, later(1));
+  await store.prune(NOON, NOON);
+  const { rows } = await database.query("select challenge from challenges");
+  expect(rows).toEqual([{ challenge: "open" }]);
+});
+
+it("forgets the logins that ended and keeps the others", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.saveLogin("ended", OWNER, NOON);
+  await store.saveLogin("open", OWNER, later(1));
+  await store.prune(NOON, NOON);
+  const { rows } = await database.query("select token_hash from logins");
+  expect(rows).toEqual([{ token_hash: "open" }]);
+});
+
+it("forgets the creations before the given time and keeps the others", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", later(-1));
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.2", NOON);
+  await store.prune(NOON, NOON);
+  const { rows } = await database.query("select address from owner_creations");
+  expect(rows).toEqual([{ address: "203.0.113.2" }]);
+});
+
+it("counts the owners one address created from a time on", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", later(-1));
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.createOwner(passkey("c", crypto.randomUUID()), "203.0.113.2", NOON);
+  expect(await store.creationsSince("203.0.113.1", later(-1))).toBe(2);
+  expect(await store.creationsSince("203.0.113.1", NOON)).toBe(1);
+  expect(await store.creationsSince("203.0.113.1", later(1))).toBe(0);
+  expect(await store.creationsSince("203.0.113.3", later(-1))).toBe(0);
+});
+
+it("saves an owner with the passkey", async () => {
+  await store.createOwner({ ...passkey("a"), counter: 7 }, "203.0.113.1", NOON);
+  expect(await store.passkey("a")).toEqual({ ...passkey("a"), counter: 7 });
+  expect(await store.passkey("b")).toBeNull();
+  const { rows } = await database.query("select id, created_at from owners");
+  expect(rows).toEqual([{ id: OWNER, created_at: NOON }]);
+});
+
+it("saves no owner and counts no creation when the passkey has an owner already", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await expect(store.createOwner(passkey("a", OTHER_OWNER), "203.0.113.1", NOON)).rejects.toThrow(
+    /duplicate key/,
+  );
+  expect(await store.passkey("a")).toEqual(passkey("a"));
+  expect(await store.creationsSince("203.0.113.1", NOON)).toBe(1);
+  expect((await database.query("select id from owners")).rows).toEqual([{ id: OWNER }]);
+});
+
+it("saves the counter of one passkey", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.saveCounter("a", 4_000_000_000);
+  expect(await store.passkey("a")).toEqual({ ...passkey("a"), counter: 4_000_000_000 });
+  expect(await store.passkey("b")).toEqual(passkey("b", OTHER_OWNER));
+});
+
+it("keeps the higher counter when a lower one arrives later", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.saveCounter("a", 7);
+  await store.saveCounter("a", 5);
+  expect((await store.passkey("a"))?.counter).toBe(7);
+});
+
+it("gives the owner of a login until the login ends", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.saveLogin("hash", OWNER, later(SECOND));
+  expect(await store.loginOwner("hash", later(SECOND - 1))).toBe(OWNER);
+  expect(await store.loginOwner("hash", later(SECOND))).toBeNull();
+  expect(await store.loginOwner("unknown", NOON)).toBeNull();
+});
+
+it("deletes one login", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.saveLogin("first", OWNER, later(SECOND));
+  await store.saveLogin("second", OWNER, later(SECOND));
+  await store.deleteLogin("first");
+  expect(await store.loginOwner("first", NOON)).toBeNull();
+  expect(await store.loginOwner("second", NOON)).toBe(OWNER);
+});

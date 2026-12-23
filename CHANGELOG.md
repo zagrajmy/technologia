@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- Save service: an optional server next to the app, started with
+  `mise run service`. A person creates an owner with one passkey and logs in
+  again with it through **Log in** in the sidebar. The service keeps no name,
+  no email and no password, and lets one network address create five owners
+  in an hour. The app shows no login when no service answers at `/api`.
+- The Docker image holds the save service and starts it when `DATABASE_URL`
+  is set.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
