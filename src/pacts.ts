@@ -221,6 +221,49 @@ export interface AreaDTO {
   height: number;
 }
 
+// Owners. The save service and the app share these shapes.
+
+/** A person who owns saved libraries. The save service holds no other data about them. */
+export interface OwnerDTO {
+  id: Id;
+}
+
+/** One passkey of an owner, as the save service keeps it. */
+export interface PasskeyDTO {
+  /** The name the browser gives the passkey, in base64url. */
+  credentialId: string;
+  ownerId: Id;
+  /** The COSE public key, in base64url. */
+  publicKey: string;
+  /** How many times the passkey says it signed. It stays zero on a passkey that does not count. */
+  counter: number;
+}
+
+/** What a response from a browser says about itself, before any check. */
+export interface PasskeyClaimDTO {
+  challenge: string;
+  credentialId: string;
+}
+
+/** The options that start a passkey prompt in the browser, and the challenge they hold. */
+export interface PasskeyPromptDTO {
+  options: object;
+  challenge: string;
+}
+
+/** A login the save service gave out. The token proves it, and the service keeps only its hash. */
+export interface LoginDTO {
+  owner: OwnerDTO;
+  token: string;
+  expires: Date;
+}
+
+export interface LoginStateDTO {
+  /** False while no save service answers. The app then offers no login. */
+  available: boolean;
+  owner: OwnerDTO | null;
+}
+
 // Write shapes
 
 export type UpdateNodeDict = Partial<Pick<NodeDTO, "name" | "description" | "x" | "y">>;
@@ -233,6 +276,12 @@ export class ConflictError extends Error {}
 
 /** The file is not a library export. */
 export class InvalidFileError extends Error {}
+
+/** The network address created as many owners as one address may in an hour. */
+export class TooManyOwnersError extends Error {}
+
+/** The save service refused a passkey response: it is malformed, late, used before, or from an unknown passkey. */
+export class PasskeyError extends Error {}
 
 // Store protocols
 
@@ -307,6 +356,49 @@ export interface FilePortProtocol {
   /** Raises `InvalidFileError`. */
   parse(text: string): LibraryFileDTO;
   download(filename: string, file: LibraryFileDTO): void;
+}
+
+/** What the save service keeps about owners. Each method takes the time, so the store reads no clock. */
+export interface OwnerStoreProtocol {
+  /** Forgets the challenges and the logins that ended by `now`, and the creations before `creationsFrom`. */
+  prune(now: Date, creationsFrom: Date): Promise<void>;
+  /** `ownerId` is the owner the challenge creates. A challenge for a login has none. */
+  saveChallenge(challenge: string, ownerId: Id | null, expires: Date): Promise<void>;
+  /** Removes the challenge, so that it works once. Null when it is unknown or ended by `now`. */
+  takeChallenge(challenge: string, now: Date): Promise<{ ownerId: Id | null } | null>;
+  /** How many owners `address` created from `since` on. */
+  creationsSince(address: string, since: Date): Promise<number>;
+  /** Saves the owner of `passkey` with that one passkey, and counts the creation for `address`. */
+  createOwner(passkey: PasskeyDTO, address: string, now: Date): Promise<void>;
+  passkey(credentialId: string): Promise<PasskeyDTO | null>;
+  saveCounter(credentialId: string, counter: number): Promise<void>;
+  saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void>;
+  /** Null when the login is unknown or ended by `now`. */
+  loginOwner(tokenHash: string, now: Date): Promise<Id | null>;
+  deleteLogin(tokenHash: string): Promise<void>;
+}
+
+/** The passkey checks of the save service. Every method that reads a response raises `PasskeyError` on a bad one. */
+export interface PasskeyPortProtocol {
+  /** `label` is the name the device of the person shows for the passkey. */
+  creationPrompt(ownerId: Id, label: string): Promise<PasskeyPromptDTO>;
+  loginPrompt(): Promise<PasskeyPromptDTO>;
+  claim(response: unknown): PasskeyClaimDTO;
+  /** The new passkey, once the response answers `challenge` for this site. */
+  verifyCreation(response: unknown, challenge: string): Promise<Omit<PasskeyDTO, "ownerId">>;
+  /** The new counter of `passkey`, once it signed `challenge` for this site. */
+  verifyLogin(response: unknown, challenge: string, passkey: PasskeyDTO): Promise<number>;
+}
+
+/** The save service, as the app reaches it. */
+export interface OwnerGatewayProtocol {
+  /** The logged-in owner, or null. Rejects when no save service answers. */
+  current(): Promise<OwnerDTO | null>;
+  /** Asks the person for a new passkey. Null when they cancel. Rejects with `TooManyOwnersError` or `PasskeyError`. */
+  create(): Promise<OwnerDTO | null>;
+  /** Asks the person for a passkey they have. Null when they cancel. Rejects with `PasskeyError`. */
+  login(): Promise<OwnerDTO | null>;
+  logout(): Promise<void>;
 }
 
 // Service protocols
@@ -422,7 +514,35 @@ export interface LibraryServiceProtocol {
   palette(): PaletteDTO;
 }
 
+/** The owners of the save service. */
+export interface OwnerServiceProtocol {
+  /** The options for a new passkey. Raises `TooManyOwnersError`. */
+  beginCreation(address: string): Promise<object>;
+  /** Creates the owner and logs them in. Raises `TooManyOwnersError` or `PasskeyError`. */
+  finishCreation(address: string, response: unknown): Promise<LoginDTO>;
+  /** The options to log in with any passkey of the site. */
+  beginLogin(): Promise<object>;
+  /** Raises `PasskeyError`. */
+  finishLogin(response: unknown): Promise<LoginDTO>;
+  /** The owner a login token proves. Null when the login is unknown or ended. */
+  owner(token: string): Promise<OwnerDTO | null>;
+  logout(token: string): Promise<void>;
+}
+
+/** The login of the app at the save service. */
+export interface LoginServiceProtocol {
+  /** The same object until the login changes. */
+  state(): LoginStateDTO;
+  subscribe(listener: () => void): () => void;
+  /** Creates an owner with a new passkey and logs them in. Rejects with `TooManyOwnersError` or `PasskeyError`. */
+  create(): Promise<void>;
+  /** Rejects with `PasskeyError`. */
+  login(): Promise<void>;
+  logout(): Promise<void>;
+}
+
 export interface ServicesProtocol {
   workspace: WorkspaceServiceProtocol;
   library: LibraryServiceProtocol;
+  login: LoginServiceProtocol;
 }

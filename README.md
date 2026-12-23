@@ -79,6 +79,12 @@ the files you export. Shared changes travel between browsers over WebRTC.
 WebRTC needs a signaling server so that two browsers can find each other. The
 server passes connection messages and stores nothing. A share link works while
 at least one person has the library open and shared.
+
+A site can also run the save service, which is optional. The app then shows a
+**Log in** button. The service knows an owner by a passkey and keeps no name,
+no email and no password. It keeps the public key of each passkey in a
+PostgreSQL database. Without the service the app works as before and shows no
+login.
 <!-- --8<-- [end:data] -->
 
 ## Run it
@@ -91,12 +97,17 @@ You need [mise](https://mise.jdx.dev). It installs every other tool.
 mise install
 mise run install      # Node packages, through aube
 mise run signaling    # the signaling server, on port 4444
-mise run dev          # the app
+mise run dev          # the app, and the save service on port 4445
 ```
 
 The app connects to `/signaling` on the address of the page. The dev server
 passes that path to the signaling server on port 4444. To use a signaling
 server on another host, set `VITE_SIGNALING_URL` to its address when you build.
+
+The app asks `/api` on the address of the page for the save service, and the
+dev server passes that path to port 4445. With no `DATABASE_URL` the service
+keeps its data in the folder `.service-data`, so it needs no PostgreSQL on
+your machine.
 <!-- --8<-- [end:run] -->
 
 ## Deploy it
@@ -115,20 +126,56 @@ Otherwise set `VITE_SIGNALING_URL` to that address when you build.
 
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
+
+The save service is optional. `mise run service` builds it into
+`dist-service/` and starts it. A proxy must serve it at `/api` on the address
+of the app. It reads four settings:
+
+| Setting        | Holds                                                  | Default                    |
+| -------------- | ------------------------------------------------------ | -------------------------- |
+| `APP_ORIGIN`   | Address of the app page, such as `https://example.org` | `http://localhost:5173`    |
+| `DATABASE_URL` | Address of the PostgreSQL database                     | The folder `.service-data` |
+| `PORT`         | Port the service listens on                            | `4445`                     |
+| `PROXY_HOPS`   | Number of proxies between the browser and the service  | `0`                        |
+
+A passkey is bound to the host name in `APP_ORIGIN`. If the host name changes,
+every passkey stops working and no owner can log in. The service also
+refuses every change that a page at another address sends.
+
+The service lets one network address create five owners in an hour. Behind a
+proxy it sees the address of the proxy, so set `PROXY_HOPS`. Each proxy must
+add the address it heard from to the `X-Forwarded-For` header. With a number
+that is too low, all users share one limit. With a number that is too high, a
+client can write its own address and escape the limit.
 <!-- --8<-- [end:deploy] -->
 
 ### Docker
 
 <!-- --8<-- [start:docker] -->
 
-`docker/Dockerfile` builds one image that holds both parts. Caddy serves the
-site on port 8080 and passes `/signaling` to the signaling server. Put a proxy
-that terminates TLS in front of it.
+`docker/Dockerfile` builds one image that holds the site, the signaling
+server and the save service. Caddy serves the site on port 8080, passes
+`/signaling` to the signaling server and passes `/api` to the save service.
+Put a proxy that terminates TLS in front of it.
 
 ```bash
 docker build -f docker/Dockerfile -t technologia .
 docker run -p 8080:8080 technologia
 ```
+
+The save service starts only when `DATABASE_URL` is set. Set `APP_ORIGIN`
+with it:
+
+```bash
+docker run -p 8080:8080 \
+  -e DATABASE_URL=postgres://user:password@host:5432/technologia \
+  -e APP_ORIGIN=https://example.org \
+  technologia
+```
+
+The service makes its tables in the database when it starts. The image sets
+`PROXY_HOPS` to 2, for Caddy and one proxy in front of it. Change it if more
+proxies stand in front of the image.
 
 <!-- --8<-- [end:docker] -->
 
@@ -151,6 +198,10 @@ exposed port 8080. The GitHub Environment holds three settings:
 | `COOLIFY_APP_UUID` | variable | UUID of the Coolify application      |
 | `COOLIFY_TOKEN`    | secret   | Coolify API token that may deploy it |
 
+For the save service, give the Coolify application two environment variables:
+`DATABASE_URL` with the address of a PostgreSQL database that the container
+can reach, and `APP_ORIGIN` with `https://tech.radekmg.pl`.
+
 <!-- --8<-- [end:coolify] -->
 
 ## Develop
@@ -159,7 +210,7 @@ exposed port 8080. The GitHub Environment holds three settings:
 
 ```bash
 mise run fullcheck    # the gate before a commit: format, lint, types, tests with coverage
-mise run mutation     # mutation tests, about two minutes; fails below a score of 99
+mise run mutation     # mutation tests; fails below a score of 99
 mise run debt         # fails when the branch adds debt that tingle measures
 mise run site:dev     # the documentation site, with live reload
 mise run site:build   # the documentation site, into site/

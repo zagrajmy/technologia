@@ -9,7 +9,8 @@ RUN mise trust && mise install aube node
 
 FROM tools AS deps
 
-# The signaling server runs from node_modules and needs no build tools. aube
+# The signaling server and the save service run from node_modules and need no
+# build tools. aube
 # links packages to a cache outside /app unless the global store is off.
 RUN mise exec -- aube install --prod --frozen-lockfile --disable-global-virtual-store
 
@@ -24,7 +25,7 @@ COPY src ./src
 # A set VITE_SIGNALING_URL points the bundle at a signaling server on another
 # host. Unset, the page uses /signaling on its own address.
 ARG VITE_SIGNALING_URL
-RUN mise run build
+RUN mise run build && mise run service:build
 
 # Keep this version in sync with `node` in mise.toml.
 FROM node:26.15.1-alpine AS prod
@@ -35,7 +36,13 @@ WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist /srv
+COPY --from=build /app/dist-service ./dist-service
 COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY docker/start.sh ./start.sh
+
+# The save service finds the address of the browser behind two proxies: the
+# platform's proxy and Caddy.
+ENV PROXY_HOPS=2
 
 USER 1000:1000
 
@@ -45,7 +52,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["wget", "-qO", "/dev/null", "http://127.0.0.1:8080/signaling"]
 
-# Either process exiting ends the container, so Docker restarts both. The trap
-# makes `docker stop` immediate. The Caddyfile forwards to 4444, so a PORT set
-# by the platform must not move the signaling server.
-CMD ["sh", "-c", "trap 'exit 0' TERM INT; caddy run --config /etc/caddy/Caddyfile & PORT=4444 node_modules/.bin/y-webrtc-signaling & wait -n; exit 1"]
+CMD ["sh", "start.sh"]

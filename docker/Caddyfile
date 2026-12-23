@@ -1,5 +1,11 @@
 {
 	admin off
+
+	# Keep the X-Forwarded-For entry that the platform's proxy wrote, so the
+	# save service can tell one browser from another.
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 # Plain HTTP: Coolify's proxy holds the certificate.
@@ -8,6 +14,10 @@
 
 	# The y-webrtc signaling server, which listens on its default port.
 	reverse_proxy /signaling 127.0.0.1:4444
+
+	# The save service. With no DATABASE_URL it does not run, and the app
+	# then shows no login.
+	reverse_proxy /api/* 127.0.0.1:4445
 
 	root * /srv
 	file_server

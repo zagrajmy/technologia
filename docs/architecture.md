@@ -19,11 +19,17 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | `src/mills/{noun}.ts`           | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
 | `src/gates/web/react/`          | The interface                                      | `pacts`. No Yjs or zod.                    |
+| `src/gates/api/hono/`           | The HTTP API of the save service                   | `pacts`. No Yjs or zod.                    |
 | `src/inits.tsx`                 | Builds the services, renders the app and reads env | Every layer                                |
+| `src/inits.service.ts`          | Builds and starts the save service and reads env   | Every layer                                |
 | `src/edges/`                    | Nothing yet                                        |                                            |
 
 The interface reaches the services through `useServices()` and reads state
-through `useWorkspace()`.
+through `useWorkspace()` and `useLogin()`.
+
+The repository holds two programs that share `pacts`, `specs` and the layer
+rules. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
+starts the save service on Node, and Vite builds it into `dist-service/`.
 
 ## Model
 
@@ -40,14 +46,23 @@ through `useWorkspace()`.
 - Every change to the content of a library goes through a service in `mills`,
   then through `LibraryStoreProtocol.batch`. The list of libraries and the
   deletion of a library do not use `batch`.
+- An owner is a person who owns saved libraries. The save service keeps an id
+  for each owner and the public key of each passkey. It keeps no other data
+  about a person.
+- The save service gives a challenge for each passkey prompt. A challenge
+  works once and for five minutes. A login lasts 30 days and travels in a
+  cookie. The service keeps only the hash of the login token.
 
 ## Adapters
 
-| Path                              | Does                                                  |
-| --------------------------------- | ----------------------------------------------------- |
-| `src/links/library/yjs.ts`        | Keeps a library in IndexedDB and syncs it over WebRTC |
-| `src/links/index/localstorage.ts` | Keeps the list of libraries and the open one          |
-| `src/links/file/browser.ts`       | Checks an imported file and writes an exported one    |
+| Path                                  | Does                                                  |
+| ------------------------------------- | ----------------------------------------------------- |
+| `src/links/library/yjs.ts`            | Keeps a library in IndexedDB and syncs it over WebRTC |
+| `src/links/index/localstorage.ts`     | Keeps the list of libraries and the open one          |
+| `src/links/file/browser.ts`           | Checks an imported file and writes an exported one    |
+| `src/links/login/http.ts`             | Asks the save service and shows the passkey prompts   |
+| `src/links/owners/postgres.ts`        | Keeps owners, passkeys and logins in PostgreSQL       |
+| `src/links/passkey/simplewebauthn.ts` | Makes passkey prompts and checks the responses        |
 
 ## Tests
 
@@ -55,6 +70,11 @@ through `useWorkspace()`.
 | -------------------------- | ---------------------------------------------------- |
 | `tests/unit/`              | The services with mocked protocols, and pure helpers |
 | `tests/integration/links/` | The adapters against real Yjs and a fake IndexedDB   |
+| `tests/integration/gates/` | The HTTP API of the save service                     |
+
+The adapters of the save service run against PGlite, which is PostgreSQL in
+the test process, and against a passkey made in software. The test of
+`src/links/login/http.ts` sends its requests through the whole save service.
 
 The interface has no automated tests. One integration test imports the
 example on the [file format](file-format.md) page, so the page and the import

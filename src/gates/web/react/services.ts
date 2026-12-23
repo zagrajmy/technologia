@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useSyncExternalStore } from "react";
 
-import type { ServicesProtocol, WorkspaceDTO } from "../../../pacts";
+import type { LoginStateDTO, ServicesProtocol, WorkspaceDTO } from "../../../pacts";
 
 export const ServicesContext = createContext<ServicesProtocol | null>(null);
 
@@ -15,5 +15,13 @@ export function useWorkspace(): WorkspaceDTO {
   return useSyncExternalStore(
     useCallback((listener) => workspace.subscribe(listener), [workspace]),
     () => workspace.state(),
+  );
+}
+
+export function useLogin(): LoginStateDTO {
+  const { login } = useServices();
+  return useSyncExternalStore(
+    useCallback((listener) => login.subscribe(listener), [login]),
+    () => login.state(),
   );
 }

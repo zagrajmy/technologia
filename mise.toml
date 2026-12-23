@@ -11,12 +11,24 @@ description = "Install dependencies"
 run = "aube install"
 
 [tasks.dev]
+description = "Start the app and the save service"
+run = [{ tasks = ["app", "service"] }]
+
+[tasks.app]
 description = "Start the Vite dev server"
 run = "aube exec vite"
 
 [tasks.signaling]
 description = "Start the WebRTC signaling server (port 4444, or $PORT)"
 run = "aube exec y-webrtc-signaling"
+
+[tasks.service]
+description = "Build and start the save service (port 4445, or $PORT)"
+run = [{ task = "service:build" }, "node dist-service/inits.service.js"]
+
+[tasks."service:build"]
+description = "Build the save service into dist-service/"
+run = "aube exec vite build --ssr src/inits.service.ts --outDir dist-service"
 
 [tasks.format]
 description = "Format with oxfmt and apply oxlint fixes"

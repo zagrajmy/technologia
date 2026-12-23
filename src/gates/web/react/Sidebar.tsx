@@ -1,12 +1,11 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 
-import type { CategoryDTO, Id } from "../../../pacts";
-
+import { PasskeyError, TooManyOwnersError, type CategoryDTO, type Id } from "../../../pacts";
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
-import { useServices, useWorkspace } from "./services";
+import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { Button } from "./ui/button";
 import {
@@ -57,6 +56,7 @@ export function Sidebar() {
           <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
           <LibraryButton />
           <ShareButton />
+          <LoginButton />
           <button type="button" className="commands-button" onClick={openCommands}>
             Search and actions
             <kbd>Ctrl K</kbd>
@@ -248,6 +248,87 @@ function SharePanel() {
         </button>
       </div>
       <p>A new link is made each time you start sharing.</p>
+    </div>
+  );
+}
+
+/** Absent while no save service answers. */
+function LoginButton() {
+  const { available, owner } = useLogin();
+  const { popover } = useOverlays();
+
+  if (!available) return null;
+  return (
+    <button
+      type="button"
+      className="share-button"
+      onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
+    >
+      {owner ? "Logged in" : "Log in"}
+    </button>
+  );
+}
+
+function LoginPanel() {
+  const { login } = useServices();
+  const { owner } = useLogin();
+  const { toast } = useOverlays();
+  const [busy, setBusy] = useState(false);
+
+  /** Runs one login action. A refusal or a failure of the save service shows as a message. */
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      const refused = error instanceof PasskeyError || error instanceof TooManyOwnersError;
+      if (!refused) console.error(error);
+      toast(refused ? error.message : "The save service did not answer. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (owner) {
+    return (
+      <div className="panel">
+        <h2>You are logged in</h2>
+        <p>Your passkey logs you in on every device that holds it.</p>
+        <button type="button" disabled={busy} onClick={() => run(() => login.logout())}>
+          Log out
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel">
+      <h2>Log in without a password</h2>
+      <p>
+        You log in with a passkey. Your device keeps it and asks for your fingerprint, your face or
+        your screen lock when you log in.
+      </p>
+      <p>
+        A phone, a computer, a password manager or a USB security key can keep a passkey. Sign up
+        once to make one.
+      </p>
+      <p>
+        The service keeps no name, no email and no password. If you lose the passkey, nobody can log
+        you in again.
+      </p>
+      <div className="panel-actions">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => run(() => login.login())}
+        >
+          Log in
+        </button>
+        <button type="button" disabled={busy} onClick={() => run(() => login.create())}>
+          Sign up
+        </button>
+      </div>
     </div>
   );
 }

@@ -165,3 +165,7 @@ vite.config.ts.timestamp-*
 
 # Rendered by `mise run site:card`
 /docs/assets/technologia-card.png
+
+# Built by `mise run service`, and the local database it uses when DATABASE_URL is unset
+/dist-service
+/.service-data
