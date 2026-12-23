@@ -1,12 +1,13 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
-import { use, useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import type { CategoryDTO, Id } from "../../../pacts";
 
+import { About } from "./About";
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
-import { useServices, useWorkspace, VersionContext } from "./services";
+import { useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { Button } from "./ui/button";
 import {
@@ -93,42 +94,6 @@ export function Sidebar() {
         </SidebarFooter>
       </nav>
     </SidebarShell>
-  );
-}
-
-const REPOSITORY = "https://github.com/zagrajmy/technologia";
-
-// A link that replaced the page would end a share: the share lasts while the page is open.
-const NEW_TAB = { target: "_blank", rel: "noreferrer" };
-
-function About() {
-  const version = use(VersionContext);
-  return (
-    <p className="flex flex-wrap gap-x-2 px-2 text-xs text-muted-foreground [&_a]:underline">
-      <a {...NEW_TAB} href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>
-        v{version}
-      </a>
-      <a {...NEW_TAB} href="https://technologia.fancysnake.dev">
-        Docs
-      </a>
-      <a {...NEW_TAB} href={REPOSITORY}>
-        Source
-      </a>
-      <a {...NEW_TAB} href={`${REPOSITORY}/blob/main/LICENSE`}>
-        MIT license
-      </a>
-      <span>
-        by{" "}
-        <a {...NEW_TAB} href="https://fancysnake.dev">
-          fancysnake
-        </a>{" "}
-        from{" "}
-        <a {...NEW_TAB} href="https://zagrajmy.net">
-          Zagrajmy
-        </a>{" "}
-        team
-      </span>
-    </p>
   );
 }
 
