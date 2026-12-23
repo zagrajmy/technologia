@@ -7,9 +7,12 @@ export interface SqlProtocol {
   query(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
 }
 
-// shortcut: the store makes its tables when it opens and cannot change one that exists;
-// use a migration tool when a table first needs a change.
-const TABLES = `do $$ begin
+/**
+ * Each entry is one statement. The store runs the entries that it has not run yet, in order.
+ * Add an entry to change a table; never edit an entry that has shipped.
+ */
+const MIGRATIONS = [
+  `do $$ begin
   create table if not exists owners (
     id uuid primary key,
     created_at timestamptz not null
@@ -34,7 +37,8 @@ const TABLES = `do $$ begin
     address text not null,
     created_at timestamptz not null
   );
-end $$`;
+end $$`,
+];
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
@@ -63,9 +67,18 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     this.#sql = sql;
   }
 
-  /** Makes the tables that are missing. */
+  /** Runs the migrations that the database has not run yet. */
   static async open(sql: SqlProtocol): Promise<PostgresOwnerStore> {
-    await sql.query(TABLES);
+    await sql.query("create table if not exists migrations (applied_at timestamptz not null)");
+    const [{ count: done }] = countRows.parse(
+      (await sql.query("select count(*) from migrations")).rows,
+    );
+    // Each migration waits for the one before it.
+    await MIGRATIONS.slice(done).reduce(async (before, migration) => {
+      await before;
+      await sql.query(migration);
+      await sql.query("insert into migrations (applied_at) values ($1)", [new Date()]);
+    }, Promise.resolve());
     return new PostgresOwnerStore(sql);
   }
 

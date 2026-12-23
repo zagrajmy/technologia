@@ -35,6 +35,12 @@ it("keeps what it holds when it opens again", async () => {
   expect(await again.passkey("a")).toEqual(passkey("a"));
 });
 
+it("runs each migration once", async () => {
+  await PostgresOwnerStore.open(database);
+  const { rows } = await database.query("select count(*)::int as count from migrations");
+  expect(rows).toEqual([{ count: 1 }]);
+});
+
 it("gives a challenge once, with the owner it creates", async () => {
   await store.saveChallenge("create", OWNER, later(SECOND));
   await store.saveChallenge("login", null, later(SECOND));
