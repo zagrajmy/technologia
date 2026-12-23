@@ -3,8 +3,14 @@ import { useMemo } from "react";
 
 import type { Id } from "../../../pacts";
 
-import { CanvasFrame, nodeTypes, useFlowState, useGraph, useNodeMenu, type ItemNode } from "./flow";
-import { flowId } from "./flowid";
+import {
+  CanvasFrame,
+  fitViewOptions,
+  nodeTypes,
+  useFlowState,
+  useGraph,
+  type ItemNode,
+} from "./flow";
 import { useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { useView } from "./view";
@@ -27,10 +33,6 @@ function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
 
 const boardNodeTypes = { ...nodeTypes, heading: HeadingNodeView };
 
-// React Flow copies a changed `fitViewOptions` over the options of a waiting `fitView` call,
-// so the object must stay the same between renders.
-const fitViewOptions = { maxZoom: 1, padding: 0.3 };
-
 /** Every pinned category on one canvas. A person can rename a node and set its labels here, and no more. */
 export function Board() {
   const { library: service } = useServices();
@@ -46,8 +48,7 @@ export function Board() {
   const storeNodes = useMemo<(HeadingNode | ItemNode)[]>(
     () => [
       ...items.map(({ categoryId, x, y }): HeadingNode => ({
-        // No node has the empty id, so a heading has no node menu.
-        id: flowId(categoryId, ""),
+        id: `heading:${categoryId}`,
         type: "heading",
         position: { x, y },
         data: { categoryId },
@@ -60,7 +61,6 @@ export function Board() {
   );
 
   const state = useFlowState(storeNodes, storeEdges);
-  const nodeMenu = useNodeMenu();
 
   return (
     <CanvasFrame
@@ -72,7 +72,6 @@ export function Board() {
       nodesConnectable={false}
       deleteKeyCode={null}
       hint="Pin a category from its menu in the sidebar to see it here."
-      nodeMenu={nodeMenu}
       onPaneContextMenu={(event) => {
         event.preventDefault();
         menu({ x: event.clientX, y: event.clientY }, [

@@ -14,22 +14,9 @@ import {
   type NodeProps,
   type ReactFlowProps,
 } from "@xyflow/react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
-import type {
-  BoardCategoryDTO,
-  NodeDTO,
-  NodeRefDTO,
-  PaletteDTO,
-  ReferenceDTO,
-} from "../../../pacts";
+import type { BoardCategoryDTO, NodeDTO, NodeRefDTO, PaletteDTO } from "../../../pacts";
 
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
@@ -158,7 +145,9 @@ function keepSelection<T extends { id: string; selected?: boolean }>(shown: T[],
  * The nodes and the links of the categories, each category moved by its offset.
  * `items` must stay the same between renders while the categories do.
  */
-export function useGraph(items: BoardCategoryDTO[]): [ItemNode[], Edge[]] {
+export function useGraph(
+  items: Pick<BoardCategoryDTO, "categoryId" | "dx" | "dy">[],
+): [ItemNode[], Edge[]] {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { nextLabel, selected } = useView();
@@ -263,12 +252,19 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
 }
 
 /**
- * Gives the menu of a canvas node: the actions every canvas has, then the items from `more`.
- * The menu is null when the id names no node.
+ * How a canvas zooms to fit its nodes. React Flow copies a changed `fitViewOptions` over the
+ * options of a waiting `fitView` call, so the object passed must stay the same between renders.
  */
-export function useNodeMenu(
-  more: (at: NodeRefDTO, node: NodeDTO | ReferenceDTO) => MenuItem[] = () => [],
-) {
+export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
+
+/** The items a canvas adds to the menu of a node, after the items every canvas has. */
+interface MenuExtras {
+  nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];
+  referenceItems?: (at: NodeRefDTO) => MenuItem[];
+}
+
+/** Gives the menu of a canvas node. The menu is null when the id names no node. */
+function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { jump } = useView();
@@ -278,7 +274,7 @@ export function useNodeMenu(
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return null;
-    const extra = more({ categoryId, nodeId }, node);
+    const at = { categoryId, nodeId };
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
       return {
@@ -292,7 +288,7 @@ export function useNodeMenu(
                 },
               ]
             : []),
-          ...extra,
+          ...(referenceItems?.(at) ?? []),
         ],
       };
     }
@@ -304,31 +300,30 @@ export function useNodeMenu(
         separated: index === 0,
         onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
       })),
-      ...extra,
+      ...(nodeItems?.(at, node) ?? []),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
   };
 }
 
-interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge> {
+interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, MenuExtras {
   ref?: Ref<HTMLElement>;
+  /** The nodes shown. The hint appears while there are none. */
+  nodes: N[];
   /** Shown while the canvas has no node. */
   hint: string;
-  /** The menu of a node, from `useNodeMenu`. */
-  nodeMenu: (id: string) => MenuGroup | null;
   /** The actions that only this canvas has, for the command menu. */
   commands?: () => MenuGroup[];
-  /** Shown over the canvas. */
-  dialogs?: ReactNode;
 }
 
 /** What every canvas has: the theme, the grid, the zoom controls, the node menu and the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeMenu, commands, dialogs, children, ...flow } = props;
+  const { ref, hint, nodeItems, referenceItems, commands, children, ...flow } = props;
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { selected, commandsOpen } = useView();
   const { menu } = useOverlays();
+  const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
 
   const commandGroups = (): MenuGroup[] => {
     const node = selected === null ? null : nodeMenu(selected);
@@ -342,6 +337,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
+          if (node.type !== "skill" && node.type !== "reference") return;
           const group = nodeMenu(node.id);
           if (!group) return;
           event.preventDefault();
@@ -352,14 +348,13 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
         <Controls showInteractive={false} />
         {children}
-        {flow.nodes?.length === 0 && (
+        {flow.nodes.length === 0 && (
           <Panel position="top-center" className="coach">
             {hint}
           </Panel>
         )}
       </ReactFlow>
       {commandsOpen && <CommandMenu canvas={commandGroups} />}
-      {dialogs}
     </main>
   );
 }
