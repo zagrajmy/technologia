@@ -78,3 +78,12 @@ export const UNSAVED_THEME_ID = "unsaved";
 export const MIN_TEXT_CONTRAST = 4.5;
 /** The WCAG ratio below which a line or an outline is hard to see on its background. */
 export const MIN_LINE_CONTRAST = 3;
+
+/** How many owners one network address may create in an hour. */
+export const OWNER_CREATIONS_PER_HOUR = 5;
+/** How long a person has to answer a passkey prompt. */
+export const CHALLENGE_MINUTES = 5;
+/** How long a login lasts. */
+export const LOGIN_DAYS = 30;
+/** The start of the name a device shows for a passkey. The day the owner was created follows it. */
+export const PASSKEY_LABEL = "Technologia";
