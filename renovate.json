@@ -15,11 +15,11 @@
       "groupName": null
     },
     {
-      "matchManagers": ["npm"],
-      "enabled": false
+      "matchPackageNames": ["fancysnake/exemplar"],
+      "groupName": null
     },
     {
-      "matchPackageNames": ["fancysnake/exemplar"],
+      "matchManagers": ["npm"],
       "enabled": false
     }
   ]
