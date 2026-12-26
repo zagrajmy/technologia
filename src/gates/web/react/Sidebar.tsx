@@ -2,6 +2,7 @@ import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 
 import { PasskeyError, TooManyOwnersError, type CategoryDTO, type Id } from "../../../pacts";
+import { About } from "./About";
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
@@ -89,6 +90,7 @@ export function Sidebar() {
             <PlusIcon />
             New category
           </Button>
+          <About />
         </SidebarFooter>
       </nav>
     </SidebarShell>
