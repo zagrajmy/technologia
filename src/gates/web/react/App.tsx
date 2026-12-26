@@ -5,7 +5,8 @@ import "@fontsource/barlow-semi-condensed/600.css";
 
 import "./ui.css";
 import { InvalidFileError, type Id } from "../../../pacts";
-import { Canvas } from "./Canvas";
+import { Board } from "./Board";
+import { CategoryEditor } from "./CategoryEditor";
 import { CommandMenu } from "./CommandMenu";
 import { flowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
@@ -150,7 +151,11 @@ function LibraryView() {
         <div className="flex min-w-0 flex-1 flex-col">
           <PhoneHeader />
           {view ? (
-            <Canvas key={view.kind === "board" ? "board" : view.categoryId} view={view} />
+            view.kind === "board" ? (
+              <Board />
+            ) : (
+              <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
+            )
           ) : (
             <main className="blank">
               <h2>Nothing here yet</h2>

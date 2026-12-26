@@ -23,7 +23,7 @@ A category is one canvas. Click a category in the sidebar to open it.
 ## Nodes
 
 - To add a node, double-click an empty place on the canvas. You can also
-  right-click the canvas and choose **Add a node here**.
+  right-click the canvas and choose **New node**.
 - To move a node, drag it.
 - To rename a node, double-click its name.
 - To delete a node, right-click it and choose **Delete node**. You can also
@@ -54,8 +54,8 @@ A reference stands for a node of another category. Use it when a node
 requires a node of another category: a spell in "Magic" that needs a skill
 from "Combat".
 
-- To add a reference, right-click the canvas and choose **Add a reference
-  here…**. Then type the name of the node and choose it.
+- To add a reference, right-click the canvas and choose **New
+  reference…**. Then type the name of the node and choose it.
 - To make the reference a prerequisite, drag from its bottom dot to the top
   dot of the node that requires it. A reference has no top dot: add the
   prerequisites of a node to the original.
