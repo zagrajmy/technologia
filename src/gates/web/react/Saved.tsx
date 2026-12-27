@@ -83,14 +83,15 @@ export function useSavedItems(): MenuItem[] {
       label: "Save online",
       separated: true,
       onSelect: async () => {
-        let review = null as ReviewDTO | null;
+        const got: { review?: ReviewDTO | null } = {};
         await runSave(async () => {
-          review = await workspace.reviewSave();
+          got.review = await workspace.reviewSave();
         });
+        const { review } = got;
         if (!review) return;
         const { revision, unseen, changes } = review;
         if (revision !== null && changes.length === 0) {
-          toast(`“${title}” is the same as the copy that is saved online. Nothing is saved.`);
+          toast(`“${title}” matches the copy that is saved online. Nothing is saved.`);
           return;
         }
         // A first save puts nothing out of place, so it asks nothing.
@@ -139,11 +140,11 @@ export function SavedPanel() {
   };
 
   const review = async (id: Id) => {
-    let found = null as ReviewDTO | null;
+    const got: { review?: ReviewDTO | null } = {};
     await act(async () => {
-      found = await workspace.reviewLoad(id);
+      got.review = await workspace.reviewLoad(id);
     });
-    return found;
+    return got.review ?? null;
   };
 
   const load = async (id: Id, mode: LoadMode, reviewed?: string) => {
@@ -271,7 +272,7 @@ function SavedRow({
         </>
       )}
       {found && found.changes.length === 0 && (
-        <p>The copy on this device is the same as the saved copy. Nothing is loaded.</p>
+        <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
       )}
       {found && found.changes.length > 0 && (
         <>
