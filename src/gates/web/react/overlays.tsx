@@ -36,6 +36,8 @@ export interface Point {
 interface Question {
   title: string;
   body?: string;
+  /** What the question is about, under the body. */
+  details?: ReactNode;
   /** The text of the confirming button. */
   action: string;
   danger?: boolean;
@@ -240,6 +242,7 @@ function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolea
     <dialog ref={ref} className="confirm" onCancel={() => onSettle(false)}>
       <h2>{question.title}</h2>
       {question.body && <p>{question.body}</p>}
+      {question.details}
       <div className="confirm-actions">
         <button type="button" onClick={() => onSettle(false)}>
           Cancel

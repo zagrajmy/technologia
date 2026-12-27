@@ -88,7 +88,7 @@ it("saves over the copy it saw, and is refused after another device saved", asyn
 
   const refusal = saved.save("lib", "Mine", first, FILE);
   await expect(refusal).rejects.toThrow(
-    new StaleCopyError("The saved copy changed on another device. Load it, then save again."),
+    new StaleCopyError("The saved copy changed on another device. Save again to see the changes."),
   );
   await expect(refusal).rejects.toBeInstanceOf(StaleCopyError);
   expect((await saved.load("lib"))?.file.labels).toEqual({});

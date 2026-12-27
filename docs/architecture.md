@@ -54,9 +54,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 - A saved library is a copy of a library that the save service keeps for one
   owner, as an export file with the library name. The owner and the library
   id name it together, so two owners can save the library of one share link.
-  Each save gives the copy a new revision. The list of libraries on a device
-  keeps the revision that the device last saved or loaded, and the service
-  refuses a save that names another one.
+  Each save gives the copy a new revision. Before a save or a load replaces
+  a copy, the app lists what differs between the two copies. A save names
+  the revision that the list compared, and the service refuses a save when it
+  holds another one. The list of libraries on a device keeps the revision
+  that the device last saved, loaded or found equal to its own copy, so the
+  list of a save can tell that another device made the stored copy.
 - The save service gives a challenge for each passkey prompt. A challenge
   works once and for five minutes. A login lasts 30 days and travels in a
   cookie. The service keeps only the hash of the login token.

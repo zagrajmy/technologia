@@ -293,6 +293,53 @@ export type SaveOutcome = "saved" | "stale" | "too-many" | "too-large";
 /** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
 export type LoadMode = "replace" | "copy";
 
+/** A library as a save or a load moves it: the name and the export file. */
+export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
+
+export type ChangeKind = "added" | "changed" | "removed";
+
+interface ChangeBase {
+  /** Tells the change from every other change of one review. */
+  id: string;
+  kind: ChangeKind;
+}
+
+/**
+ * One difference between two copies of a library. Each kind of change holds
+ * the fields that it fills in. A node name is null when the node is missing.
+ */
+export type ChangeDTO =
+  | (ChangeBase & { what: "theme" })
+  | (ChangeBase & { what: "name" | "category" | "label"; name: string })
+  | (ChangeBase & {
+      what: "node" | "reference";
+      name: string | null;
+      /** The name of the category that holds the item. */
+      category: string;
+    })
+  | (ChangeBase & {
+      what: "edge";
+      /** The name of the node that the link starts from. */
+      name: string | null;
+      /** The name of the node that the link leads to. */
+      target: string | null;
+      /** The name of the category that holds the link. */
+      category: string;
+    });
+
+/** What a save or a load would replace, for the owner to confirm. */
+export interface ReviewDTO {
+  /** The stored copy that was compared. Null when the save service holds none. */
+  revision: string | null;
+  /**
+   * The stored copy is not the one that this device last saved, loaded or
+   * found equal to its own in a review.
+   */
+  unseen: boolean;
+  /** What the replace changes in the copy that it replaces. */
+  changes: ChangeDTO[];
+}
+
 // Write shapes
 
 export type UpdateNodeDict = Partial<Pick<NodeDTO, "name" | "description" | "x" | "y">>;
@@ -506,16 +553,35 @@ export interface WorkspaceServiceProtocol {
   /** The libraries the save service keeps for the logged-in owner. Rejects with `NotLoggedInError`. */
   savedLibraries(): Promise<SavedLibraryRefDTO[]>;
   /**
-   * Saves the open library to the save service, in place of the stored copy.
-   * Saves nothing when another library opens before the device gives its copy.
-   * Rejects with `StaleCopyError`, `SaveLimitError` or `NotLoggedInError`.
+   * What a save of the open library changes in the stored copy. Null when
+   * another library opens before the device gives its copy. Rejects with
+   * `NotLoggedInError`.
    */
-  saveOnline(): Promise<void>;
+  reviewSave(): Promise<ReviewDTO | null>;
+  /**
+   * Saves the open library to the save service, in place of the stored copy
+   * `reviewed`, which is null when the review found none. Saves nothing when
+   * another library opens before the device gives its copy. Rejects with
+   * `StaleCopyError` when the service holds another copy, or when the open
+   * library changed after the last review compared it, or with
+   * `SaveLimitError` or `NotLoggedInError`.
+   */
+  saveOnline(reviewed: string | null): Promise<void>;
+  /**
+   * Opens a library that this device holds, and tells what a load of its
+   * saved library changes in it. Null when this device does not hold it, or
+   * when another library opens before the device gives its copy. Rejects with
+   * `NotSavedError` or `NotLoggedInError`.
+   */
+  reviewLoad(id: Id): Promise<ReviewDTO | null>;
   /**
    * Opens a saved library. Rejects with `NotSavedError` when the save service
-   * no longer holds it, or with `NotLoggedInError`.
+   * no longer holds it, with `StaleCopyError` when it holds another copy than
+   * `reviewed`, or when a replace finds the copy on this device changed after
+   * the last review compared it, or with `NotLoggedInError`. `reviewed` is
+   * null when no review compared a copy, and then a replace needs none.
    */
-  loadSaved(id: Id, mode: LoadMode): Promise<void>;
+  loadSaved(id: Id, mode: LoadMode, reviewed: string | null): Promise<void>;
   /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */
   deleteSaved(id: Id): Promise<void>;
 }

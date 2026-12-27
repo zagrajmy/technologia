@@ -66,7 +66,7 @@ it("refuses a save when the store holds a copy that the device did not see", asy
   const { service } = setupSaved("stale");
   const refusal = service.save("owner", "lib1", "Mine", "old", "{}");
   await expect(refusal).rejects.toThrow(
-    new StaleCopyError("The saved copy changed on another device. Load it, then save again."),
+    new StaleCopyError("The saved copy changed on another device. Save again to see the changes."),
   );
   await expect(refusal).rejects.toBeInstanceOf(StaleCopyError);
 });

@@ -55,7 +55,7 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     }
     if (outcome === "stale") {
       throw new StaleCopyError(
-        "The saved copy changed on another device. Load it, then save again.",
+        "The saved copy changed on another device. Save again to see the changes.",
       );
     }
     return revision;
