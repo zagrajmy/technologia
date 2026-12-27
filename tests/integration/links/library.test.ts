@@ -77,8 +77,8 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   const id = crypto.randomUUID();
   const first = stores.open(id);
   first.batch((w) => w.put(["meta", "name"], "Mine"));
-  // y-indexeddb writes after the update event; closing at once would lose the write.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // A library that closes before the device gave its copy loses the write.
+  await first.loaded();
   first.close();
 
   const second = stores.open(id);
@@ -86,13 +86,13 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   second.close();
 
   const other = stores.open(crypto.randomUUID());
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await other.loaded();
   expect(other.read().meta.name).toBe("");
   other.close();
 
   await stores.destroy(id);
   const third = stores.open(id);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await third.loaded();
   expect(third.read().meta.name).toBe("");
   third.close();
 });
@@ -213,6 +213,22 @@ it("keeps a saved theme and deletes it", () => {
   store.batch((w) => w.remove(["themes", "t1"]));
   expect(store.read().themes).toEqual({});
   store.close();
+});
+
+it("holds what the device kept once it is loaded", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  first.batch((w) => w.put(["meta", "name"], "Kept"));
+  await first.loaded();
+  // The write reaches the device a moment after the document.
+  await vi.waitFor(async () => {
+    const again = stores.open(id);
+    await again.loaded();
+    const { name } = again.read().meta;
+    again.close();
+    expect(name).toBe("Kept");
+  });
+  first.close();
 });
 
 it("tells no listener after it closes", () => {

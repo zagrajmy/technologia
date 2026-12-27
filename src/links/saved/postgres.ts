@@ -1,0 +1,119 @@
+import * as z from "zod";
+
+import type {
+  Id,
+  SaveLimitsDTO,
+  SaveOutcome,
+  SavedLibraryRefDTO,
+  SavedLibraryStoreProtocol,
+  StoredLibraryDTO,
+} from "../../pacts";
+import type { SqlProtocol } from "../sql/postgres";
+
+/**
+ * PostgreSQL compresses a long text value by itself, so `content` is stored
+ * as it is. `octet_length` counts the bytes before that compression.
+ *
+ * `save_saved_library` holds a lock on the owner until its statement ends,
+ * and then counts, so two saves of one owner cannot pass the limits together.
+ * The function body is a string inside a `do` block, because the driver
+ * accepts one statement without parameters.
+ */
+const SCHEMA = `do $$ begin
+  create table if not exists saved_libraries (
+    owner_id uuid not null references owners on delete cascade,
+    id text not null,
+    name text not null,
+    revision text not null,
+    content text not null,
+    primary key (owner_id, id)
+  );
+  execute $function$
+    create or replace function save_saved_library(
+      p_owner uuid, p_id text, p_name text, p_revision text, p_content text, p_seen text,
+      p_max_libraries int, p_max_bytes bigint
+    ) returns text language plpgsql as $body$
+    declare
+      others bigint;
+      bytes bigint;
+    begin
+      perform pg_advisory_xact_lock(hashtextextended(p_owner::text, 0));
+      select count(*), coalesce(sum(octet_length(content)), 0) into others, bytes
+        from saved_libraries where owner_id = p_owner and id <> p_id;
+      if others >= p_max_libraries then return 'too-many'; end if;
+      if bytes + octet_length(p_content) > p_max_bytes then return 'too-large'; end if;
+      insert into saved_libraries (owner_id, id, name, revision, content)
+        values (p_owner, p_id, p_name, p_revision, p_content)
+        on conflict (owner_id, id) do update
+          set name = excluded.name, revision = excluded.revision, content = excluded.content
+          where saved_libraries.revision = p_seen;
+      if found then return 'saved'; end if;
+      return 'stale';
+    end $body$
+  $function$;
+end $$`;
+
+const OUTCOMES = ["saved", "stale", "too-many", "too-large"] as const;
+const ref = { id: z.string(), name: z.string(), revision: z.string() };
+const refRows = z.array(z.object(ref));
+const storedRows = z.array(z.object({ ...ref, content: z.string() }));
+const outcomeRows = z.tuple([z.object({ save_saved_library: z.enum(OUTCOMES) })]);
+
+export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
+  readonly #sql: SqlProtocol;
+
+  private constructor(sql: SqlProtocol) {
+    this.#sql = sql;
+  }
+
+  /** Creates the table when it is missing. The table of owners must exist. */
+  static async open(sql: SqlProtocol): Promise<PostgresSavedLibraryStore> {
+    await sql.query(SCHEMA);
+    return new PostgresSavedLibraryStore(sql);
+  }
+
+  async list(ownerId: Id): Promise<SavedLibraryRefDTO[]> {
+    const { rows } = await this.#sql.query(
+      "select id, name, revision from saved_libraries where owner_id = $1 order by name, id",
+      [ownerId],
+    );
+    return refRows.parse(rows);
+  }
+
+  async save(
+    ownerId: Id,
+    library: StoredLibraryDTO,
+    seen: string | null,
+    limits: SaveLimitsDTO,
+  ): Promise<SaveOutcome> {
+    const { rows } = await this.#sql.query(
+      "select save_saved_library($1, $2, $3, $4, $5, $6, $7, $8)",
+      [
+        ownerId,
+        library.id,
+        library.name,
+        library.revision,
+        library.content,
+        seen,
+        limits.libraries,
+        limits.bytes,
+      ],
+    );
+    return outcomeRows.parse(rows)[0].save_saved_library;
+  }
+
+  async load(ownerId: Id, id: Id): Promise<StoredLibraryDTO | null> {
+    const { rows } = await this.#sql.query(
+      "select id, name, revision, content from saved_libraries where owner_id = $1 and id = $2",
+      [ownerId, id],
+    );
+    return storedRows.parse(rows)[0] ?? null;
+  }
+
+  async delete(ownerId: Id, id: Id): Promise<void> {
+    await this.#sql.query("delete from saved_libraries where owner_id = $1 and id = $2", [
+      ownerId,
+      id,
+    ]);
+  }
+}

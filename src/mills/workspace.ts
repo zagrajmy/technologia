@@ -1,15 +1,22 @@
 import {
   FILE_VERSION,
+  NotSavedError,
   type FilePortProtocol,
   type Id,
+  type LibraryDTO,
   type LibraryFileDTO,
   type LibraryIndexProtocol,
   type LibraryRefDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
+  type LoadMode,
+  type SavedLibrariesGatewayProtocol,
+  type SavedLibraryDTO,
+  type SavedLibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type StorePath,
+  type StoreWriterProtocol,
   type WorkspaceDTO,
   type WorkspaceServiceProtocol,
 } from "../pacts";
@@ -25,10 +32,34 @@ import { writeTheme } from "./themes";
 
 type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];
 
+/** Adds the content of a file to a library. An entry of the file takes the place of the entry with its id. */
+function writeContent(w: StoreWriterProtocol, file: LibraryFileDTO): void {
+  if (file.theme) writeTheme(w, file.theme);
+  for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
+  for (const [id, category] of Object.entries(file.categories)) w.put(["categories", id], category);
+  for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+}
+
+/** The export file of library content. Every file the app writes starts here. */
+function fileOf(content: Omit<LibraryFileDTO, "version">): LibraryFileDTO {
+  return { version: FILE_VERSION, ...content };
+}
+
+/** Removes each theme, category and label of `kept` that the file does not hold. */
+function removeMissing(w: StoreWriterProtocol, kept: LibraryDTO, file: LibraryFileDTO): void {
+  for (const key of ["themes", "categories", "labels"] as const) {
+    const held = file[key] ?? {};
+    for (const entry of Object.keys(kept[key])) {
+      if (!Object.hasOwn(held, entry)) w.remove([key, entry]);
+    }
+  }
+}
+
 export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #index: LibraryIndexProtocol;
   readonly #stores: LibraryStoresProtocol;
   readonly #files: FilePortProtocol;
+  readonly #saved: SavedLibrariesGatewayProtocol;
   readonly #listeners = new Set<() => void>();
   #libraries: LibraryRefDTO[];
   #currentId: Id;
@@ -39,10 +70,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   /** The name the open library's content had when `#changed` last ran. */
   #seenName: string | null = null;
 
-  constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
+  constructor(
+    index: LibraryIndexProtocol,
+    stores: LibraryStoresProtocol,
+    files: FilePortProtocol,
+    saved: SavedLibrariesGatewayProtocol,
+  ) {
     this.#index = index;
     this.#stores = stores;
     this.#files = files;
+    this.#saved = saved;
     this.#libraries = index.libraries();
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
@@ -144,19 +181,73 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   importFile(text: string): void {
     const file = this.#files.parse(text);
-    const { theme } = file;
-    this.#store.batch((w) => {
-      if (theme) writeTheme(w, theme);
-      for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
-      for (const [id, category] of Object.entries(file.categories))
-        w.put(["categories", id], category);
-      for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+    this.#store.batch((w) => writeContent(w, file));
+  }
+
+  savedLibraries(): Promise<SavedLibraryRefDTO[]> {
+    return this.#saved.list();
+  }
+
+  async saveOnline(): Promise<void> {
+    const id = this.#currentId;
+    // Before the device gives its copy, the library reads as empty.
+    if (!(await this.#loadedStore())) return;
+    const { meta, ...content } = this.state().library;
+    const seen = this.#libraries.find((ref) => ref.id === id)?.revision ?? null;
+    this.#see(id, await this.#saved.save(id, meta.name, seen, fileOf(content)));
+  }
+
+  async loadSaved(id: Id, mode: LoadMode): Promise<void> {
+    const saved = await this.#saved.load(id);
+    if (!saved) throw new NotSavedError("This library is no longer saved online.");
+    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved));
+  }
+
+  async deleteSaved(id: Id): Promise<void> {
+    await this.#saved.delete(id);
+    this.#see(id, undefined);
+  }
+
+  /** Keeps the stored copy that this device last saw of a library, then notifies. */
+  #see(id: Id, revision: string | undefined): void {
+    this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, revision } : ref)));
+    this.#notify();
+  }
+
+  async #loadCopy({ name, file }: SavedLibraryDTO): Promise<void> {
+    this.#switch(this.#create(`${name} (saved copy)`));
+    const store = await this.#loadedStore();
+    store?.batch((w) => writeContent(w, file));
+  }
+
+  async #loadReplace({ id, name, revision, file }: SavedLibraryDTO): Promise<void> {
+    this.#add({ id, name });
+    if (id !== this.#currentId) this.#switch(this.#open(id));
+    // A write before the device gave its copy could not remove what that copy holds.
+    const store = await this.#loadedStore();
+    if (!store) return;
+    const kept = store.read();
+    store.batch((w) => {
+      w.put(["meta", "name"], name);
+      removeMissing(w, kept, file);
+      writeContent(w, file);
     });
+    this.#see(id, revision);
+  }
+
+  /**
+   * The open store, once the device gave its copy. Null when the person opened
+   * another library in the meantime, which then stays as it was.
+   */
+  async #loadedStore(): Promise<LibraryStoreProtocol | null> {
+    const store = this.#store;
+    await store.loaded();
+    return store === this.#store ? store : null;
   }
 
   #download(name: string, content: Omit<LibraryFileDTO, "version">): void {
     const slug = name.trim().replaceAll(/[^\p{L}\p{N}]+/gu, "-") || "library";
-    this.#files.download(`${slug}.technologia.json`, { version: FILE_VERSION, ...content });
+    this.#files.download(`${slug}.technologia.json`, fileOf(content));
   }
 
   #create(name: string): [Id, LibraryStoreProtocol] {

@@ -7,6 +7,7 @@ import {
   type OwnerDTO,
   type OwnerGatewayProtocol,
 } from "../../pacts";
+import { saveService, type Call, type Refusals } from "../service/http";
 
 /** The two passkey prompts of the browser. */
 export interface PasskeyPromptsProtocol {
@@ -23,9 +24,8 @@ const loggedInSchema = z.object({ owner: z.object({ id: z.string() }) });
 // The browser checks the options itself, so they pass through unread.
 const createOptionsSchema = z.custom<Options<"create">>();
 const loginOptionsSchema = z.custom<Options<"login">>();
-const refusalSchema = z.object({ error: z.string() });
 
-const REFUSALS: Record<number, new (message: string) => Error> = {
+const REFUSALS: Refusals = {
   401: PasskeyError,
   429: TooManyOwnersError,
 };
@@ -41,14 +41,14 @@ async function answered<Answer>(prompt: Promise<Answer>): Promise<Answer | null>
 }
 
 export class HttpOwnerGateway implements OwnerGatewayProtocol {
-  readonly #request: typeof fetch;
+  readonly #call: Call;
   readonly #prompts: PasskeyPromptsProtocol;
 
   constructor(
     request: typeof fetch = (...call) => fetch(...call),
     prompts: PasskeyPromptsProtocol = { create: startRegistration, login: startAuthentication },
   ) {
-    this.#request = request;
+    this.#call = saveService(request, REFUSALS);
     this.#prompts = prompts;
   }
 
@@ -72,20 +72,5 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
 
   async logout(): Promise<void> {
     await this.#call("DELETE", "/api/session");
-  }
-
-  /** The JSON body of the answer, or null when it has none. */
-  async #call(method: string, path: string, body?: object): Promise<unknown> {
-    const answer = await this.#request(path, {
-      method,
-      ...(body && {
-        body: JSON.stringify(body),
-        headers: { "Content-Type": "application/json" },
-      }),
-    });
-    if (answer.ok) return answer.status === 204 ? null : answer.json();
-    const refusal = refusalSchema.safeParse(await answer.json().catch(() => {}));
-    const Refusal = REFUSALS[answer.status] ?? Error;
-    throw new Refusal(refusal.data?.error ?? `The save service answered ${answer.status}.`);
   }
 }

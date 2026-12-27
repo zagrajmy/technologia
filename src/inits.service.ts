@@ -1,10 +1,16 @@
 import { serve } from "@hono/node-server";
 import { env } from "node:process";
 
+import type { SqlProtocol } from "./links/sql/postgres";
+
 import { createApi } from "./gates/api/hono/app";
-import { PostgresOwnerStore, type SqlProtocol } from "./links/owners/postgres";
+import { ZodFileParser } from "./links/file/zod";
+import { PostgresOwnerStore } from "./links/owners/postgres";
 import { SimpleWebAuthnPasskeys } from "./links/passkey/simplewebauthn";
+import { PostgresSavedLibraryStore } from "./links/saved/postgres";
 import { OwnerService } from "./mills/owners";
+import { SavedLibraryService } from "./mills/saved";
+import { SAVED_LIBRARY_BYTES } from "./specs";
 
 const SITE_NAME = "Technologia";
 
@@ -25,11 +31,16 @@ const origin = env.APP_ORIGIN || "http://localhost:5173";
 const hops = Number(env.PROXY_HOPS || 0);
 if (!Number.isInteger(hops) || hops < 0) throw new Error("PROXY_HOPS is not a count of proxies.");
 
+const sql = await database();
 const owners = new OwnerService(
-  await PostgresOwnerStore.open(await database()),
+  await PostgresOwnerStore.open(sql),
   new SimpleWebAuthnPasskeys(SITE_NAME, origin),
 );
-const api = createApi(owners, { origin, hops });
+const saved = new SavedLibraryService(
+  await PostgresSavedLibraryStore.open(sql),
+  new ZodFileParser(),
+);
+const api = createApi(owners, saved, { origin, hops, libraryBytes: SAVED_LIBRARY_BYTES });
 
 serve({ fetch: api.fetch, port: Number(env.PORT || 4445) }, ({ port }) => {
   console.log(`The save service listens on port ${port} for the app at ${origin}.`);

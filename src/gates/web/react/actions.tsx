@@ -1,6 +1,7 @@
 import type { CategoryDTO, Id } from "../../../pacts";
 
-import { useOverlays, type MenuItem } from "./overlays";
+import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
+import { useSavedItems } from "./Saved";
 import { useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
 import { useView } from "./view";
@@ -47,9 +48,11 @@ export function useLibraryItems(): MenuItem[] {
   const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover } = useOverlays();
   const { importFile } = useView();
+  const savedItems = useSavedItems();
 
   return [
     ...libraries.map((ref) => ({
+      id: ref.id,
       label: ref.name || "Untitled library",
       checked: ref.id === currentId,
       onSelect: () => workspace.openLibrary(ref.id),
@@ -65,14 +68,11 @@ export function useLibraryItems(): MenuItem[] {
     { label: "Rename", onSelect: () => rename({ kind: "library" }) },
     {
       label: "Theme…",
-      // Beside the sidebar, so the canvas stays in sight while its colours change.
-      onSelect: () => {
-        const sidebar = document.querySelector('[data-sidebar="sidebar"]')?.getBoundingClientRect();
-        popover({ x: (sidebar?.right ?? 0) + 8, y: 16 }, <ThemePanel />);
-      },
+      onSelect: () => popover(besideSidebar(), <ThemePanel />),
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
+    ...savedItems,
     {
       label: "Delete from this device",
       danger: true,

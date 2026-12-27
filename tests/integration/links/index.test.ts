@@ -35,6 +35,16 @@ it("prefers the saved open library over the one in the old format", () => {
   expect(new LocalStorageLibraryIndex().currentId()).toBe("A");
 });
 
+it("keeps the stored copy that the device last saw of a library", () => {
+  const index = new LocalStorageLibraryIndex();
+  const seen = [
+    { id: "A", name: "a", revision: "r1" },
+    { id: "B", name: "b" },
+  ];
+  index.saveLibraries(seen);
+  expect(index.libraries()).toEqual(seen);
+});
+
 it("has no open library when nothing is stored", () => {
   expect(new LocalStorageLibraryIndex().currentId()).toBeNull();
 });

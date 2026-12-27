@@ -5,7 +5,9 @@ import type { Id, LibraryIndexProtocol, LibraryRefDTO } from "../../pacts";
 const LIBRARIES_KEY = "technologia:libraries";
 const CURRENT_KEY = "technologia:current-library";
 
-const librariesSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+const librariesSchema = z.array(
+  z.object({ id: z.string(), name: z.string(), revision: z.string().optional() }),
+);
 // Version 0.1.0 stored `{ libraries, currentId }` under the list key.
 const storedSchema = z.union([
   librariesSchema.transform((libraries) => ({ libraries, currentId: null })),

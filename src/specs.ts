@@ -87,3 +87,9 @@ export const CHALLENGE_MINUTES = 5;
 export const LOGIN_DAYS = 30;
 /** The start of the name a device shows for a passkey. The day the owner was created follows it. */
 export const PASSKEY_LABEL = "Technologia";
+
+/** The most bytes the export file of one saved library may take. */
+export const SAVED_LIBRARY_BYTES = 1024 * 1024;
+/** The most bytes the saved libraries of one owner may take together. */
+export const SAVED_BYTES_PER_OWNER = 10 * SAVED_LIBRARY_BYTES;
+export const SAVED_LIBRARIES_PER_OWNER = 100;

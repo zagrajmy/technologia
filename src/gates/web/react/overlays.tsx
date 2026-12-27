@@ -13,6 +13,8 @@ import {
 
 export interface MenuItem {
   label: string;
+  /** Tells the item from another one with its label. Two libraries can have one name. */
+  id?: string;
   onSelect: () => void;
   danger?: boolean;
   /** Present on items that switch something on and off. */
@@ -70,6 +72,12 @@ export function useOverlays(): Overlays {
 export function below(element: Element): Point {
   const rect = element.getBoundingClientRect();
   return { x: rect.left, y: rect.bottom + 4 };
+}
+
+/** The point beside the sidebar, so the canvas stays in sight under a panel. */
+export function besideSidebar(): Point {
+  const sidebar = document.querySelector('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+  return { x: (sidebar?.right ?? 0) + 8, y: 16 };
 }
 
 const TOAST_MS = 6000;
@@ -195,7 +203,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
       {items.map((item) => (
         <button
-          key={item.label}
+          key={item.id ?? item.label}
           type="button"
           role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
           aria-checked={item.checked}

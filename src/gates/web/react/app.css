@@ -283,6 +283,25 @@ input.editing {
   user-select: all;
 }
 
+.saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+
+.saved-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saved-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .panel-actions,
 .confirm-actions {
   display: flex;
