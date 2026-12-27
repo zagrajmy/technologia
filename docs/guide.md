@@ -205,3 +205,28 @@ is at the top of the sidebar.
 
 The same menu exports and imports files. Read
 [Sharing and files](sharing.md) for those commands.
+
+### Save a library online
+
+A site can run a save service. The sidebar then shows **Log in**, and the
+library menu shows two more commands once you are logged in.
+
+- To save the open library, choose **Save online**. The save puts the whole
+  library in place of the saved copy, so the app asks you first. Nothing is
+  saved in the background: you start every save.
+- To see what is saved, choose **Saved libraries…**. Each saved library has
+  **Load** and **Delete**.
+- **Load** opens the saved library. When your device holds a copy of that
+  library, the app asks what to do. **Replace the copy on this device** puts
+  the saved library in its place. **Add as a new library** keeps both, and
+  gives the new one another name.
+- **Delete** removes the saved copy. The copy on your device stays.
+
+Log in with the same passkey on a second device, and load the library there.
+
+The service refuses a save when another device saved the library after your
+device last saved or loaded it. Load the saved copy, then save again. The app
+does not merge two copies.
+
+One saved library can take 1 MB. One owner can keep 100 saved libraries, and
+10 MB in total.

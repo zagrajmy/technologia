@@ -82,6 +82,7 @@ export function fakeStore(content: LibraryDTO) {
     }),
     share: vi.fn<LibraryStoreProtocol["share"]>(),
     stopSharing: vi.fn<LibraryStoreProtocol["stopSharing"]>(),
+    loaded: vi.fn<LibraryStoreProtocol["loaded"]>(async () => {}),
     close: vi.fn<LibraryStoreProtocol["close"]>(),
   };
   return { store, writer };

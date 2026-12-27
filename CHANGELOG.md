@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning].
   again with it through **Log in** in the sidebar. The service keeps no name,
   no email and no password, and lets one network address create five owners
   in an hour. The app shows no login when no service answers at `/api`.
+- Saved libraries: a logged-in owner saves the open library to the save
+  service with **Save online**, and loads or deletes a saved library under
+  **Saved libraries…** in the library menu. A load asks whether to replace the
+  copy on the device or to add a new library. The service refuses a save over
+  a copy that the device did not see, a library above 1 MB, and more than 100
+  libraries or 10 MB for one owner.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
 - The sidebar shows the version, the author, the license, and links to the

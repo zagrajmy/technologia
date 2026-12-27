@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 
 import { HttpOwnerGateway } from "../../../src/links/login/http";
-import { Device } from "../passkeys";
+import { Device, ORIGIN } from "../passkeys";
 import { startService } from "../service";
 
 let service: Awaited<ReturnType<typeof startService>>;
@@ -100,7 +100,78 @@ it.each([
   expect(own.status).toBe(200);
 });
 
+it.each(
+  [
+    { method: "GET", path: "/api/libraries" },
+    { method: "GET", path: "/api/libraries/lib" },
+    { method: "PUT", path: "/api/libraries/lib" },
+    { method: "DELETE", path: "/api/libraries/lib" },
+  ].flatMap((route) => [
+    { ...route, login: "no login", cookie: "" },
+    { ...route, login: "a login that is unknown", cookie: "login=unknown" },
+  ]),
+)("answers 401 to $method $path with $login", async ({ method, path, cookie }) => {
+  const headers = { Origin: ORIGIN, Cookie: cookie };
+  const answer = await service.api.request(path, { method, headers });
+  expect(answer.status).toBe(401);
+  expect(await answer.json()).toEqual({ error: "Log in to reach your saved libraries." });
+});
+
+const FILE = JSON.stringify({ version: 1, categories: {}, labels: {} });
+/** An export file of exactly that many bytes. */
+const padded = (bytes: number) => FILE + " ".repeat(bytes - FILE.length);
+
+it("saves a library with no name and nothing seen, and answers null for one it does not hold", async () => {
+  await loginCookie(service);
+  const saved = await service.request("/api/libraries/lib", { method: "PUT", body: FILE });
+  expect(saved.status).toBe(200);
+  const { revision } = await saved.json();
+
+  const listed = await service.request("/api/libraries");
+  expect(await listed.json()).toEqual({ libraries: [{ id: "lib", name: "", revision }] });
+  const missing = await service.request("/api/libraries/other");
+  expect(missing.status).toBe(200);
+  expect(await missing.json()).toBeNull();
+
+  const again = await service.request("/api/libraries/lib", { method: "PUT", body: FILE });
+  expect(again.status).toBe(409);
+  const deleted = await service.request("/api/libraries/lib", { method: "DELETE" });
+  expect(deleted.status).toBe(204);
+});
+
+it("answers 400 to a library that is not an export file", async () => {
+  await loginCookie(service);
+  const answer = await service.request("/api/libraries/lib", { method: "PUT", body: "{}" });
+  expect(answer.status).toBe(400);
+  expect(await answer.json()).toEqual({ error: "The file is not a Technologia export." });
+});
+
+it("takes a library of one megabyte and answers 413 to one byte more", async () => {
+  await loginCookie(service);
+  const fits = await service.request("/api/libraries/lib", {
+    method: "PUT",
+    body: padded(1024 * 1024),
+  });
+  expect(fits.status).toBe(200);
+  const large = await service.request("/api/libraries/other", {
+    method: "PUT",
+    body: padded(1024 * 1024 + 1),
+  });
+  expect(large.status).toBe(413);
+  expect(await large.json()).toEqual({ error: "This library is too large for the save service." });
+});
+
+it("keeps the small limit for a body that is not a save", async () => {
+  const answer = await service.request("/api/libraries/lib", {
+    method: "DELETE",
+    body: "x".repeat(64 * 1024 + 1),
+  });
+  expect(answer.status).toBe(413);
+});
+
 it.each([
+  ["PUT", "/api/libraries/lib"],
+  ["DELETE", "/api/libraries/lib"],
   ["POST", "/api/owners/options"],
   ["POST", "/api/owners"],
   ["POST", "/api/session/options"],

@@ -17,7 +17,7 @@ const look = {
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional()])),
 };
 
-const fileSchema = z.object({
+export const fileSchema = z.object({
   version: z.literal(FILE_VERSION),
   theme: z.object({ ...look, grid: z.boolean() }).optional(),
   themes: z.record(z.string(), z.object({ ...look, name: z.string() })).optional(),

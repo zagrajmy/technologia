@@ -13,6 +13,8 @@ import {
 
 export interface MenuItem {
   label: string;
+  /** Tells the item from another one with its label. Two libraries can have one name. */
+  id?: string;
   onSelect: () => void;
   danger?: boolean;
   /** Present on items that switch something on and off. */
@@ -195,7 +197,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
       {items.map((item) => (
         <button
-          key={item.label}
+          key={item.id ?? item.label}
           type="button"
           role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
           aria-checked={item.checked}

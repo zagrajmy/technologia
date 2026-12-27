@@ -167,6 +167,10 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     this.#provider = null;
   }
 
+  async loaded(): Promise<void> {
+    await this.#persistence.whenSynced;
+  }
+
   close(): void {
     this.stopSharing();
     this.#listeners.clear();

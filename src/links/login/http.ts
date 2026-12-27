@@ -25,10 +25,37 @@ const createOptionsSchema = z.custom<Options<"create">>();
 const loginOptionsSchema = z.custom<Options<"login">>();
 const refusalSchema = z.object({ error: z.string() });
 
-const REFUSALS: Record<number, new (message: string) => Error> = {
+/** The error that stands for each status with which the save service refuses. */
+export type Refusals = Record<number, new (message: string) => Error>;
+
+const REFUSALS: Refusals = {
   401: PasskeyError,
   429: TooManyOwnersError,
 };
+
+/**
+ * Asks the save service. Gives the JSON body of the answer, or null when it
+ * has none. Throws the error that `refusals` names for the status of a refusal.
+ */
+export async function ask(
+  request: typeof fetch,
+  refusals: Refusals,
+  method: string,
+  path: string,
+  body?: object,
+): Promise<unknown> {
+  const answer = await request(path, {
+    method,
+    ...(body && {
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+    }),
+  });
+  if (answer.ok) return answer.status === 204 ? null : answer.json();
+  const refusal = refusalSchema.safeParse(await answer.json().catch(() => {}));
+  const Refusal = refusals[answer.status] ?? Error;
+  throw new Refusal(refusal.data?.error ?? `The save service answered ${answer.status}.`);
+}
 
 /** Null when the person closed the prompt or let it run out, which the browser reports the same way. */
 async function answered<Answer>(prompt: Promise<Answer>): Promise<Answer | null> {
@@ -74,18 +101,7 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
     await this.#call("DELETE", "/api/session");
   }
 
-  /** The JSON body of the answer, or null when it has none. */
-  async #call(method: string, path: string, body?: object): Promise<unknown> {
-    const answer = await this.#request(path, {
-      method,
-      ...(body && {
-        body: JSON.stringify(body),
-        headers: { "Content-Type": "application/json" },
-      }),
-    });
-    if (answer.ok) return answer.status === 204 ? null : answer.json();
-    const refusal = refusalSchema.safeParse(await answer.json().catch(() => {}));
-    const Refusal = REFUSALS[answer.status] ?? Error;
-    throw new Refusal(refusal.data?.error ?? `The save service answered ${answer.status}.`);
+  #call(method: string, path: string, body?: object): Promise<unknown> {
+    return ask(this.#request, REFUSALS, method, path, body);
   }
 }

@@ -10,6 +10,7 @@ import { BrowserFilePort } from "./links/file/browser";
 import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
 import { HttpOwnerGateway } from "./links/login/http";
+import { HttpSavedLibraries } from "./links/online/http";
 import { LibraryService } from "./mills/library";
 import { LoginService } from "./mills/login";
 import { WorkspaceService } from "./mills/workspace";
@@ -22,6 +23,7 @@ const workspace = new WorkspaceService(
   new LocalStorageLibraryIndex(),
   new YjsLibraryStores([signaling]),
   new BrowserFilePort(),
+  new HttpSavedLibraries(),
 );
 const services: ServicesProtocol = {
   workspace,

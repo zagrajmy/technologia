@@ -118,6 +118,8 @@ export interface LibraryFileDTO {
 export interface LibraryRefDTO {
   id: Id;
   name: string;
+  /** The stored copy of the save service that this device last saved or loaded. */
+  revision?: string;
 }
 
 /** What a share link carries. `room` and `key` live for one sharing session. */
@@ -261,6 +263,28 @@ export interface LoginDTO {
 /** Null while no save service answers. The app then offers no login. */
 export type LoginStateDTO = { owner: OwnerDTO | null } | null;
 
+// Saved libraries. The save service and the app share these shapes.
+
+/** A library the save service keeps for an owner, without its content. */
+export interface SavedLibraryRefDTO {
+  id: Id;
+  name: string;
+  /** Names one stored copy. Every save makes a new one. */
+  revision: string;
+}
+
+export interface SavedLibraryDTO extends SavedLibraryRefDTO {
+  file: LibraryFileDTO;
+}
+
+/** A saved library as the save service keeps it. `content` is the export file as JSON text. */
+export interface StoredLibraryDTO extends SavedLibraryRefDTO {
+  content: string;
+}
+
+/** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
+export type LoadMode = "replace" | "copy";
+
 // Write shapes
 
 export type UpdateNodeDict = Partial<Pick<NodeDTO, "name" | "description" | "x" | "y">>;
@@ -279,6 +303,15 @@ export class TooManyOwnersError extends Error {}
 
 /** The save service refused a passkey response: it is malformed, late, used before, or from an unknown passkey. */
 export class PasskeyError extends Error {}
+
+/** The request needs a login, and the browser holds none that works. */
+export class NotLoggedInError extends Error {}
+
+/** The save service holds a copy of the library that this device did not see. */
+export class StaleCopyError extends Error {}
+
+/** The library is too large, or the owner keeps as much as one owner may. */
+export class SaveLimitError extends Error {}
 
 // Store protocols
 
@@ -330,6 +363,8 @@ export interface LibraryStoreProtocol {
   /** Ends the sharing session before it, when there is one. */
   share(room: string, key: string, onPeers: (count: number) => void): void;
   stopSharing(): void;
+  /** Resolves when the store holds what the device kept of the library. */
+  loaded(): Promise<void>;
   close(): void;
 }
 
@@ -375,6 +410,21 @@ export interface OwnerStoreProtocol {
   deleteLogin(tokenHash: string): Promise<void>;
 }
 
+/** What the save service keeps of saved libraries. */
+export interface SavedLibraryStoreProtocol {
+  /** In name order. */
+  list(ownerId: Id): Promise<SavedLibraryRefDTO[]>;
+  /** The count and the bytes of the owner's libraries, without the library `exceptId`. */
+  usage(ownerId: Id, exceptId: Id): Promise<{ count: number; bytes: number }>;
+  /**
+   * Stores the copy when the store holds none of the library, or holds the
+   * copy that `seen` names. False when it holds another copy, which stays.
+   */
+  save(ownerId: Id, library: StoredLibraryDTO, seen: string | null): Promise<boolean>;
+  load(ownerId: Id, id: Id): Promise<StoredLibraryDTO | null>;
+  delete(ownerId: Id, id: Id): Promise<void>;
+}
+
 /** The passkey checks of the save service. Every method that reads a response raises `PasskeyError` on a bad one. */
 export interface PasskeyPortProtocol {
   /** `label` is the name the device of the person shows for the passkey. */
@@ -396,6 +446,19 @@ export interface OwnerGatewayProtocol {
   /** Asks the person for a passkey they have. Null when they cancel. Rejects with `PasskeyError`. */
   login(): Promise<OwnerDTO | null>;
   logout(): Promise<void>;
+}
+
+/** The saved libraries of the logged-in owner, as the app reaches them. Every method rejects with `NotLoggedInError`. */
+export interface SavedLibrariesGatewayProtocol {
+  list(): Promise<SavedLibraryRefDTO[]>;
+  /**
+   * The revision of the new stored copy. `seen` is the stored copy this device
+   * last saw. Rejects with `StaleCopyError` or `SaveLimitError`.
+   */
+  save(id: Id, name: string, seen: string | null, file: LibraryFileDTO): Promise<string>;
+  /** Null when the service holds no such library. */
+  load(id: Id): Promise<SavedLibraryDTO | null>;
+  delete(id: Id): Promise<void>;
 }
 
 // Service protocols
@@ -420,6 +483,20 @@ export interface WorkspaceServiceProtocol {
   exportCategory(categoryId: Id): void;
   /** Adds the file's content to the open library. Raises `InvalidFileError`. */
   importFile(text: string): void;
+  /** The libraries the save service keeps for the logged-in owner. Rejects with `NotLoggedInError`. */
+  savedLibraries(): Promise<SavedLibraryRefDTO[]>;
+  /**
+   * Saves the open library to the save service, in place of the stored copy.
+   * Rejects with `StaleCopyError`, `SaveLimitError` or `NotLoggedInError`.
+   */
+  saveOnline(): Promise<void>;
+  /**
+   * Opens a saved library. Does nothing when the save service no longer holds
+   * it. Rejects with `NotLoggedInError`.
+   */
+  loadSaved(id: Id, mode: LoadMode): Promise<void>;
+  /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */
+  deleteSaved(id: Id): Promise<void>;
 }
 
 export interface LibraryServiceProtocol {
@@ -524,6 +601,19 @@ export interface OwnerServiceProtocol {
   /** The owner a login token proves. Null when the login is unknown or ended. */
   owner(token: string): Promise<OwnerDTO | null>;
   logout(token: string): Promise<void>;
+}
+
+/** The saved libraries of the save service. */
+export interface SavedLibraryServiceProtocol {
+  list(ownerId: Id): Promise<SavedLibraryRefDTO[]>;
+  /**
+   * Stores `text`, an export file, in place of the stored copy that `seen`
+   * names, and gives the revision of the new copy. Raises `InvalidFileError`,
+   * `SaveLimitError`, or `StaleCopyError` when the service holds another copy.
+   */
+  save(ownerId: Id, id: Id, name: string, seen: string | null, text: string): Promise<string>;
+  load(ownerId: Id, id: Id): Promise<SavedLibraryDTO | null>;
+  delete(ownerId: Id, id: Id): Promise<void>;
 }
 
 /** The login of the app at the save service. */

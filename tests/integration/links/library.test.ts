@@ -215,6 +215,22 @@ it("keeps a saved theme and deletes it", () => {
   store.close();
 });
 
+it("holds what the device kept once it is loaded", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  first.batch((w) => w.put(["meta", "name"], "Kept"));
+  await first.loaded();
+  // The write reaches the device a moment after the document.
+  await vi.waitFor(async () => {
+    const again = stores.open(id);
+    await again.loaded();
+    const { name } = again.read().meta;
+    again.close();
+    expect(name).toBe("Kept");
+  });
+  first.close();
+});
+
 it("tells no listener after it closes", () => {
   const store = stores.open(crypto.randomUUID());
   const listener = vi.fn<() => void>();

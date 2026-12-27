@@ -7,9 +7,13 @@ import {
   type LibraryRefDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
+  type LoadMode,
+  type SavedLibrariesGatewayProtocol,
+  type SavedLibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type StorePath,
+  type StoreWriterProtocol,
   type WorkspaceDTO,
   type WorkspaceServiceProtocol,
 } from "../pacts";
@@ -25,10 +29,19 @@ import { writeTheme } from "./themes";
 
 type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];
 
+/** Adds the content of a file to a library. An entry of the file takes the place of the entry with its id. */
+function writeContent(w: StoreWriterProtocol, file: LibraryFileDTO): void {
+  if (file.theme) writeTheme(w, file.theme);
+  for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
+  for (const [id, category] of Object.entries(file.categories)) w.put(["categories", id], category);
+  for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+}
+
 export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #index: LibraryIndexProtocol;
   readonly #stores: LibraryStoresProtocol;
   readonly #files: FilePortProtocol;
+  readonly #saved: SavedLibrariesGatewayProtocol;
   readonly #listeners = new Set<() => void>();
   #libraries: LibraryRefDTO[];
   #currentId: Id;
@@ -39,10 +52,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   /** The name the open library's content had when `#changed` last ran. */
   #seenName: string | null = null;
 
-  constructor(index: LibraryIndexProtocol, stores: LibraryStoresProtocol, files: FilePortProtocol) {
+  constructor(
+    index: LibraryIndexProtocol,
+    stores: LibraryStoresProtocol,
+    files: FilePortProtocol,
+    saved: SavedLibrariesGatewayProtocol,
+  ) {
     this.#index = index;
     this.#stores = stores;
     this.#files = files;
+    this.#saved = saved;
     this.#libraries = index.libraries();
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
@@ -144,14 +163,60 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   importFile(text: string): void {
     const file = this.#files.parse(text);
-    const { theme } = file;
-    this.#store.batch((w) => {
-      if (theme) writeTheme(w, theme);
-      for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
-      for (const [id, category] of Object.entries(file.categories))
-        w.put(["categories", id], category);
-      for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+    this.#store.batch((w) => writeContent(w, file));
+  }
+
+  savedLibraries(): Promise<SavedLibraryRefDTO[]> {
+    return this.#saved.list();
+  }
+
+  async saveOnline(): Promise<void> {
+    const id = this.#currentId;
+    const { meta, ...content } = this.state().library;
+    const seen = this.#libraries.find((ref) => ref.id === id)?.revision ?? null;
+    const file: LibraryFileDTO = { version: FILE_VERSION, ...content };
+    this.#see(id, await this.#saved.save(id, meta.name, seen, file));
+  }
+
+  async loadSaved(id: Id, mode: LoadMode): Promise<void> {
+    const saved = await this.#saved.load(id);
+    if (!saved) return;
+    if (mode === "copy") {
+      this.#switch(this.#create(`${saved.name} (saved copy)`));
+    } else {
+      this.#add({ id, name: saved.name });
+      if (id !== this.#currentId) this.#switch(this.#open(id));
+    }
+    const store = this.#store;
+    // A write before the device gave its copy could not remove what that copy holds.
+    await store.loaded();
+    // The person opened another library in the meantime, and this one stays as it was.
+    if (store !== this.#store) return;
+    const { file } = saved;
+    const kept = store.read();
+    store.batch((w) => {
+      if (mode === "replace") {
+        w.put(["meta", "name"], saved.name);
+        for (const key of ["themes", "categories", "labels"] as const) {
+          for (const entry of Object.keys(kept[key])) {
+            if (!file[key]?.[entry]) w.remove([key, entry]);
+          }
+        }
+      }
+      writeContent(w, file);
     });
+    if (mode === "replace") this.#see(id, saved.revision);
+  }
+
+  async deleteSaved(id: Id): Promise<void> {
+    await this.#saved.delete(id);
+    this.#see(id, undefined);
+  }
+
+  /** Keeps the stored copy that this device last saw of a library, then notifies. */
+  #see(id: Id, revision: string | undefined): void {
+    this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, revision } : ref)));
+    this.#notify();
   }
 
   #download(name: string, content: Omit<LibraryFileDTO, "version">): void {
