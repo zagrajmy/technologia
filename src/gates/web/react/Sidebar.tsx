@@ -7,6 +7,7 @@ import { useCategoryItems, useLibraryItems } from "./actions";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { OpenLibraryViewLink } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { Button } from "./ui/button";
@@ -221,6 +222,7 @@ function SharePanel() {
         <button type="button" className="primary" onClick={() => workspace.share()}>
           Make a link
         </button>
+        <OpenLibraryViewLink />
       </div>
     );
   }
@@ -237,6 +239,7 @@ function SharePanel() {
         </button>
       </CopyLink>
       <p>A new link is made each time you start sharing.</p>
+      <OpenLibraryViewLink />
     </div>
   );
 }

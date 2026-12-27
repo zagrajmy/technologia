@@ -231,12 +231,23 @@ Log in with the same passkey on a second device, and load the library there.
 A view link shows a saved library to everyone who has the link. They need no
 login, and they cannot change the saved copy.
 
-1. Choose **Saved libraries…**, then **View link** beside the library.
-2. Click **Turn on the view link**.
+1. Open the library and click **Share** in the sidebar.
+2. Under **Show this library to anyone**, click **Save and make a view
+   link**. The button saves the library online and turns the link on.
 3. Click **Copy link** and send the link.
 
-The link shows the copy of your last save. Save again to show your later
-changes. The page of the link shows the pinned board and nothing else of the
+Before you log in, the panel shows **Log in** and **Sign up** in place of
+that button. When the library is already saved online, the button reads
+**Turn on the view link**, and it saves nothing.
+
+The link shows the copy of your last save. To show your later changes, click
+**Save again** in the panel. The app lists what the save changes, and you
+confirm or cancel.
+
+**Saved libraries…** in the library menu has the same link: click **View
+link** beside a library. Use it for a library that is not open.
+
+The page of the link shows the pinned board and nothing else of the
 app: no sidebar, no login and no way to change the diagram. When the library
 has no pinned category, the page shows every category.
 

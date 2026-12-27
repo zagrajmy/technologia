@@ -79,46 +79,176 @@ function Changes({ changes }: { changes: ChangeDTO[] }) {
   );
 }
 
-/** The actions of the library menu that use the save service. A person with no login sees none. */
-export function useSavedItems(): MenuItem[] {
+/**
+ * Gives a function that saves the open library online. It lists what the save
+ * changes in the saved copy and asks first. It resolves to true when the saved
+ * copy then holds what the open library holds.
+ */
+function useSaveOnline() {
   const { workspace } = useServices();
   const { currentId, library } = useWorkspace();
-  const { confirm, popover, toast } = useOverlays();
-  const owner = useLogin()?.owner;
+  const { confirm, toast } = useOverlays();
   const runSave = useSaveService();
   const title = library.meta.name || "Untitled library";
 
+  return async (): Promise<boolean> => {
+    const review = (await runSave(() => workspace.reviewSave()))?.value;
+    if (!review) return false;
+    const { revision, unseen, changes } = review;
+    if (revision !== null && changes.length === 0) {
+      toast(`“${title}” matches the copy that is saved online. Nothing is saved.`);
+      return true;
+    }
+    // A first save puts nothing out of place, so it asks nothing.
+    const agreed =
+      revision === null ||
+      (await confirm({
+        title: `Save “${title}” online?`,
+        body: `${unseen ? "Another device saved this library after this device last saw it. " : ""}The save changes this in the copy that is saved online:`,
+        details: <Changes changes={changes} />,
+        action: "Save",
+      }));
+    // Another tab can delete the library while the person is still being asked.
+    const same = workspace.state().currentId === currentId;
+    if (!agreed || !same || !(await runSave(() => workspace.saveOnline(revision)))) return false;
+    toast(`“${title}” is saved online.`);
+    return true;
+  };
+}
+
+/** The actions of the library menu that use the save service. A person with no login sees none. */
+export function useSavedItems(): MenuItem[] {
+  const { popover } = useOverlays();
+  const owner = useLogin()?.owner;
+  const save = useSaveOnline();
+
   if (!owner) return [];
   return [
-    {
-      label: "Save online",
-      separated: true,
-      onSelect: async () => {
-        const review = (await runSave(() => workspace.reviewSave()))?.value;
-        if (!review) return;
-        const { revision, unseen, changes } = review;
-        if (revision !== null && changes.length === 0) {
-          toast(`“${title}” matches the copy that is saved online. Nothing is saved.`);
-          return;
-        }
-        // A first save puts nothing out of place, so it asks nothing.
-        const agreed =
-          revision === null ||
-          (await confirm({
-            title: `Save “${title}” online?`,
-            body: `${unseen ? "Another device saved this library after this device last saw it. " : ""}The save changes this in the copy that is saved online:`,
-            details: <Changes changes={changes} />,
-            action: "Save",
-          }));
-        // Another tab can delete the library while the person is still being asked.
-        const same = workspace.state().currentId === currentId;
-        if (agreed && same && (await runSave(() => workspace.saveOnline(revision)))) {
-          toast(`“${title}” is saved online.`);
-        }
-      },
-    },
+    { label: "Save online", separated: true, onSelect: save },
     { label: "Saved libraries…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
   ];
+}
+
+/** What the save service holds of the open library, as far as the share panel knows. */
+type Found =
+  | { kind: "asking" }
+  | { kind: "failed" }
+  | { kind: "unsaved" }
+  | { kind: "saved"; view: string | null };
+
+/**
+ * The view link of the open library, for the share panel: logs in, saves the
+ * library, and turns the link on and off. Absent while no save service answers.
+ */
+export function OpenLibraryViewLink() {
+  const { workspace, login } = useServices();
+  const { currentId } = useWorkspace();
+  const loginState = useLogin();
+  const loggedIn = Boolean(loginState?.owner);
+  const run = useSaveService();
+  const save = useSaveOnline();
+  const [found, setFound] = useState<Found>({ kind: "asking" });
+  const [busy, setBusy] = useState(false);
+
+  const ask = useCallback(async (): Promise<Found> => {
+    const listed = await run(() => workspace.savedLibraries());
+    if (!listed) return { kind: "failed" };
+    const saved = listed.value.find((library) => library.id === currentId);
+    return saved ? { kind: "saved", view: saved.view } : { kind: "unsaved" };
+  }, [run, workspace, currentId]);
+
+  const refresh = async () => setFound(await ask());
+
+  useEffect(() => {
+    if (loggedIn) void ask().then(setFound);
+  }, [loggedIn, ask]);
+
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    await run(action);
+    setBusy(false);
+  };
+
+  /** Runs one change of the saved copy or of its link, then asks the service what it holds. */
+  const change = (action: () => Promise<unknown>) =>
+    act(async () => {
+      await action();
+      await refresh();
+    });
+
+  if (!loginState) return null;
+  return (
+    <>
+      <hr />
+      <h2>Show this library to anyone</h2>
+      {!loggedIn && (
+        <>
+          <p>
+            A view link shows a saved copy of the library to everyone who has the link. Nobody can
+            change the library through it. Log in with a passkey to make one.
+          </p>
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => act(() => login.login())}
+            >
+              Log in
+            </button>
+            <button type="button" disabled={busy} onClick={() => act(() => login.create())}>
+              Sign up
+            </button>
+          </div>
+        </>
+      )}
+      {loggedIn && found.kind === "asking" && <p>Asking the save service…</p>}
+      {loggedIn && found.kind === "failed" && (
+        <button type="button" disabled={busy} onClick={() => act(refresh)}>
+          Ask the save service again
+        </button>
+      )}
+      {loggedIn && found.kind === "unsaved" && (
+        <>
+          <p>
+            A view link shows a saved copy of the library to everyone who has the link. Nobody can
+            change the library through it. This library is not saved online yet.
+          </p>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              change(async () => {
+                if (await save()) await workspace.openViewLink(currentId);
+              })
+            }
+          >
+            Save and make a view link
+          </button>
+        </>
+      )}
+      {loggedIn && found.kind === "saved" && (
+        <>
+          <ViewLinkStep
+            viewLink={
+              found.view === null
+                ? null
+                : buildViewLink(location.origin + location.pathname, found.view)
+            }
+            busy={busy}
+            openViewLink={() => change(() => workspace.openViewLink(currentId))}
+            closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
+          />
+          {found.view !== null && (
+            <button type="button" disabled={busy} onClick={() => act(save)}>
+              Save again
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
 }
 
 /** The libraries the save service keeps for the owner, each with its actions. */
@@ -350,9 +480,10 @@ function ViewLinkStep({
   busy: boolean;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
-  close: () => void;
+  /** Leaves the step. Absent where the step is always in sight. */
+  close?: () => void;
 }) {
-  const closeButton = (
+  const closeButton = close && (
     <button type="button" disabled={busy} onClick={close}>
       Close
     </button>
