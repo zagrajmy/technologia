@@ -287,6 +287,8 @@ input.editing {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
 }
 
 .saved-list li {

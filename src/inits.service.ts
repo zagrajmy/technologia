@@ -1,9 +1,11 @@
 import { serve } from "@hono/node-server";
 import { env } from "node:process";
 
+import type { SqlProtocol } from "./links/sql/postgres";
+
 import { createApi } from "./gates/api/hono/app";
-import { BrowserFilePort } from "./links/file/browser";
-import { PostgresOwnerStore, type SqlProtocol } from "./links/owners/postgres";
+import { ZodFileParser } from "./links/file/zod";
+import { PostgresOwnerStore } from "./links/owners/postgres";
 import { SimpleWebAuthnPasskeys } from "./links/passkey/simplewebauthn";
 import { PostgresSavedLibraryStore } from "./links/saved/postgres";
 import { OwnerService } from "./mills/owners";
@@ -34,10 +36,9 @@ const owners = new OwnerService(
   await PostgresOwnerStore.open(sql),
   new SimpleWebAuthnPasskeys(SITE_NAME, origin),
 );
-// The check of an export file uses nothing of the browser, so the service runs it too.
 const saved = new SavedLibraryService(
   await PostgresSavedLibraryStore.open(sql),
-  new BrowserFilePort(),
+  new ZodFileParser(),
 );
 const api = createApi(owners, saved, { origin, hops, libraryBytes: SAVED_LIBRARY_BYTES });
 

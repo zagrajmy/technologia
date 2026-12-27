@@ -1,7 +1,9 @@
 import {
   FILE_VERSION,
+  NotSavedError,
   type FilePortProtocol,
   type Id,
+  type LibraryDTO,
   type LibraryFileDTO,
   type LibraryIndexProtocol,
   type LibraryRefDTO,
@@ -9,6 +11,7 @@ import {
   type LibraryStoresProtocol,
   type LoadMode,
   type SavedLibrariesGatewayProtocol,
+  type SavedLibraryDTO,
   type SavedLibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
@@ -35,6 +38,21 @@ function writeContent(w: StoreWriterProtocol, file: LibraryFileDTO): void {
   for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
   for (const [id, category] of Object.entries(file.categories)) w.put(["categories", id], category);
   for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+}
+
+/** The export file of library content. Every file the app writes starts here. */
+function fileOf(content: Omit<LibraryFileDTO, "version">): LibraryFileDTO {
+  return { version: FILE_VERSION, ...content };
+}
+
+/** Removes each theme, category and label of `kept` that the file does not hold. */
+function removeMissing(w: StoreWriterProtocol, kept: LibraryDTO, file: LibraryFileDTO): void {
+  for (const key of ["themes", "categories", "labels"] as const) {
+    const held = file[key] ?? {};
+    for (const entry of Object.keys(kept[key])) {
+      if (!Object.hasOwn(held, entry)) w.remove([key, entry]);
+    }
+  }
 }
 
 export class WorkspaceService implements WorkspaceServiceProtocol {
@@ -172,40 +190,17 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   async saveOnline(): Promise<void> {
     const id = this.#currentId;
+    // Before the device gives its copy, the library reads as empty.
+    if (!(await this.#loadedStore())) return;
     const { meta, ...content } = this.state().library;
     const seen = this.#libraries.find((ref) => ref.id === id)?.revision ?? null;
-    const file: LibraryFileDTO = { version: FILE_VERSION, ...content };
-    this.#see(id, await this.#saved.save(id, meta.name, seen, file));
+    this.#see(id, await this.#saved.save(id, meta.name, seen, fileOf(content)));
   }
 
   async loadSaved(id: Id, mode: LoadMode): Promise<void> {
     const saved = await this.#saved.load(id);
-    if (!saved) return;
-    if (mode === "copy") {
-      this.#switch(this.#create(`${saved.name} (saved copy)`));
-    } else {
-      this.#add({ id, name: saved.name });
-      if (id !== this.#currentId) this.#switch(this.#open(id));
-    }
-    const store = this.#store;
-    // A write before the device gave its copy could not remove what that copy holds.
-    await store.loaded();
-    // The person opened another library in the meantime, and this one stays as it was.
-    if (store !== this.#store) return;
-    const { file } = saved;
-    const kept = store.read();
-    store.batch((w) => {
-      if (mode === "replace") {
-        w.put(["meta", "name"], saved.name);
-        for (const key of ["themes", "categories", "labels"] as const) {
-          for (const entry of Object.keys(kept[key])) {
-            if (!file[key]?.[entry]) w.remove([key, entry]);
-          }
-        }
-      }
-      writeContent(w, file);
-    });
-    if (mode === "replace") this.#see(id, saved.revision);
+    if (!saved) throw new NotSavedError("This library is no longer saved online.");
+    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved));
   }
 
   async deleteSaved(id: Id): Promise<void> {
@@ -219,9 +214,40 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#notify();
   }
 
+  async #loadCopy({ name, file }: SavedLibraryDTO): Promise<void> {
+    this.#switch(this.#create(`${name} (saved copy)`));
+    const store = await this.#loadedStore();
+    store?.batch((w) => writeContent(w, file));
+  }
+
+  async #loadReplace({ id, name, revision, file }: SavedLibraryDTO): Promise<void> {
+    this.#add({ id, name });
+    if (id !== this.#currentId) this.#switch(this.#open(id));
+    // A write before the device gave its copy could not remove what that copy holds.
+    const store = await this.#loadedStore();
+    if (!store) return;
+    const kept = store.read();
+    store.batch((w) => {
+      w.put(["meta", "name"], name);
+      removeMissing(w, kept, file);
+      writeContent(w, file);
+    });
+    this.#see(id, revision);
+  }
+
+  /**
+   * The open store, once the device gave its copy. Null when the person opened
+   * another library in the meantime, which then stays as it was.
+   */
+  async #loadedStore(): Promise<LibraryStoreProtocol | null> {
+    const store = this.#store;
+    await store.loaded();
+    return store === this.#store ? store : null;
+  }
+
   #download(name: string, content: Omit<LibraryFileDTO, "version">): void {
     const slug = name.trim().replaceAll(/[^\p{L}\p{N}]+/gu, "-") || "library";
-    this.#files.download(`${slug}.technologia.json`, { version: FILE_VERSION, ...content });
+    this.#files.download(`${slug}.technologia.json`, fileOf(content));
   }
 
   #create(name: string): [Id, LibraryStoreProtocol] {

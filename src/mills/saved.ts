@@ -8,7 +8,7 @@ import {
   type SavedLibraryServiceProtocol,
   type SavedLibraryStoreProtocol,
 } from "../pacts";
-import { SAVED_BYTES_PER_OWNER, SAVED_LIBRARIES_PER_OWNER } from "../specs";
+import { SAVED_BYTES_PER_OWNER, SAVED_LIBRARIES_PER_OWNER, SAVED_LIBRARY_BYTES } from "../specs";
 
 const MEGABYTE = 1024 * 1024;
 
@@ -34,6 +34,10 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   ): Promise<string> {
     // The checked file, so the service keeps nothing that the format does not name.
     const content = JSON.stringify(this.#files.parse(text));
+    // The text can come out longer than the request, which is the only thing the request limit measured.
+    if (new TextEncoder().encode(content).length > SAVED_LIBRARY_BYTES) {
+      throw new SaveLimitError("This library is too large for the save service.");
+    }
     const revision = crypto.randomUUID();
     const outcome = await this.#store.save(ownerId, { id, name, revision, content }, seen, {
       libraries: SAVED_LIBRARIES_PER_OWNER,

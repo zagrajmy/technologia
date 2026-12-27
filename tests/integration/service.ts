@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 
 import { createApi } from "../../src/gates/api/hono/app";
-import { BrowserFilePort } from "../../src/links/file/browser";
+import { ZodFileParser } from "../../src/links/file/zod";
 import { PostgresOwnerStore } from "../../src/links/owners/postgres";
 import { SimpleWebAuthnPasskeys } from "../../src/links/passkey/simplewebauthn";
 import { PostgresSavedLibraryStore } from "../../src/links/saved/postgres";
@@ -23,7 +23,7 @@ export async function startService(origin = ORIGIN) {
   const visitor = { address: "203.0.113.1" };
   const saved = new SavedLibraryService(
     await PostgresSavedLibraryStore.open(database),
-    new BrowserFilePort(),
+    new ZodFileParser(),
   );
   const api = createApi(owners, saved, { origin, hops: 0, libraryBytes: SAVED_LIBRARY_BYTES });
 

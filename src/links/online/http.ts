@@ -11,8 +11,8 @@ import {
   type SavedLibraryDTO,
   type SavedLibraryRefDTO,
 } from "../../pacts";
-import { fileSchema } from "../file/browser";
-import { ask, type Refusals } from "../login/http";
+import { fileSchema } from "../file/zod";
+import { saveService, type Call, type Refusals } from "../service/http";
 
 const ref = { id: z.string(), name: z.string(), revision: z.string() };
 const listSchema = z.object({ libraries: z.array(z.object(ref)) });
@@ -29,10 +29,10 @@ const REFUSALS: Refusals = {
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;
 
 export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
-  readonly #request: typeof fetch;
+  readonly #call: Call;
 
   constructor(request: typeof fetch = (...call) => fetch(...call)) {
-    this.#request = request;
+    this.#call = saveService(request, REFUSALS);
   }
 
   async list(): Promise<SavedLibraryRefDTO[]> {
@@ -50,9 +50,5 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
 
   async delete(id: Id): Promise<void> {
     await this.#call("DELETE", libraryPath(id));
-  }
-
-  #call(method: string, path: string, body?: object): Promise<unknown> {
-    return ask(this.#request, REFUSALS, method, path, body);
   }
 }

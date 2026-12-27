@@ -169,6 +169,14 @@ it("keeps the small limit for a body that is not a save", async () => {
   expect(answer.status).toBe(413);
 });
 
+it("keeps the small limit for a PUT that is not a save", async () => {
+  const answer = await service.request("/api/session", {
+    method: "PUT",
+    body: "x".repeat(64 * 1024 + 1),
+  });
+  expect(answer.status).toBe(413);
+});
+
 it.each([
   ["PUT", "/api/libraries/lib"],
   ["DELETE", "/api/libraries/lib"],

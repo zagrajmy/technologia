@@ -300,26 +300,32 @@ export type UpdateLabelDict = Partial<LabelDTO>;
 
 // Errors
 
+/** A refusal whose message is written for the person who asked. The interface shows it as it is. */
+export class RefusalError extends Error {}
+
 /** The request breaks a rule of the library: a link that closes a loop. */
-export class ConflictError extends Error {}
+export class ConflictError extends RefusalError {}
 
 /** The file is not a library export. */
-export class InvalidFileError extends Error {}
+export class InvalidFileError extends RefusalError {}
 
 /** The network address created as many owners as one address may in an hour. */
-export class TooManyOwnersError extends Error {}
+export class TooManyOwnersError extends RefusalError {}
 
 /** The save service refused a passkey response: it is malformed, late, used before, or from an unknown passkey. */
-export class PasskeyError extends Error {}
+export class PasskeyError extends RefusalError {}
 
 /** The request needs a login, and the browser holds none that works. */
-export class NotLoggedInError extends Error {}
+export class NotLoggedInError extends RefusalError {}
 
 /** The save service holds a copy of the library that this device did not see. */
-export class StaleCopyError extends Error {}
+export class StaleCopyError extends RefusalError {}
+
+/** The save service holds no saved library with that id. */
+export class NotSavedError extends RefusalError {}
 
 /** The library is too large, or the owner keeps as much as one owner may. */
-export class SaveLimitError extends Error {}
+export class SaveLimitError extends RefusalError {}
 
 // Store protocols
 
@@ -501,12 +507,13 @@ export interface WorkspaceServiceProtocol {
   savedLibraries(): Promise<SavedLibraryRefDTO[]>;
   /**
    * Saves the open library to the save service, in place of the stored copy.
+   * Saves nothing when another library opens before the device gives its copy.
    * Rejects with `StaleCopyError`, `SaveLimitError` or `NotLoggedInError`.
    */
   saveOnline(): Promise<void>;
   /**
-   * Opens a saved library. Does nothing when the save service no longer holds
-   * it. Rejects with `NotLoggedInError`.
+   * Opens a saved library. Rejects with `NotSavedError` when the save service
+   * no longer holds it, or with `NotLoggedInError`.
    */
   loadSaved(id: Id, mode: LoadMode): Promise<void>;
   /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */

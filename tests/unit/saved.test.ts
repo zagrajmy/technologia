@@ -93,6 +93,33 @@ it("refuses a save past the ten megabytes of an owner", async () => {
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
 });
 
+/** A file whose stored text takes `bytes` bytes. */
+function fileOf(bytes: number): LibraryFileDTO {
+  const empty = { ...FILE, labels: { l1: { name: "", sign: "", colour: "" } } };
+  const rest = bytes - JSON.stringify(empty).length;
+  // "é" takes two bytes, so only a count in bytes reaches the limit.
+  const name = "é".repeat(Math.floor(rest / 2)) + "x".repeat(rest % 2);
+  return { ...FILE, labels: { l1: { name, sign: "", colour: "" } } };
+}
+
+it("refuses a library whose stored text is over one megabyte", async () => {
+  const { service, store, files } = setupSaved();
+  files.parse.mockReturnValue(fileOf(MEGABYTE + 1));
+  const refusal = service.save("owner", "lib1", "Mine", null, "{}");
+  await expect(refusal).rejects.toThrow(
+    new SaveLimitError("This library is too large for the save service."),
+  );
+  await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
+  expect(store.save).not.toHaveBeenCalled();
+});
+
+it("stores a library of exactly one megabyte", async () => {
+  const { service, store, files } = setupSaved();
+  files.parse.mockReturnValue(fileOf(MEGABYTE));
+  await service.save("owner", "lib1", "Mine", null, "{}");
+  expect(store.save).toHaveBeenCalledOnce();
+});
+
 it("loads a saved library as a file", async () => {
   const { service, store, files } = setupSaved();
   store.load.mockResolvedValue({ id: "lib1", name: "Mine", revision: "r1", content: CONTENT });

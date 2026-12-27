@@ -1,7 +1,7 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 
-import { PasskeyError, TooManyOwnersError, type CategoryDTO, type Id } from "../../../pacts";
+import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { EditableText } from "./EditableText";
@@ -283,7 +283,7 @@ function LoginPanel() {
     try {
       await action();
     } catch (error) {
-      const refused = error instanceof PasskeyError || error instanceof TooManyOwnersError;
+      const refused = error instanceof RefusalError;
       if (!refused) console.error(error);
       toast(refused ? error.message : "The save service did not answer. Try again.");
     } finally {

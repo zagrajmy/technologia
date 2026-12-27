@@ -211,9 +211,9 @@ The same menu exports and imports files. Read
 A site can run a save service. The sidebar then shows **Log in**, and the
 library menu shows two more commands once you are logged in.
 
-- To save the open library, choose **Save online**. The save puts the whole
-  library in place of the saved copy, so the app asks you first. Nothing is
-  saved in the background: you start every save.
+- To save the open library, choose **Save online**. When a copy is already
+  saved online, the save puts the whole library in its place, so the app asks
+  you first. Nothing is saved in the background: you start every save.
 - To see what is saved, choose **Saved libraries…**. Each saved library has
   **Load** and **Delete**.
 - **Load** opens the saved library. When your device holds a copy of that

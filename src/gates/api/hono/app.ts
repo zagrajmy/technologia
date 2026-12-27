@@ -28,6 +28,9 @@ export interface SiteOptions {
   libraryBytes: number;
 }
 
+/** What the middleware of the saved libraries tells the handlers. */
+type Env = { Variables: { ownerId: Id } };
+
 const COOKIE = "login";
 const PATH = "/api";
 /** A passkey response is a few kilobytes. */
@@ -41,6 +44,10 @@ const REFUSALS = [
   [SaveLimitError, 413],
   [TooManyOwnersError, 429],
 ] as const;
+
+/** The route that saves one library. Only it takes a library in its body. */
+const isSave = (context: Context): boolean =>
+  context.req.method === "PUT" && /^\/api\/libraries\/[^/]+$/.test(context.req.path);
 
 /** A body that is not JSON reads as null, which the service refuses as a bad response. */
 const address = (context: Context, hops: number): string =>
@@ -56,8 +63,8 @@ export function createApi(
   owners: OwnerServiceProtocol,
   saved: SavedLibraryServiceProtocol,
   site: SiteOptions,
-): Hono {
-  const api = new Hono().basePath(PATH);
+): Hono<Env> {
+  const api = new Hono<Env>().basePath(PATH);
 
   const smallBody = bodyLimit({ maxSize: MAX_BODY_BYTES });
   const libraryBody = bodyLimit({
@@ -66,10 +73,8 @@ export function createApi(
       throw new SaveLimitError("This library is too large for the save service.");
     },
   });
-  // Only a save sends a library, and only a save uses PUT.
-  api.use((context, next) =>
-    (context.req.method === "PUT" ? libraryBody : smallBody)(context, next),
-  );
+  // Every other request keeps the small limit, so a route added later is limited by default.
+  api.use((context, next) => (isSave(context) ? libraryBody : smallBody)(context, next));
   // Another site could else send its own passkey response from the browser of a
   // person, and log that person in as an owner the other site holds.
   api.use(csrf({ origin: site.origin }));
@@ -131,25 +136,27 @@ export function createApi(
     return context.body(null, 204);
   });
 
-  const ownerId = async (context: Context): Promise<Id> => {
+  // Every route of the saved libraries is for a logged-in owner.
+  api.use("/libraries/*", async (context, next) => {
     const token = getCookie(context, COOKIE);
     const owner = token ? await owners.owner(token) : null;
     if (!owner) throw new NotLoggedInError("Log in to reach your saved libraries.");
-    return owner.id;
-  };
+    context.set("ownerId", owner.id);
+    await next();
+  });
 
   api.get("/libraries", async (context) =>
-    context.json({ libraries: await saved.list(await ownerId(context)) }),
+    context.json({ libraries: await saved.list(context.get("ownerId")) }),
   );
 
   // A library that the service does not hold reads as null.
   api.get("/libraries/:id", async (context) =>
-    context.json(await saved.load(await ownerId(context), context.req.param("id"))),
+    context.json(await saved.load(context.get("ownerId"), context.req.param("id"))),
   );
 
   api.put("/libraries/:id", async (context) => {
     const revision = await saved.save(
-      await ownerId(context),
+      context.get("ownerId"),
       context.req.param("id"),
       context.req.query("name") ?? "",
       context.req.query("seen") ?? null,
@@ -159,7 +166,7 @@ export function createApi(
   });
 
   api.delete("/libraries/:id", async (context) => {
-    await saved.delete(await ownerId(context), context.req.param("id"));
+    await saved.delete(context.get("ownerId"), context.req.param("id"));
     return context.body(null, 204);
   });
 

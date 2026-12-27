@@ -74,6 +74,12 @@ export function below(element: Element): Point {
   return { x: rect.left, y: rect.bottom + 4 };
 }
 
+/** The point beside the sidebar, so the canvas stays in sight under a panel. */
+export function besideSidebar(): Point {
+  const sidebar = document.querySelector('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+  return { x: (sidebar?.right ?? 0) + 8, y: 16 };
+}
+
 const TOAST_MS = 6000;
 
 export function OverlaysProvider({ children }: { children: ReactNode }) {

@@ -8,7 +8,7 @@ import type {
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
 } from "../../pacts";
-import type { SqlProtocol } from "../owners/postgres";
+import type { SqlProtocol } from "../sql/postgres";
 
 /**
  * PostgreSQL compresses a long text value by itself, so `content` is stored

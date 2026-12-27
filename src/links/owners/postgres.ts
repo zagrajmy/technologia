@@ -1,11 +1,7 @@
 import * as z from "zod";
 
 import type { Id, OwnerStoreProtocol, PasskeyDTO } from "../../pacts";
-
-/** The part of a PostgreSQL client that the store uses. */
-export interface SqlProtocol {
-  query(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
-}
+import type { SqlProtocol } from "../sql/postgres";
 
 /** One statement, so the driver accepts it without parameters. Every start runs it. */
 const SCHEMA = `do $$ begin

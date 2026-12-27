@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WorkspaceService } from "../../src/mills/workspace";
 import {
+  NotSavedError,
   StaleCopyError,
   type FilePortProtocol,
   type Id,
@@ -739,6 +740,25 @@ describe("WorkspaceService", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  it("saves the library only once the device gave its copy", async () => {
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES);
+    const loaded = opened.get("lib1")?.store.loaded;
+    loaded?.mockImplementation(async () => {
+      expect(saved.save).not.toHaveBeenCalled();
+    });
+    await service.saveOnline();
+    expect(loaded).toHaveBeenCalledOnce();
+    expect(saved.save).toHaveBeenCalledOnce();
+  });
+
+  it("saves nothing when another library opens before the device gave its copy", async () => {
+    const { service, saved, opened, stored } = setupWorkspace(TWO_LIBRARIES);
+    opened.get("lib1")?.store.loaded.mockImplementation(async () => service.openLibrary("lib2"));
+    await service.saveOnline();
+    expect(saved.save).not.toHaveBeenCalled();
+    expect(stored().libraries).toEqual(TWO_LIBRARIES.libraries);
+  });
+
   it("saves over the stored copy that the device last saw", async () => {
     const { service, saved } = setupWorkspace({
       libraries: [
@@ -825,6 +845,25 @@ describe("WorkspaceService", () => {
     expect(removed).toEqual(expect.arrayContaining([[["themes", "t1"]], [["themes", "t2"]]]));
   });
 
+  it("removes an entry whose id is a name every object inherits", async () => {
+    const local = library({
+      meta: { name: "Other" },
+      themes: { constructor: { name: "Old", preset: "paper" as const } },
+      categories: { toString: category({}) },
+      labels: { valueOf: { name: "old", sign: "", colour: "" } },
+    });
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: local });
+    saved.load.mockResolvedValue(SAVED);
+    await service.loadSaved("lib2", "replace");
+    expect(opened.get("lib2")?.writer.remove.mock.calls).toEqual(
+      expect.arrayContaining([
+        [["themes", "constructor"]],
+        [["categories", "toString"]],
+        [["labels", "valueOf"]],
+      ]),
+    );
+  });
+
   it("replaces the open library without opening it again", async () => {
     const { service, saved, stores, opened } = setupWorkspace(
       { ...TWO_LIBRARIES, currentId: "lib2" },
@@ -876,10 +915,11 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.put).not.toHaveBeenCalledWith(["meta", "name"], "Online");
   });
 
-  it("changes nothing when the save service no longer holds the library", async () => {
+  it("refuses a load, and changes nothing, when the save service no longer holds the library", async () => {
     const { service, stores, stored } = setupWorkspace(TWO_LIBRARIES);
-    await service.loadSaved("lib2", "replace");
-    await service.loadSaved("lib9", "copy");
+    const refusal = new NotSavedError("This library is no longer saved online.");
+    await expect(service.loadSaved("lib2", "replace")).rejects.toThrow(refusal);
+    await expect(service.loadSaved("lib9", "copy")).rejects.toBeInstanceOf(NotSavedError);
     expect(service.state().currentId).toBe("lib1");
     expect(stored()).toEqual(TWO_LIBRARIES);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib1");
