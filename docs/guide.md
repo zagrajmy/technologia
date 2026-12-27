@@ -218,7 +218,7 @@ library menu shows two more commands once you are logged in.
   **Load** and **Delete**.
 - **Load** opens the saved library. When your device holds a copy of that
   library, the app asks what to do. **Replace the copy on this device** puts
-  the saved library in its place. **Add as a new library** keeps both, and
+  the saved library in its place. **Add a new library** keeps both, and
   gives the new one another name.
 - **Delete** removes the saved copy. The copy on your device stays.
 

@@ -7,19 +7,18 @@ import {
   StaleCopyError,
   type FilePortProtocol,
   type LibraryFileDTO,
+  type SaveOutcome,
   type SavedLibraryStoreProtocol,
 } from "../../src/pacts";
 
 const FILE: LibraryFileDTO = { version: 1, categories: {}, labels: {} };
 const CONTENT = JSON.stringify(FILE);
-const BYTES = new TextEncoder().encode(CONTENT).length;
 const MEGABYTE = 1024 * 1024;
 
-function setupSaved(others = { count: 0, bytes: 0 }) {
+function setupSaved(outcome: SaveOutcome = "saved") {
   const store = {
     list: vi.fn<SavedLibraryStoreProtocol["list"]>(async () => []),
-    usage: vi.fn<SavedLibraryStoreProtocol["usage"]>(async () => others),
-    save: vi.fn<SavedLibraryStoreProtocol["save"]>(async () => true),
+    save: vi.fn<SavedLibraryStoreProtocol["save"]>(async () => outcome),
     load: vi.fn<SavedLibraryStoreProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibraryStoreProtocol["delete"]>(async () => {}),
   };
@@ -40,11 +39,11 @@ it("stores the checked file under a new revision, in place of the copy the devic
   const revision = await service.save("owner", "lib1", "Mine", "r1", '{ "raw": true }');
   expect(revision).toMatch(/^[\da-f-]{36}$/);
   expect(files.parse).toHaveBeenCalledExactlyOnceWith('{ "raw": true }');
-  expect(store.usage).toHaveBeenCalledExactlyOnceWith("owner", "lib1");
   expect(store.save).toHaveBeenCalledExactlyOnceWith(
     "owner",
     { id: "lib1", name: "Mine", revision, content: CONTENT },
     "r1",
+    { libraries: 100, bytes: 10 * MEGABYTE },
   );
 });
 
@@ -64,8 +63,7 @@ it("stores nothing of a body that is not an export file", async () => {
 });
 
 it("refuses a save when the store holds a copy that the device did not see", async () => {
-  const { service, store } = setupSaved();
-  store.save.mockResolvedValue(false);
+  const { service } = setupSaved("stale");
   const refusal = service.save("owner", "lib1", "Mine", "old", "{}");
   await expect(refusal).rejects.toThrow(
     new StaleCopyError("The saved copy changed on another device. Load it, then save again."),
@@ -73,13 +71,8 @@ it("refuses a save when the store holds a copy that the device did not see", asy
   await expect(refusal).rejects.toBeInstanceOf(StaleCopyError);
 });
 
-it("takes the hundredth library of an owner and refuses the next", async () => {
-  const full = setupSaved({ count: 99, bytes: 0 });
-  await expect(full.service.save("owner", "lib1", "Mine", null, "{}")).resolves.toBeTypeOf(
-    "string",
-  );
-
-  const { service, store } = setupSaved({ count: 100, bytes: 0 });
+it("refuses a save past the hundred libraries of an owner", async () => {
+  const { service } = setupSaved("too-many");
   const refusal = service.save("owner", "lib1", "Mine", null, "{}");
   await expect(refusal).rejects.toThrow(
     new SaveLimitError(
@@ -87,16 +80,10 @@ it("takes the hundredth library of an owner and refuses the next", async () => {
     ),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
-  expect(store.save).not.toHaveBeenCalled();
 });
 
-it("fills the ten megabytes of an owner to the last byte and refuses one byte more", async () => {
-  const fits = setupSaved({ count: 1, bytes: 10 * MEGABYTE - BYTES });
-  await expect(fits.service.save("owner", "lib1", "Mine", null, "{}")).resolves.toBeTypeOf(
-    "string",
-  );
-
-  const { service, store } = setupSaved({ count: 1, bytes: 10 * MEGABYTE - BYTES + 1 });
+it("refuses a save past the ten megabytes of an owner", async () => {
+  const { service } = setupSaved("too-large");
   const refusal = service.save("owner", "lib1", "Mine", null, "{}");
   await expect(refusal).rejects.toThrow(
     new SaveLimitError(
@@ -104,14 +91,6 @@ it("fills the ten megabytes of an owner to the last byte and refuses one byte mo
     ),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
-  expect(store.save).not.toHaveBeenCalled();
-});
-
-it("counts the bytes of a library, not its characters", async () => {
-  const { service, files } = setupSaved({ count: 1, bytes: 10 * MEGABYTE - BYTES - 1 });
-  // One character that takes two bytes.
-  files.parse.mockReturnValue({ ...FILE, labels: { é: { name: "", sign: "", colour: "" } } });
-  await expect(service.save("owner", "lib1", "Mine", null, "{}")).rejects.toThrow(SaveLimitError);
 });
 
 it("loads a saved library as a file", async () => {

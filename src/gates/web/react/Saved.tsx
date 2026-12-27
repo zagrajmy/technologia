@@ -134,7 +134,7 @@ export function SavedPanel() {
                     Replace the copy on this device
                   </button>
                   <button type="button" disabled={busy} onClick={() => load(id, "copy")}>
-                    Add as a new library
+                    Add a new library
                   </button>
                 </>
               )}

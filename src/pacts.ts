@@ -282,6 +282,14 @@ export interface StoredLibraryDTO extends SavedLibraryRefDTO {
   content: string;
 }
 
+/** The most that one owner may keep: libraries, and bytes of their content together. */
+export interface SaveLimitsDTO {
+  libraries: number;
+  bytes: number;
+}
+
+export type SaveOutcome = "saved" | "stale" | "too-many" | "too-large";
+
 /** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
 export type LoadMode = "replace" | "copy";
 
@@ -414,13 +422,19 @@ export interface OwnerStoreProtocol {
 export interface SavedLibraryStoreProtocol {
   /** In name order. */
   list(ownerId: Id): Promise<SavedLibraryRefDTO[]>;
-  /** The count and the bytes of the owner's libraries, without the library `exceptId`. */
-  usage(ownerId: Id, exceptId: Id): Promise<{ count: number; bytes: number }>;
   /**
-   * Stores the copy when the store holds none of the library, or holds the
-   * copy that `seen` names. False when it holds another copy, which stays.
+   * Stores the copy when the owner stays within `limits` and the store holds
+   * none of the library or the copy that `seen` names. The limits count the
+   * other libraries of the owner and the bytes of all of them with this copy.
+   * Saves of one owner run one after the other. `stale` means the store holds
+   * another copy, which stays.
    */
-  save(ownerId: Id, library: StoredLibraryDTO, seen: string | null): Promise<boolean>;
+  save(
+    ownerId: Id,
+    library: StoredLibraryDTO,
+    seen: string | null,
+    limits: SaveLimitsDTO,
+  ): Promise<SaveOutcome>;
   load(ownerId: Id, id: Id): Promise<StoredLibraryDTO | null>;
   delete(ownerId: Id, id: Id): Promise<void>;
 }

@@ -34,21 +34,22 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   ): Promise<string> {
     // The checked file, so the service keeps nothing that the format does not name.
     const content = JSON.stringify(this.#files.parse(text));
-    // shortcut: two saves of one owner at the same moment can pass the limits together;
-    // count inside the write if owners reach the limits that way.
-    const others = await this.#store.usage(ownerId, id);
-    if (others.count >= SAVED_LIBRARIES_PER_OWNER) {
+    const revision = crypto.randomUUID();
+    const outcome = await this.#store.save(ownerId, { id, name, revision, content }, seen, {
+      libraries: SAVED_LIBRARIES_PER_OWNER,
+      bytes: SAVED_BYTES_PER_OWNER,
+    });
+    if (outcome === "too-many") {
       throw new SaveLimitError(
         `You keep ${SAVED_LIBRARIES_PER_OWNER} saved libraries, and that is the most. Delete one, then save again.`,
       );
     }
-    if (others.bytes + new TextEncoder().encode(content).length > SAVED_BYTES_PER_OWNER) {
+    if (outcome === "too-large") {
       throw new SaveLimitError(
         `Your saved libraries can take ${SAVED_BYTES_PER_OWNER / MEGABYTE} MB together. Delete one, then save again.`,
       );
     }
-    const revision = crypto.randomUUID();
-    if (!(await this.#store.save(ownerId, { id, name, revision, content }, seen))) {
+    if (outcome === "stale") {
       throw new StaleCopyError(
         "The saved copy changed on another device. Load it, then save again.",
       );
