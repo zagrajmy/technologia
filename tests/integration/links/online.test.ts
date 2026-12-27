@@ -5,6 +5,7 @@ import { HttpSavedLibraries } from "../../../src/links/online/http";
 import {
   InvalidFileError,
   NotLoggedInError,
+  NotSavedError,
   SaveLimitError,
   StaleCopyError,
   type LibraryFileDTO,
@@ -51,7 +52,9 @@ it("saves a library and loads it back", async () => {
   expect(await saved.list()).toEqual([]);
   const revision = await saved.save("lib 1/2", "Mine & yours", null, FILE);
   expect(revision).toMatch(/^[\da-f-]{36}$/);
-  expect(await saved.list()).toEqual([{ id: "lib 1/2", name: "Mine & yours", revision }]);
+  expect(await saved.list()).toEqual([
+    { id: "lib 1/2", name: "Mine & yours", revision, view: null },
+  ]);
   expect(await saved.load("lib 1/2")).toEqual({
     id: "lib 1/2",
     name: "Mine & yours",
@@ -115,6 +118,8 @@ it.each([
   ["a load", () => saved.load("lib")],
   ["a save", () => saved.save("lib", "Mine", null, FILE)],
   ["a delete", () => saved.delete("lib")],
+  ["a view link", () => saved.setView("lib", true)],
+  ["the end of a view link", () => saved.setView("lib", false)],
 ])("refuses %s of a browser that is not logged in", async (_, ask) => {
   await service.request("/api/session", { method: "DELETE" });
   const refusal = ask();
@@ -122,6 +127,36 @@ it.each([
     new NotLoggedInError("Log in to reach your saved libraries."),
   );
   await expect(refusal).rejects.toBeInstanceOf(NotLoggedInError);
+});
+
+it("shows a saved library through its view link to a browser that is not logged in", async () => {
+  await saved.save("lib 1/2", "Mine", null, FILE);
+  const token = await saved.setView("lib 1/2", true);
+  expect(request).toHaveBeenLastCalledWith("/api/libraries/lib%201%2F2/view", { method: "PUT" });
+  expect(await saved.list()).toEqual([expect.objectContaining({ view: token })]);
+
+  await service.request("/api/session", { method: "DELETE" });
+  expect(await saved.view(token ?? "")).toEqual({ id: "lib 1/2", name: "Mine", file: FILE });
+  expect(request).toHaveBeenLastCalledWith(`/api/views/${token}`, { method: "GET" });
+  expect(await saved.view("a/b")).toBeNull();
+  expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });
+});
+
+it("shows nothing through a view link that the owner turned off", async () => {
+  await saved.save("lib", "Mine", null, FILE);
+  const token = (await saved.setView("lib", true)) ?? "";
+  expect(await saved.setView("lib", false)).toBeNull();
+  expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view", { method: "DELETE" });
+  expect(await saved.view(token)).toBeNull();
+  expect(await saved.list()).toEqual([expect.objectContaining({ view: null })]);
+});
+
+it("refuses a view link for a library that is not saved", async () => {
+  const refusal = saved.setView("gone", true);
+  await expect(refusal).rejects.toThrow(
+    new NotSavedError("This library is no longer saved online."),
+  );
+  await expect(refusal).rejects.toBeInstanceOf(NotSavedError);
 });
 
 it("refuses a library that is not an export file", async () => {
@@ -152,6 +187,8 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(odd.list()).rejects.toThrow(/expected string/);
   await expect(odd.save("lib", "Mine", null, FILE)).rejects.toThrow(/expected string/);
   await expect(odd.load("lib")).rejects.toThrow(/expected string/);
+  await expect(odd.setView("lib", true)).rejects.toThrow(/expected string/);
+  await expect(odd.view("token")).rejects.toThrow(/expected string/);
 });
 
 it("asks the browser when it is given no other way to send", async () => {

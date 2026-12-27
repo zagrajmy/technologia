@@ -72,7 +72,9 @@ it("keeps the libraries of two owners apart, also under one id", async () => {
   expect(await put(OTHER_OWNER, copy("lib", "r9", '{"theirs":1}'), null)).toBe("saved");
   expect(await store.load(OWNER, "lib")).toEqual(copy("lib", "r1", '{"mine":1}'));
   expect(await store.load(OTHER_OWNER, "lib")).toEqual(copy("lib", "r9", '{"theirs":1}'));
-  expect(await store.list(OTHER_OWNER)).toEqual([{ id: "lib", name: "lib", revision: "r9" }]);
+  expect(await store.list(OTHER_OWNER)).toEqual([
+    { id: "lib", name: "lib", revision: "r9", view: null },
+  ]);
 
   await store.delete(OTHER_OWNER, "lib");
   expect(await store.load(OTHER_OWNER, "lib")).toBeNull();
@@ -85,10 +87,44 @@ it("lists the libraries of an owner in name order, without their content", async
   await put(OWNER, copy("3", "r3", "{}", "Alpha"), null);
   await put(OWNER, copy("1", "r1", "{}", "Beta"), null);
   expect(await store.list(OWNER)).toEqual([
-    { id: "3", name: "Alpha", revision: "r3" },
-    { id: "1", name: "Beta", revision: "r1" },
-    { id: "2", name: "Beta", revision: "r2" },
+    { id: "3", name: "Alpha", revision: "r3", view: null },
+    { id: "1", name: "Beta", revision: "r1", view: null },
+    { id: "2", name: "Beta", revision: "r2", view: null },
   ]);
+});
+
+it("finds a library by the token of its view link, until the link is turned off", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  expect(await store.viewed("token")).toBeNull();
+  expect(await store.setView(OWNER, "lib", "token")).toBe(true);
+  expect(await store.list(OWNER)).toEqual([
+    { id: "lib", name: "lib", revision: "r1", view: "token" },
+  ]);
+  expect(await store.viewed("token")).toEqual(copy("lib", "r1"));
+  expect(await store.viewed("other")).toBeNull();
+  expect(await store.setView(OWNER, "lib", null)).toBe(true);
+  expect(await store.viewed("token")).toBeNull();
+});
+
+it("shows the last saved copy through a view link", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await store.setView(OWNER, "lib", "token");
+  await put(OWNER, copy("lib", "r2", '{"new":true}', "Renamed"), "r1");
+  expect(await store.viewed("token")).toEqual(copy("lib", "r2", '{"new":true}', "Renamed"));
+});
+
+it("sets a view link only for a library of the owner", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  expect(await store.setView(OTHER_OWNER, "lib", "token")).toBe(false);
+  expect(await store.setView(OWNER, "gone", "token")).toBe(false);
+  expect(await store.viewed("token")).toBeNull();
+});
+
+it("ends the view link of a library that is deleted", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await store.setView(OWNER, "lib", "token");
+  await store.delete(OWNER, "lib");
+  expect(await store.viewed("token")).toBeNull();
 });
 
 it("takes a library up to the number the owner may keep and refuses the next", async () => {
@@ -127,7 +163,7 @@ it("deletes only the library that is named", async () => {
   await put(OWNER, copy("b", "r1"), null);
   await store.delete(OWNER, "a");
   await store.delete(OWNER, "gone");
-  expect(await store.list(OWNER)).toEqual([{ id: "b", name: "b", revision: "r1" }]);
+  expect(await store.list(OWNER)).toEqual([{ id: "b", name: "b", revision: "r1", view: null }]);
 });
 
 it("forgets the libraries of an owner that is deleted", async () => {

@@ -18,25 +18,31 @@ import { useView } from "./view";
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
 
 function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
-  const { library } = useWorkspace();
+  const { library, view } = useWorkspace();
   const { show } = useView();
+  const name = library.categories[data.categoryId]?.name || "Untitled";
+  // The view of a view link has no category to open.
+  if (view) return <div className="board-heading">{name}</div>;
   return (
     <button
       type="button"
       className="board-heading nodrag"
       onClick={() => show({ kind: "category", categoryId: data.categoryId })}
     >
-      {library.categories[data.categoryId]?.name || "Untitled"}
+      {name}
     </button>
   );
 }
 
 const boardNodeTypes = { ...nodeTypes, heading: HeadingNodeView };
 
-/** Every pinned category on one canvas. A person can rename a node and set its labels here, and no more. */
+/**
+ * Every pinned category on one canvas. A person can rename a node and set its
+ * labels here, and no more. In the view of a view link they can change nothing.
+ */
 export function Board() {
   const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, view } = useWorkspace();
   const { newCategory } = useView();
   const { menu } = useOverlays();
 
@@ -71,8 +77,13 @@ export function Board() {
       nodesDraggable={false}
       nodesConnectable={false}
       deleteKeyCode={null}
-      hint="Pin a category from its menu in the sidebar to see it here."
+      hint={
+        view
+          ? "This library has no nodes."
+          : "Pin a category from its menu in the sidebar to see it here."
+      }
       onPaneContextMenu={(event) => {
+        if (view) return;
         event.preventDefault();
         menu({ x: event.clientX, y: event.clientY }, [
           { label: "New category", onSelect: newCategory },

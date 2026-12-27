@@ -216,7 +216,7 @@ library menu shows two more commands once you are logged in.
   lists what the save changes in the saved copy, and you confirm or cancel.
   Nothing is saved in the background: you start every save.
 - To see what is saved, choose **Saved libraries…**. Each saved library has
-  **Load** and **Delete**.
+  **Load**, **View link** and **Delete**.
 - **Load** opens the saved library. When your device holds a copy of that
   library, the app asks what to do. **Replace the copy on this device** opens
   that copy and lists what the load changes in it. Confirm, and the saved
@@ -225,6 +225,30 @@ library menu shows two more commands once you are logged in.
 - **Delete** removes the saved copy. The copy on your device stays.
 
 Log in with the same passkey on a second device, and load the library there.
+
+### Show a saved library with a view link
+
+A view link shows a saved library to everyone who has the link. They need no
+login, and they cannot change the saved copy.
+
+1. Choose **Saved libraries…**, then **View link** beside the library.
+2. Click **Turn on the view link**.
+3. Click **Copy link** and send the link.
+
+The link shows the copy of your last save. Save again to show your later
+changes. The page of the link shows the pinned board and nothing else of the
+app: no sidebar, no login and no way to change the diagram. When the library
+has no pinned category, the page shows every category.
+
+**Copy to my libraries** on that page puts a copy of the library on the
+device of the visitor, where they can change it.
+
+To end the link, click **Turn off the view link**. The address then shows
+that nothing is there. A link that you turn on later has a new address. The
+link also ends when you delete the saved library.
+
+The service answers 60 requests for view links from one network address in a
+minute.
 
 The list shows the library name, the theme, and each category, node,
 reference, link and label that is added, changed or removed. A category that

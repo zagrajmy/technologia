@@ -8,10 +8,12 @@ import { HTTPException } from "hono/http-exception";
 import {
   InvalidFileError,
   NotLoggedInError,
+  NotSavedError,
   PasskeyError,
   SaveLimitError,
   StaleCopyError,
   TooManyOwnersError,
+  TooManyViewsError,
   type Id,
   type LoginDTO,
   type OwnerServiceProtocol,
@@ -40,9 +42,11 @@ const REFUSALS = [
   [InvalidFileError, 400],
   [NotLoggedInError, 401],
   [PasskeyError, 401],
+  [NotSavedError, 404],
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [TooManyOwnersError, 429],
+  [TooManyViewsError, 429],
 ] as const;
 
 /** The route that saves one library. Only it takes a library in its body. */
@@ -169,6 +173,22 @@ export function createApi(
     await saved.delete(context.get("ownerId"), context.req.param("id"));
     return context.body(null, 204);
   });
+
+  api.put("/libraries/:id/view", async (context) =>
+    context.json({
+      view: await saved.setView(context.get("ownerId"), context.req.param("id"), true),
+    }),
+  );
+
+  api.delete("/libraries/:id/view", async (context) => {
+    await saved.setView(context.get("ownerId"), context.req.param("id"), false);
+    return context.body(null, 204);
+  });
+
+  // A view link needs no login. A token that no link has reads as null.
+  api.get("/views/:token", async (context) =>
+    context.json(await saved.view(address(context, site.hops), context.req.param("token"))),
+  );
 
   return api;
 }

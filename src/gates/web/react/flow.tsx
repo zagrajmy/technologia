@@ -57,7 +57,7 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, view } = useWorkspace();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
@@ -65,14 +65,18 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   return (
     <div className={skillClass("", data)}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
-      <EditableText
-        editKey={{ kind: "node", id }}
-        className="skill-name"
-        value={node.name}
-        placeholder="Untitled"
-        label="Node name"
-        onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
-      />
+      {view ? (
+        <span className="skill-name">{node.name || "Untitled"}</span>
+      ) : (
+        <EditableText
+          editKey={{ kind: "node", id }}
+          className="skill-name"
+          value={node.name}
+          placeholder="Untitled"
+          label="Node name"
+          onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
+        />
+      )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
     </div>
@@ -263,17 +267,17 @@ interface MenuExtras {
   referenceItems?: (at: NodeRefDTO) => MenuItem[];
 }
 
-/** Gives the menu of a canvas node. The menu is null when the id names no node. */
+/** Gives the menu of a canvas node. The menu is null when the id names no node, and in the view of a view link. */
 function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, view } = useWorkspace();
   const { jump } = useView();
   const { rename } = useOverlays();
 
   return (id: string): MenuGroup | null => {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
-    if (!node) return null;
+    if (!node || view) return null;
     const at = { categoryId, nodeId };
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);

@@ -84,8 +84,9 @@ A site can also run the save service, which is optional. The app then shows a
 **Log in** button. The service knows an owner by a passkey and keeps no name,
 no email and no password. It keeps the public key of each passkey in a
 PostgreSQL database. A logged-in owner saves a library to the service and
-loads it on another device. The service keeps a saved library as its export
-file, not encrypted. Without the service the app works as before and shows no
+loads it on another device. The owner can turn on a view link, which shows the
+saved library to everyone who has the link. The service keeps a saved library
+as its export file, not encrypted. Without the service the app works as before and shows no
 login.
 <!-- --8<-- [end:data] -->
 

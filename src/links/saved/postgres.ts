@@ -4,7 +4,7 @@ import type {
   Id,
   SaveLimitsDTO,
   SaveOutcome,
-  SavedLibraryRefDTO,
+  ListedLibraryDTO,
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
 } from "../../pacts";
@@ -28,6 +28,7 @@ const SCHEMA = `do $$ begin
     content text not null,
     primary key (owner_id, id)
   );
+  alter table saved_libraries add column if not exists view_token text unique;
   execute $function$
     create or replace function save_saved_library(
       p_owner uuid, p_id text, p_name text, p_revision text, p_content text, p_seen text,
@@ -55,7 +56,11 @@ end $$`;
 
 const OUTCOMES = ["saved", "stale", "too-many", "too-large"] as const;
 const ref = { id: z.string(), name: z.string(), revision: z.string() };
-const refRows = z.array(z.object(ref));
+const listedRows = z.array(
+  z
+    .object({ ...ref, view_token: z.string().nullable() })
+    .transform(({ view_token, ...listed }) => ({ ...listed, view: view_token })),
+);
 const storedRows = z.array(z.object({ ...ref, content: z.string() }));
 const outcomeRows = z.tuple([z.object({ save_saved_library: z.enum(OUTCOMES) })]);
 
@@ -72,12 +77,12 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
     return new PostgresSavedLibraryStore(sql);
   }
 
-  async list(ownerId: Id): Promise<SavedLibraryRefDTO[]> {
+  async list(ownerId: Id): Promise<ListedLibraryDTO[]> {
     const { rows } = await this.#sql.query(
-      "select id, name, revision from saved_libraries where owner_id = $1 order by name, id",
+      "select id, name, revision, view_token from saved_libraries where owner_id = $1 order by name, id",
       [ownerId],
     );
-    return refRows.parse(rows);
+    return listedRows.parse(rows);
   }
 
   async save(
@@ -115,5 +120,21 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
       ownerId,
       id,
     ]);
+  }
+
+  async setView(ownerId: Id, id: Id, token: string | null): Promise<boolean> {
+    const { rows } = await this.#sql.query(
+      "update saved_libraries set view_token = $3 where owner_id = $1 and id = $2 returning id",
+      [ownerId, id, token],
+    );
+    return rows.length > 0;
+  }
+
+  async viewed(token: string): Promise<StoredLibraryDTO | null> {
+    const { rows } = await this.#sql.query(
+      "select id, name, revision, content from saved_libraries where view_token = $1",
+      [token],
+    );
+    return storedRows.parse(rows)[0] ?? null;
   }
 }

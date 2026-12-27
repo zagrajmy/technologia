@@ -1,27 +1,48 @@
 import {
+  NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  TooManyViewsError,
   type FilePortProtocol,
   type Id,
+  type ListedLibraryDTO,
   type SavedLibraryDTO,
-  type SavedLibraryRefDTO,
   type SavedLibraryServiceProtocol,
   type SavedLibraryStoreProtocol,
+  type ViewedLibraryDTO,
 } from "../pacts";
-import { SAVED_BYTES_PER_OWNER, SAVED_LIBRARIES_PER_OWNER, SAVED_LIBRARY_BYTES } from "../specs";
+import {
+  SAVED_BYTES_PER_OWNER,
+  SAVED_LIBRARIES_PER_OWNER,
+  SAVED_LIBRARY_BYTES,
+  VIEW_REQUESTS_PER_MINUTE,
+} from "../specs";
 
 const MEGABYTE = 1024 * 1024;
+const MINUTE = 60_000;
 
 export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
   readonly #files: Pick<FilePortProtocol, "parse">;
+  readonly #now: () => Date;
+  /**
+   * How many times each network address asked for a view in the minute that
+   * runs. The service keeps the addresses in memory only, and for that minute.
+   */
+  readonly #views = new Map<string, number>();
+  #viewsEnd = 0;
 
-  constructor(store: SavedLibraryStoreProtocol, files: Pick<FilePortProtocol, "parse">) {
+  constructor(
+    store: SavedLibraryStoreProtocol,
+    files: Pick<FilePortProtocol, "parse">,
+    now: () => Date = () => new Date(),
+  ) {
     this.#store = store;
     this.#files = files;
+    this.#now = now;
   }
 
-  list(ownerId: Id): Promise<SavedLibraryRefDTO[]> {
+  list(ownerId: Id): Promise<ListedLibraryDTO[]> {
     return this.#store.list(ownerId);
   }
 
@@ -70,5 +91,33 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
 
   delete(ownerId: Id, id: Id): Promise<void> {
     return this.#store.delete(ownerId, id);
+  }
+
+  async setView(ownerId: Id, id: Id, on: boolean): Promise<string | null> {
+    const token = on ? crypto.randomUUID() : null;
+    if (!(await this.#store.setView(ownerId, id, token))) {
+      throw new NotSavedError("This library is no longer saved online.");
+    }
+    return token;
+  }
+
+  async view(address: string, token: string): Promise<ViewedLibraryDTO | null> {
+    this.#countView(address);
+    const stored = await this.#store.viewed(token);
+    return stored && { id: stored.id, name: stored.name, file: this.#files.parse(stored.content) };
+  }
+
+  /** Refuses the address that asked for more views than one address may in the minute that runs. */
+  #countView(address: string): void {
+    const now = this.#now().getTime();
+    if (now >= this.#viewsEnd) {
+      this.#views.clear();
+      this.#viewsEnd = now + MINUTE;
+    }
+    const asked = (this.#views.get(address) ?? 0) + 1;
+    this.#views.set(address, asked);
+    if (asked > VIEW_REQUESTS_PER_MINUTE) {
+      throw new TooManyViewsError("Too many requests from your network. Try again in a minute.");
+    }
   }
 }

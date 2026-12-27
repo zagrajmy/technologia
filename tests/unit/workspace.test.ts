@@ -86,6 +86,8 @@ function setupWorkspace(
     save: vi.fn<SavedLibrariesGatewayProtocol["save"]>(async () => "rev-new"),
     load: vi.fn<SavedLibrariesGatewayProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibrariesGatewayProtocol["delete"]>(async () => {}),
+    setView: vi.fn<SavedLibrariesGatewayProtocol["setView"]>(async () => null),
+    view: vi.fn<SavedLibrariesGatewayProtocol["view"]>(async () => null),
   };
   const service = new WorkspaceService(index, stores, files, saved);
   return {
@@ -720,7 +722,7 @@ describe("WorkspaceService", () => {
 
   it("lists the libraries that the save service keeps", async () => {
     const { service, saved } = setupWorkspace();
-    const listed = [{ id: "lib9", name: "Online", revision: "r1" }];
+    const listed = [{ id: "lib9", name: "Online", revision: "r1", view: null }];
     saved.list.mockResolvedValue(listed);
     expect(await service.savedLibraries()).toBe(listed);
   });
@@ -1213,5 +1215,160 @@ describe("WorkspaceService", () => {
     expect(service.state().libraries).toEqual([{ id: "lib1", name: "Mine" }]);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib1");
     expect(opened.get("lib1")?.store.share).toHaveBeenCalledWith("r", "k", expect.any(Function));
+  });
+
+  it("turns the view link of a saved library on and off", async () => {
+    const { service, saved } = setupWorkspace();
+    saved.setView.mockResolvedValue("token");
+    expect(await service.setViewLink("lib1", true)).toBe("token");
+    expect(saved.setView).toHaveBeenCalledExactlyOnceWith("lib1", true);
+  });
+
+  const VIEWED = {
+    id: "theirs",
+    name: "Online",
+    file: {
+      version: 1 as const,
+      categories: { c1: category({ a: node() }, [["a", "gone"]], true), c2: category({}) },
+      labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
+    },
+  };
+
+  it("shows the library of a view link in place of the open one, which stays open", async () => {
+    const { service, saved, opened, stored } = setupWorkspace();
+    saved.view.mockResolvedValue(VIEWED);
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    expect(service.state().view).toBeNull();
+    expect(await service.view("token")).toBe(true);
+
+    expect(saved.view).toHaveBeenCalledExactlyOnceWith("token");
+    expect(listener).toHaveBeenCalledOnce();
+    const state = service.state();
+    expect(state.view).toEqual({ token: "token" });
+    expect(state.currentId).toBe("lib1");
+    expect(state.library).toEqual({
+      meta: { name: "Online" },
+      theme: { preset: "device", grid: true },
+      themes: {},
+      // The link that misses a node is left out, and only the pinned category stays pinned.
+      categories: { c1: category({ a: node() }, [], true), c2: category({}) },
+      labels: VIEWED.file.labels,
+    });
+    expect(service.store().read().meta.name).toBe("Online");
+    expect(opened.get("lib1")?.store.close).not.toHaveBeenCalled();
+    expect(stored()).toEqual({ libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" });
+  });
+
+  it("shows the theme and the saved themes of the viewed library", async () => {
+    const { service, saved } = setupWorkspace();
+    const theme = { preset: "night" as const, grid: false };
+    const themes = { t1: { name: "Dusk", preset: "paper" as const } };
+    saved.view.mockResolvedValue({ ...VIEWED, file: { ...VIEWED.file, theme, themes } });
+    await service.view("token");
+    expect(service.state().library).toEqual(expect.objectContaining({ theme, themes }));
+  });
+
+  it("pins every category of a viewed library that has none pinned", async () => {
+    const { service, saved } = setupWorkspace();
+    const categories = { c1: category({ a: node() }), c2: category({}) };
+    saved.view.mockResolvedValue({ ...VIEWED, file: { ...VIEWED.file, categories } });
+    await service.view("token");
+    expect(service.state().library.categories).toEqual({
+      c1: category({ a: node() }, [], true),
+      c2: category({}, [], true),
+    });
+  });
+
+  it("takes no change to a viewed library", async () => {
+    const { service, saved, opened } = setupWorkspace();
+    saved.view.mockResolvedValue(VIEWED);
+    await service.view("token");
+    const store = service.store();
+    const before = store.read();
+    const write = vi.fn<(writer: unknown) => void>();
+    const listener = vi.fn<() => void>();
+    const stop = store.subscribe(listener);
+    store.batch(write);
+    store.share("r", "k", () => {});
+    store.stopSharing();
+    store.close();
+    stop();
+    await store.loaded();
+    expect(write).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.read()).toBe(before);
+    expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing for a view link that no library has", async () => {
+    const { service } = setupWorkspace();
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    expect(await service.view("token")).toBe(false);
+    expect(service.state().view).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("ends the view and shows the open library again", async () => {
+    const { service, saved } = setupWorkspace();
+    saved.view.mockResolvedValue(VIEWED);
+    await service.view("token");
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    service.closeView();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(service.state().view).toBeNull();
+    expect(service.state().library.meta.name).toBe("Mine");
+    service.closeView();
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("drops the answer for a view that ended, and for a view that another one replaced", async () => {
+    const { service, saved } = setupWorkspace();
+    saved.view.mockResolvedValue(VIEWED);
+    const ended = service.view("token");
+    service.closeView();
+    expect(await ended).toBe(false);
+    expect(service.state().view).toBeNull();
+
+    const replaced = service.view("first");
+    const last = service.view("second");
+    expect(await replaced).toBe(false);
+    expect(await last).toBe(true);
+    expect(service.state().view?.token).toBe("second");
+  });
+
+  it("copies a viewed library into a new library, also when this device holds it", async () => {
+    const { service, saved, opened, stored } = setupWorkspace(TWO_LIBRARIES);
+    saved.view.mockResolvedValue({ ...VIEWED, id: "lib2" });
+    await service.view("token");
+    await service.copyViewed();
+
+    const { currentId, view } = service.state();
+    expect(view).toBeNull();
+    expect(["lib1", "lib2"]).not.toContain(currentId);
+    expect(stored().libraries).toEqual([
+      ...TWO_LIBRARIES.libraries,
+      { id: currentId, name: "Online (saved copy)" },
+    ]);
+    expect(opened.has("lib2")).toBe(false);
+    // The copy holds the file as it was saved: only the category that the owner pinned is pinned.
+    expect(opened.get(currentId)?.writer.put.mock.calls).toEqual(
+      expect.arrayContaining([
+        [["categories", "c1"], VIEWED.file.categories.c1],
+        [["categories", "c2"], VIEWED.file.categories.c2],
+        [["labels", "l1"], VIEWED.file.labels.l1],
+      ]),
+    );
+  });
+
+  it("copies nothing when no view is shown", async () => {
+    const { service, stored } = setupWorkspace();
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    await service.copyViewed();
+    expect(listener).not.toHaveBeenCalled();
+    expect(stored().libraries).toEqual([{ id: "lib1", name: "Mine" }]);
   });
 });

@@ -93,3 +93,6 @@ export const SAVED_LIBRARY_BYTES = 1024 * 1024;
 /** The most bytes the saved libraries of one owner may take together. */
 export const SAVED_BYTES_PER_OWNER = 10 * SAVED_LIBRARY_BYTES;
 export const SAVED_LIBRARIES_PER_OWNER = 100;
+
+/** How many times one network address may ask for the library of a view link in a minute. */
+export const VIEW_REQUESTS_PER_MINUTE = 60;

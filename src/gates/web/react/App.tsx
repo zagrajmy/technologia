@@ -15,19 +15,44 @@ import { NodePanel } from "./NodePanel";
 import { originName } from "./origin";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
-import { parseShareHash } from "./sharelink";
+import { parseShareHash, parseViewHash } from "./sharelink";
 import { Sidebar } from "./Sidebar";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { SidebarProvider, SidebarTrigger } from "./ui/sidebar";
 import { useSelectedNode, useView, ViewContext, type View, type ViewState } from "./view";
+import { Viewed } from "./Viewed";
 
 export function App() {
   return (
     <OverlaysProvider>
       <JoinFromLink />
-      <Library />
+      <Shown />
     </OverlaysProvider>
+  );
+}
+
+/** The library of a view link while the address names one, and the open library otherwise. */
+function Shown() {
+  const [token, setToken] = useState(() => parseViewHash(location.hash));
+
+  useEffect(() => {
+    const onHashChange = () => setToken(parseViewHash(location.hash));
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  if (token === null) return <Library />;
+  return (
+    <Viewed
+      // A new key asks again for the library of another link.
+      key={token}
+      token={token}
+      leave={() => {
+        history.replaceState(null, "", location.pathname + location.search);
+        setToken(null);
+      }}
+    />
   );
 }
 

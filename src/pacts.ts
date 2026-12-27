@@ -139,6 +139,12 @@ export interface WorkspaceDTO {
   currentId: Id;
   library: LibraryDTO;
   share: ShareDTO | null;
+  /** The saved library that a view link shows. While it is set, `library` is that library and no change reaches it. */
+  view: ViewDTO | null;
+}
+
+export interface ViewDTO {
+  token: string;
 }
 
 /** What a label leads to next: the nodes, and the links that lead to them. */
@@ -273,6 +279,12 @@ export interface SavedLibraryRefDTO {
   revision: string;
 }
 
+/** A saved library in the list of its owner. */
+export interface ListedLibraryDTO extends SavedLibraryRefDTO {
+  /** The token of the view link. Null while the link is off. */
+  view: string | null;
+}
+
 export interface SavedLibraryDTO extends SavedLibraryRefDTO {
   file: LibraryFileDTO;
 }
@@ -295,6 +307,9 @@ export type LoadMode = "replace" | "copy";
 
 /** A library as a save or a load moves it: the name and the export file. */
 export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
+
+/** A saved library as its view link shows it to anyone. */
+export type ViewedLibraryDTO = Pick<SavedLibraryDTO, "id" | "name" | "file">;
 
 export type ChangeKind = "added" | "changed" | "removed";
 
@@ -373,6 +388,9 @@ export class NotSavedError extends RefusalError {}
 
 /** The library is too large, or the owner keeps as much as one owner may. */
 export class SaveLimitError extends RefusalError {}
+
+/** The network address asked for as many view links as one address may in a minute. */
+export class TooManyViewsError extends RefusalError {}
 
 // Store protocols
 
@@ -474,7 +492,7 @@ export interface OwnerStoreProtocol {
 /** What the save service keeps of saved libraries. */
 export interface SavedLibraryStoreProtocol {
   /** In name order. */
-  list(ownerId: Id): Promise<SavedLibraryRefDTO[]>;
+  list(ownerId: Id): Promise<ListedLibraryDTO[]>;
   /**
    * Stores the copy when the owner stays within `limits` and the store holds
    * none of the library or the copy that `seen` names. The limits count the
@@ -490,6 +508,10 @@ export interface SavedLibraryStoreProtocol {
   ): Promise<SaveOutcome>;
   load(ownerId: Id, id: Id): Promise<StoredLibraryDTO | null>;
   delete(ownerId: Id, id: Id): Promise<void>;
+  /** Sets the token of the view link, or turns the link off with null. False when the store holds no such library. */
+  setView(ownerId: Id, id: Id, token: string | null): Promise<boolean>;
+  /** The library whose view link has `token`, whoever owns it. */
+  viewed(token: string): Promise<StoredLibraryDTO | null>;
 }
 
 /** The passkey checks of the save service. Every method that reads a response raises `PasskeyError` on a bad one. */
@@ -517,7 +539,7 @@ export interface OwnerGatewayProtocol {
 
 /** The saved libraries of the logged-in owner, as the app reaches them. Every method rejects with `NotLoggedInError`. */
 export interface SavedLibrariesGatewayProtocol {
-  list(): Promise<SavedLibraryRefDTO[]>;
+  list(): Promise<ListedLibraryDTO[]>;
   /**
    * The revision of the new stored copy. `seen` is the stored copy this device
    * last saw. Rejects with `StaleCopyError` or `SaveLimitError`.
@@ -526,6 +548,13 @@ export interface SavedLibrariesGatewayProtocol {
   /** Null when the service holds no such library. */
   load(id: Id): Promise<SavedLibraryDTO | null>;
   delete(id: Id): Promise<void>;
+  /** Turns the view link on or off. Gives the token of the link, or null when it is off. Rejects with `NotSavedError`. */
+  setView(id: Id, on: boolean): Promise<string | null>;
+  /**
+   * The library a view link shows. Needs no login. Null when no link has
+   * `token`. Rejects with `TooManyViewsError`.
+   */
+  view(token: string): Promise<ViewedLibraryDTO | null>;
 }
 
 // Service protocols
@@ -551,7 +580,7 @@ export interface WorkspaceServiceProtocol {
   /** Adds the file's content to the open library. Raises `InvalidFileError`. */
   importFile(text: string): void;
   /** The libraries the save service keeps for the logged-in owner. Rejects with `NotLoggedInError`. */
-  savedLibraries(): Promise<SavedLibraryRefDTO[]>;
+  savedLibraries(): Promise<ListedLibraryDTO[]>;
   /**
    * What a save of the open library changes in the stored copy. Null when
    * another library opens before the device gives its copy. Rejects with
@@ -584,6 +613,25 @@ export interface WorkspaceServiceProtocol {
   loadSaved(id: Id, mode: LoadMode, reviewed: string | null): Promise<void>;
   /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */
   deleteSaved(id: Id): Promise<void>;
+  /**
+   * Turns the view link of a saved library on or off. Gives the token of the
+   * link, or null when it is off. A link that is turned on again has a new
+   * token. Rejects with `NotSavedError` or `NotLoggedInError`.
+   */
+  setViewLink(id: Id, on: boolean): Promise<string | null>;
+  /**
+   * Shows the saved library of a view link in place of the open library,
+   * which stays open below it. False when no link has `token`. Rejects with
+   * `TooManyViewsError`.
+   */
+  view(token: string): Promise<boolean>;
+  /**
+   * Ends the view and opens a new library on this device that holds the shown
+   * content. Does nothing when no view is shown.
+   */
+  copyViewed(): Promise<void>;
+  /** Ends the view. The open library shows again. */
+  closeView(): void;
 }
 
 export interface LibraryServiceProtocol {
@@ -692,7 +740,7 @@ export interface OwnerServiceProtocol {
 
 /** The saved libraries of the save service. */
 export interface SavedLibraryServiceProtocol {
-  list(ownerId: Id): Promise<SavedLibraryRefDTO[]>;
+  list(ownerId: Id): Promise<ListedLibraryDTO[]>;
   /**
    * Stores `text`, an export file, in place of the stored copy that `seen`
    * names, and gives the revision of the new copy. Raises `InvalidFileError`,
@@ -701,6 +749,16 @@ export interface SavedLibraryServiceProtocol {
   save(ownerId: Id, id: Id, name: string, seen: string | null, text: string): Promise<string>;
   load(ownerId: Id, id: Id): Promise<SavedLibraryDTO | null>;
   delete(ownerId: Id, id: Id): Promise<void>;
+  /**
+   * Turns the view link of a saved library on or off. Gives the token of the
+   * link, or null when it is off. Raises `NotSavedError`.
+   */
+  setView(ownerId: Id, id: Id, on: boolean): Promise<string | null>;
+  /**
+   * The library a view link shows. Null when no link has `token`. Raises
+   * `TooManyViewsError` when `address` asked too often.
+   */
+  view(address: string, token: string): Promise<ViewedLibraryDTO | null>;
 }
 
 /** The login of the app at the save service. */
