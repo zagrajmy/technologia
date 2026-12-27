@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { RefusalError, type Id, type LoadMode, type SavedLibraryRefDTO } from "../../../pacts";
+import {
+  RefusalError,
+  type ChangeDTO,
+  type Id,
+  type LoadMode,
+  type ReviewDTO,
+  type SavedLibraryRefDTO,
+} from "../../../pacts";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 
@@ -29,15 +36,46 @@ export function useSaveService() {
   );
 }
 
+const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
+  category: "Category",
+  node: "Node",
+  reference: "Reference",
+  edge: "Link",
+  label: "Label",
+};
+
+const quoted = (name: string | null | undefined) =>
+  `“${name === null || name === undefined ? "Missing node" : name || "Untitled"}”`;
+
+function describe({ what, name, target, category }: ChangeDTO): string {
+  if (what === "theme") return "Theme";
+  if (what === "name") return `Library name: ${quoted(name)}`;
+  const item = what === "edge" ? `${quoted(name)} → ${quoted(target)}` : quoted(name);
+  return `${ITEMS[what]} ${item}${category === undefined ? "" : ` in ${quoted(category)}`}`;
+}
+
+/** What a save or a load replaces: one line for each change. */
+function Changes({ changes }: { changes: ChangeDTO[] }) {
+  return (
+    <ul className="changes">
+      {changes.map((change) => (
+        <li key={change.id}>
+          <span>{describe(change)}</span>
+          <span className="change-kind">{change.kind}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The actions of the library menu that use the save service. A person with no login sees none. */
 export function useSavedItems(): MenuItem[] {
   const { workspace } = useServices();
-  const { libraries, currentId, library } = useWorkspace();
+  const { currentId, library } = useWorkspace();
   const { confirm, popover, toast } = useOverlays();
   const owner = useLogin()?.owner;
   const runSave = useSaveService();
   const title = library.meta.name || "Untitled library";
-  const seen = libraries.find((ref) => ref.id === currentId)?.revision;
 
   if (!owner) return [];
   return [
@@ -45,17 +83,28 @@ export function useSavedItems(): MenuItem[] {
       label: "Save online",
       separated: true,
       onSelect: async () => {
+        let review = null as ReviewDTO | null;
+        await runSave(async () => {
+          review = await workspace.reviewSave();
+        });
+        if (!review) return;
+        const { revision, unseen, changes } = review;
+        if (revision !== null && changes.length === 0) {
+          toast(`“${title}” is the same as the copy that is saved online. Nothing is saved.`);
+          return;
+        }
         // A first save puts nothing out of place, so it asks nothing.
         const agreed =
-          seen === undefined ||
+          revision === null ||
           (await confirm({
             title: `Save “${title}” online?`,
-            body: "It takes the place of the copy that is saved online.",
+            body: `${unseen ? "Another device saved this library after this device last saw it. " : ""}The save changes this in the copy that is saved online:`,
+            details: <Changes changes={changes} />,
             action: "Save",
           }));
         // Another tab can delete the library while the person is still being asked.
         const same = workspace.state().currentId === currentId;
-        if (agreed && same && (await runSave(() => workspace.saveOnline()))) {
+        if (agreed && same && (await runSave(() => workspace.saveOnline(revision)))) {
           toast(`“${title}” is saved online.`);
         }
       },
@@ -89,8 +138,16 @@ export function SavedPanel() {
     return done;
   };
 
-  const load = async (id: Id, mode: LoadMode) => {
-    if (!(await act(() => workspace.loadSaved(id, mode)))) return;
+  const review = async (id: Id) => {
+    let found = null as ReviewDTO | null;
+    await act(async () => {
+      found = await workspace.reviewLoad(id);
+    });
+    return found;
+  };
+
+  const load = async (id: Id, mode: LoadMode, reviewed?: string) => {
+    if (!(await act(() => workspace.loadSaved(id, mode, reviewed)))) return;
     close();
     if (mode === "copy") rename({ kind: "library" });
   };
@@ -121,7 +178,8 @@ export function SavedPanel() {
             title={name || "Untitled library"}
             onDevice={libraries.some((ref) => ref.id === id)}
             busy={busy}
-            load={(mode) => load(id, mode)}
+            review={() => review(id)}
+            load={(mode, reviewed) => load(id, mode, reviewed)}
             remove={() => remove(id)}
           />
         ))}
@@ -135,6 +193,7 @@ function SavedRow({
   title,
   onDevice,
   busy,
+  review,
   load,
   remove,
 }: {
@@ -142,21 +201,31 @@ function SavedRow({
   /** This device holds a copy of the library. */
   onDevice: boolean;
   busy: boolean;
-  load: (mode: LoadMode) => Promise<void>;
+  /** What a load changes in the copy on this device. Null when there is nothing to ask. */
+  review: () => Promise<ReviewDTO | null>;
+  load: (mode: LoadMode, reviewed?: string) => Promise<void>;
   remove: () => Promise<void>;
 }) {
   /** The action that waits for an answer. */
   const [asked, setAsked] = useState<"load" | "delete" | null>(null);
+  /** The changes that a replace waits on. */
+  const [found, setFound] = useState<ReviewDTO | null>(null);
+
+  const startReview = async () => {
+    setFound(await review());
+    setAsked(null);
+  };
 
   const answer = async (action: () => Promise<void>) => {
     await action();
     setAsked(null);
+    setFound(null);
   };
 
   return (
     <li>
       <span className="saved-name">{title}</span>
-      {asked === null && (
+      {asked === null && !found && (
         <div className="panel-actions">
           <button
             type="button"
@@ -180,12 +249,7 @@ function SavedRow({
       {asked === "load" && (
         <>
           <p>This device holds a copy of this library. What do you want to do?</p>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => answer(() => load("replace"))}
-          >
+          <button type="button" className="primary" disabled={busy} onClick={startReview}>
             Replace the copy on this device
           </button>
           <button type="button" disabled={busy} onClick={() => answer(() => load("copy"))}>
@@ -206,8 +270,25 @@ function SavedRow({
           </button>
         </>
       )}
-      {asked !== null && (
-        <button type="button" disabled={busy} onClick={() => setAsked(null)}>
+      {found && found.changes.length === 0 && (
+        <p>The copy on this device is the same as the saved copy. Nothing is loaded.</p>
+      )}
+      {found && found.changes.length > 0 && (
+        <>
+          <p>The load changes this in the copy on this device:</p>
+          <Changes changes={found.changes} />
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => answer(() => load("replace", found.revision ?? undefined))}
+          >
+            Replace the copy on this device
+          </button>
+        </>
+      )}
+      {(asked !== null || found) && (
+        <button type="button" disabled={busy} onClick={() => answer(async () => {})}>
           Cancel
         </button>
       )}

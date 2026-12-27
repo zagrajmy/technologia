@@ -1,6 +1,7 @@
 import {
   FILE_VERSION,
   NotSavedError,
+  StaleCopyError,
   type FilePortProtocol,
   type Id,
   type LibraryDTO,
@@ -8,8 +9,10 @@ import {
   type LibraryIndexProtocol,
   type LibraryRefDTO,
   type LibraryStoreProtocol,
+  type LibraryCopyDTO,
   type LibraryStoresProtocol,
   type LoadMode,
+  type ReviewDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
   type SavedLibraryRefDTO,
@@ -21,6 +24,7 @@ import {
   type WorkspaceServiceProtocol,
 } from "../pacts";
 import { DEFAULT_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
+import { changes } from "./changes";
 import {
   linksIntoReferences,
   loopingEdges,
@@ -188,19 +192,57 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#saved.list();
   }
 
-  async saveOnline(): Promise<void> {
+  async reviewSave(): Promise<ReviewDTO | null> {
     const id = this.#currentId;
     // Before the device gives its copy, the library reads as empty.
-    if (!(await this.#loadedStore())) return;
-    const { meta, ...content } = this.state().library;
-    const seen = this.#libraries.find((ref) => ref.id === id)?.revision ?? null;
-    this.#see(id, await this.#saved.save(id, meta.name, seen, fileOf(content)));
+    if (!(await this.#loadedStore())) return null;
+    const local = this.#copy();
+    const saved = await this.#saved.load(id);
+    return this.#review(id, saved, saved ? changes(saved, local) : []);
   }
 
-  async loadSaved(id: Id, mode: LoadMode): Promise<void> {
+  async saveOnline(reviewed: string | null): Promise<void> {
+    const id = this.#currentId;
+    if (!(await this.#loadedStore())) return;
+    const { name, file } = this.#copy();
+    this.#see(id, await this.#saved.save(id, name, reviewed, file));
+  }
+
+  async reviewLoad(id: Id): Promise<ReviewDTO | null> {
+    const saved = await this.#stored(id);
+    this.#refresh();
+    if (!this.#libraries.some((ref) => ref.id === id)) return null;
+    if (id !== this.#currentId) this.#switch(this.#open(id));
+    if (!(await this.#loadedStore())) return null;
+    return this.#review(id, saved, changes(this.#copy(), saved));
+  }
+
+  async loadSaved(id: Id, mode: LoadMode, reviewed?: string): Promise<void> {
+    const saved = await this.#stored(id);
+    if (reviewed !== undefined && saved.revision !== reviewed) {
+      throw new StaleCopyError("The saved copy changed on another device. Load it again.");
+    }
+    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved));
+  }
+
+  async #stored(id: Id): Promise<SavedLibraryDTO> {
     const saved = await this.#saved.load(id);
     if (!saved) throw new NotSavedError("This library is no longer saved online.");
-    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved));
+    return saved;
+  }
+
+  /** The open library as a save sends it. */
+  #copy(): LibraryCopyDTO {
+    const { meta, ...content } = this.state().library;
+    return { name: meta.name, file: fileOf(content) };
+  }
+
+  #review(id: Id, saved: SavedLibraryDTO | null, found: ReviewDTO["changes"]): ReviewDTO {
+    const seen = this.#libraries.find((ref) => ref.id === id)?.revision;
+    const unseen = saved !== null && saved.revision !== seen;
+    // The device holds what the stored copy holds, so it has seen that copy.
+    if (saved && unseen && found.length === 0) this.#see(id, saved.revision);
+    return { revision: saved?.revision ?? null, unseen, changes: found };
   }
 
   async deleteSaved(id: Id): Promise<void> {

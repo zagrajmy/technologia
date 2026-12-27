@@ -212,21 +212,30 @@ A site can run a save service. The sidebar then shows **Log in**, and the
 library menu shows two more commands once you are logged in.
 
 - To save the open library, choose **Save online**. When a copy is already
-  saved online, the save puts the whole library in its place, so the app asks
-  you first. Nothing is saved in the background: you start every save.
+  saved online, the save puts the whole library in its place. The app first
+  lists what the save changes in the saved copy, and you confirm or cancel.
+  Nothing is saved in the background: you start every save.
 - To see what is saved, choose **Saved libraries…**. Each saved library has
   **Load** and **Delete**.
 - **Load** opens the saved library. When your device holds a copy of that
-  library, the app asks what to do. **Replace the copy on this device** puts
-  the saved library in its place. **Add a new library** keeps both, and
-  gives the new one another name.
+  library, the app asks what to do. **Replace the copy on this device** opens
+  that copy and lists what the load changes in it. Confirm, and the saved
+  library takes its place. **Add a new library** keeps both, and gives the
+  new one another name.
 - **Delete** removes the saved copy. The copy on your device stays.
 
 Log in with the same passkey on a second device, and load the library there.
 
-The service refuses a save when another device saved the library after your
-device last saved or loaded it. Load the saved copy, then save again. The app
-does not merge two copies.
+The list shows the library name, the theme, and each category, node,
+reference, link and label that is added, changed or removed. A category that
+only one copy holds is one line. When the two copies are the same, the app
+says so and replaces nothing.
+
+When another device saved the library after your device last saved or loaded
+it, the list of a save says so. The save then replaces the work from that
+device. The service refuses a save or a load when the saved copy changes
+after the app made the list. Start again to see the new list. The app does
+not merge two copies.
 
 One saved library can take 1 MB. One owner can keep 100 saved libraries, and
 10 MB in total.

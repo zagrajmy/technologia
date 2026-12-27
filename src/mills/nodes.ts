@@ -124,7 +124,11 @@ export function nodeAt(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
-export function origin(library: LibraryDTO, categoryId: Id, nodeId: Id): OriginDTO | null {
+export function origin(
+  library: Pick<LibraryDTO, "categories">,
+  categoryId: Id,
+  nodeId: Id,
+): OriginDTO | null {
   const node = nodeAt(library.categories, categoryId, nodeId);
   if (!node) return null;
   if (!("ref" in node)) return { categoryId, nodeId, node };

@@ -302,6 +302,29 @@ input.editing {
   overflow-wrap: anywhere;
 }
 
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(40vh, 320px);
+  margin-top: 8px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+}
+
+.changes li {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.change-kind {
+  flex: none;
+  color: var(--faint);
+}
+
 .panel-actions,
 .confirm-actions {
   display: flex;
