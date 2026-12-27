@@ -73,6 +73,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #state: WorkspaceDTO | null = null;
   /** The name the open library's content had when `#changed` last ran. */
   #seenName: string | null = null;
+  /** The copy on this device that the last review compared. */
+  #reviewedCopy: { id: Id; copy: LibraryCopyDTO } | null = null;
 
   constructor(
     index: LibraryIndexProtocol,
@@ -197,6 +199,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     // Before the device gives its copy, the library reads as empty.
     if (!(await this.#loadedStore())) return null;
     const local = this.#copy();
+    this.#reviewedCopy = { id, copy: local };
     const saved = await this.#saved.load(id);
     return this.#review(id, saved, saved ? changes(saved, local) : []);
   }
@@ -204,7 +207,9 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   async saveOnline(reviewed: string | null): Promise<void> {
     const id = this.#currentId;
     if (!(await this.#loadedStore())) return;
-    const { name, file } = this.#copy();
+    const copy = this.#copy();
+    if (reviewed !== null) this.#assertReviewed(id, copy);
+    const { name, file } = copy;
     this.#see(id, await this.#saved.save(id, name, reviewed, file));
   }
 
@@ -214,15 +219,32 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     if (!this.#libraries.some((ref) => ref.id === id)) return null;
     if (id !== this.#currentId) this.#switch(this.#open(id));
     if (!(await this.#loadedStore())) return null;
-    return this.#review(id, saved, changes(this.#copy(), saved));
+    const local = this.#copy();
+    this.#reviewedCopy = { id, copy: local };
+    return this.#review(id, saved, changes(local, saved));
   }
 
-  async loadSaved(id: Id, mode: LoadMode, reviewed?: string): Promise<void> {
+  async loadSaved(id: Id, mode: LoadMode, reviewed: string | null): Promise<void> {
     const saved = await this.#stored(id);
-    if (reviewed !== undefined && saved.revision !== reviewed) {
+    if (reviewed !== null && saved.revision !== reviewed) {
       throw new StaleCopyError("The saved copy changed on another device. Load it again.");
     }
-    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved));
+    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved, reviewed !== null));
+  }
+
+  /**
+   * Refuses when the copy on this device is not the one that the last review
+   * compared, because the replace would then drop what the review did not list.
+   * A check uses the review once.
+   */
+  #assertReviewed(id: Id, current: LibraryCopyDTO): void {
+    const held = this.#reviewedCopy;
+    this.#reviewedCopy = null;
+    if (held?.id !== id || changes(held.copy, current).length > 0) {
+      throw new StaleCopyError(
+        "This library changed on this device after the review. Review it again.",
+      );
+    }
   }
 
   async #stored(id: Id): Promise<SavedLibraryDTO> {
@@ -262,12 +284,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     store?.batch((w) => writeContent(w, file));
   }
 
-  async #loadReplace({ id, name, revision, file }: SavedLibraryDTO): Promise<void> {
+  async #loadReplace(
+    { id, name, revision, file }: SavedLibraryDTO,
+    reviewed: boolean,
+  ): Promise<void> {
     this.#add({ id, name });
     if (id !== this.#currentId) this.#switch(this.#open(id));
     // A write before the device gave its copy could not remove what that copy holds.
     const store = await this.#loadedStore();
     if (!store) return;
+    if (reviewed) this.#assertReviewed(id, this.#copy());
     const kept = store.read();
     store.batch((w) => {
       w.put(["meta", "name"], name);

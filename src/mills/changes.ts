@@ -57,7 +57,7 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
     !same(from.file.theme, to.file.theme) ||
     !same(from.file.themes ?? {}, to.file.themes ?? {})
   ) {
-    found.push({ id: "theme", what: "theme", kind: "changed", name: null });
+    found.push({ id: "theme", what: "theme", kind: "changed" });
   }
 
   for (const { id, kind, entry } of compare(
@@ -79,7 +79,7 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
     for (const { id, kind, entry } of compare(before.nodes, after.nodes)) {
       const what = "ref" in entry ? "reference" : "node";
       found.push({
-        id: `node:${categoryId}:${id}`,
+        id: JSON.stringify(["node", categoryId, id]),
         what,
         kind,
         name: nameOf(kind, id),
@@ -88,7 +88,7 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
     }
     for (const { id, kind, entry } of compare(before.edges, after.edges)) {
       found.push({
-        id: `edge:${categoryId}:${id}`,
+        id: JSON.stringify(["edge", categoryId, id]),
         what: "edge",
         kind,
         name: nameOf(kind, entry.source),

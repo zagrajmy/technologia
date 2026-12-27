@@ -53,9 +53,7 @@ it.each<[string, Partial<LibraryFileDTO>, Partial<LibraryFileDTO>]>([
     { themes: { t1: { name: "Dawn", preset: "night" } } },
   ],
 ])("tells that the theme changed, in one line, when %s", (_, from, to) => {
-  expect(changes(copy(from), copy(to))).toEqual([
-    { id: "theme", what: "theme", kind: "changed", name: null },
-  ]);
+  expect(changes(copy(from), copy(to))).toEqual([{ id: "theme", what: "theme", kind: "changed" }]);
 });
 
 it("counts no saved themes as the same as a missing list of them", () => {
@@ -98,9 +96,9 @@ it("tells the nodes of a category that are added, changed or removed", () => {
   });
   expect(changes(from, to)).toEqual([
     { id: "category:c1", what: "category", kind: "changed", name: "Combat" },
-    { id: "node:c1:b", what: "node", kind: "changed", name: "Bow", category: "Combat" },
-    { id: "node:c1:c", what: "node", kind: "removed", name: "Club", category: "Combat" },
-    { id: "node:c1:d", what: "node", kind: "added", name: "Dart", category: "Combat" },
+    { id: '["node","c1","b"]', what: "node", kind: "changed", name: "Bow", category: "Combat" },
+    { id: '["node","c1","c"]', what: "node", kind: "removed", name: "Club", category: "Combat" },
+    { id: '["node","c1","d"]', what: "node", kind: "added", name: "Dart", category: "Combat" },
   ]);
 });
 
@@ -112,8 +110,18 @@ it.each([
   const from = copy({ categories: { c1: category({ a: named("Axe") }) } });
   const to = copy({ categories: { c1: category({ a: after }) } });
   expect(changes(from, to)).toEqual([
-    { id: "node:c1:a", what: "node", kind: "changed", name: after.name, category: "c" },
+    { id: '["node","c1","a"]', what: "node", kind: "changed", name: after.name, category: "c" },
   ]);
+});
+
+it("gives two changes different ids when the ids inside them hold colons", () => {
+  const from = copy({ categories: { "a:b": category({}), a: category({}) } });
+  const to = copy({
+    categories: { "a:b": category({ c: named("One") }), a: category({ "b:c": named("Two") }) },
+  });
+  const ids = changes(from, to).map(({ id }) => id);
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(2);
 });
 
 it("tells a node as changed when one copy holds nothing where the other holds a set", () => {
@@ -122,7 +130,9 @@ it("tells a node as changed when one copy holds nothing where the other holds a 
     '{"version":1,"labels":{},"categories":{"c1":{"name":"c","pinned":false,"edges":{},"nodes":{"a":{"name":"Axe","description":"","x":0,"y":0,"labels":null}}}}}',
   );
   const set = copy({ categories: { c1: category({ a: named("Axe") }) } });
-  const changed = [{ id: "node:c1:a", what: "node", kind: "changed", name: "Axe", category: "c" }];
+  const changed = [
+    { id: '["node","c1","a"]', what: "node", kind: "changed", name: "Axe", category: "c" },
+  ];
   expect(changes(copy(empty), set)).toEqual(changed);
   expect(changes(set, copy(empty))).toEqual(changed);
 });
@@ -141,10 +151,10 @@ it("names a reference by its original in the copy that holds it", () => {
     },
   });
   expect(changes(from, to)).toEqual([
-    { id: "node:c1:r", what: "reference", kind: "changed", name: "New", category: "c" },
-    { id: "node:c1:gone", what: "reference", kind: "removed", name: "Old", category: "c" },
-    { id: "node:c1:lost", what: "reference", kind: "added", name: null, category: "c" },
-    { id: "node:c2:a", what: "node", kind: "changed", name: "New", category: "c" },
+    { id: '["node","c1","r"]', what: "reference", kind: "changed", name: "New", category: "c" },
+    { id: '["node","c1","gone"]', what: "reference", kind: "removed", name: "Old", category: "c" },
+    { id: '["node","c1","lost"]', what: "reference", kind: "added", name: null, category: "c" },
+    { id: '["node","c2","a"]', what: "node", kind: "changed", name: "New", category: "c" },
   ]);
 });
 
@@ -167,16 +177,30 @@ it("tells a link by the names of its two nodes", () => {
     },
   });
   expect(changes(from, to)).toEqual([
-    { id: "edge:c1:a>b", what: "edge", kind: "changed", name: "Bow", target: "Axe", category: "c" },
     {
-      id: "edge:c1:b>c",
+      id: '["edge","c1","a>b"]',
+      what: "edge",
+      kind: "changed",
+      name: "Bow",
+      target: "Axe",
+      category: "c",
+    },
+    {
+      id: '["edge","c1","b>c"]',
       what: "edge",
       kind: "removed",
       name: "Bow",
       target: "Club",
       category: "c",
     },
-    { id: "edge:c1:a>c", what: "edge", kind: "added", name: "Axe", target: "Club", category: "c" },
+    {
+      id: '["edge","c1","a>c"]',
+      what: "edge",
+      kind: "added",
+      name: "Axe",
+      target: "Club",
+      category: "c",
+    },
   ]);
 });
 
@@ -187,10 +211,17 @@ it("names the ends of a removed link as the copy that held it names them", () =>
   const to = copy({ categories: { c1: category({ a: named("Old"), b: named("Bow") }) } });
   const renamed = copy({ categories: { c1: category({ a: named("New"), b: named("Bow") }) } });
   expect(changes(from, to)).toEqual([
-    { id: "edge:c1:a>b", what: "edge", kind: "removed", name: "Old", target: "Bow", category: "c" },
+    {
+      id: '["edge","c1","a>b"]',
+      what: "edge",
+      kind: "removed",
+      name: "Old",
+      target: "Bow",
+      category: "c",
+    },
   ]);
   expect(changes(from, renamed)).toContainEqual({
-    id: "edge:c1:a>b",
+    id: '["edge","c1","a>b"]',
     what: "edge",
     kind: "removed",
     name: "Old",

@@ -12,16 +12,16 @@ import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 
 /**
- * Gives a function that runs one action of the save service and tells whether
- * it worked. A refusal or a failure of the service shows as a message.
+ * Gives a function that runs one action of the save service. It returns the
+ * result of the action in an object, or null when the action failed. A refusal
+ * or a failure of the service shows as a message.
  */
 export function useSaveService() {
   const { toast } = useOverlays();
   return useCallback(
-    async (action: () => Promise<void>): Promise<boolean> => {
+    async <T,>(action: () => Promise<T>): Promise<{ value: T } | null> => {
       try {
-        await action();
-        return true;
+        return { value: await action() };
       } catch (error) {
         if (error instanceof RefusalError) {
           toast(error.message);
@@ -29,7 +29,7 @@ export function useSaveService() {
           console.error(error);
           toast("The save service did not answer. Try again.");
         }
-        return false;
+        return null;
       }
     },
     [toast],
@@ -44,14 +44,23 @@ const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   label: "Label",
 };
 
-const quoted = (name: string | null | undefined) =>
-  `“${name === null || name === undefined ? "Missing node" : name || "Untitled"}”`;
+const quoted = (name: string | null) => `“${name === null ? "Missing node" : name || "Untitled"}”`;
 
-function describe({ what, name, target, category }: ChangeDTO): string {
-  if (what === "theme") return "Theme";
-  if (what === "name") return `Library name: ${quoted(name)}`;
-  const item = what === "edge" ? `${quoted(name)} → ${quoted(target)}` : quoted(name);
-  return `${ITEMS[what]} ${item}${category === undefined ? "" : ` in ${quoted(category)}`}`;
+function describe(change: ChangeDTO): string {
+  switch (change.what) {
+    case "theme":
+      return "Theme";
+    case "name":
+      return `Library name: ${quoted(change.name)}`;
+    case "category":
+    case "label":
+      return `${ITEMS[change.what]} ${quoted(change.name)}`;
+    case "node":
+    case "reference":
+      return `${ITEMS[change.what]} ${quoted(change.name)} in ${quoted(change.category)}`;
+    case "edge":
+      return `${ITEMS.edge} ${quoted(change.name)} → ${quoted(change.target)} in ${quoted(change.category)}`;
+  }
 }
 
 /** What a save or a load replaces: one line for each change. */
@@ -83,11 +92,7 @@ export function useSavedItems(): MenuItem[] {
       label: "Save online",
       separated: true,
       onSelect: async () => {
-        const got: { review?: ReviewDTO | null } = {};
-        await runSave(async () => {
-          got.review = await workspace.reviewSave();
-        });
-        const { review } = got;
+        const review = (await runSave(() => workspace.reviewSave()))?.value;
         if (!review) return;
         const { revision, unseen, changes } = review;
         if (revision !== null && changes.length === 0) {
@@ -132,22 +137,16 @@ export function SavedPanel() {
     void refresh();
   }, [refresh]);
 
-  const act = async (action: () => Promise<void>): Promise<boolean> => {
+  const act = async <T,>(action: () => Promise<T>) => {
     setBusy(true);
     const done = await run(action);
     setBusy(false);
     return done;
   };
 
-  const review = async (id: Id) => {
-    const got: { review?: ReviewDTO | null } = {};
-    await act(async () => {
-      got.review = await workspace.reviewLoad(id);
-    });
-    return got.review ?? null;
-  };
+  const review = async (id: Id) => (await act(() => workspace.reviewLoad(id)))?.value ?? null;
 
-  const load = async (id: Id, mode: LoadMode, reviewed?: string) => {
+  const load = async (id: Id, mode: LoadMode, reviewed: string | null) => {
     if (!(await act(() => workspace.loadSaved(id, mode, reviewed)))) return;
     close();
     if (mode === "copy") rename({ kind: "library" });
@@ -189,6 +188,15 @@ export function SavedPanel() {
   );
 }
 
+/** Where a saved library stands: no question, a question that waits, or the changes that a replace waits on. */
+type RowStep =
+  | { kind: "idle" }
+  | { kind: "load" }
+  | { kind: "delete" }
+  | { kind: "review"; found: ReviewDTO };
+
+const IDLE: RowStep = { kind: "idle" };
+
 /** One saved library, with its actions and the question that one of them waits on. */
 function SavedRow({
   title,
@@ -204,35 +212,31 @@ function SavedRow({
   busy: boolean;
   /** What a load changes in the copy on this device. Null when there is nothing to ask. */
   review: () => Promise<ReviewDTO | null>;
-  load: (mode: LoadMode, reviewed?: string) => Promise<void>;
+  load: (mode: LoadMode, reviewed: string | null) => Promise<void>;
   remove: () => Promise<void>;
 }) {
-  /** The action that waits for an answer. */
-  const [asked, setAsked] = useState<"load" | "delete" | null>(null);
-  /** The changes that a replace waits on. */
-  const [found, setFound] = useState<ReviewDTO | null>(null);
+  const [step, setStep] = useState<RowStep>(IDLE);
 
   const startReview = async () => {
-    setFound(await review());
-    setAsked(null);
+    const found = await review();
+    setStep(found ? { kind: "review", found } : IDLE);
   };
 
   const answer = async (action: () => Promise<void>) => {
     await action();
-    setAsked(null);
-    setFound(null);
+    setStep(IDLE);
   };
 
   return (
     <li>
       <span className="saved-name">{title}</span>
-      {asked === null && !found && (
+      {step.kind === "idle" && (
         <div className="panel-actions">
           <button
             type="button"
             disabled={busy}
             aria-label={`Load ${title}`}
-            onClick={() => (onDevice ? setAsked("load") : load("replace"))}
+            onClick={() => (onDevice ? setStep({ kind: "load" }) : load("replace", null))}
           >
             Load
           </button>
@@ -241,24 +245,24 @@ function SavedRow({
             className="danger"
             disabled={busy}
             aria-label={`Delete ${title}`}
-            onClick={() => setAsked("delete")}
+            onClick={() => setStep({ kind: "delete" })}
           >
             Delete
           </button>
         </div>
       )}
-      {asked === "load" && (
+      {step.kind === "load" && (
         <>
           <p>This device holds a copy of this library. What do you want to do?</p>
           <button type="button" className="primary" disabled={busy} onClick={startReview}>
             Replace the copy on this device
           </button>
-          <button type="button" disabled={busy} onClick={() => answer(() => load("copy"))}>
+          <button type="button" disabled={busy} onClick={() => answer(() => load("copy", null))}>
             Add a new library
           </button>
         </>
       )}
-      {asked === "delete" && (
+      {step.kind === "delete" && (
         <>
           <p>The saved copy goes for good. The copy on this device stays.</p>
           <button
@@ -271,25 +275,25 @@ function SavedRow({
           </button>
         </>
       )}
-      {found && found.changes.length === 0 && (
+      {step.kind === "review" && step.found.changes.length === 0 && (
         <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
       )}
-      {found && found.changes.length > 0 && (
+      {step.kind === "review" && step.found.changes.length > 0 && (
         <>
           <p>The load changes this in the copy on this device:</p>
-          <Changes changes={found.changes} />
+          <Changes changes={step.found.changes} />
           <button
             type="button"
             className="primary"
             disabled={busy}
-            onClick={() => answer(() => load("replace", found.revision ?? undefined))}
+            onClick={() => answer(() => load("replace", step.found.revision))}
           >
             Replace the copy on this device
           </button>
         </>
       )}
-      {(asked !== null || found) && (
-        <button type="button" disabled={busy} onClick={() => answer(async () => {})}>
+      {step.kind !== "idle" && (
+        <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
           Cancel
         </button>
       )}

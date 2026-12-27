@@ -27,6 +27,16 @@ interface Stored {
   currentId: Id | null;
 }
 
+/** What another peer, another tab or the person adds to the open library. */
+const addCategory = (fake: ReturnType<typeof fakeStore>, content: LibraryDTO) => {
+  fake.store.read.mockReturnValue({
+    ...content,
+    categories: { ...content.categories, c9: category({}) },
+  });
+  fake.store.batch(() => {});
+  fake.store.batch.mockClear();
+};
+
 function setupWorkspace(
   initial: Stored = { libraries: [{ id: "lib1", name: "Mine" }], currentId: "lib1" },
   /** What each library holds on this device. A library that is not named holds nothing. */
@@ -767,6 +777,7 @@ describe("WorkspaceService", () => {
       ],
       currentId: "lib2",
     });
+    await service.reviewSave();
     await service.saveOnline("r9");
     expect(saved.save).toHaveBeenCalledExactlyOnceWith("lib2", "Other", "r9", expect.anything());
   });
@@ -777,6 +788,7 @@ describe("WorkspaceService", () => {
       currentId: "lib1",
     });
     saved.save.mockRejectedValue(new StaleCopyError("changed"));
+    await service.reviewSave();
     await expect(service.saveOnline("r1")).rejects.toThrow(StaleCopyError);
     expect(stored().libraries).toEqual([{ id: "lib1", name: "Mine", revision: "r1" }]);
   });
@@ -806,7 +818,7 @@ describe("WorkspaceService", () => {
   it("puts a saved library in place of the copy on this device, and opens it", async () => {
     const { service, saved, opened, stored } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
     saved.load.mockResolvedValue(SAVED);
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
 
     expect(saved.load).toHaveBeenCalledExactlyOnceWith("lib2");
     expect(service.state().currentId).toBe("lib2");
@@ -840,7 +852,7 @@ describe("WorkspaceService", () => {
     const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
     const { themes: _, ...file } = SAVED.file;
     saved.load.mockResolvedValue({ ...SAVED, file });
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
     const removed = opened.get("lib2")?.writer.remove.mock.calls;
     expect(removed).toEqual(expect.arrayContaining([[["themes", "t1"]], [["themes", "t2"]]]));
   });
@@ -854,7 +866,7 @@ describe("WorkspaceService", () => {
     });
     const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: local });
     saved.load.mockResolvedValue(SAVED);
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
     expect(opened.get("lib2")?.writer.remove.mock.calls).toEqual(
       expect.arrayContaining([
         [["themes", "constructor"]],
@@ -870,7 +882,7 @@ describe("WorkspaceService", () => {
       { lib2: LOCAL },
     );
     saved.load.mockResolvedValue(SAVED);
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib2");
     expect(opened.get("lib2")?.store.close).not.toHaveBeenCalled();
     expect(opened.get("lib2")?.writer.remove).toHaveBeenCalledWith(["categories", "c2"]);
@@ -879,7 +891,7 @@ describe("WorkspaceService", () => {
   it("loads a saved library that this device does not hold under the id it has", async () => {
     const { service, saved, opened, stored } = setupWorkspace();
     saved.load.mockResolvedValue(SAVED);
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
     expect(service.state().currentId).toBe("lib2");
     expect(stored().libraries).toEqual([
       { id: "lib1", name: "Mine" },
@@ -894,7 +906,7 @@ describe("WorkspaceService", () => {
   it("adds a saved library as a new library under another name, and leaves the copy on this device", async () => {
     const { service, saved, opened, stored } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
     saved.load.mockResolvedValue(SAVED);
-    await service.loadSaved("lib2", "copy");
+    await service.loadSaved("lib2", "copy", null);
 
     const { currentId } = service.state();
     expect(["lib1", "lib2"]).not.toContain(currentId);
@@ -918,8 +930,8 @@ describe("WorkspaceService", () => {
   it("refuses a load, and changes nothing, when the save service no longer holds the library", async () => {
     const { service, stores, stored } = setupWorkspace(TWO_LIBRARIES);
     const refusal = new NotSavedError("This library is no longer saved online.");
-    await expect(service.loadSaved("lib2", "replace")).rejects.toThrow(refusal);
-    await expect(service.loadSaved("lib9", "copy")).rejects.toBeInstanceOf(NotSavedError);
+    await expect(service.loadSaved("lib2", "replace", null)).rejects.toThrow(refusal);
+    await expect(service.loadSaved("lib9", "copy", null)).rejects.toBeInstanceOf(NotSavedError);
     expect(service.state().currentId).toBe("lib1");
     expect(stored()).toEqual(TWO_LIBRARIES);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib1");
@@ -931,7 +943,7 @@ describe("WorkspaceService", () => {
     const fake = fakeStore(LOCAL);
     fake.store.loaded.mockImplementation(async () => service.openLibrary("lib1"));
     stores.open.mockImplementationOnce(() => fake.store);
-    await service.loadSaved("lib2", "replace");
+    await service.loadSaved("lib2", "replace", null);
     expect(service.state().currentId).toBe("lib1");
     expect(fake.store.batch).not.toHaveBeenCalled();
     expect(stored().libraries).toEqual(TWO_LIBRARIES.libraries);
@@ -954,7 +966,7 @@ describe("WorkspaceService", () => {
         { id: "name", what: "name", kind: "changed", name: "Other" },
         { id: "category:c2", what: "category", kind: "added", name: "c" },
         { id: "label:l2", what: "label", kind: "added", name: "gone" },
-        { id: "node:c1:a", what: "node", kind: "removed", name: "n", category: "c" },
+        { id: '["node","c1","a"]', what: "node", kind: "removed", name: "n", category: "c" },
       ]),
     );
   });
@@ -1056,7 +1068,7 @@ describe("WorkspaceService", () => {
         { id: "name", what: "name", kind: "changed", name: "Online" },
         { id: "category:c2", what: "category", kind: "removed", name: "c" },
         { id: "label:l2", what: "label", kind: "removed", name: "gone" },
-        { id: "node:c1:a", what: "node", kind: "added", name: "n", category: "c" },
+        { id: '["node","c1","a"]', what: "node", kind: "added", name: "n", category: "c" },
       ]),
     );
   });
@@ -1107,8 +1119,62 @@ describe("WorkspaceService", () => {
   it("loads the stored copy that the owner reviewed", async () => {
     const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
     saved.load.mockResolvedValue(SAVED);
+    await service.reviewLoad("lib2");
     await service.loadSaved("lib2", "replace", "r7");
     expect(opened.get("lib2")?.store.batch).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a load, and changes nothing, when the copy on this device changed after the review", async () => {
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
+    saved.load.mockResolvedValue(SAVED);
+    await service.reviewLoad("lib2");
+    const fake = opened.get("lib2")!;
+    addCategory(fake, LOCAL);
+    await expect(service.loadSaved("lib2", "replace", "r7")).rejects.toThrow(
+      new StaleCopyError("This library changed on this device after the review. Review it again."),
+    );
+    expect(fake.store.batch).not.toHaveBeenCalled();
+    expect(fake.writer.remove).not.toHaveBeenCalled();
+  });
+
+  it("refuses a load that no review of the copy on this device came before", async () => {
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
+    saved.load.mockResolvedValue(SAVED);
+    await expect(service.loadSaved("lib2", "replace", "r7")).rejects.toThrow(StaleCopyError);
+    expect(opened.get("lib2")?.store.batch).not.toHaveBeenCalled();
+  });
+
+  it("uses a review for one load only", async () => {
+    const { service, saved } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
+    saved.load.mockResolvedValue(SAVED);
+    await service.reviewLoad("lib2");
+    await service.loadSaved("lib2", "replace", "r7");
+    await expect(service.loadSaved("lib2", "replace", "r7")).rejects.toThrow(StaleCopyError);
+  });
+
+  it("refuses a save, and sends nothing, when the open library changed after the review", async () => {
+    const { service, saved, opened } = setupWorkspace(
+      { libraries: [{ id: "lib2", name: "Other", revision: "r7" }], currentId: "lib2" },
+      { lib2: LOCAL },
+    );
+    saved.load.mockResolvedValue(SAVED);
+    await service.reviewSave();
+    addCategory(opened.get("lib2")!, LOCAL);
+    await expect(service.saveOnline("r7")).rejects.toThrow(
+      new StaleCopyError("This library changed on this device after the review. Review it again."),
+    );
+    expect(saved.save).not.toHaveBeenCalled();
+  });
+
+  it("saves what the owner reviewed when the open library did not change", async () => {
+    const { service, saved } = setupWorkspace(
+      { libraries: [{ id: "lib2", name: "Other", revision: "r7" }], currentId: "lib2" },
+      { lib2: LOCAL },
+    );
+    saved.load.mockResolvedValue(SAVED);
+    await service.reviewSave();
+    await service.saveOnline("r7");
+    expect(saved.save).toHaveBeenCalledOnce();
   });
 
   it("refuses a load, and changes nothing, when the stored copy is not the one the owner reviewed", async () => {

@@ -298,22 +298,34 @@ export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
 
 export type ChangeKind = "added" | "changed" | "removed";
 
-/** One difference between two copies of a library. */
-export interface ChangeDTO {
+interface ChangeBase {
   /** Tells the change from every other change of one review. */
   id: string;
-  what: "name" | "theme" | "category" | "node" | "reference" | "edge" | "label";
   kind: ChangeKind;
-  /**
-   * The new library name, the name of the item, or the name of the node that
-   * a link starts from. Null for the theme, and for a node that is missing.
-   */
-  name: string | null;
-  /** The name of the node that a link leads to. Null for a node that is missing. */
-  target?: string | null;
-  /** The name of the category that holds a node, a reference or a link. */
-  category?: string;
 }
+
+/**
+ * One difference between two copies of a library. Each kind of change holds
+ * the fields that it fills in. A node name is null when the node is missing.
+ */
+export type ChangeDTO =
+  | (ChangeBase & { what: "theme" })
+  | (ChangeBase & { what: "name" | "category" | "label"; name: string })
+  | (ChangeBase & {
+      what: "node" | "reference";
+      name: string | null;
+      /** The name of the category that holds the item. */
+      category: string;
+    })
+  | (ChangeBase & {
+      what: "edge";
+      /** The name of the node that the link starts from. */
+      name: string | null;
+      /** The name of the node that the link leads to. */
+      target: string | null;
+      /** The name of the category that holds the link. */
+      category: string;
+    });
 
 /** What a save or a load would replace, for the owner to confirm. */
 export interface ReviewDTO {
@@ -550,7 +562,8 @@ export interface WorkspaceServiceProtocol {
    * Saves the open library to the save service, in place of the stored copy
    * `reviewed`, which is null when the review found none. Saves nothing when
    * another library opens before the device gives its copy. Rejects with
-   * `StaleCopyError` when the service holds another copy, or with
+   * `StaleCopyError` when the service holds another copy, or when the open
+   * library changed after the last review compared it, or with
    * `SaveLimitError` or `NotLoggedInError`.
    */
   saveOnline(reviewed: string | null): Promise<void>;
@@ -564,9 +577,11 @@ export interface WorkspaceServiceProtocol {
   /**
    * Opens a saved library. Rejects with `NotSavedError` when the save service
    * no longer holds it, with `StaleCopyError` when it holds another copy than
-   * `reviewed`, or with `NotLoggedInError`.
+   * `reviewed`, or when a replace finds the copy on this device changed after
+   * the last review compared it, or with `NotLoggedInError`. `reviewed` is
+   * null when no review compared a copy, and then a replace needs none.
    */
-  loadSaved(id: Id, mode: LoadMode, reviewed?: string): Promise<void>;
+  loadSaved(id: Id, mode: LoadMode, reviewed: string | null): Promise<void>;
   /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */
   deleteSaved(id: Id): Promise<void>;
 }
