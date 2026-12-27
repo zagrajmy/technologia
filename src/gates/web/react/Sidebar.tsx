@@ -4,6 +4,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
 import { useCategoryItems, useLibraryItems } from "./actions";
+import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
@@ -208,7 +209,6 @@ function ShareButton() {
 function SharePanel() {
   const { workspace } = useServices();
   const { share } = useWorkspace();
-  const [copied, setCopied] = useState(false);
 
   if (!share) {
     return (
@@ -231,24 +231,11 @@ function SharePanel() {
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
-      <p className="link" aria-label="Share link">
-        {link}
-      </p>
-      <div className="panel-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={async () => {
-            await navigator.clipboard.writeText(link);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Link copied" : "Copy link"}
-        </button>
+      <CopyLink link={link} label="Share link">
         <button type="button" onClick={() => workspace.stopSharing()}>
           Stop sharing
         </button>
-      </div>
+      </CopyLink>
       <p>A new link is made each time you start sharing.</p>
     </div>
   );

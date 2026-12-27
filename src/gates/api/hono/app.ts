@@ -175,13 +175,11 @@ export function createApi(
   });
 
   api.put("/libraries/:id/view", async (context) =>
-    context.json({
-      view: await saved.setView(context.get("ownerId"), context.req.param("id"), true),
-    }),
+    context.json({ view: await saved.openView(context.get("ownerId"), context.req.param("id")) }),
   );
 
   api.delete("/libraries/:id/view", async (context) => {
-    await saved.setView(context.get("ownerId"), context.req.param("id"), false);
+    await saved.closeView(context.get("ownerId"), context.req.param("id"));
     return context.body(null, 204);
   });
 

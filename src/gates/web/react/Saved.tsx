@@ -8,6 +8,7 @@ import {
   type ListedLibraryDTO,
   type ReviewDTO,
 } from "../../../pacts";
+import { CopyLink } from "./CopyLink";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildViewLink } from "./sharelink";
@@ -157,8 +158,8 @@ export function SavedPanel() {
     if (await act(() => workspace.deleteSaved(id))) await refresh();
   };
 
-  const setViewLink = async (id: Id, on: boolean) => {
-    if (await act(() => workspace.setViewLink(id, on))) await refresh();
+  const changeViewLink = async (change: () => Promise<unknown>) => {
+    if (await act(change)) await refresh();
   };
 
   if (!saved) {
@@ -185,7 +186,8 @@ export function SavedPanel() {
             viewLink={
               view === null ? null : buildViewLink(location.origin + location.pathname, view)
             }
-            setViewLink={(on) => setViewLink(id, on)}
+            openViewLink={() => changeViewLink(() => workspace.openViewLink(id))}
+            closeViewLink={() => changeViewLink(() => workspace.closeViewLink(id))}
             busy={busy}
             review={() => review(id)}
             load={(mode, reviewed) => load(id, mode, reviewed)}
@@ -212,7 +214,8 @@ function SavedRow({
   title,
   onDevice,
   viewLink,
-  setViewLink,
+  openViewLink,
+  closeViewLink,
   busy,
   review,
   load,
@@ -223,7 +226,8 @@ function SavedRow({
   onDevice: boolean;
   /** The address that shows the saved copy to anyone. Null while the view link is off. */
   viewLink: string | null;
-  setViewLink: (on: boolean) => Promise<void>;
+  openViewLink: () => Promise<void>;
+  closeViewLink: () => Promise<void>;
   busy: boolean;
   /** What a load changes in the copy on this device. Null when there is nothing to ask. */
   review: () => Promise<ReviewDTO | null>;
@@ -231,7 +235,6 @@ function SavedRow({
   remove: () => Promise<void>;
 }) {
   const [step, setStep] = useState<RowStep>(IDLE);
-  const [copied, setCopied] = useState(false);
 
   const startReview = async () => {
     const found = await review();
@@ -260,10 +263,7 @@ function SavedRow({
             type="button"
             disabled={busy}
             aria-label={`View link of ${title}`}
-            onClick={() => {
-              setCopied(false);
-              setStep({ kind: "view" });
-            }}
+            onClick={() => setStep({ kind: "view" })}
           >
             {viewLink === null ? "View link" : "View link: on"}
           </button>
@@ -289,49 +289,14 @@ function SavedRow({
           </button>
         </>
       )}
-      {step.kind === "view" && viewLink === null && (
-        <>
-          <p>
-            A view link shows the saved copy to everyone who has the link. Nobody can change the
-            copy through it.
-          </p>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => setViewLink(true)}
-          >
-            Turn on the view link
-          </button>
-        </>
-      )}
-      {step.kind === "view" && viewLink !== null && (
-        <>
-          <p className="link" aria-label="View link">
-            {viewLink}
-          </p>
-          <button
-            type="button"
-            className="primary"
-            onClick={async () => {
-              await navigator.clipboard.writeText(viewLink);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Link copied" : "Copy link"}
-          </button>
-          <p>
-            The link shows the copy of the last save. Turn it off, and it stops working for good.
-          </p>
-          <button
-            type="button"
-            className="danger"
-            disabled={busy}
-            onClick={() => setViewLink(false)}
-          >
-            Turn off the view link
-          </button>
-        </>
+      {step.kind === "view" && (
+        <ViewLinkStep
+          viewLink={viewLink}
+          busy={busy}
+          openViewLink={openViewLink}
+          closeViewLink={closeViewLink}
+          close={() => setStep(IDLE)}
+        />
       )}
       {step.kind === "delete" && (
         <>
@@ -363,11 +328,59 @@ function SavedRow({
           </button>
         </>
       )}
-      {step.kind !== "idle" && (
+      {step.kind !== "idle" && step.kind !== "view" && (
         <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
-          {step.kind === "view" ? "Close" : "Cancel"}
+          Cancel
         </button>
       )}
     </li>
+  );
+}
+
+/** The view link of a saved library: turns it on, shows and copies it, and turns it off. */
+function ViewLinkStep({
+  viewLink,
+  busy,
+  openViewLink,
+  closeViewLink,
+  close,
+}: {
+  /** Null while the view link is off. */
+  viewLink: string | null;
+  busy: boolean;
+  openViewLink: () => Promise<void>;
+  closeViewLink: () => Promise<void>;
+  close: () => void;
+}) {
+  const closeButton = (
+    <button type="button" disabled={busy} onClick={close}>
+      Close
+    </button>
+  );
+
+  if (viewLink === null) {
+    return (
+      <>
+        <p>
+          A view link shows the saved copy to everyone who has the link. Nobody can change the copy
+          through it.
+        </p>
+        <button type="button" className="primary" disabled={busy} onClick={openViewLink}>
+          Turn on the view link
+        </button>
+        {closeButton}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <CopyLink link={viewLink} label="View link" />
+      <p>The link shows the copy of the last save. Turn it off, and it stops working for good.</p>
+      <button type="button" className="danger" disabled={busy} onClick={closeViewLink}>
+        Turn off the view link
+      </button>
+      {closeButton}
+    </>
   );
 }

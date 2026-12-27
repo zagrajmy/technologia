@@ -118,8 +118,8 @@ it.each([
   ["a load", () => saved.load("lib")],
   ["a save", () => saved.save("lib", "Mine", null, FILE)],
   ["a delete", () => saved.delete("lib")],
-  ["a view link", () => saved.setView("lib", true)],
-  ["the end of a view link", () => saved.setView("lib", false)],
+  ["a view link", () => saved.openView("lib")],
+  ["the end of a view link", () => saved.closeView("lib")],
 ])("refuses %s of a browser that is not logged in", async (_, ask) => {
   await service.request("/api/session", { method: "DELETE" });
   const refusal = ask();
@@ -131,12 +131,12 @@ it.each([
 
 it("shows a saved library through its view link to a browser that is not logged in", async () => {
   await saved.save("lib 1/2", "Mine", null, FILE);
-  const token = await saved.setView("lib 1/2", true);
+  const token = await saved.openView("lib 1/2");
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib%201%2F2/view", { method: "PUT" });
   expect(await saved.list()).toEqual([expect.objectContaining({ view: token })]);
 
   await service.request("/api/session", { method: "DELETE" });
-  expect(await saved.view(token ?? "")).toEqual({ id: "lib 1/2", name: "Mine", file: FILE });
+  expect(await saved.view(token)).toEqual({ name: "Mine", file: FILE });
   expect(request).toHaveBeenLastCalledWith(`/api/views/${token}`, { method: "GET" });
   expect(await saved.view("a/b")).toBeNull();
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });
@@ -144,15 +144,18 @@ it("shows a saved library through its view link to a browser that is not logged 
 
 it("shows nothing through a view link that the owner turned off", async () => {
   await saved.save("lib", "Mine", null, FILE);
-  const token = (await saved.setView("lib", true)) ?? "";
-  expect(await saved.setView("lib", false)).toBeNull();
+  const token = await saved.openView("lib");
+  await saved.closeView("lib");
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view", { method: "DELETE" });
   expect(await saved.view(token)).toBeNull();
   expect(await saved.list()).toEqual([expect.objectContaining({ view: null })]);
 });
 
-it("refuses a view link for a library that is not saved", async () => {
-  const refusal = saved.setView("gone", true);
+it.each([
+  ["a view link", () => saved.openView("gone")],
+  ["the end of a view link", () => saved.closeView("gone")],
+])("refuses %s for a library that is not saved", async (_, ask) => {
+  const refusal = ask();
   await expect(refusal).rejects.toThrow(
     new NotSavedError("This library is no longer saved online."),
   );
@@ -187,7 +190,7 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(odd.list()).rejects.toThrow(/expected string/);
   await expect(odd.save("lib", "Mine", null, FILE)).rejects.toThrow(/expected string/);
   await expect(odd.load("lib")).rejects.toThrow(/expected string/);
-  await expect(odd.setView("lib", true)).rejects.toThrow(/expected string/);
+  await expect(odd.openView("lib")).rejects.toThrow(/expected string/);
   await expect(odd.view("token")).rejects.toThrow(/expected string/);
 });
 

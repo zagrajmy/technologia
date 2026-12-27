@@ -62,8 +62,10 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   list of a save can tell that another device made the stored copy.
 - A view link shows a saved library to anyone, with no login. The owner turns
   it on and off. The service keeps a random token for a link that is on, and
-  the address `#view/<token>` names it. The app shows the library from a
-  store that takes no change, in place of the open library. The service
+  the address `#view/<token>` names it. The page of the link holds the
+  library itself, in a store that raises on every change, and the open
+  library stays as it was. The board reads the library and the selection
+  from the page, and shows no control that changes the library. The service
   counts the view requests of each network address in memory, for one minute.
 - The save service gives a challenge for each passkey prompt. A challenge
   works once and for five minutes. A login lasts 30 days and travels in a

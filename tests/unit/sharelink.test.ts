@@ -33,3 +33,10 @@ it.each(["", "#", "#view/", "#view", "#join?lib=a&room=b&key=c", "#other#view/to
     expect(parseViewHash(hash)).toBeNull();
   },
 );
+
+it.each(["#view/%", "#view/%E0%A4%A", "#view/%zz"])(
+  "finds no view link in the hash %j, which does not decode",
+  (hash) => {
+    expect(parseViewHash(hash)).toBeNull();
+  },
+);

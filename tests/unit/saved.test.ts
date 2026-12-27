@@ -156,30 +156,29 @@ const fill = (service: SavedLibraryService) =>
 
 it("turns the view link on with a new token each time, and off with none", async () => {
   const { service, store } = setupSaved();
-  const first = await service.setView("owner", "lib1", true);
+  const first = await service.openView("owner", "lib1");
   expect(first).toMatch(/^[\da-f-]{36}$/);
   expect(store.setView).toHaveBeenLastCalledWith("owner", "lib1", first);
-  expect(await service.setView("owner", "lib1", true)).not.toBe(first);
-  expect(await service.setView("owner", "lib1", false)).toBeNull();
+  expect(await service.openView("owner", "lib1")).not.toBe(first);
+  await service.closeView("owner", "lib1");
   expect(store.setView).toHaveBeenLastCalledWith("owner", "lib1", null);
 });
 
-it("refuses a view link for a library that is not saved", async () => {
+it.each([
+  ["a view link", (service: SavedLibraryService) => service.openView("owner", "gone")],
+  ["the end of a view link", (service: SavedLibraryService) => service.closeView("owner", "gone")],
+])("refuses %s for a library that is not saved", async (_, ask) => {
   const { service, store } = setupSaved();
   store.setView.mockResolvedValue(false);
-  await expect(service.setView("owner", "gone", true)).rejects.toThrow(
+  await expect(ask(service)).rejects.toThrow(
     new NotSavedError("This library is no longer saved online."),
   );
 });
 
-it("shows the library of a view link as a checked file, without its revision", async () => {
+it("shows the library of a view link as a checked file, without its id or revision", async () => {
   const { service, store, files } = setupSaved();
   store.viewed.mockResolvedValue({ id: "lib1", name: "Mine", revision: "r1", content: "stored" });
-  expect(await service.view("203.0.113.1", "token")).toEqual({
-    id: "lib1",
-    name: "Mine",
-    file: FILE,
-  });
+  expect(await service.view("203.0.113.1", "token")).toEqual({ name: "Mine", file: FILE });
   expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
   expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
 });

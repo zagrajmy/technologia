@@ -5,11 +5,11 @@ import {
   TooManyViewsError,
   type FilePortProtocol,
   type Id,
+  type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
   type SavedLibraryServiceProtocol,
   type SavedLibraryStoreProtocol,
-  type ViewedLibraryDTO,
 } from "../pacts";
 import {
   SAVED_BYTES_PER_OWNER,
@@ -93,18 +93,26 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#store.delete(ownerId, id);
   }
 
-  async setView(ownerId: Id, id: Id, on: boolean): Promise<string | null> {
-    const token = on ? crypto.randomUUID() : null;
-    if (!(await this.#store.setView(ownerId, id, token))) {
-      throw new NotSavedError("This library is no longer saved online.");
-    }
+  async openView(ownerId: Id, id: Id): Promise<string> {
+    const token = crypto.randomUUID();
+    await this.#setView(ownerId, id, token);
     return token;
   }
 
-  async view(address: string, token: string): Promise<ViewedLibraryDTO | null> {
+  closeView(ownerId: Id, id: Id): Promise<void> {
+    return this.#setView(ownerId, id, null);
+  }
+
+  async view(address: string, token: string): Promise<LibraryCopyDTO | null> {
     this.#countView(address);
     const stored = await this.#store.viewed(token);
-    return stored && { id: stored.id, name: stored.name, file: this.#files.parse(stored.content) };
+    return stored && { name: stored.name, file: this.#files.parse(stored.content) };
+  }
+
+  async #setView(ownerId: Id, id: Id, token: string | null): Promise<void> {
+    if (!(await this.#store.setView(ownerId, id, token))) {
+      throw new NotSavedError("This library is no longer saved online.");
+    }
   }
 
   /** Refuses the address that asked for more views than one address may in the minute that runs. */

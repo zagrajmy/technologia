@@ -161,7 +161,7 @@ it("shows a library through its view link with no login, and null once the link 
   const shown = await visit();
   expect(shown.status).toBe(200);
   expect(shown.headers.get("Cache-Control")).toBe("no-store");
-  expect(await shown.json()).toEqual({ id: "lib", name: "Mine", file: JSON.parse(FILE) });
+  expect(await shown.json()).toEqual({ name: "Mine", file: JSON.parse(FILE) });
 
   const turnedOff = await service.request("/api/libraries/lib/view", { method: "DELETE" });
   expect(turnedOff.status).toBe(204);

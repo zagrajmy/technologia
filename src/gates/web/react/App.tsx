@@ -6,6 +6,7 @@ import "@fontsource/barlow-semi-condensed/600.css";
 import "./ui.css";
 import { InvalidFileError, type Id } from "../../../pacts";
 import { Board } from "./Board";
+import { CanvasContext, SelectionContext, type CanvasState } from "./canvas";
 import { CategoryEditor } from "./CategoryEditor";
 import { CommandMenu } from "./CommandMenu";
 import { flowId } from "./flowid";
@@ -168,49 +169,57 @@ function LibraryView() {
     }),
     [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
   );
+  const canvas = useMemo<CanvasState>(
+    () => ({ library, service, editable: true }),
+    [library, service],
+  );
 
   return (
     <ViewContext value={state}>
-      <SidebarProvider className="h-svh">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <PhoneHeader />
-          {view ? (
-            view.kind === "board" ? (
-              <Board />
-            ) : (
-              <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
-            )
-          ) : (
-            <main className="blank">
-              <h2>Nothing here yet</h2>
-              <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-              <button type="button" className="primary" onClick={state.newCategory}>
-                New category
-              </button>
-            </main>
-          )}
-        </div>
-        {!isMobile && (
-          <aside className="side" aria-label={SIDE_PANEL_LABEL}>
-            <Legend />
-            <NodePanel />
-          </aside>
-        )}
-      </SidebarProvider>
-      {/* The canvas shows the menu when there is one: it adds its own actions. */}
-      {!view && commandsOpen && <CommandMenu />}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/json,.json"
-        aria-label="Import from a file"
-        hidden
-        onChange={(event) => {
-          void importFile(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-      />
+      <SelectionContext value={state}>
+        <CanvasContext value={canvas}>
+          <SidebarProvider className="h-svh">
+            <Sidebar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <PhoneHeader />
+              {view ? (
+                view.kind === "board" ? (
+                  <Board />
+                ) : (
+                  <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
+                )
+              ) : (
+                <main className="blank">
+                  <h2>Nothing here yet</h2>
+                  <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+                  <button type="button" className="primary" onClick={state.newCategory}>
+                    New category
+                  </button>
+                </main>
+              )}
+            </div>
+            {!isMobile && (
+              <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+                <Legend />
+                <NodePanel />
+              </aside>
+            )}
+          </SidebarProvider>
+          {/* The canvas shows the menu when there is one: it adds its own actions. */}
+          {!view && commandsOpen && <CommandMenu />}
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            aria-label="Import from a file"
+            hidden
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </CanvasContext>
+      </SelectionContext>
     </ViewContext>
   );
 }

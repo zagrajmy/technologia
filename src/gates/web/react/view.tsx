@@ -1,24 +1,18 @@
 import { createContext, use } from "react";
 
 import type { CategoryDTO, Id, NodeDTO, ReferenceDTO } from "../../../pacts";
+import type { SelectionState } from "./canvas";
 
 import { parseFlowId } from "./flowid";
 import { useWorkspace } from "./services";
 
 export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 
-export interface ViewState {
+export interface ViewState extends SelectionState {
   /** Null while the library has no category to show. */
   view: View | null;
   show(view: View): void;
-  /** The label whose next nodes the canvas highlights. */
-  nextLabel: Id | null;
   setNextLabel(labelId: Id | null): void;
-  /** The canvas id of the one selected node. */
-  selected: string | null;
-  select(flowId: string | null): void;
-  /** Opens a category, selects one of its nodes and brings the node into sight. */
-  jump(categoryId: Id, nodeId: Id): void;
   /** The node the canvas brings into sight. Each jump makes a new object. */
   focus: { id: string } | null;
   /** Makes a category, opens it and starts renaming it. */

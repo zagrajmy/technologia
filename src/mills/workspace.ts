@@ -20,8 +20,6 @@ import {
   type ShareTicketDTO,
   type StorePath,
   type StoreWriterProtocol,
-  type ViewDTO,
-  type ViewedLibraryDTO,
   type WorkspaceDTO,
   type WorkspaceServiceProtocol,
 } from "../pacts";
@@ -61,37 +59,6 @@ function removeMissing(w: StoreWriterProtocol, kept: LibraryDTO, file: LibraryFi
   }
 }
 
-/**
- * A store that holds the library of a view link and takes no change. The board
- * shows the pinned categories, so a library with none pinned shows them all.
- */
-function viewStore({ name, file }: ViewedLibraryDTO): LibraryStoreProtocol {
-  const all = !Object.values(file.categories).some((category) => category.pinned);
-  const library: LibraryDTO = {
-    meta: { name },
-    theme: file.theme ?? { preset: "device", grid: true },
-    themes: file.themes ?? {},
-    categories: all
-      ? Object.fromEntries(
-          Object.entries(file.categories).map(([id, category]) => [
-            id,
-            { ...category, pinned: true },
-          ]),
-        )
-      : file.categories,
-    labels: file.labels,
-  };
-  return {
-    read: () => library,
-    subscribe: () => () => {},
-    batch() {},
-    share() {},
-    stopSharing() {},
-    loaded: () => Promise.resolve(),
-    close() {},
-  };
-}
-
 export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #index: LibraryIndexProtocol;
   readonly #stores: LibraryStoresProtocol;
@@ -103,9 +70,6 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #store: LibraryStoreProtocol;
   #unsubscribe: () => void;
   #share: ShareDTO | null = null;
-  #view: { ref: ViewDTO; viewed: ViewedLibraryDTO; store: LibraryStoreProtocol } | null = null;
-  /** The token of the view that was asked for last. An answer for another token is dropped. */
-  #viewAsked: string | null = null;
   #state: WorkspaceDTO | null = null;
   /** The name the open library's content had when `#changed` last ran. */
   #seenName: string | null = null;
@@ -134,22 +98,21 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** The store of the library that shows: the open one, or the one of a view link. */
+  /** The store of the open library. */
   store(): LibraryStoreProtocol {
-    return this.#view?.store ?? this.#store;
+    return this.#store;
   }
 
   state(): WorkspaceDTO {
     if (!this.#state) {
-      const library = withoutLooseLinksIn(this.store().read());
+      const library = withoutLooseLinksIn(this.#store.read());
       // The list holds a name another tab gave, which this tab's content may not hold yet.
-      const listed = this.#view ? null : this.#libraries.find((ref) => ref.id === this.#currentId);
+      const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
       this.#state = {
         libraries: this.#libraries,
         currentId: this.#currentId,
         library: { ...library, meta: { ...library.meta, name: listed?.name || library.meta.name } },
         share: this.#share,
-        view: this.#view?.ref ?? null,
       };
     }
     return this.#state;
@@ -309,32 +272,20 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#see(id, undefined);
   }
 
-  setViewLink(id: Id, on: boolean): Promise<string | null> {
-    return this.#saved.setView(id, on);
+  openViewLink(id: Id): Promise<string> {
+    return this.#saved.openView(id);
   }
 
-  async view(token: string): Promise<boolean> {
-    this.#viewAsked = token;
-    const viewed = await this.#saved.view(token);
-    if (!viewed || this.#viewAsked !== token) return false;
-    this.#view = { ref: { token }, viewed, store: viewStore(viewed) };
-    this.#notify();
-    return true;
+  closeViewLink(id: Id): Promise<void> {
+    return this.#saved.closeView(id);
   }
 
-  async copyViewed(): Promise<void> {
-    const viewed = this.#view?.viewed;
-    if (!viewed) return;
-    this.#viewAsked = null;
-    this.#view = null;
-    await this.#loadCopy(viewed);
+  view(token: string): Promise<LibraryCopyDTO | null> {
+    return this.#saved.view(token);
   }
 
-  closeView(): void {
-    this.#viewAsked = null;
-    if (!this.#view) return;
-    this.#view = null;
-    this.#notify();
+  addCopy(copy: LibraryCopyDTO): Promise<void> {
+    return this.#loadCopy(copy);
   }
 
   /** Keeps the stored copy that this device last saw of a library, then notifies. */

@@ -87,6 +87,9 @@ export interface ThemeDTO extends Partial<Record<ThemeColour, string>> {
   grid: boolean;
 }
 
+/** The theme of a library that has not set one. */
+export const DEFAULT_THEME: Readonly<ThemeDTO> = Object.freeze({ preset: "device", grid: true });
+
 /** A theme that the library keeps under a name: a pre-made theme and the colours that replace its own. */
 export interface SavedThemeDTO extends Partial<Record<ThemeColour, string>> {
   name: string;
@@ -139,12 +142,6 @@ export interface WorkspaceDTO {
   currentId: Id;
   library: LibraryDTO;
   share: ShareDTO | null;
-  /** The saved library that a view link shows. While it is set, `library` is that library and no change reaches it. */
-  view: ViewDTO | null;
-}
-
-export interface ViewDTO {
-  token: string;
 }
 
 /** What a label leads to next: the nodes, and the links that lead to them. */
@@ -307,9 +304,6 @@ export type LoadMode = "replace" | "copy";
 
 /** A library as a save or a load moves it: the name and the export file. */
 export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
-
-/** A saved library as its view link shows it to anyone. */
-export type ViewedLibraryDTO = Pick<SavedLibraryDTO, "id" | "name" | "file">;
 
 export type ChangeKind = "added" | "changed" | "removed";
 
@@ -548,13 +542,15 @@ export interface SavedLibrariesGatewayProtocol {
   /** Null when the service holds no such library. */
   load(id: Id): Promise<SavedLibraryDTO | null>;
   delete(id: Id): Promise<void>;
-  /** Turns the view link on or off. Gives the token of the link, or null when it is off. Rejects with `NotSavedError`. */
-  setView(id: Id, on: boolean): Promise<string | null>;
+  /** Turns the view link on and gives its token. Rejects with `NotSavedError`. */
+  openView(id: Id): Promise<string>;
+  /** Turns the view link off. Rejects with `NotSavedError`. */
+  closeView(id: Id): Promise<void>;
   /**
    * The library a view link shows. Needs no login. Null when no link has
    * `token`. Rejects with `TooManyViewsError`.
    */
-  view(token: string): Promise<ViewedLibraryDTO | null>;
+  view(token: string): Promise<LibraryCopyDTO | null>;
 }
 
 // Service protocols
@@ -614,24 +610,20 @@ export interface WorkspaceServiceProtocol {
   /** Deletes a library from the save service. The copy on this device stays. Rejects with `NotLoggedInError`. */
   deleteSaved(id: Id): Promise<void>;
   /**
-   * Turns the view link of a saved library on or off. Gives the token of the
-   * link, or null when it is off. A link that is turned on again has a new
-   * token. Rejects with `NotSavedError` or `NotLoggedInError`.
+   * Turns the view link of a saved library on and gives its token. A link
+   * that is turned on again has a new token. Rejects with `NotSavedError` or
+   * `NotLoggedInError`.
    */
-  setViewLink(id: Id, on: boolean): Promise<string | null>;
+  openViewLink(id: Id): Promise<string>;
+  /** Turns the view link of a saved library off. Rejects with `NotSavedError` or `NotLoggedInError`. */
+  closeViewLink(id: Id): Promise<void>;
   /**
-   * Shows the saved library of a view link in place of the open library,
-   * which stays open below it. False when no link has `token`. Rejects with
-   * `TooManyViewsError`.
+   * The saved library of a view link. Null when no link has `token`. Rejects
+   * with `TooManyViewsError`.
    */
-  view(token: string): Promise<boolean>;
-  /**
-   * Ends the view and opens a new library on this device that holds the shown
-   * content. Does nothing when no view is shown.
-   */
-  copyViewed(): Promise<void>;
-  /** Ends the view. The open library shows again. */
-  closeView(): void;
+  view(token: string): Promise<LibraryCopyDTO | null>;
+  /** Opens a new library on this device that holds the content of `copy`. */
+  addCopy(copy: LibraryCopyDTO): Promise<void>;
 }
 
 export interface LibraryServiceProtocol {
@@ -750,15 +742,17 @@ export interface SavedLibraryServiceProtocol {
   load(ownerId: Id, id: Id): Promise<SavedLibraryDTO | null>;
   delete(ownerId: Id, id: Id): Promise<void>;
   /**
-   * Turns the view link of a saved library on or off. Gives the token of the
-   * link, or null when it is off. Raises `NotSavedError`.
+   * Turns the view link of a saved library on and gives its token. A link
+   * that is turned on again has a new token. Raises `NotSavedError`.
    */
-  setView(ownerId: Id, id: Id, on: boolean): Promise<string | null>;
+  openView(ownerId: Id, id: Id): Promise<string>;
+  /** Turns the view link of a saved library off. Raises `NotSavedError`. */
+  closeView(ownerId: Id, id: Id): Promise<void>;
   /**
    * The library a view link shows. Null when no link has `token`. Raises
    * `TooManyViewsError` when `address` asked too often.
    */
-  view(address: string, token: string): Promise<ViewedLibraryDTO | null>;
+  view(address: string, token: string): Promise<LibraryCopyDTO | null>;
 }
 
 /** The login of the app at the save service. */
@@ -773,8 +767,17 @@ export interface LoginServiceProtocol {
   logout(): Promise<void>;
 }
 
+/** A library that takes no change, such as the one of a view link. */
+export interface ReadOnlyLibraryProtocol {
+  library: LibraryDTO;
+  /** Reads `library`. A change raises an error. */
+  service: LibraryServiceProtocol;
+}
+
 export interface ServicesProtocol {
   workspace: WorkspaceServiceProtocol;
   library: LibraryServiceProtocol;
   login: LoginServiceProtocol;
+  /** Shows the content of `copy` in a library that takes no change. */
+  readOnly(copy: LibraryCopyDTO): ReadOnlyLibraryProtocol;
 }

@@ -13,6 +13,7 @@ import { HttpOwnerGateway } from "./links/login/http";
 import { HttpSavedLibraries } from "./links/online/http";
 import { LibraryService } from "./mills/library";
 import { LoginService } from "./mills/login";
+import { readOnlyLibrary } from "./mills/readonly";
 import { WorkspaceService } from "./mills/workspace";
 
 const signaling: string =
@@ -29,6 +30,7 @@ const services: ServicesProtocol = {
   workspace,
   library: new LibraryService(() => workspace.store()),
   login: new LoginService(new HttpOwnerGateway()),
+  readOnly: readOnlyLibrary,
 };
 
 const root = document.getElementById("root");

@@ -18,8 +18,12 @@ export function buildViewLink(base: string, token: string): string {
   return `${base}${VIEW_PREFIX}${encodeURIComponent(token)}`;
 }
 
-/** The token of a view link. Null when the hash is not one. */
+/** The token of a view link. Null when the hash is not one, or holds a token that does not decode. */
 export function parseViewHash(hash: string): string | null {
   if (!hash.startsWith(VIEW_PREFIX)) return null;
-  return decodeURIComponent(hash.slice(VIEW_PREFIX.length)) || null;
+  try {
+    return decodeURIComponent(hash.slice(VIEW_PREFIX.length)) || null;
+  } catch {
+    return null;
+  }
 }

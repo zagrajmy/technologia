@@ -1,8 +1,9 @@
-import { type Node, type NodeProps } from "@xyflow/react";
+import { type Node, type NodeProps, type ReactFlowProps } from "@xyflow/react";
 import { useMemo } from "react";
 
 import type { Id } from "../../../pacts";
 
+import { useCanvas } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -12,39 +13,72 @@ import {
   type ItemNode,
 } from "./flow";
 import { useOverlays } from "./overlays";
-import { useServices, useWorkspace } from "./services";
 import { useView } from "./view";
 
 type HeadingNode = Node<{ categoryId: Id }, "heading">;
 
-function HeadingNodeView({ data }: NodeProps<HeadingNode>) {
-  const { library, view } = useWorkspace();
+function useHeadingName(categoryId: Id): string {
+  return useCanvas().library.categories[categoryId]?.name || "Untitled";
+}
+
+/** The heading of a category. A click opens the category. */
+function HeadingLinkView({ data }: NodeProps<HeadingNode>) {
   const { show } = useView();
-  const name = library.categories[data.categoryId]?.name || "Untitled";
-  // The view of a view link has no category to open.
-  if (view) return <div className="board-heading">{name}</div>;
   return (
     <button
       type="button"
       className="board-heading nodrag"
       onClick={() => show({ kind: "category", categoryId: data.categoryId })}
     >
-      {name}
+      {useHeadingName(data.categoryId)}
     </button>
   );
 }
 
-const boardNodeTypes = { ...nodeTypes, heading: HeadingNodeView };
+function HeadingTextView({ data }: NodeProps<HeadingNode>) {
+  return <div className="board-heading">{useHeadingName(data.categoryId)}</div>;
+}
+
+const editableNodeTypes = { ...nodeTypes, heading: HeadingLinkView };
+const readOnlyNodeTypes = { ...nodeTypes, heading: HeadingTextView };
 
 /**
  * Every pinned category on one canvas. A person can rename a node and set its
- * labels here, and no more. In the view of a view link they can change nothing.
+ * labels here, and no more. On a canvas that is not editable they can change nothing.
  */
 export function Board() {
-  const { library: service } = useServices();
-  const { library, view } = useWorkspace();
+  return useCanvas().editable ? (
+    <EditableBoard />
+  ) : (
+    <BoardCanvas hint="This library has no nodes." nodeTypes={readOnlyNodeTypes} />
+  );
+}
+
+function EditableBoard() {
   const { newCategory } = useView();
   const { menu } = useOverlays();
+  return (
+    <BoardCanvas
+      hint="Pin a category from its menu in the sidebar to see it here."
+      nodeTypes={editableNodeTypes}
+      onPaneContextMenu={(event) => {
+        event.preventDefault();
+        menu({ x: event.clientX, y: event.clientY }, [
+          { label: "New category", onSelect: newCategory },
+        ]);
+      }}
+    />
+  );
+}
+
+function BoardCanvas({
+  hint,
+  nodeTypes: types,
+  onPaneContextMenu,
+}: Pick<ReactFlowProps<HeadingNode | ItemNode>, "nodeTypes" | "onPaneContextMenu"> & {
+  hint: string;
+}) {
+  const { library, service } = useCanvas();
 
   const items = useMemo(
     () => service.board().filter(({ categoryId }) => library.categories[categoryId]),
@@ -71,24 +105,14 @@ export function Board() {
   return (
     <CanvasFrame
       {...state}
-      nodeTypes={boardNodeTypes}
+      nodeTypes={types}
       fitView
       fitViewOptions={fitViewOptions}
       nodesDraggable={false}
       nodesConnectable={false}
       deleteKeyCode={null}
-      hint={
-        view
-          ? "This library has no nodes."
-          : "Pin a category from its menu in the sidebar to see it here."
-      }
-      onPaneContextMenu={(event) => {
-        if (view) return;
-        event.preventDefault();
-        menu({ x: event.clientX, y: event.clientY }, [
-          { label: "New category", onSelect: newCategory },
-        ]);
-      }}
+      hint={hint}
+      onPaneContextMenu={onPaneContextMenu}
     />
   );
 }
