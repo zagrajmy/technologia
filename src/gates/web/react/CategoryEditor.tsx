@@ -2,7 +2,8 @@ import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
-import { useCanvas } from "./canvas";
+import { useNewCategory } from "./actions";
+import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -69,8 +70,9 @@ export function CategoryReader({ categoryId }: { categoryId: Id }) {
 
 /** One category to edit. */
 export function CategoryEditor({ categoryId }: { categoryId: Id }) {
-  const { library, service } = useCanvas();
-  const { newCategory, select } = useView();
+  const { library, service } = useEditor();
+  const newCategory = useNewCategory();
+  const { select } = useView();
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);
   /** The node that looks for its duplicate, and whether it stays the original. */
