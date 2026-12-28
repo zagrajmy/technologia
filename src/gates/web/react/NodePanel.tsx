@@ -1,6 +1,6 @@
 import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
 
-import { useCanvas } from "./canvas";
+import { useCanvas, useEditor } from "./canvas";
 import { flowId } from "./flowid";
 import { originName } from "./origin";
 import { Sign } from "./Sign";
@@ -86,7 +86,7 @@ interface NodeParts {
 
 /** The description and the labels of a node, to change. */
 function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
-  const { library, service } = useCanvas();
+  const { library, service } = useEditor();
   const labels = Object.entries(library.labels);
   return (
     <>

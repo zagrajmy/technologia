@@ -1,8 +1,8 @@
-import type { Id } from "../../../pacts";
+import type { Id, LibraryServiceProtocol } from "../../../pacts";
 
 import { useCanvas } from "./canvas";
 import { below, useOverlays, type Point } from "./overlays";
-import { useServices, useWorkspace } from "./services";
+import { useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -26,7 +26,7 @@ export function Legend() {
   const shown = nextLabel === null ? undefined : library.labels[nextLabel];
   /** Opens the editor of a label. Null on a page that cannot change the labels. */
   const edit = editable
-    ? (at: Point, labelId: Id) => popover(at, <LabelEditor labelId={labelId} />)
+    ? (at: Point, labelId: Id) => popover(at, <LabelEditor service={service} labelId={labelId} />)
     : null;
 
   return (
@@ -65,7 +65,7 @@ export function Legend() {
             )}
           </li>
         ))}
-        {edit && (
+        {edit && editable && (
           <li>
             <button
               type="button"
@@ -97,9 +97,8 @@ export function Legend() {
   );
 }
 
-function LabelEditor({ labelId }: { labelId: Id }) {
-  // The editor lives in the overlay layer, outside the page that gives the canvas.
-  const { library: service } = useServices();
+/** `service` comes from the page: the editor lives in the overlay layer, outside the page that gives the canvas. */
+function LabelEditor({ service, labelId }: { service: LibraryServiceProtocol; labelId: Id }) {
   const { library } = useWorkspace();
   const { close } = useOverlays();
   const label = library.labels[labelId];

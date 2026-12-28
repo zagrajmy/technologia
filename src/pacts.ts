@@ -626,7 +626,35 @@ export interface WorkspaceServiceProtocol {
   addCopy(copy: LibraryCopyDTO): Promise<void>;
 }
 
-export interface LibraryServiceProtocol {
+/** The operations that read a library and change nothing. */
+export interface LibraryReaderProtocol {
+  /** False when the edge would close a cycle, or when `target` is a reference. */
+  canConnect(categoryId: Id, source: Id, target: Id): boolean;
+  /**
+   * The link to offer for a node held at `at`: the link with its nearest node,
+   * from the upper of the two to the lower. Null when that node is too far,
+   * the two are linked already, or the link would close a cycle.
+   */
+  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null;
+  /** Null when the node is gone, or when it is a reference whose original is gone. */
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null;
+  /**
+   * Nodes without the label that have at least one prerequisite carrying it,
+   * and the links from those prerequisites. A reference carries the labels of
+   * its original.
+   */
+  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
+  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
+  /** Ignores case. An empty query matches nothing. */
+  search(query: string): SearchResultDTO;
+  /** Every pinned category, laid out side by side. */
+  board(): BoardCategoryDTO[];
+  themeChoices(): ThemeChoicesDTO;
+  palette(): PaletteDTO;
+}
+
+/** The operations that read a library and the operations that change it. */
+export interface LibraryServiceProtocol extends LibraryReaderProtocol {
   addCategory(name: string): Id;
   renameCategory(id: Id, name: string): void;
   setPinned(id: Id, pinned: boolean): void;
@@ -651,17 +679,9 @@ export interface LibraryServiceProtocol {
   /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
-  /** False when the edge would close a cycle, or when `target` is a reference. */
-  canConnect(categoryId: Id, source: Id, target: Id): boolean;
   /** Raises `ConflictError` when `canConnect` is false. */
   connect(categoryId: Id, source: Id, target: Id): void;
   disconnect(categoryId: Id, edgeId: Id): void;
-  /**
-   * The link to offer for a node held at `at`: the link with its nearest node,
-   * from the upper of the two to the lower. Null when that node is too far,
-   * the two are linked already, or the link would close a cycle.
-   */
-  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null;
   /**
    * Moves the nodes of a category into rows: a node sits below everything it
    * requires. The rows fill `area` when the nodes fit in it and run past it
@@ -674,20 +694,6 @@ export interface LibraryServiceProtocol {
   deleteLabel(id: Id): void;
   /** Raises `ConflictError` on a reference. */
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
-
-  /** Null when the node is gone, or when it is a reference whose original is gone. */
-  origin(categoryId: Id, nodeId: Id): OriginDTO | null;
-  /**
-   * Nodes without the label that have at least one prerequisite carrying it,
-   * and the links from those prerequisites. A reference carries the labels of
-   * its original.
-   */
-  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
-  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
-  /** Ignores case. An empty query matches nothing. */
-  search(query: string): SearchResultDTO;
-  /** Every pinned category, laid out side by side. */
-  board(): BoardCategoryDTO[];
 
   /**
    * Takes the colours of a pre-made theme and drops every replaced colour.
@@ -705,14 +711,12 @@ export interface LibraryServiceProtocol {
   saveTheme(name: string): void;
   /** Deletes a saved theme. The colours in use stay. */
   deleteTheme(id: Id): void;
-  themeChoices(): ThemeChoicesDTO;
   /**
    * Replaces one colour of the pre-made theme with `value`, a `#rrggbb` colour.
    * `null` takes the colour of the pre-made theme back.
    */
   setThemeColour(colour: ThemeColour, value: string | null): void;
   setGrid(on: boolean): void;
-  palette(): PaletteDTO;
 }
 
 /** The owners of the save service. */
@@ -770,8 +774,8 @@ export interface LoginServiceProtocol {
 /** A library that takes no change, such as the one of a view link. */
 export interface ReadOnlyLibraryProtocol {
   library: LibraryDTO;
-  /** Reads `library`. A change raises an error. */
-  service: LibraryServiceProtocol;
+  /** Reads `library`. */
+  service: LibraryReaderProtocol;
 }
 
 export interface ServicesProtocol {

@@ -1,5 +1,5 @@
 import type { CategoryHitDTO } from "../../../pacts";
-import type { MenuGroup } from "./overlays";
+import type { MenuGroup, MenuItem } from "./overlays";
 
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { useCanvas } from "./canvas";
@@ -12,25 +12,63 @@ import { useView } from "./view";
  * that is not editable keeps the search and the actions that change nothing.
  */
 export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
-  const { library, service, editable } = useCanvas();
-  const { view, show, jump, newCategory, nextLabel, setNextLabel, closeCommands } = useView();
+  const groups = canvas?.() ?? [];
+  return useCanvas().editable ? (
+    <EditorCommands groups={groups} />
+  ) : (
+    <Commands name="Search" prompt="Search the library" groups={groups} />
+  );
+}
+
+function EditorCommands({ groups }: { groups: MenuGroup[] }) {
+  const { library } = useCanvas();
+  const { view, newCategory } = useView();
   const libraryItems = useLibraryItems();
 
   const openId = view?.kind === "category" ? view.categoryId : "";
   // An imported category can have the id "", so the fallback id is not safe to look up.
   const open = view?.kind === "category" ? library.categories[openId] : undefined;
   const categoryItems = useCategoryItems(openId, open);
+  return (
+    <Commands
+      name="Search and actions"
+      prompt="Search the library, or name an action"
+      groups={[
+        ...groups,
+        ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
+      ]}
+      beforeBoard={[{ label: "New category", onSelect: newCategory }]}
+      afterBoard={libraryItems}
+    />
+  );
+}
+
+function Commands({
+  name,
+  prompt,
+  groups: first,
+  beforeBoard,
+  afterBoard,
+}: {
+  /** What a screen reader calls the menu. */
+  name: string;
+  prompt: string;
+  /** The groups before the group of the library. */
+  groups: MenuGroup[];
+  /** The actions of the library before "Open the pinned board". */
+  beforeBoard?: MenuItem[];
+  /** The actions of the library after "Open the pinned board". */
+  afterBoard?: MenuItem[];
+}) {
+  const { library, service } = useCanvas();
+  const { show, jump, nextLabel, setNextLabel, closeCommands } = useView();
+
   const openBoard = { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
   const groups: MenuGroup[] = [
-    ...(canvas?.() ?? []),
-    ...(open && editable
-      ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }]
-      : []),
+    ...first,
     {
       title: `Library: ${library.meta.name || "Untitled library"}`,
-      items: editable
-        ? [{ label: "New category", onSelect: newCategory }, openBoard, ...libraryItems]
-        : [openBoard],
+      items: [...(beforeBoard ?? []), openBoard, ...(afterBoard ?? [])],
     },
     {
       title: "Highlight the next steps",
@@ -84,8 +122,8 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
 
   return (
     <SearchDialog
-      label={editable ? "Search and actions" : "Search"}
-      prompt={editable ? "Search the library, or name an action" : "Search the library"}
+      label={name}
+      prompt={prompt}
       onClose={closeCommands}
       sections={sections}
       empty={(query) => `Nothing matches “${query.trim()}”.`}

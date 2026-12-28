@@ -25,7 +25,7 @@ import { useSelectedNode, useView, ViewContext, type View, type ViewState } from
  */
 export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
   const { workspace } = useServices();
-  const { library, service, editable } = canvas;
+  const { library, editable } = canvas;
   const { rename, toast } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
@@ -82,7 +82,8 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
         navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
       focus,
       newCategory: () => {
-        const categoryId = service.addCategory("New category");
+        if (!canvas.editable) throw new Error("This page may not change its library.");
+        const categoryId = canvas.service.addCategory("New category");
         setChosen({ kind: "category", categoryId });
         rename({ kind: "category", id: categoryId });
       },
@@ -91,7 +92,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       closeCommands: () => setCommandsOpen(false),
       importFile: () => fileInput.current?.click(),
     }),
-    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
+    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, canvas, rename],
   );
   return (
     <ViewContext value={state}>

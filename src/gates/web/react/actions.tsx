@@ -1,5 +1,6 @@
 import type { CategoryDTO, Id } from "../../../pacts";
 
+import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
 import { useServices, useWorkspace } from "./services";
@@ -8,7 +9,8 @@ import { useView } from "./view";
 
 /** The actions of a category, for its menu in the sidebar and for the command menu. */
 export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefined): MenuItem[] {
-  const { library: service, workspace } = useServices();
+  const { service } = useEditor();
+  const { workspace } = useServices();
   const { confirm, rename } = useOverlays();
 
   if (!category) return [];
@@ -44,6 +46,7 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 
 /** The libraries and the actions of the open one, for the library menu and for the command menu. */
 export function useLibraryItems(): MenuItem[] {
+  const { service } = useEditor();
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover } = useOverlays();
@@ -68,7 +71,7 @@ export function useLibraryItems(): MenuItem[] {
     { label: "Rename", onSelect: () => rename({ kind: "library" }) },
     {
       label: "Theme…",
-      onSelect: () => popover(besideSidebar(), <ThemePanel />),
+      onSelect: () => popover(besideSidebar(), <ThemePanel service={service} />),
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
