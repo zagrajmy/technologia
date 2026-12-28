@@ -213,14 +213,23 @@ can reach, and `APP_ORIGIN` with `https://tech.radekmg.pl`.
 
 <!-- --8<-- [start:backup] -->
 
-The save service keeps everything in the PostgreSQL database: the owners, the
-public keys of their passkeys, the logins, the saved libraries and the view
-links. The container keeps nothing. A backup of the database is a backup of
-the service.
+The save service keeps all its data in the database, and the container keeps
+nothing. Back up that database.
+
+With `DATABASE_URL` set, dump the PostgreSQL database:
 
 ```bash
 pg_dump --format=custom --file=technologia.dump "$DATABASE_URL"
 ```
+
+With no `DATABASE_URL`, the service keeps its data in the folder
+`.service-data`. `pg_dump` cannot read that folder. Stop the service, then
+copy the folder.
+
+The dump holds every saved library, and the network addresses of recent
+sign-ups, in readable form. Keep each backup private. Delete old backups on a
+schedule, because the service removes those addresses after an hour but a
+backup keeps them.
 
 Restore into an empty database, then start the service:
 
@@ -228,10 +237,22 @@ Restore into an empty database, then start the service:
 pg_restore --no-owner --dbname="$DATABASE_URL" technologia.dump
 ```
 
-After a restore, the passkeys and the view links work as before, if
-`APP_ORIGIN` keeps its host name. The service has lost every save made after
-the backup. Each device still holds its own copy of a library, so an owner
-can save it again.
+A restore returns the whole service to its state at the time of the backup.
+Everything that changed after the backup is undone:
+
+- A saved library that an owner made after the backup is gone. Each device
+  still holds its own copy, so the owner can save it again.
+- A library that an owner deleted after the backup comes back.
+- A login that ended after the backup works again until it expires.
+- A view link that an owner turned off after the backup is on again, and its
+  old address shows the library to anyone. Ask owners to check their view
+  links.
+- A person who signed up after the backup cannot log in. The error is
+  "Nobody signed up with this passkey". That person must sign up again before
+  saving.
+
+Passkeys that existed at the time of the backup work as before, if
+`APP_ORIGIN` keeps its host name.
 
 Run the backup on a schedule, and restore one backup as a test before you
 rely on them.
