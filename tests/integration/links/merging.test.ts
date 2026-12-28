@@ -40,7 +40,15 @@ function peer() {
     },
     stores,
     { parse: vi.fn<() => never>(), download: () => {} },
-    { list: async () => [], save: async () => "", load: async () => null, delete: async () => {} },
+    {
+      list: async () => [],
+      save: async () => "",
+      load: async () => null,
+      delete: async () => {},
+      openView: async () => "",
+      closeView: async () => {},
+      view: async () => null,
+    },
   );
   workspace.share();
   const doc = documents.at(-1);
