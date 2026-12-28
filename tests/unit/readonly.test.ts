@@ -1,4 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, expectTypeOf, it } from "vitest";
+
+import type { LibraryServiceProtocol } from "../../src/pacts";
 
 import { readOnlyLibrary } from "../../src/mills/readonly";
 import { category, node } from "./helpers";
@@ -33,9 +35,13 @@ it("shows the theme and the saved themes of the copy", () => {
   expect(library).toEqual(expect.objectContaining({ theme, themes }));
 });
 
-it("raises on a change", () => {
+it("has no operation that changes the library", () => {
+  expectTypeOf(readOnlyLibrary(COPY).service).not.toHaveProperty("renameCategory");
+});
+
+it("raises on a change that goes around the type", () => {
   const { library, service } = readOnlyLibrary(COPY);
-  expect(() => service.renameCategory("c1", "Mine")).toThrow(
+  expect(() => (service as LibraryServiceProtocol).renameCategory("c1", "Mine")).toThrow(
     new Error("A read-only library takes no change."),
   );
   expect(library.categories.c1?.name).toBe(COPY.file.categories.c1.name);

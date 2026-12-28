@@ -27,6 +27,10 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 The interface reaches the services through `useServices()` and reads state
 through `useWorkspace()` and `useLogin()`. It reads the library that a page
 shows through `useCanvas()`: the open library, or the library of a view link.
+`useCanvas()` gives the write operations only on a page that may change its
+library. A part that changes the library takes them from `useEditor()`, which
+raises on any other page. `useServices()` does not give the service of the open
+library.
 
 The repository holds two programs that share `pacts`, `specs` and the layer
 rules. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
@@ -67,7 +71,8 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   the address `#view/<token>` names it. The page of the link holds the
   library itself, in a store that raises on every change, and the open
   library stays as it was. The interface reads the library from the page
-  through `useCanvas()`, and shows no control that changes it. The service
+  through `useCanvas()`, and shows no control that changes it. The page gets
+  only the read operations, so a write from it does not compile. The service
   counts the view requests of each network address in memory, for one minute.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
   logs its owner in once, with no passkey. No username exists, so a code is

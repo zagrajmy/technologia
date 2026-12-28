@@ -17,15 +17,15 @@ const storedSchema = z.union([
 ]);
 
 export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
-  libraries(): LibraryRefDTO[] {
-    return this.#stored().libraries;
+  libraries(): LibraryRefDTO[] | null {
+    return this.#stored()?.libraries ?? null;
   }
 
-  #stored(): { libraries: LibraryRefDTO[]; currentId: Id | null } {
+  #stored(): { libraries: LibraryRefDTO[]; currentId: Id | null } | null {
     try {
       return storedSchema.parse(JSON.parse(localStorage.getItem(LIBRARIES_KEY) ?? ""));
     } catch {
-      return { libraries: [], currentId: null };
+      return null;
     }
   }
 
@@ -34,7 +34,7 @@ export class LocalStorageLibraryIndex implements LibraryIndexProtocol {
   }
 
   currentId(): Id | null {
-    return localStorage.getItem(CURRENT_KEY) ?? this.#stored().currentId;
+    return localStorage.getItem(CURRENT_KEY) ?? this.#stored()?.currentId ?? null;
   }
 
   saveCurrentId(id: Id): void {

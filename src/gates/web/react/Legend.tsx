@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 import type { Id } from "../../../pacts";
 
-import { useCanvas } from "./canvas";
+import { useCanvas, useEditor } from "./canvas";
 import { below, useOverlays, type Point } from "./overlays";
-import { useServices, useWorkspace } from "./services";
+import { useOpenLibrary } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -19,77 +21,20 @@ const COLOURS = [
 
 /** The labels of the library. A click on one highlights what comes next for it. */
 export function Legend() {
-  const { library, service, editable } = useCanvas();
-  const { nextLabel, setNextLabel } = useView();
-  const { popover } = useOverlays();
-  const labels = Object.entries(library.labels);
+  const { library, editable } = useCanvas();
+  const { nextLabel } = useView();
   const shown = nextLabel === null ? undefined : library.labels[nextLabel];
-  /** Opens the editor of a label. Null on a page that cannot change the labels. */
-  const edit = editable
-    ? (at: Point, labelId: Id) => popover(at, <LabelEditor labelId={labelId} />)
-    : null;
 
   return (
     <section className="legend" aria-label="Labels">
       <h2 className="side-title">Labels</h2>
-      <ul className="legend-list">
-        {labels.map(([labelId, label]) => (
-          <li key={labelId} className="legend-item">
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={nextLabel === labelId}
-              title="Show what comes next for this label"
-              onContextMenu={
-                edit
-                  ? (event) => {
-                      event.preventDefault();
-                      edit({ x: event.clientX, y: event.clientY }, labelId);
-                    }
-                  : undefined
-              }
-              onClick={() => setNextLabel(nextLabel === labelId ? null : labelId)}
-            >
-              <Sign label={label} />
-              {label.name}
-            </button>
-            {edit && (
-              <button
-                type="button"
-                className="more"
-                aria-label={`Edit label ${label.name}`}
-                onClick={(event) => edit(below(event.currentTarget), labelId)}
-              >
-                ⋯
-              </button>
-            )}
-          </li>
-        ))}
-        {edit && (
-          <li>
-            <button
-              type="button"
-              className="ghost"
-              onClick={(event) => {
-                const labelId = service.addLabel({
-                  name: "New label",
-                  sign: "★",
-                  colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
-                });
-                edit(below(event.currentTarget), labelId);
-              }}
-            >
-              + Label
-            </button>
-          </li>
-        )}
-      </ul>
+      {editable ? <EditableLabels /> : <LabelList />}
       {shown ? (
         <p className="legend-note">
           Highlighted: what you can reach next from the nodes marked “{shown.name}”.
         </p>
       ) : (
-        labels.length > 0 && (
+        Object.keys(library.labels).length > 0 && (
           <p className="legend-note">Click a label to see what comes next for it.</p>
         )
       )}
@@ -97,10 +42,86 @@ export function Legend() {
   );
 }
 
+/** The labels with the buttons that edit them and the button that adds one. */
+function EditableLabels() {
+  const { library, service } = useEditor();
+  const { popover } = useOverlays();
+  const edit = (at: Point, labelId: Id) => popover(at, <LabelEditor labelId={labelId} />);
+
+  return (
+    <LabelList edit={edit}>
+      <li>
+        <button
+          type="button"
+          className="ghost"
+          onClick={(event) => {
+            const labelId = service.addLabel({
+              name: "New label",
+              sign: "★",
+              colour: COLOURS[Object.keys(library.labels).length % COLOURS.length] ?? "#495057",
+            });
+            edit(below(event.currentTarget), labelId);
+          }}
+        >
+          + Label
+        </button>
+      </li>
+    </LabelList>
+  );
+}
+
+/** One chip for each label. With `edit`, each chip also opens the editor of its label. */
+function LabelList({
+  edit,
+  children,
+}: {
+  edit?: (at: Point, labelId: Id) => void;
+  children?: ReactNode;
+}) {
+  const { library } = useCanvas();
+  const { nextLabel, setNextLabel } = useView();
+
+  return (
+    <ul className="legend-list">
+      {Object.entries(library.labels).map(([labelId, label]) => (
+        <li key={labelId} className="legend-item">
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={nextLabel === labelId}
+            title="Show what comes next for this label"
+            onContextMenu={
+              edit
+                ? (event) => {
+                    event.preventDefault();
+                    edit({ x: event.clientX, y: event.clientY }, labelId);
+                  }
+                : undefined
+            }
+            onClick={() => setNextLabel(nextLabel === labelId ? null : labelId)}
+          >
+            <Sign label={label} />
+            {label.name}
+          </button>
+          {edit && (
+            <button
+              type="button"
+              className="more"
+              aria-label={`Edit label ${label.name}`}
+              onClick={(event) => edit(below(event.currentTarget), labelId)}
+            >
+              ⋯
+            </button>
+          )}
+        </li>
+      ))}
+      {children}
+    </ul>
+  );
+}
+
 function LabelEditor({ labelId }: { labelId: Id }) {
-  // The editor lives in the overlay layer, outside the page that gives the canvas.
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useOpenLibrary();
   const { close } = useOverlays();
   const label = library.labels[labelId];
   if (!label) return null;

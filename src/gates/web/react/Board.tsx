@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import type { Id } from "../../../pacts";
 
+import { useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import {
   CanvasFrame,
@@ -50,7 +51,7 @@ export function Board() {
 }
 
 function EditableBoard() {
-  const { newCategory } = useView();
+  const newCategory = useNewCategory();
   const { menu } = useOverlays();
   return (
     <BoardCanvas

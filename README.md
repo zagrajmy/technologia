@@ -34,7 +34,7 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   continues on the next row.
   <!-- --8<-- [end:arrange] -->
 - **Node details.** Click a node. The right bar shows its description, its
-  labels, the nodes it requires and the nodes it unlocks.
+  labels, its shape, the nodes it requires and the nodes it unlocks.
 - **Labels.**
   <!-- --8<-- [start:labels] -->
   A label has a name, a sign and a colour: "owned by Rahul", a green star. A

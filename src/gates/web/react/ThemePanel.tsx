@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { THEME_COLOURS, THEME_PRESETS, type ThemeColour, type ThemePreset } from "../../../pacts";
-import { useServices, useWorkspace } from "./services";
+import { useOpenLibrary } from "./services";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
   device: "Device",
@@ -24,8 +24,7 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
 
 /** The theme of the open library: a pre-made or saved theme, its replaced colours and the grid. */
 export function ThemePanel() {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useOpenLibrary();
   const { theme } = library;
   const { colours, lowContrast } = service.palette();
   const choices = service.themeChoices();

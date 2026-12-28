@@ -32,7 +32,8 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required, except `theme`, `themes` and the colours in a theme.
+Every field is required, except `theme`, `themes`, the colours in a theme and
+the `shape` of a node.
 Add no other fields.
 
 ### File
@@ -120,13 +121,14 @@ A label marks nodes: "owned", "memorized by Habib", "planned".
 
 ### Node
 
-| Field         | Type   | Rule                                                                   |
-| ------------- | ------ | ---------------------------------------------------------------------- |
-| `name`        | string | Shown on the node. Keep it under 30 characters.                        |
-| `description` | string | Shown in the right bar. Use `""` for none.                             |
-| `x`           | number | Position of the left edge. Grows to the right.                         |
-| `y`           | number | Position of the top edge. Grows downward.                              |
-| `labels`      | object | Label id → `true`, for each label the node carries. Use `{}` for none. |
+| Field         | Type   | Rule                                                                          |
+| ------------- | ------ | ----------------------------------------------------------------------------- |
+| `name`        | string | Shown on the node. Keep it under 30 characters.                               |
+| `description` | string | Shown in the right bar. Use `""` for none.                                    |
+| `x`           | number | Position of the left edge. Grows to the right.                                |
+| `y`           | number | Position of the top edge. Grows downward.                                     |
+| `labels`      | object | Label id → `true`, for each label the node carries. Use `{}` for none.        |
+| `shape`       | string | Optional. `"pill"`, `"diamond"` or `"hexagon"`. Leave it out for a rectangle. |
 
 ### Reference
 
@@ -135,7 +137,8 @@ a node requires a node of another category: put a reference to that node in
 the category, then add an edge from the reference.
 
 A reference sits in `nodes` next to the nodes. It holds only its position and
-its original. The app shows the name and the labels of the original on it.
+its original. The app shows the name, the labels and the shape of the original
+on it.
 
 | Field | Type   | Rule                                                      |
 | ----- | ------ | --------------------------------------------------------- |
@@ -230,7 +233,8 @@ reference.
           "description": "Throws a ball of fire.",
           "x": 0,
           "y": 140,
-          "labels": { "planned": true }
+          "labels": { "planned": true },
+          "shape": "hexagon"
         },
         "fire-shield": {
           "name": "Fire shield",

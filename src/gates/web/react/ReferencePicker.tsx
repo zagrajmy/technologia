@@ -1,7 +1,7 @@
 import type { Id, NodeRefDTO } from "../../../pacts";
 
+import { useCanvas } from "./canvas";
 import { nodeRow, SearchDialog } from "./SearchDialog";
-import { useServices, useWorkspace } from "./services";
 
 /** A search through the nodes of the categories other than `categoryId`: the only nodes a reference in it can name. */
 export function ReferencePicker({
@@ -20,8 +20,7 @@ export function ReferencePicker({
   onPick(original: NodeRefDTO): void;
   onClose(): void;
 }) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   return (
     <SearchDialog
       label={label}

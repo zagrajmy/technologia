@@ -62,8 +62,19 @@ it("has no open library in a version 0.1.0 list that names none", () => {
   expect(new LocalStorageLibraryIndex().currentId()).toBeNull();
 });
 
-it("reads a list that is not a list of libraries as empty", () => {
+it("reads a list that is not a list of libraries as nothing stored", () => {
   values.set("technologia:libraries", JSON.stringify([{ id: 1 }]));
+  expect(new LocalStorageLibraryIndex().libraries()).toBeNull();
+});
+
+it("reads text that is not JSON as nothing stored", () => {
+  values.set("technologia:libraries", "{");
+  expect(new LocalStorageLibraryIndex().libraries()).toBeNull();
+});
+
+it("reads nothing stored as no list, and a stored empty list as an empty list", () => {
+  expect(new LocalStorageLibraryIndex().libraries()).toBeNull();
+  values.set("technologia:libraries", "[]");
   expect(new LocalStorageLibraryIndex().libraries()).toEqual([]);
 });
 
