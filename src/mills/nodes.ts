@@ -2,10 +2,11 @@ import type {
   CategoryDTO,
   CategoryHitDTO,
   EdgeDTO,
+  HighlightDTO,
+  HighlightsDTO,
   Id,
   LibraryDTO,
   NeighboursDTO,
-  NextStepsDTO,
   NodeDTO,
   NodeHitDTO,
   OriginDTO,
@@ -182,26 +183,70 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
 }
 
 /** A reference carries the labels of its original. */
-export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): NextStepsDTO {
-  const category = library.categories[categoryId];
-  if (!category) return { nodes: [], edges: [] };
-  const has = (nodeId: Id) => origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
-  const nodes = new Set<Id>();
-  const edges: Id[] = [];
-  for (const [id, edge] of Object.entries(withoutLooseLinks(category).edges)) {
-    if (has(edge.source) && !has(edge.target)) {
-      nodes.add(edge.target);
-      edges.push(id);
-    }
-  }
-  return { nodes: [...nodes], edges };
-}
+const carries = (library: LibraryDTO, categoryId: Id, nodeId: Id, labelId: Id) =>
+  origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
 
 export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
   const edges = Object.values(category.edges);
   return {
     requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
     unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
+  };
+}
+
+export function highlights(
+  library: LibraryDTO,
+  categoryId: Id,
+  labelId: Id | null,
+  selectedNodeId: Id | null,
+): HighlightsDTO {
+  const found = library.categories[categoryId];
+  if (!found) return { nodes: {}, edges: {} };
+  const category = withoutLooseLinks(found);
+
+  const { requires, unlocks } =
+    selectedNodeId === null ? { requires: [], unlocks: [] } : neighbours(category, selectedNodeId);
+  const requiring = new Set(requires);
+  const unlocking = new Set(unlocks);
+  const relation = (id: Id): HighlightDTO["relation"] =>
+    unlocking.has(id) ? "unlocks" : requiring.has(id) ? "requires" : null;
+
+  // Null when no label is chosen. Both ends of a link are nodes, as the loose links are gone.
+  const carriers =
+    labelId === null
+      ? null
+      : new Set(
+          Object.keys(category.nodes).filter((id) => carries(library, categoryId, id, labelId)),
+        );
+  const nextNodes = new Set<Id>();
+  const nextEdges = new Set<Id>();
+  for (const [id, { source, target }] of Object.entries(category.edges)) {
+    if (carriers?.has(source) && !carriers.has(target)) {
+      nextNodes.add(target);
+      nextEdges.add(id);
+    }
+  }
+  const nodeStep = (id: Id): HighlightDTO["step"] =>
+    !carriers || carriers.has(id) ? null : nextNodes.has(id) ? "next" : "dim";
+  const edgeStep = (id: Id): HighlightDTO["step"] =>
+    !carriers ? null : nextEdges.has(id) ? "next" : "dim";
+  const edgeRelation = (source: Id, target: Id) =>
+    source === selectedNodeId
+      ? relation(target)
+      : target === selectedNodeId
+        ? relation(source)
+        : null;
+
+  return {
+    nodes: Object.fromEntries(
+      Object.keys(category.nodes).map((id) => [id, { step: nodeStep(id), relation: relation(id) }]),
+    ),
+    edges: Object.fromEntries(
+      Object.entries(category.edges).map(([id, { source, target }]) => [
+        id,
+        { step: edgeStep(id), relation: edgeRelation(source, target) },
+      ]),
+    ),
   };
 }
 
