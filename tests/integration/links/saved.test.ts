@@ -33,11 +33,17 @@ beforeEach(async () => {
   store = await PostgresSavedLibraryStore.open(database);
   await database.query("truncate owners, challenges, owner_creations cascade");
   const passkey = { publicKey: "key", counter: 0 };
-  await owners.createOwner({ ...passkey, credentialId: "a", ownerId: OWNER }, "203.0.113.1", NOON);
+  await owners.createOwner(
+    { ...passkey, credentialId: "a", ownerId: OWNER },
+    "203.0.113.1",
+    NOON,
+    [],
+  );
   await owners.createOwner(
     { ...passkey, credentialId: "b", ownerId: OTHER_OWNER },
     "203.0.113.1",
     NOON,
+    [],
   );
 });
 

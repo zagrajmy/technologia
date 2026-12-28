@@ -3,29 +3,43 @@ import { useCallback, useEffect, useState } from "react";
 import type { OwnerAccessDTO } from "../../../pacts";
 
 import { useOverlays } from "./overlays";
-import { useBusy, useSaveService } from "./Saved";
+import { useSaveService, type Act } from "./Saved";
 import { useServices } from "./services";
 import { useShowCodes } from "./signup";
 
 /** The passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
-export function OwnerAccess() {
+export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const { login } = useServices();
   const { confirm } = useOverlays();
   const run = useSaveService();
   const showCodes = useShowCodes();
-  const [access, setAccess] = useState<OwnerAccessDTO | null>(null);
+  const [access, setAccess] = useState<OwnerAccessDTO | "failed" | null>(null);
 
   const refresh = useCallback(async () => {
-    await run(async () => setAccess(await login.access()));
+    await run(async () => {
+      try {
+        setAccess(await login.access());
+      } catch (error) {
+        setAccess("failed");
+        throw error;
+      }
+    });
   }, [run, login]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const { busy, change } = useBusy(refresh);
+  const change = (action: () => Promise<unknown>) => act(action, refresh);
 
   if (!access) return <p>Asking the save service…</p>;
+  if (access === "failed") {
+    return (
+      <button type="button" disabled={busy} onClick={() => act(refresh)}>
+        Ask the save service again
+      </button>
+    );
+  }
 
   const remove = (id: string) =>
     change(async () => {

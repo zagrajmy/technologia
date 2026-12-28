@@ -44,7 +44,7 @@ export function useSaveService() {
  * while one runs, so the buttons stay off. `change` also runs `refresh` after
  * an action that succeeds, and the buttons stay off until it ends.
  */
-export function useBusy(refresh: () => Promise<void>) {
+export function useBusy(refresh?: () => Promise<void>) {
   const run = useSaveService();
   const [busy, setBusy] = useState(false);
   const act = async <T,>(action: () => Promise<T>, after?: () => Promise<void>) => {
@@ -59,6 +59,8 @@ export function useBusy(refresh: () => Promise<void>) {
   };
   return { busy, act, change };
 }
+
+export type Act = ReturnType<typeof useBusy>["act"];
 
 const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   category: "Category",

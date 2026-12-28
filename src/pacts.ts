@@ -323,6 +323,8 @@ export interface SaveLimitsDTO {
 
 export type SaveOutcome = "saved" | "stale" | "too-many" | "too-large";
 
+export type PasskeyRemoval = "removed" | "last" | "absent";
+
 /** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
 export type LoadMode = "replace" | "copy";
 
@@ -503,19 +505,28 @@ export interface OwnerStoreProtocol {
   takeChallenge(challenge: string, now: Date): Promise<{ ownerId: Id | null } | null>;
   /** How many owners `address` created from `since` on. */
   creationsSince(address: string, since: Date): Promise<number>;
-  /** Saves the owner of `passkey` with that one passkey, and counts the creation for `address`. */
-  createOwner(passkey: PasskeyDTO, address: string, now: Date): Promise<void>;
+  /**
+   * Saves the owner of `passkey` with that one passkey and the recovery codes with these hashes,
+   * and counts the creation for `address`. It saves all of them or none.
+   */
+  createOwner(passkey: PasskeyDTO, address: string, now: Date, codeHashes: string[]): Promise<void>;
   /** Saves one more passkey of an owner that exists. */
   addPasskey(passkey: PasskeyDTO, now: Date): Promise<void>;
   passkey(credentialId: string): Promise<PasskeyDTO | null>;
   /** The passkeys of the owner, the oldest first. */
   passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]>;
-  /** Removes a passkey of the owner unless it is their last one. False when it removed nothing. */
-  deletePasskey(ownerId: Id, credentialId: string): Promise<boolean>;
+  /**
+   * Removes a passkey of the owner unless it is their last one. Gives `last` when it kept the
+   * passkey for that reason, and `absent` when the owner has no such passkey.
+   */
+  deletePasskey(ownerId: Id, credentialId: string): Promise<PasskeyRemoval>;
   /** Puts the recovery codes with these hashes in place of all that the owner had. */
   replaceCodes(ownerId: Id, hashes: string[]): Promise<void>;
-  /** Removes the recovery code, so that it works once, and gives its owner. Null when no code has the hash. */
-  takeCode(hash: string): Promise<Id | null>;
+  /**
+   * Removes the recovery code, so that it works once, saves a login for its owner, and gives the
+   * owner. It does both or neither, so a failure leaves the code usable. Null when no code has the hash.
+   */
+  spendCode(hash: string, tokenHash: string, expires: Date): Promise<Id | null>;
   countCodes(ownerId: Id): Promise<number>;
   saveCounter(credentialId: string, counter: number): Promise<void>;
   saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void>;

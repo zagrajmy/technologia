@@ -210,7 +210,7 @@ it.each(
   const headers = { Origin: ORIGIN, Cookie: cookie };
   const answer = await service.api.request(path, { method, headers });
   expect(answer.status).toBe(401);
-  expect(await answer.json()).toEqual({ error: "Log in to reach your saved libraries." });
+  expect(await answer.json()).toEqual({ error: "Log in to continue." });
 });
 
 const FILE = JSON.stringify({ version: 1, categories: {}, labels: {} });

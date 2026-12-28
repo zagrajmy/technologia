@@ -132,7 +132,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
     <OverlaysContext value={overlays}>
       {children}
       {layer && (
-        <Layer key={layer.id} at={layer.at} onClosed={actions.close}>
+        <Layer key={layer.id} at={layer.at} asking={question !== null} onClosed={actions.close}>
           {layer.content}
         </Layer>
       )}
@@ -146,9 +146,20 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) {
+function Layer(props: {
+  at: Point;
+  /** A question stands above the layer, and its answer must not close the layer that asked. */
+  asking: boolean;
+  onClosed: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(props.at);
+  // A ref, so a question that opens or closes does not run the effect again and move the focus.
+  const asking = useRef(props.asking);
+  useEffect(() => {
+    asking.current = props.asking;
+  }, [props.asking]);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -165,14 +176,12 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
   // follows a right click, so the layer listens for the next press instead.
   const { onClosed } = props;
   useEffect(() => {
-    // A question stands above the layer, and its answer must not close the layer that asked.
-    const asking = () => document.querySelector("dialog.confirm[open]") !== null;
     const onPointerDown = (event: PointerEvent) => {
-      if (asking()) return;
+      if (asking.current) return;
       if (event.target instanceof Node && !ref.current?.contains(event.target)) onClosed();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || asking()) return;
+      if (event.key !== "Escape" || asking.current) return;
       // A prevented Escape does not reach the sheet underneath, so only the layer closes.
       event.preventDefault();
       onClosed();

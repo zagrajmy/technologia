@@ -1,5 +1,5 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
@@ -107,8 +107,7 @@ export function createApi(
     return context.json({ error: "The save service failed." }, 500);
   });
 
-  /** `more` joins the owner in the answer. */
-  const loggedIn = (context: Context, login: LoginDTO, status: 200 | 201, more: object = {}) => {
+  const setLoginCookie = (context: Context, login: LoginDTO) => {
     setCookie(context, COOKIE, login.token, {
       httpOnly: true,
       // Over HTTPS the cookie travels over HTTPS only.
@@ -118,7 +117,6 @@ export function createApi(
       path: PATH,
       expires: login.expires,
     });
-    return context.json({ owner: login.owner, ...more }, status);
   };
 
   api.get("/session", async (context) => {
@@ -132,18 +130,23 @@ export function createApi(
 
   api.post("/owners", async (context) => {
     const created = await owners.finishCreation(address(context, site.hops), await body(context));
-    return loggedIn(context, created, 201, { codes: created.codes });
+    setLoginCookie(context, created);
+    return context.json({ owner: created.owner, codes: created.codes }, 201);
   });
 
   api.post("/session/options", async (context) => context.json(await owners.beginLogin()));
 
-  api.post("/session", async (context) =>
-    loggedIn(context, await owners.finishLogin(await body(context)), 200),
-  );
+  api.post("/session", async (context) => {
+    const login = await owners.finishLogin(await body(context));
+    setLoginCookie(context, login);
+    return context.json({ owner: login.owner }, 200);
+  });
 
-  api.post("/session/code", async (context) =>
-    loggedIn(context, await owners.loginWithCode(sentCode(await body(context))), 200),
-  );
+  api.post("/session/code", async (context) => {
+    const login = await owners.loginWithCode(sentCode(await body(context)));
+    setLoginCookie(context, login);
+    return context.json({ owner: login.owner }, 200);
+  });
 
   api.delete("/session", async (context) => {
     const token = getCookie(context, COOKIE);
@@ -153,15 +156,15 @@ export function createApi(
   });
 
   // Every route of the saved libraries, and of the access of an owner, is for a logged-in owner.
-  for (const path of ["/libraries/*", "/owner/*"]) {
-    api.use(path, async (context, next) => {
-      const token = getCookie(context, COOKIE);
-      const owner = token ? await owners.owner(token) : null;
-      if (!owner) throw new NotLoggedInError("Log in to reach your saved libraries.");
-      context.set("ownerId", owner.id);
-      await next();
-    });
-  }
+  const requireOwner: MiddlewareHandler<Env> = async (context, next) => {
+    const token = getCookie(context, COOKIE);
+    const owner = token ? await owners.owner(token) : null;
+    if (!owner) throw new NotLoggedInError("Log in to continue.");
+    context.set("ownerId", owner.id);
+    await next();
+  };
+  api.use("/libraries/*", requireOwner);
+  api.use("/owner/*", requireOwner);
 
   api.get("/owner", async (context) => context.json(await owners.access(context.get("ownerId"))));
 

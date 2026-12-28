@@ -4,8 +4,8 @@ import { useServices } from "./services";
 /** Gives a function that shows a new set of recovery codes. The codes show this one time. */
 export function useShowCodes() {
   const { confirm, toast } = useOverlays();
-  return async (codes: string[]): Promise<void> => {
-    const copy = await confirm({
+  const show = (codes: string[]): Promise<boolean> =>
+    confirm({
       title: "Keep your recovery codes",
       body: "A code logs you in when you have no passkey. Each code works once. The codes do not show again, so keep them in a safe place.",
       details: (
@@ -18,10 +18,18 @@ export function useShowCodes() {
       action: "Copy the codes",
       cancel: "Close",
     });
-    if (!copy) return;
-    await navigator.clipboard.writeText(codes.join("\n"));
-    toast("The recovery codes are copied.");
+  // The codes show only once, so the dialog comes back until the copy works or the person closes it.
+  const keep = async (codes: string[]): Promise<void> => {
+    if (!(await show(codes))) return;
+    try {
+      await navigator.clipboard.writeText(codes.join("\n"));
+      toast("The recovery codes are copied.");
+    } catch {
+      toast("The browser did not copy the codes. Copy them from the list.");
+      await keep(codes);
+    }
   };
+  return keep;
 }
 
 /** Gives a function that signs a person up and shows their recovery codes. */

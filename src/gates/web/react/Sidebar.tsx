@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
+import type { CategoryDTO, Id } from "../../../pacts";
+
 import { About } from "./About";
 import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems } from "./actions";
@@ -16,7 +17,7 @@ import { useCanvas } from "./canvas";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
-import { OpenLibraryViewLink } from "./Saved";
+import { OpenLibraryViewLink, useBusy } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { useSignUp } from "./signup";
@@ -334,32 +335,18 @@ function LoginButton() {
 function LoginPanel() {
   const { login } = useServices();
   const owner = useLogin()?.owner;
-  const { toast } = useOverlays();
   const signUp = useSignUp();
-  const [busy, setBusy] = useState(false);
+  // One flag for the whole panel, so no action starts while another runs.
+  const { busy, act } = useBusy();
   const [code, setCode] = useState("");
-
-  /** Runs one login action. A refusal or a failure of the save service shows as a message. */
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      const refused = error instanceof RefusalError;
-      if (!refused) console.error(error);
-      toast(refused ? error.message : "The save service did not answer. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (owner) {
     return (
       <div className="panel">
         <h2>You are logged in</h2>
         <p>Your passkey logs you in on every device that holds it.</p>
-        <OwnerAccess />
-        <button type="button" disabled={busy} onClick={() => run(() => login.logout())}>
+        <OwnerAccess busy={busy} act={act} />
+        <button type="button" disabled={busy} onClick={() => act(() => login.logout())}>
           Log out
         </button>
       </div>
@@ -386,11 +373,11 @@ function LoginPanel() {
           type="button"
           className="primary"
           disabled={busy}
-          onClick={() => run(() => login.login())}
+          onClick={() => act(() => login.login())}
         >
           Log in
         </button>
-        <button type="button" disabled={busy} onClick={() => run(signUp)}>
+        <button type="button" disabled={busy} onClick={() => act(signUp)}>
           Sign up
         </button>
       </div>
@@ -398,7 +385,7 @@ function LoginPanel() {
         className="panel-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(() => login.recover(code));
+          void act(() => login.recover(code));
         }}
       >
         <input

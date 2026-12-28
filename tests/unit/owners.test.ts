@@ -11,6 +11,7 @@ import {
   type PasskeyDTO,
   type PasskeyPortProtocol,
 } from "../../src/pacts";
+import { RECOVERY_CODE_ALPHABET } from "../../src/specs";
 
 const NOON = new Date("2026-12-22T12:00:00Z");
 const MINUTE = 60_000;
@@ -48,11 +49,14 @@ function setupOwners() {
       async (address, since) =>
         creations.filter((made) => made.address === address && made.at >= since).length,
     ),
-    createOwner: vi.fn<OwnerStoreProtocol["createOwner"]>(async (passkey, address, at) => {
-      stored.set(passkey.credentialId, passkey);
-      madeAt.set(passkey.credentialId, at);
-      creations.push({ address, at });
-    }),
+    createOwner: vi.fn<OwnerStoreProtocol["createOwner"]>(
+      async (passkey, address, at, codeHashes) => {
+        stored.set(passkey.credentialId, passkey);
+        madeAt.set(passkey.credentialId, at);
+        creations.push({ address, at });
+        for (const hash of codeHashes) codes.set(hash, passkey.ownerId);
+      },
+    ),
     addPasskey: vi.fn<OwnerStoreProtocol["addPasskey"]>(async (passkey, at) => {
       stored.set(passkey.credentialId, passkey);
       madeAt.set(passkey.credentialId, at);
@@ -65,18 +69,20 @@ function setupOwners() {
     ),
     deletePasskey: vi.fn<OwnerStoreProtocol["deletePasskey"]>(async (ownerId, credentialId) => {
       const own = ownPasskeys(ownerId);
-      if (own.length < 2 || !own.some((passkey) => passkey.credentialId === credentialId)) {
-        return false;
-      }
-      return stored.delete(credentialId);
+      if (!own.some((passkey) => passkey.credentialId === credentialId)) return "absent";
+      if (own.length < 2) return "last";
+      stored.delete(credentialId);
+      return "removed";
     }),
     replaceCodes: vi.fn<OwnerStoreProtocol["replaceCodes"]>(async (ownerId, hashes) => {
       for (const [hash, owner] of codes) if (owner === ownerId) codes.delete(hash);
       for (const hash of hashes) codes.set(hash, ownerId);
     }),
-    takeCode: vi.fn<OwnerStoreProtocol["takeCode"]>(async (hash) => {
+    spendCode: vi.fn<OwnerStoreProtocol["spendCode"]>(async (hash, tokenHash, expires) => {
       const owner = codes.get(hash) ?? null;
+      if (owner === null) return null;
       codes.delete(hash);
+      logins.set(tokenHash, { ownerId: owner, expires });
       return owner;
     }),
     countCodes: vi.fn<OwnerStoreProtocol["countCodes"]>(
@@ -200,6 +206,7 @@ describe("OwnerService", () => {
       { credentialId: "passkey-a", publicKey: "key", counter: 0, ownerId },
       ADDRESS,
       NOON,
+      expect.any(Array),
     );
     expect(login).toEqual({
       owner: { id: ownerId },
@@ -216,11 +223,24 @@ describe("OwnerService", () => {
     expect(codes).toHaveLength(8);
     expect(new Set(codes).size).toBe(8);
     for (const code of codes) expect(code).toMatch(CODE);
-    const [ownerId, hashes] = store.replaceCodes.mock.calls[0] ?? [];
-    expect(ownerId).toBe(owner.id);
+    const [passkey, , , hashes] = store.createOwner.mock.calls[0] ?? [];
+    expect(passkey?.ownerId).toBe(owner.id);
     expect(hashes).toHaveLength(8);
     expect(new Set(hashes).size).toBe(8);
     for (const hash of hashes ?? []) expect(hash).toMatch(HASH);
+    expect(store.replaceCodes).not.toHaveBeenCalled();
+  });
+
+  it("gives no login and no codes when the owner cannot be saved", async () => {
+    const { store, create } = setup;
+    store.createOwner.mockRejectedValueOnce(new Error("write failed"));
+    await expect(create("passkey-a")).rejects.toThrow("write failed");
+    expect(store.replaceCodes).not.toHaveBeenCalled();
+    expect(store.saveLogin).not.toHaveBeenCalled();
+  });
+
+  it("draws recovery code letters evenly, because the alphabet length divides 256", () => {
+    expect(256 % RECOVERY_CODE_ALPHABET.length).toBe(0);
   });
 
   it("uses every letter of the alphabet in recovery codes", async () => {
@@ -258,11 +278,33 @@ describe("OwnerService", () => {
     const { codes } = await create("passkey-a");
     const code = codes[0] ?? "";
     await service.loginWithCode(code);
-    store.saveLogin.mockClear();
+    const spent = store.spendCode.mock.calls.length;
     await expect(service.loginWithCode(code)).rejects.toThrow(
       new RecoveryCodeError("No recovery code that still works matches this text."),
     );
+    expect(store.spendCode).toHaveBeenCalledTimes(spent + 1);
+    expect(store.saveLogin).toHaveBeenCalledOnce();
+  });
+
+  it("saves the login of a recovery code together with the code, and no other login", async () => {
+    const { service, store, create } = setup;
+    const { codes } = await create("passkey-a");
+    store.saveLogin.mockClear();
+    const login = await service.loginWithCode(codes[0] ?? "");
     expect(store.saveLogin).not.toHaveBeenCalled();
+    expect(store.spendCode).toHaveBeenLastCalledWith(
+      expect.stringMatching(HASH),
+      expect.stringMatching(HASH),
+      login.expires,
+    );
+  });
+
+  it("keeps the recovery code usable when the write fails", async () => {
+    const { service, store, create } = setup;
+    const { owner, codes } = await create("passkey-a");
+    store.spendCode.mockRejectedValueOnce(new Error("write failed"));
+    await expect(service.loginWithCode(codes[0] ?? "")).rejects.toThrow("write failed");
+    expect((await service.loginWithCode(codes[0] ?? "")).owner).toEqual(owner);
   });
 
   it("refuses a recovery code that no owner has", async () => {
@@ -396,12 +438,13 @@ describe("OwnerService", () => {
   });
 
   it("removes nothing for a passkey that the owner does not have", async () => {
-    const { service, store, create } = setup;
+    const { service, create } = setup;
     const first = await create("passkey-a");
-    await create("passkey-b");
+    const second = await create("passkey-b");
     await service.removePasskey(first.owner.id, "passkey-b");
     await service.removePasskey(first.owner.id, "unknown");
-    expect(store.deletePasskey).not.toHaveBeenCalled();
+    expect((await service.access(first.owner.id)).passkeys).toHaveLength(1);
+    expect((await service.access(second.owner.id)).passkeys).toHaveLength(1);
   });
 
   it("keeps the hash of a login token and not the token", async () => {

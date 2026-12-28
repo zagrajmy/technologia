@@ -123,9 +123,7 @@ it.each([
 ])("refuses %s of a browser that is not logged in", async (_, ask) => {
   await service.request("/api/session", { method: "DELETE" });
   const refusal = ask();
-  await expect(refusal).rejects.toThrow(
-    new NotLoggedInError("Log in to reach your saved libraries."),
-  );
+  await expect(refusal).rejects.toThrow(new NotLoggedInError("Log in to continue."));
   await expect(refusal).rejects.toBeInstanceOf(NotLoggedInError);
 });
 

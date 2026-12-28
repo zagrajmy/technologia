@@ -35,11 +35,20 @@ async function hash(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** New codes with their hashes. The service keeps only the hashes. */
+async function freshCodes(): Promise<{ codes: string[]; hashes: string[] }> {
+  const codes = Array.from({ length: RECOVERY_CODES }, newCode);
+  return { codes, hashes: await Promise.all(codes.map((code) => hash(typedCode(code)))) };
+}
+
 /** A code in groups of five letters, such as `ABCDE-FGHJK-LMNPQ-RSTUV`. */
 function newCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(RECOVERY_CODE_LETTERS));
-  // A byte has 256 values and the alphabet has 32 letters, so every letter is as likely as another.
-  const letters = Array.from(bytes, (byte) => RECOVERY_CODE_ALPHABET[byte % 32]).join("");
+  // The length of the alphabet divides 256, the values of a byte, so every letter is as likely as another.
+  const letters = Array.from(
+    bytes,
+    (byte) => RECOVERY_CODE_ALPHABET[byte % RECOVERY_CODE_ALPHABET.length],
+  ).join("");
   return letters.replace(/(.{5})(?=.)/g, "$1-");
 }
 
@@ -80,8 +89,8 @@ export class OwnerService implements OwnerServiceProtocol {
     const pending = await this.#store.takeChallenge(challenge, now);
     if (!pending?.ownerId) throw new PasskeyError("The passkey prompt ended. Start again.");
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
-    await this.#store.createOwner({ ...passkey, ownerId: pending.ownerId }, address, now);
-    const codes = await this.newCodes(pending.ownerId);
+    const { codes, hashes } = await freshCodes();
+    await this.#store.createOwner({ ...passkey, ownerId: pending.ownerId }, address, now, hashes);
     return { ...(await this.#login(pending.ownerId, now)), codes };
   }
 
@@ -105,11 +114,16 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async loginWithCode(code: string): Promise<LoginDTO> {
-    const ownerId = await this.#store.takeCode(await hash(typedCode(code)));
+    const session = await this.#session(this.#now());
+    const ownerId = await this.#store.spendCode(
+      await hash(typedCode(code)),
+      session.tokenHash,
+      session.expires,
+    );
     if (ownerId === null) {
       throw new RecoveryCodeError("No recovery code that still works matches this text.");
     }
-    return this.#login(ownerId, this.#now());
+    return { owner: { id: ownerId }, token: session.token, expires: session.expires };
   }
 
   async access(ownerId: Id): Promise<OwnerAccessDTO> {
@@ -140,10 +154,8 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async removePasskey(ownerId: Id, credentialId: string): Promise<void> {
-    const held = await this.#store.passkeys(ownerId);
-    // Another tab removed it already, or it belongs to another owner.
-    if (!held.some((passkey) => passkey.id === credentialId)) return;
-    if (!(await this.#store.deletePasskey(ownerId, credentialId))) {
+    // `absent`: another tab removed it already, or it belongs to another owner.
+    if ((await this.#store.deletePasskey(ownerId, credentialId)) === "last") {
       throw new LastPasskeyError(
         "This is your only passkey. Add another one, then remove this one.",
       );
@@ -151,11 +163,8 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async newCodes(ownerId: Id): Promise<string[]> {
-    const codes = Array.from({ length: RECOVERY_CODES }, newCode);
-    await this.#store.replaceCodes(
-      ownerId,
-      await Promise.all(codes.map((code) => hash(typedCode(code)))),
-    );
+    const { codes, hashes } = await freshCodes();
+    await this.#store.replaceCodes(ownerId, hashes);
     return codes;
   }
 
@@ -183,11 +192,16 @@ export class OwnerService implements OwnerServiceProtocol {
     return prompt.options;
   }
 
-  async #login(ownerId: Id, now: Date): Promise<LoginDTO> {
+  async #session(now: Date): Promise<{ token: string; tokenHash: string; expires: Date }> {
     // Two random UUIDs hold 244 random bits.
     const token = crypto.randomUUID() + crypto.randomUUID();
     const expires = new Date(now.getTime() + LOGIN_DAYS * DAY);
-    await this.#store.saveLogin(await hash(token), ownerId, expires);
+    return { token, tokenHash: await hash(token), expires };
+  }
+
+  async #login(ownerId: Id, now: Date): Promise<LoginDTO> {
+    const { token, tokenHash, expires } = await this.#session(now);
+    await this.#store.saveLogin(tokenHash, ownerId, expires);
     return { owner: { id: ownerId }, token, expires };
   }
 }
