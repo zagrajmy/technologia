@@ -2,6 +2,7 @@ import type {
   CategoryDTO,
   CategoryHitDTO,
   EdgeDTO,
+  HighlightsDTO,
   Id,
   LibraryDTO,
   NeighboursDTO,
@@ -182,10 +183,13 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
 }
 
 /** A reference carries the labels of its original. */
+const carries = (library: LibraryDTO, categoryId: Id, nodeId: Id, labelId: Id) =>
+  origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
+
 export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): NextStepsDTO {
   const category = library.categories[categoryId];
   if (!category) return { nodes: [], edges: [] };
-  const has = (nodeId: Id) => origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
+  const has = (nodeId: Id) => carries(library, categoryId, nodeId, labelId);
   const nodes = new Set<Id>();
   const edges: Id[] = [];
   for (const [id, edge] of Object.entries(withoutLooseLinks(category).edges)) {
@@ -197,11 +201,64 @@ export function nextSteps(library: LibraryDTO, categoryId: Id, labelId: Id): Nex
   return { nodes: [...nodes], edges };
 }
 
-export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
+/** No node gives no neighbours. */
+export function neighbours(category: CategoryDTO, nodeId: Id | null): NeighboursDTO {
   const edges = Object.values(category.edges);
   return {
     requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
     unlocks: edges.filter((edge) => edge.source === nodeId).map((edge) => edge.target),
+  };
+}
+
+/** `next` is undefined when no label is chosen. */
+const stepOf = (next: Id[] | undefined, id: Id) =>
+  next === undefined ? null : next.includes(id) ? "next" : "dim";
+
+export function highlights(
+  library: LibraryDTO,
+  categoryId: Id,
+  labelId: Id | null,
+  selectedNodeId: Id | null,
+): HighlightsDTO {
+  const found = library.categories[categoryId];
+  if (!found) return { nodes: {}, edges: {} };
+  const category = withoutLooseLinks(found);
+  const { requires, unlocks } = neighbours(category, selectedNodeId);
+  const relation = (id: Id) =>
+    unlocks.includes(id) ? "unlocks" : requires.includes(id) ? "requires" : null;
+  const steps =
+    labelId === null
+      ? null
+      : {
+          ...nextSteps(library, categoryId, labelId),
+          carriers: Object.keys(category.nodes).filter((id) =>
+            carries(library, categoryId, id, labelId),
+          ),
+        };
+  return {
+    nodes: Object.fromEntries(
+      Object.keys(category.nodes).map((id) => [
+        id,
+        {
+          step: steps?.carriers.includes(id) ? null : stepOf(steps?.nodes, id),
+          relation: relation(id),
+        },
+      ]),
+    ),
+    edges: Object.fromEntries(
+      Object.entries(category.edges).map(([id, { source, target }]) => [
+        id,
+        {
+          step: stepOf(steps?.edges, id),
+          relation:
+            source === selectedNodeId
+              ? "unlocks"
+              : target === selectedNodeId
+                ? relation(source)
+                : null,
+        },
+      ]),
+    ),
   };
 }
 

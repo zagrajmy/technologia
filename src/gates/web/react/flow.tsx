@@ -16,7 +16,13 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
-import type { BoardCategoryDTO, NodeDTO, NodeRefDTO, PaletteDTO } from "../../../pacts";
+import type {
+  BoardCategoryDTO,
+  HighlightDTO,
+  NodeDTO,
+  NodeRefDTO,
+  PaletteDTO,
+} from "../../../pacts";
 
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
@@ -27,19 +33,14 @@ import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
-/** How a node stands to the selected node: it is required by it, or unlocked by it. */
-type Relation = "requires" | "unlocks";
-interface SkillData extends Record<string, unknown> {
-  emphasis: "none" | "next" | "dim";
-  relation: Relation | null;
-}
+type SkillData = HighlightDTO & Record<string, unknown>;
 type SkillNode = Node<SkillData, "skill">;
 type ReferenceNode = Node<SkillData, "reference">;
 /** A node or a reference of a category, as the canvas holds it. */
 export type ItemNode = SkillNode | ReferenceNode;
 
-const skillClass = (kind: string, { emphasis, relation }: SkillData) =>
-  `skill ${kind} ${emphasis} ${relation ?? ""}`;
+const skillClass = (kind: string, { step, relation }: SkillData) =>
+  `skill ${kind} ${step ?? "none"} ${relation ?? ""}`;
 
 /** The labels of the node a canvas node shows. */
 function Stickers({ categoryId, nodeId }: NodeRefDTO) {
@@ -152,52 +153,33 @@ export function useGraph(
   const { library } = useWorkspace();
   const { nextLabel, selected } = useView();
   return useMemo(() => {
-    // Worked out once for the selection, keyed by flow id, for the nodes and the links.
-    const relations = new Map<string, Relation>();
-    if (selected !== null) {
-      const [categoryId, nodeId] = parseFlowId(selected);
-      const { requires, unlocks } = service.neighbours(categoryId, nodeId);
-      for (const id of requires) relations.set(flowId(categoryId, id), "requires");
-      for (const id of unlocks) relations.set(flowId(categoryId, id), "unlocks");
-    }
+    const [selectedCategory, selectedNode] = selected === null ? [] : parseFlowId(selected);
     const flowNodes: ItemNode[] = [];
     const flowEdges: Edge[] = [];
     for (const { categoryId, dx, dy } of items) {
       const category = library.categories[categoryId];
       if (!category) continue;
-      const steps = nextLabel === null ? null : service.nextSteps(categoryId, nextLabel);
-      const nextNodes = new Set(steps?.nodes);
-      const nextEdges = new Set(steps?.edges);
+      const marks = service.highlights(
+        categoryId,
+        nextLabel,
+        (selectedCategory === categoryId && selectedNode) || null,
+      );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
-        const id = flowId(categoryId, nodeId);
-        const marked =
-          nextLabel !== null && service.origin(categoryId, nodeId)?.node.labels[nextLabel] === true;
+        const data = marks.nodes[nodeId];
+        if (!data) continue;
         flowNodes.push({
-          id,
+          id: flowId(categoryId, nodeId),
           type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
-          data: {
-            emphasis: steps === null || marked ? "none" : nextNodes.has(nodeId) ? "next" : "dim",
-            relation: relations.get(id) ?? null,
-          },
+          data: { ...data },
         });
       }
-      // A link of the selected node takes the colour of the node at its other end:
-      // one colour for what the node requires, another for what it unlocks.
       for (const [edgeId, edge] of Object.entries(category.edges)) {
-        const source = flowId(categoryId, edge.source);
-        const target = flowId(categoryId, edge.target);
-        const relation =
-          source === selected
-            ? relations.get(target)
-            : target === selected
-              ? relations.get(source)
-              : undefined;
-        const step = steps === null ? undefined : nextEdges.has(edgeId) ? "next" : "dim";
+        const { step, relation } = marks.edges[edgeId] ?? {};
         flowEdges.push({
           id: flowId(categoryId, edgeId),
-          source,
-          target,
+          source: flowId(categoryId, edge.source),
+          target: flowId(categoryId, edge.target),
           markerEnd: {
             type: MarkerType.ArrowClosed,
             ...(relation && { color: `var(--${relation})` }),

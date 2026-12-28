@@ -153,6 +153,27 @@ export interface NeighboursDTO {
   unlocks: Id[];
 }
 
+/** How the canvas marks one node or one link. */
+export interface HighlightDTO {
+  /**
+   * Where it stands for the chosen label: a next step, or neither a next step
+   * nor a node with the label. Null when no label is chosen, and on a node
+   * that carries the label.
+   */
+  step: "next" | "dim" | null;
+  /**
+   * On a node: the selected node requires it, or unlocks it. A link of the
+   * selected node takes the relation of the node at its other end.
+   */
+  relation: keyof NeighboursDTO | null;
+}
+
+/** The marks of every node and link of one category, by id. */
+export interface HighlightsDTO {
+  nodes: Record<Id, HighlightDTO>;
+  edges: Record<Id, HighlightDTO>;
+}
+
 /** The node that holds what a node shows: the node itself, or the original of a reference. */
 export interface OriginDTO extends NodeRefDTO {
   node: NodeDTO;
@@ -638,11 +659,11 @@ export interface LibraryServiceProtocol {
   /** Null when the node is gone, or when it is a reference whose original is gone. */
   origin(categoryId: Id, nodeId: Id): OriginDTO | null;
   /**
-   * Nodes without the label that have at least one prerequisite carrying it,
-   * and the links from those prerequisites. A reference carries the labels of
-   * its original.
+   * A next step is a node without the label that has at least one prerequisite
+   * carrying it, or a link from such a prerequisite. A reference carries the
+   * labels of its original. Empty when the category is gone.
    */
-  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
+  highlights(categoryId: Id, labelId: Id | null, selectedNodeId: Id | null): HighlightsDTO;
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
   /** Ignores case. An empty query matches nothing. */
   search(query: string): SearchResultDTO;

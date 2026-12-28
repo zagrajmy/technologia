@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { arrange } from "../../src/mills/layout";
 import {
+  highlights,
   loopingEdges,
   nearLink,
   neighbours,
@@ -251,6 +252,100 @@ describe("neighbours", () => {
       ["b", "d"],
     ]);
     expect(neighbours(c, "b")).toEqual({ requires: ["a"], unlocks: ["c", "d"] });
+  });
+});
+
+describe("highlights", () => {
+  const plain = { step: null, relation: null };
+  const chain = category(
+    { a: node(0, 0, ["owned"]), b: node(0, 0, ["owned"]), c: node(), d: node() },
+    [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "d"],
+    ],
+  );
+  const lib = library({ categories: { c: chain } });
+
+  it("marks nothing without a label and without a selected node", () => {
+    expect(highlights(lib, "c", null, null)).toEqual({
+      nodes: { a: plain, b: plain, c: plain, d: plain },
+      edges: { "a>b": plain, "b>c": plain, "c>d": plain },
+    });
+  });
+
+  it("marks the next steps, dims the rest and leaves the nodes with the label alone", () => {
+    expect(highlights(lib, "c", "owned", null)).toEqual({
+      nodes: {
+        a: plain,
+        b: plain,
+        c: { step: "next", relation: null },
+        d: { step: "dim", relation: null },
+      },
+      edges: {
+        "a>b": { step: "dim", relation: null },
+        "b>c": { step: "next", relation: null },
+        "c>d": { step: "dim", relation: null },
+      },
+    });
+  });
+
+  it("gives a link of the selected node the relation of the node at its other end", () => {
+    expect(highlights(lib, "c", null, "b")).toEqual({
+      nodes: {
+        a: { step: null, relation: "requires" },
+        b: plain,
+        c: { step: null, relation: "unlocks" },
+        d: plain,
+      },
+      edges: {
+        "a>b": { step: null, relation: "requires" },
+        "b>c": { step: null, relation: "unlocks" },
+        "c>d": plain,
+      },
+    });
+  });
+
+  it("marks for the label and for the selected node at once", () => {
+    const { nodes, edges } = highlights(lib, "c", "owned", "c");
+    expect(nodes.b).toEqual({ step: null, relation: "requires" });
+    expect(nodes.d).toEqual({ step: "dim", relation: "unlocks" });
+    expect(edges["b>c"]).toEqual({ step: "next", relation: "requires" });
+  });
+
+  it("takes a node that the selected node both requires and unlocks as unlocked", () => {
+    const both = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    const unlocks = { step: null, relation: "unlocks" };
+    expect(highlights(library({ categories: { c: both } }), "c", null, "a")).toEqual({
+      nodes: { a: plain, b: unlocks },
+      edges: { "a>b": unlocks, "b>a": unlocks },
+    });
+  });
+
+  it("counts the labels of the original on a reference", () => {
+    expect(highlights(withReference(["owned"]), "magic", "owned", null)).toEqual({
+      nodes: { ref: plain, spell: { step: "next", relation: null } },
+      edges: { "ref>spell": { step: "next", relation: null } },
+    });
+  });
+
+  it("leaves out a link to a node that is gone", () => {
+    const loose = category({ a: node() }, [["a", "gone"]]);
+    expect(highlights(library({ categories: { c: loose } }), "c", null, "a")).toEqual({
+      nodes: { a: plain },
+      edges: {},
+    });
+  });
+
+  it("marks no relation when the selected node is not in the category", () => {
+    expect(highlights(lib, "c", null, "elsewhere")).toEqual(highlights(lib, "c", null, null));
+  });
+
+  it("gives nothing for a category that is gone", () => {
+    expect(highlights(library({}), "gone", "owned", "a")).toEqual({ nodes: {}, edges: {} });
   });
 });
 
