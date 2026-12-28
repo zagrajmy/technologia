@@ -29,7 +29,7 @@ import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
-import { NodeFrame, SHAPE_CHOICES } from "./shape";
+import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -282,12 +282,6 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
         checked: node.labels[labelId] === true,
         separated: index === 0,
         onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
-      })),
-      ...SHAPE_CHOICES.map(({ shape, label }, index) => ({
-        label: `Shape: ${label}`,
-        checked: node.shape === shape,
-        separated: index === 0,
-        onSelect: () => service.setNodeShape(categoryId, nodeId, shape),
       })),
       ...(nodeItems?.(at, node) ?? []),
     ];
