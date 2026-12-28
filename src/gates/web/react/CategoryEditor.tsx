@@ -2,6 +2,7 @@ import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
+import { useCanvas } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -14,7 +15,6 @@ import {
 import { flowId, parseFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
-import { useServices, useWorkspace } from "./services";
 import { useView } from "./view";
 
 /**
@@ -22,7 +22,7 @@ import { useView } from "./view";
  * The opening values are kept from the first render: the canvas is rebuilt for each category.
  */
 function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> | null) {
-  const { library } = useWorkspace();
+  const { library } = useCanvas();
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
@@ -44,10 +44,32 @@ function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> 
   return opening;
 }
 
+/** One category to read: the canvas changes nothing. */
+export function CategoryReader({ categoryId }: { categoryId: Id }) {
+  const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
+  const opening = useCanvasFocus(categoryId, flow);
+  const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
+  const [storeNodes, storeEdges] = useGraph(items);
+  const state = useFlowState(storeNodes, storeEdges);
+
+  return (
+    <CanvasFrame
+      {...state}
+      nodeTypes={nodeTypes}
+      fitView={opening.fitOnOpen}
+      fitViewOptions={opening.fitViewOptions}
+      onInit={setFlow}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      deleteKeyCode={null}
+      hint="This category has no nodes."
+    />
+  );
+}
+
 /** One category to edit. */
 export function CategoryEditor({ categoryId }: { categoryId: Id }) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   const { newCategory, select } = useView();
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);

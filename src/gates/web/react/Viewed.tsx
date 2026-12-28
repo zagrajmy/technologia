@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import type { CanvasState } from "./canvas";
 
 import { RefusalError, type LibraryCopyDTO } from "../../../pacts";
-import { Board } from "./Board";
-import { CanvasContext, SelectionContext, type CanvasState, type SelectionState } from "./canvas";
-import { flowId } from "./flowid";
+import { LibraryView } from "./LibraryView";
 import { useOverlays } from "./overlays";
 import { useServices } from "./services";
 import { Button } from "./ui/button";
@@ -16,15 +16,14 @@ type Step =
   | { copy: LibraryCopyDTO; canvas: CanvasState };
 
 /**
- * The page of a view link: the board of the saved library and nothing of the
- * app around it. The one action copies the library to this device.
+ * The page of a view link: the saved library as the app shows a library, with
+ * no control that changes it. The one action copies the library to this device.
  */
 export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   const services = useServices();
   const { close, toast } = useOverlays();
   const mounted = useRef(false);
   const [step, setStep] = useState<Step>("asking");
-  const [selected, select] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
 
   useEffect(() => {
@@ -75,16 +74,6 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
     if (mounted.current) leave();
   };
 
-  const selection = useMemo<SelectionState>(
-    () => ({
-      nextLabel: null,
-      selected,
-      select,
-      jump: (categoryId, nodeId) => select(flowId(categoryId, nodeId)),
-    }),
-    [selected],
-  );
-
   if (step === "asking") {
     return (
       <main className="blank h-svh">
@@ -108,20 +97,13 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
 
   const { copy, canvas } = step;
   return (
-    <CanvasContext value={canvas}>
-      <SelectionContext value={selection}>
-        <div className="flex h-svh flex-col">
-          <header className="flex items-center gap-3 border-b bg-card p-2">
-            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
-              {canvas.library.meta.name || "Untitled library"}
-            </h1>
-            <Button disabled={copying} onClick={() => copyToDevice(copy)}>
-              Copy to my libraries
-            </Button>
-          </header>
-          <Board />
-        </div>
-      </SelectionContext>
-    </CanvasContext>
+    <LibraryView
+      canvas={canvas}
+      action={
+        <Button disabled={copying} onClick={() => copyToDevice(copy)}>
+          Copy to my libraries
+        </Button>
+      }
+    />
   );
 }

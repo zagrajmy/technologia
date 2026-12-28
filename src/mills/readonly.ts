@@ -25,19 +25,13 @@ function readOnlyStore(library: LibraryDTO): LibraryStoreProtocol {
   };
 }
 
-/**
- * The content of a copy in a library that takes no change. The board shows
- * the pinned categories and a view link shows the whole library, so every
- * category is pinned here.
- */
+/** The content of a copy in a library that takes no change. */
 export function readOnlyLibrary({ name, file }: LibraryCopyDTO): ReadOnlyLibraryProtocol {
   const library: LibraryDTO = {
     meta: { name },
     theme: file.theme ?? DEFAULT_THEME,
     themes: file.themes ?? {},
-    categories: Object.fromEntries(
-      Object.entries(file.categories).map(([id, category]) => [id, { ...category, pinned: true }]),
-    ),
+    categories: file.categories,
     labels: file.labels,
   };
   const store = readOnlyStore(library);

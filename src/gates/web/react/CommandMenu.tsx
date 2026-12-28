@@ -2,17 +2,17 @@ import type { CategoryHitDTO } from "../../../pacts";
 import type { MenuGroup } from "./overlays";
 
 import { useCategoryItems, useLibraryItems } from "./actions";
+import { useCanvas } from "./canvas";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
-import { useServices, useWorkspace } from "./services";
 import { useView } from "./view";
 
 /**
  * Every action of the app, and a search through the categories and nodes of
- * the library. `canvas` gives the actions that only the canvas can do.
+ * the library. `canvas` gives the actions that only the canvas can do. A page
+ * that is not editable keeps the search and the actions that change nothing.
  */
 export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service, editable } = useCanvas();
   const { view, show, jump, newCategory, nextLabel, setNextLabel, closeCommands } = useView();
   const libraryItems = useLibraryItems();
 
@@ -20,16 +20,17 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
   // An imported category can have the id "", so the fallback id is not safe to look up.
   const open = view?.kind === "category" ? library.categories[openId] : undefined;
   const categoryItems = useCategoryItems(openId, open);
+  const openBoard = { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
   const groups: MenuGroup[] = [
     ...(canvas?.() ?? []),
-    ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
+    ...(open && editable
+      ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }]
+      : []),
     {
       title: `Library: ${library.meta.name || "Untitled library"}`,
-      items: [
-        { label: "New category", onSelect: newCategory },
-        { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) },
-        ...libraryItems,
-      ],
+      items: editable
+        ? [{ label: "New category", onSelect: newCategory }, openBoard, ...libraryItems]
+        : [openBoard],
     },
     {
       title: "Highlight the next steps",
@@ -83,8 +84,8 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
 
   return (
     <SearchDialog
-      label="Search and actions"
-      prompt="Search the library, or name an action"
+      label={editable ? "Search and actions" : "Search"}
+      prompt={editable ? "Search the library, or name an action" : "Search the library"}
       onClose={closeCommands}
       sections={sections}
       empty={(query) => `Nothing matches “${query.trim()}”.`}

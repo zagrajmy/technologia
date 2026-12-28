@@ -247,12 +247,12 @@ confirm or cancel.
 **Saved libraries…** in the library menu has the same link: click **View
 link** beside a library. Use it for a library that is not open.
 
-The page of the link shows the pinned board and nothing else of the
-app: no sidebar, no login and no way to change the diagram. When the library
-has no pinned category, the page shows every category.
+The page of the link shows the library as the app shows it: the sidebar with
+the pinned board and every category, the labels, the details of a node, and
+the search. It shows no login, no **Share** and no way to change the diagram.
 
-**Copy to my libraries** on that page puts a copy of the library on the
-device of the visitor, where they can change it.
+**Copy to my libraries** in the sidebar of that page puts a copy of the
+library on the device of the visitor, where they can change it.
 
 To end the link, click **Turn off the view link**. The address then shows
 that nothing is there. A link that you turn on later has a new address. The

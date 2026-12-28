@@ -1,10 +1,9 @@
 import { createContext, use } from "react";
 
 import type { CategoryDTO, Id, NodeDTO, ReferenceDTO } from "../../../pacts";
-import type { SelectionState } from "./canvas";
 
+import { useCanvas, type SelectionState } from "./canvas";
 import { parseFlowId } from "./flowid";
-import { useWorkspace } from "./services";
 
 export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 
@@ -42,7 +41,7 @@ export interface SelectedNode {
 
 /** Null when nothing is selected or the selected node is gone. */
 export function useSelectedNode(): SelectedNode | null {
-  const { library } = useWorkspace();
+  const { library } = useCanvas();
   const { selected } = useView();
   if (selected === null) return null;
   const [categoryId, nodeId] = parseFlowId(selected);

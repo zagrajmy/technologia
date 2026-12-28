@@ -18,11 +18,11 @@ it("shows the content of a copy, without the links that miss a node", () => {
     meta: { name: "Online" },
     theme: { preset: "device", grid: true },
     themes: {},
-    // The board shows the pinned categories, so every category is pinned.
-    categories: { c1: category({ a: node() }, [], true), c2: category({}, [], true) },
+    categories: { c1: category({ a: node() }, [], true), c2: category({}) },
     labels: COPY.file.labels,
   });
-  expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1", "c2"]);
+  expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1"]);
+  expect(service.search("c").categories.map(({ categoryId }) => categoryId)).toEqual(["c1", "c2"]);
   expect(service.origin("c1", "a")?.node).toEqual(node());
 });
 

@@ -318,7 +318,7 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 /** What every canvas has: the theme, the grid, the zoom controls, the node menu and the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, commands, children, ...flow } = props;
-  const { library, service, editable } = useCanvas();
+  const { library, service } = useCanvas();
   const { selected } = useSelection();
   const { menu } = useOverlays();
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
@@ -352,12 +352,12 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           </Panel>
         )}
       </ReactFlow>
-      {editable && <Commands canvas={commandGroups} />}
+      <Commands canvas={commandGroups} />
     </main>
   );
 }
 
-/** The command menu while it is open. Only an editable canvas has one. */
+/** The command menu while it is open. */
 function Commands({ canvas }: { canvas: () => MenuGroup[] }) {
   const { commandsOpen } = useView();
   return commandsOpen && <CommandMenu canvas={canvas} />;

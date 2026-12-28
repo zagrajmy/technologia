@@ -1,5 +1,6 @@
 import type { Id } from "../../../pacts";
 
+import { useCanvas } from "./canvas";
 import { below, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
@@ -18,8 +19,7 @@ const COLOURS = [
 
 /** The labels of the library. A click on one highlights what comes next for it. */
 export function Legend() {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service, editable } = useCanvas();
   const { nextLabel, setNextLabel } = useView();
   const { popover } = useOverlays();
   const labels = Object.entries(library.labels);
@@ -37,6 +37,7 @@ export function Legend() {
               aria-pressed={nextLabel === labelId}
               title="Show what comes next for this label"
               onContextMenu={(event) => {
+                if (!editable) return;
                 event.preventDefault();
                 popover({ x: event.clientX, y: event.clientY }, <LabelEditor labelId={labelId} />);
               }}
@@ -45,34 +46,38 @@ export function Legend() {
               <Sign label={label} />
               {label.name}
             </button>
-            <button
-              type="button"
-              className="more"
-              aria-label={`Edit label ${label.name}`}
-              onClick={(event) =>
-                popover(below(event.currentTarget), <LabelEditor labelId={labelId} />)
-              }
-            >
-              ⋯
-            </button>
+            {editable && (
+              <button
+                type="button"
+                className="more"
+                aria-label={`Edit label ${label.name}`}
+                onClick={(event) =>
+                  popover(below(event.currentTarget), <LabelEditor labelId={labelId} />)
+                }
+              >
+                ⋯
+              </button>
+            )}
           </li>
         ))}
-        <li>
-          <button
-            type="button"
-            className="ghost"
-            onClick={(event) => {
-              const labelId = service.addLabel({
-                name: "New label",
-                sign: "★",
-                colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
-              });
-              popover(below(event.currentTarget), <LabelEditor labelId={labelId} />);
-            }}
-          >
-            + Label
-          </button>
-        </li>
+        {editable && (
+          <li>
+            <button
+              type="button"
+              className="ghost"
+              onClick={(event) => {
+                const labelId = service.addLabel({
+                  name: "New label",
+                  sign: "★",
+                  colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
+                });
+                popover(below(event.currentTarget), <LabelEditor labelId={labelId} />);
+              }}
+            >
+              + Label
+            </button>
+          </li>
+        )}
       </ul>
       {shown ? (
         <p className="legend-note">
@@ -88,6 +93,7 @@ export function Legend() {
 }
 
 function LabelEditor({ labelId }: { labelId: Id }) {
+  // The editor lives in the overlay layer, outside the page that gives the canvas.
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { close } = useOverlays();

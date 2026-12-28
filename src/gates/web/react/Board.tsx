@@ -22,7 +22,7 @@ function useHeadingName(categoryId: Id): string {
 }
 
 /** The heading of a category. A click opens the category. */
-function HeadingLinkView({ data }: NodeProps<HeadingNode>) {
+function HeadingView({ data }: NodeProps<HeadingNode>) {
   const { show } = useView();
   return (
     <button
@@ -35,12 +35,7 @@ function HeadingLinkView({ data }: NodeProps<HeadingNode>) {
   );
 }
 
-function HeadingTextView({ data }: NodeProps<HeadingNode>) {
-  return <div className="board-heading">{useHeadingName(data.categoryId)}</div>;
-}
-
-const editableNodeTypes = { ...nodeTypes, heading: HeadingLinkView };
-const readOnlyNodeTypes = { ...nodeTypes, heading: HeadingTextView };
+const boardNodeTypes = { ...nodeTypes, heading: HeadingView };
 
 /**
  * Every pinned category on one canvas. A person can rename a node and set its
@@ -50,7 +45,7 @@ export function Board() {
   return useCanvas().editable ? (
     <EditableBoard />
   ) : (
-    <BoardCanvas hint="This library has no nodes." nodeTypes={readOnlyNodeTypes} />
+    <BoardCanvas hint="No category of this library is pinned to the board." />
   );
 }
 
@@ -60,7 +55,6 @@ function EditableBoard() {
   return (
     <BoardCanvas
       hint="Pin a category from its menu in the sidebar to see it here."
-      nodeTypes={editableNodeTypes}
       onPaneContextMenu={(event) => {
         event.preventDefault();
         menu({ x: event.clientX, y: event.clientY }, [
@@ -73,9 +67,8 @@ function EditableBoard() {
 
 function BoardCanvas({
   hint,
-  nodeTypes: types,
   onPaneContextMenu,
-}: Pick<ReactFlowProps<HeadingNode | ItemNode>, "nodeTypes" | "onPaneContextMenu"> & {
+}: Pick<ReactFlowProps<HeadingNode | ItemNode>, "onPaneContextMenu"> & {
   hint: string;
 }) {
   const { library, service } = useCanvas();
@@ -105,7 +98,7 @@ function BoardCanvas({
   return (
     <CanvasFrame
       {...state}
-      nodeTypes={types}
+      nodeTypes={boardNodeTypes}
       fitView
       fitViewOptions={fitViewOptions}
       nodesDraggable={false}
