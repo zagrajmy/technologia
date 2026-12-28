@@ -345,10 +345,13 @@ describe("LibraryService", () => {
   it("highlights the node behind a reference only when the original carries the label", () => {
     const locked = new LibraryService(() => fakeStore(withReference()).store);
     const unlocked = new LibraryService(() => fakeStore(withReference(["owned"])).store);
-    expect(locked.nextSteps("magic", "owned")).toEqual({ nodes: [], edges: [] });
-    expect(unlocked.nextSteps("magic", "owned")).toEqual({
-      nodes: ["spell"],
-      edges: ["ref>spell"],
+    expect(locked.highlights("magic", "owned", null)).toEqual({
+      nodes: { ref: { step: "dim", relation: null }, spell: { step: "dim", relation: null } },
+      edges: { "ref>spell": { step: "dim", relation: null } },
+    });
+    expect(unlocked.highlights("magic", "owned", "ref")).toEqual({
+      nodes: { ref: { step: null, relation: null }, spell: { step: "next", relation: "unlocks" } },
+      edges: { "ref>spell": { step: "next", relation: "unlocks" } },
     });
   });
 

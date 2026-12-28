@@ -13,3 +13,7 @@ description: "Deploy Technologia as a static site over HTTPS with a WebRTC signa
 ## Coolify
 
 --8<-- "README.md:coolify"
+
+## Backup
+
+--8<-- "README.md:backup"

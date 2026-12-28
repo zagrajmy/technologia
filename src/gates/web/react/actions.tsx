@@ -1,5 +1,4 @@
-import type { CategoryDTO, Id } from "../../../pacts";
-
+import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
 import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
@@ -60,9 +59,18 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
-  const { confirm, rename, popover } = useOverlays();
-  const { importFile } = useView();
+  const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
+
+  const importFile = async () => {
+    try {
+      const name = await workspace.importFile();
+      if (name !== null) toast(`Added the content of ${name}.`);
+    } catch (error) {
+      if (!(error instanceof InvalidFileError)) throw error;
+      toast(error.message);
+    }
+  };
 
   return [
     ...libraries.map((ref) => ({
