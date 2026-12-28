@@ -209,6 +209,35 @@ can reach, and `APP_ORIGIN` with `https://tech.radekmg.pl`.
 
 <!-- --8<-- [end:coolify] -->
 
+### Backup
+
+<!-- --8<-- [start:backup] -->
+
+The save service keeps everything in the PostgreSQL database: the owners, the
+public keys of their passkeys, the logins, the saved libraries and the view
+links. The container keeps nothing. A backup of the database is a backup of
+the service.
+
+```bash
+pg_dump --format=custom --file=technologia.dump "$DATABASE_URL"
+```
+
+Restore into an empty database, then start the service:
+
+```bash
+pg_restore --no-owner --dbname="$DATABASE_URL" technologia.dump
+```
+
+After a restore, the passkeys and the view links work as before, if
+`APP_ORIGIN` keeps its host name. The service has lost every save made after
+the backup. Each device still holds its own copy of a library, so an owner
+can save it again.
+
+Run the backup on a schedule, and restore one backup as a test before you
+rely on them.
+
+<!-- --8<-- [end:backup] -->
+
 ## Develop
 
 <!-- --8<-- [start:develop] -->
