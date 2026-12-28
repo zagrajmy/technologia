@@ -39,8 +39,9 @@ type ReferenceNode = Node<SkillData, "reference">;
 /** A node or a reference of a category, as the canvas holds it. */
 export type ItemNode = SkillNode | ReferenceNode;
 
-const skillClass = (kind: string, { step, relation }: SkillData) =>
-  `skill ${kind} ${step ?? "none"} ${relation ?? ""}`;
+const classes = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
+
+const NO_MARKS: HighlightDTO = { step: null, relation: null };
 
 /** The labels of the node a canvas node shows. */
 function Stickers({ categoryId, nodeId }: NodeRefDTO) {
@@ -64,7 +65,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   if (!node || "ref" in node) return null;
 
   return (
-    <div className={skillClass("", data)}>
+    <div className={classes("skill", data.step, data.relation)}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
       <EditableText
         editKey={{ kind: "node", id }}
@@ -92,7 +93,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   const from = origin && (library.categories[origin.categoryId]?.name || "Untitled");
 
   return (
-    <div className={skillClass("reference", data)}>
+    <div className={classes("skill", "reference", data.step, data.relation)}>
       <span className="skill-name">{originName(origin)}</span>
       {origin && (
         <button
@@ -162,20 +163,20 @@ export function useGraph(
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        (selectedCategory === categoryId && selectedNode) || null,
+        selectedCategory === categoryId ? (selectedNode ?? null) : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
-        const data = marks.nodes[nodeId];
-        if (!data) continue;
+        const data = marks.nodes[nodeId] ?? NO_MARKS;
         flowNodes.push({
           id: flowId(categoryId, nodeId),
           type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
+          // The spread makes an object literal: an interface has no index signature, so `data` alone does not fit `SkillData`.
           data: { ...data },
         });
       }
       for (const [edgeId, edge] of Object.entries(category.edges)) {
-        const { step, relation } = marks.edges[edgeId] ?? {};
+        const { step, relation } = marks.edges[edgeId] ?? NO_MARKS;
         flowEdges.push({
           id: flowId(categoryId, edgeId),
           source: flowId(categoryId, edge.source),
@@ -185,7 +186,7 @@ export function useGraph(
             ...(relation && { color: `var(--${relation})` }),
           },
           animated: step === "next",
-          className: [step, relation].filter(Boolean).join(" ") || undefined,
+          className: classes(step, relation) || undefined,
         });
       }
     }

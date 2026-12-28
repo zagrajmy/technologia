@@ -6,7 +6,6 @@ import {
   loopingEdges,
   nearLink,
   neighbours,
-  nextSteps,
   origin,
   referenceRings,
   search,
@@ -103,53 +102,8 @@ describe("loopingEdges", () => {
   });
 });
 
-describe("nextSteps", () => {
-  it("returns unlabelled nodes with at least one labelled prerequisite, and the links there", () => {
-    const c = category(
-      { a: node(0, 0, ["owned"]), b: node(), c: node(), d: node(0, 0, ["owned"]), e: node() },
-      [
-        ["a", "b"],
-        ["c", "b"],
-        ["a", "d"],
-        ["b", "e"],
-      ],
-    );
-    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
-      nodes: ["b"],
-      edges: ["a>b"],
-    });
-  });
-
-  it("ignores other labels", () => {
-    const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
-    expect(nextSteps(library({ categories: { c } }), "c", "owned")).toEqual({
-      nodes: [],
-      edges: [],
-    });
-  });
-
-  it("counts the labels of the original on a reference", () => {
-    expect(nextSteps(withReference(["owned"]), "magic", "owned")).toEqual({
-      nodes: ["spell"],
-      edges: ["ref>spell"],
-    });
-  });
-
-  it("takes a reference without an original as a node without the label", () => {
-    const lost = library({
-      categories: {
-        c1: category({ a: node(0, 0, ["owned"]), r: reference("gone", "x") }, [["a", "r"]]),
-      },
-    });
-    expect(nextSteps(lost, "c1", "owned")).toEqual({ nodes: ["r"], edges: ["a>r"] });
-  });
-
-  it("gives nothing for a category that is gone", () => {
-    expect(nextSteps(library({}), "gone", "owned")).toEqual({ nodes: [], edges: [] });
-  });
-});
-
 describe("origin", () => {
+  const dim = { step: "dim", relation: null };
   const skill = node(0, 0, ["owned"]);
   const lib = library({
     categories: {
@@ -205,7 +159,10 @@ describe("origin", () => {
     expect(origin(odd, "a", "toCategory")).toBeNull();
     expect(origin(odd, "a", "toNode")).toBeNull();
     expect(origin(odd, "a", "constructor")).toBeNull();
-    expect(nextSteps(odd, "a", "owned")).toEqual({ nodes: [], edges: [] });
+    expect(highlights(odd, "a", "owned", null)).toEqual({
+      nodes: { s: dim, toCategory: dim, toNode: dim },
+      edges: {},
+    });
   });
 });
 
@@ -337,6 +294,59 @@ describe("highlights", () => {
     expect(highlights(library({ categories: { c: loose } }), "c", null, "a")).toEqual({
       nodes: { a: plain },
       edges: {},
+    });
+  });
+
+  it("marks an unlabelled node with a labelled prerequisite, and the link there", () => {
+    const c = category(
+      { a: node(0, 0, ["owned"]), b: node(), c: node(), d: node(0, 0, ["owned"]), e: node() },
+      [
+        ["a", "b"],
+        ["c", "b"],
+        ["a", "d"],
+        ["b", "e"],
+      ],
+    );
+    const dim = { step: "dim", relation: null };
+    expect(highlights(library({ categories: { c } }), "c", "owned", null)).toEqual({
+      nodes: { a: plain, b: { step: "next", relation: null }, c: dim, d: plain, e: dim },
+      edges: {
+        "a>b": { step: "next", relation: null },
+        "c>b": dim,
+        "a>d": dim,
+        "b>e": dim,
+      },
+    });
+  });
+
+  it("ignores other labels", () => {
+    const c = category({ a: node(0, 0, ["memorized"]), b: node() }, [["a", "b"]]);
+    const dim = { step: "dim", relation: null };
+    expect(highlights(library({ categories: { c } }), "c", "owned", null)).toEqual({
+      nodes: { a: dim, b: dim },
+      edges: { "a>b": dim },
+    });
+  });
+
+  it("takes a reference without an original as a node without the label", () => {
+    const lost = library({
+      categories: {
+        c1: category({ a: node(0, 0, ["owned"]), r: reference("gone", "x") }, [["a", "r"]]),
+      },
+    });
+    const next = { step: "next", relation: null };
+    expect(highlights(lost, "c1", "owned", null)).toEqual({
+      nodes: { a: plain, r: next },
+      edges: { "a>r": next },
+    });
+  });
+
+  it("takes an empty id as a node like any other", () => {
+    const c = category({ "": node(), b: node() }, [["", "b"]]);
+    const unlocks = { step: null, relation: "unlocks" };
+    expect(highlights(library({ categories: { c } }), "c", null, "")).toEqual({
+      nodes: { "": plain, b: unlocks },
+      edges: { ">b": unlocks },
     });
   });
 

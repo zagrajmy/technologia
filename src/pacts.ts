@@ -141,12 +141,6 @@ export interface WorkspaceDTO {
   share: ShareDTO | null;
 }
 
-/** What a label leads to next: the nodes, and the links that lead to them. */
-export interface NextStepsDTO {
-  nodes: Id[];
-  edges: Id[];
-}
-
 /** The nodes linked to one node: the ones it requires and the ones it unlocks. */
 export interface NeighboursDTO {
   requires: Id[];
