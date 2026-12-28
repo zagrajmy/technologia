@@ -6,6 +6,7 @@ import * as z from "zod";
 import {
   DEFAULT_THEME,
   HEX_COLOUR,
+  NODE_SHAPES,
   THEME_COLOURS,
   THEME_PRESETS,
   type Id,
@@ -63,6 +64,7 @@ const snapshotSchema = z.object({
             x: position,
             y: position,
             labels: entries(z.literal(true)),
+            shape: z.enum(NODE_SHAPES).optional().catch(undefined),
             // A reference that names no original fails both shapes: it has nothing to show, so it is left out.
             ref: z.never().optional(),
           }),

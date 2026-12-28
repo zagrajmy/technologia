@@ -39,7 +39,11 @@ function peer() {
       subscribe: () => () => {},
     },
     stores,
-    { parse: vi.fn<FilePortProtocol["parse"]>(), download: () => {} },
+    {
+      choose: async () => null,
+      parse: vi.fn<FilePortProtocol["parse"]>(),
+      download: () => {},
+    },
     {
       list: async () => [],
       save: async () => "",
