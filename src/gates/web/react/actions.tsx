@@ -1,10 +1,8 @@
-import type { CategoryDTO, Id } from "../../../pacts";
-
+import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
 import { useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
-import { useView } from "./view";
 
 /** The actions of a category, for its menu in the sidebar and for the command menu. */
 export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefined): MenuItem[] {
@@ -47,7 +45,7 @@ export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover } = useOverlays();
-  const { importFile } = useView();
+  const importFile = useImportFile();
   const savedItems = useSavedItems();
 
   return [
@@ -88,4 +86,32 @@ export function useLibraryItems(): MenuItem[] {
       },
     },
   ];
+}
+
+/** Gives the action that asks for a file and adds its content to the open library. */
+function useImportFile(): () => void {
+  const { workspace } = useServices();
+  const { toast } = useOverlays();
+
+  const add = async (file: File) => {
+    try {
+      workspace.importFile(await file.text());
+      toast(`Added the content of ${file.name}.`);
+    } catch (error) {
+      if (!(error instanceof InvalidFileError)) throw error;
+      toast(error.message);
+    }
+  };
+
+  return () => {
+    // The file field lives for one question, so no page holds it.
+    const field = document.createElement("input");
+    field.type = "file";
+    field.accept = "application/json,.json";
+    field.addEventListener("change", () => {
+      const file = field.files?.[0];
+      if (file) void add(file);
+    });
+    field.click();
+  };
 }
