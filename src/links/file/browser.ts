@@ -1,22 +1,27 @@
-import type { FilePortProtocol, LibraryFileDTO } from "../../pacts";
+import type { ChosenFileDTO, FilePortProtocol, LibraryFileDTO } from "../../pacts";
 
 import { ZodFileParser } from "./zod";
 
 export class BrowserFilePort extends ZodFileParser implements FilePortProtocol {
-  pick(): Promise<{ name: string; text: string } | null> {
+  choose(): Promise<ChosenFileDTO | null> {
     return new Promise((resolve, reject) => {
-      // Each pick makes a new field. No component holds one, so the same file can be chosen twice
-      // and the field needs no reset.
-      const field = document.createElement("input");
-      field.type = "file";
-      field.accept = "application/json,.json";
-      field.addEventListener("cancel", () => resolve(null));
-      field.addEventListener("change", () => {
-        const file = field.files?.[0];
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "application/json,.json";
+      input.hidden = true;
+      input.addEventListener("cancel", () => {
+        input.remove();
+        resolve(null);
+      });
+      input.addEventListener("change", () => {
+        input.remove();
+        const file = input.files?.[0];
         if (!file) return resolve(null);
         file.text().then((text) => resolve({ name: file.name, text }), reject);
       });
-      field.click();
+      // Safari on iOS reports the chosen file only for a field that is in the page.
+      document.body.append(input);
+      input.click();
     });
   }
 

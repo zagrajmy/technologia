@@ -186,11 +186,11 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   async importFile(): Promise<string | null> {
-    const picked = await this.#files.pick();
-    if (!picked) return null;
-    const file = this.#files.parse(picked.text);
+    const chosen = await this.#files.choose();
+    if (!chosen) return null;
+    const file = this.#files.parse(chosen.text);
     this.#store.batch((w) => writeContent(w, file));
-    return picked.name;
+    return chosen.name;
   }
 
   savedLibraries(): Promise<ListedLibraryDTO[]> {

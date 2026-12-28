@@ -44,9 +44,18 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
-  const { confirm, rename, popover } = useOverlays();
-  const importFile = useImportFile();
+  const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
+
+  const importFile = async () => {
+    try {
+      const name = await workspace.importFile();
+      if (name !== null) toast(`Added the content of ${name}.`);
+    } catch (error) {
+      if (!(error instanceof InvalidFileError)) throw error;
+      toast(error.message);
+    }
+  };
 
   return [
     ...libraries.map((ref) => ({
@@ -86,20 +95,4 @@ export function useLibraryItems(): MenuItem[] {
       },
     },
   ];
-}
-
-/** Gives the action that asks for a file and adds its content to the open library. */
-function useImportFile(): () => void {
-  const { workspace } = useServices();
-  const { toast } = useOverlays();
-
-  return async () => {
-    try {
-      const name = await workspace.importFile();
-      if (name !== null) toast(`Added the content of ${name}.`);
-    } catch (error) {
-      if (!(error instanceof InvalidFileError)) throw error;
-      toast(error.message);
-    }
-  };
 }

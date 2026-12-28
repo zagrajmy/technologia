@@ -144,16 +144,31 @@ export interface WorkspaceDTO {
   share: ShareDTO | null;
 }
 
-/** What a label leads to next: the nodes, and the links that lead to them. */
-export interface NextStepsDTO {
-  nodes: Id[];
-  edges: Id[];
-}
-
 /** The nodes linked to one node: the ones it requires and the ones it unlocks. */
 export interface NeighboursDTO {
   requires: Id[];
   unlocks: Id[];
+}
+
+/** How the canvas marks one node or one link. */
+export interface HighlightDTO {
+  /**
+   * Where it stands for the chosen label: a next step, or neither a next step
+   * nor a node with the label. Null when no label is chosen, and on a node
+   * that carries the label.
+   */
+  step: "next" | "dim" | null;
+  /**
+   * On a node: the selected node requires it, or unlocks it. A link of the
+   * selected node takes the relation of the node at its other end.
+   */
+  relation: keyof NeighboursDTO | null;
+}
+
+/** The marks of every node and link of one category, by id. */
+export interface HighlightsDTO {
+  nodes: Record<Id, HighlightDTO>;
+  edges: Record<Id, HighlightDTO>;
 }
 
 /** The node that holds what a node shows: the node itself, or the original of a reference. */
@@ -457,11 +472,17 @@ export interface LibraryIndexProtocol {
   subscribe(listener: () => void): () => void;
 }
 
+/** A file the person chose to import, before it is checked. */
+export interface ChosenFileDTO {
+  name: string;
+  text: string;
+}
+
 export interface FilePortProtocol {
+  /** Asks the person for a file. Null when the person cancels. */
+  choose(): Promise<ChosenFileDTO | null>;
   /** Raises `InvalidFileError`. */
   parse(text: string): LibraryFileDTO;
-  /** Asks the person for a file and reads it. Null when they cancel. */
-  pick(): Promise<{ name: string; text: string } | null>;
   download(filename: string, file: LibraryFileDTO): void;
 }
 
@@ -576,8 +597,8 @@ export interface WorkspaceServiceProtocol {
   exportLibrary(): void;
   exportCategory(categoryId: Id): void;
   /**
-   * Asks for a file and adds its content to the open library. Gives the name of
-   * the file, or null when the person cancels. Rejects with `InvalidFileError`.
+   * Asks the person for a file and adds its content to the open library.
+   * Returns the file name, or null when the person cancels. Raises `InvalidFileError`.
    */
   importFile(): Promise<string | null>;
   /** The libraries the save service keeps for the logged-in owner. Rejects with `NotLoggedInError`. */
@@ -683,11 +704,11 @@ export interface LibraryServiceProtocol {
   /** Null when the node is gone, or when it is a reference whose original is gone. */
   origin(categoryId: Id, nodeId: Id): OriginDTO | null;
   /**
-   * Nodes without the label that have at least one prerequisite carrying it,
-   * and the links from those prerequisites. A reference carries the labels of
-   * its original.
+   * A next step is a node without the label that has at least one prerequisite
+   * carrying it, or a link from such a prerequisite. A reference carries the
+   * labels of its original. Empty when the category is gone.
    */
-  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO;
+  highlights(categoryId: Id, labelId: Id | null, selectedNodeId: Id | null): HighlightsDTO;
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
   /** Ignores case. An empty query matches nothing. */
   search(query: string): SearchResultDTO;

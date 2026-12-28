@@ -53,49 +53,67 @@ it("downloads a file that it parses back, and frees the address it made", async 
   expect(port.parse(blob instanceof Blob ? await blob.text() : "")).toEqual(file);
 });
 
-function pickerField(files: unknown) {
-  const listeners = new Map<string, () => void>();
-  const field = {
+function fakeInput() {
+  return Object.assign(new EventTarget(), {
     type: "",
     accept: "",
-    files,
+    hidden: false,
+    files: null as { name: string; text: () => Promise<string> }[] | null,
+    remove: vi.fn<() => void>(),
     click: vi.fn<() => void>(),
-    addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
-  };
-  vi.stubGlobal("document", { createElement: vi.fn<(tag: string) => unknown>(() => field) });
-  return { field, fire: (type: string) => listeners.get(type)?.() };
+  });
 }
 
-it("asks for a JSON file and reads the one that the person chooses", async () => {
-  const chosen = new File(["{}"], "magic.json");
-  const { field, fire } = pickerField([chosen]);
-  const picked = new BrowserFilePort().pick();
-  expect(field).toMatchObject({ type: "file", accept: "application/json,.json" });
-  expect(field.click).toHaveBeenCalledOnce();
-  fire("change");
-  await expect(picked).resolves.toEqual({ name: "magic.json", text: "{}" });
+function stubPage() {
+  const input = fakeInput();
+  const append = vi.fn<(node: unknown) => void>();
+  vi.stubGlobal("document", { createElement: () => input, body: { append } });
+  return { input, append };
+}
+
+it("asks for a JSON file in a field that is in the page, and reads the chosen one", async () => {
+  const { input, append } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  expect(input).toMatchObject({ type: "file", accept: "application/json,.json", hidden: true });
+  expect(append).toHaveBeenCalledExactlyOnceWith(input);
+  expect(input.click).toHaveBeenCalledOnce();
+
+  input.files = [{ name: "magic.json", text: async () => "the text" }];
+  input.dispatchEvent(new Event("change"));
+
+  expect(await chosen).toEqual({ name: "magic.json", text: "the text" });
+  expect(input.remove).toHaveBeenCalledOnce();
 });
 
-it("gives null when the person cancels the file dialog", async () => {
-  const { fire } = pickerField([]);
-  const picked = new BrowserFilePort().pick();
-  fire("cancel");
-  await expect(picked).resolves.toBeNull();
+it("gives null when the person cancels", async () => {
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.dispatchEvent(new Event("cancel"));
+
+  expect(await chosen).toBeNull();
+  expect(input.remove).toHaveBeenCalledOnce();
 });
 
-it("gives null when the dialog closes with no file", async () => {
-  const { fire } = pickerField([]);
-  const picked = new BrowserFilePort().pick();
-  fire("change");
-  await expect(picked).resolves.toBeNull();
+it("gives null when the field reports no file", async () => {
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.files = [];
+  input.dispatchEvent(new Event("change"));
+
+  expect(await chosen).toBeNull();
 });
 
 it("rejects when the chosen file cannot be read", async () => {
-  const broken = { name: "x.json", text: () => Promise.reject(new Error("unreadable")) };
-  const { fire } = pickerField([broken]);
-  const picked = new BrowserFilePort().pick();
-  fire("change");
-  await expect(picked).rejects.toThrow("unreadable");
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.files = [{ name: "x.json", text: () => Promise.reject(new Error("unreadable")) }];
+  input.dispatchEvent(new Event("change"));
+
+  await expect(chosen).rejects.toThrow("unreadable");
 });
 
 it("parses a file it would export", () => {

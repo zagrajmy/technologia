@@ -78,8 +78,8 @@ function setupWorkspace(
     destroy: vi.fn<LibraryStoresProtocol["destroy"]>(async () => {}),
   };
   const files = {
+    choose: vi.fn<FilePortProtocol["choose"]>(async () => ({ name: "lib.json", text: "{}" })),
     parse: vi.fn<FilePortProtocol["parse"]>(),
-    pick: vi.fn<FilePortProtocol["pick"]>(async () => ({ name: "magic.json", text: "{}" })),
     download: vi.fn<FilePortProtocol["download"]>(),
   };
   const saved = {
@@ -166,22 +166,6 @@ describe("WorkspaceService", () => {
     ]);
   });
 
-  it("gives the name of the imported file and parses what the port read", async () => {
-    const { service, files } = setupWorkspace();
-    files.parse.mockReturnValue({ version: 1, categories: {}, labels: {} });
-    files.pick.mockResolvedValue({ name: "mine.json", text: '{"a":1}' });
-    await expect(service.importFile()).resolves.toBe("mine.json");
-    expect(files.parse).toHaveBeenCalledExactlyOnceWith('{"a":1}');
-  });
-
-  it("changes nothing when the person cancels the import", async () => {
-    const { service, files, opened } = setupWorkspace();
-    files.pick.mockResolvedValue(null);
-    await expect(service.importFile()).resolves.toBeNull();
-    expect(files.parse).not.toHaveBeenCalled();
-    expect(opened.get("lib1")?.writer.put).not.toHaveBeenCalled();
-  });
-
   it("takes the theme of an imported file and drops the colours the file does not replace", async () => {
     const { service, files, opened } = setupWorkspace();
     files.parse.mockReturnValue({
@@ -202,6 +186,22 @@ describe("WorkspaceService", () => {
     expect(writer?.remove.mock.invocationCallOrder.at(-1)).toBeLessThan(
       writer?.put.mock.invocationCallOrder.at(-1) ?? 0,
     );
+  });
+
+  it("imports the text the person chose and names the file", async () => {
+    const { service, files } = setupWorkspace();
+    files.choose.mockResolvedValue({ name: "magic.json", text: "the text" });
+    files.parse.mockReturnValue({ version: 1, categories: {}, labels: {} });
+    expect(await service.importFile()).toBe("magic.json");
+    expect(files.parse).toHaveBeenCalledExactlyOnceWith("the text");
+  });
+
+  it("imports nothing when the person cancels", async () => {
+    const { service, files, opened } = setupWorkspace();
+    files.choose.mockResolvedValue(null);
+    expect(await service.importFile()).toBeNull();
+    expect(files.parse).not.toHaveBeenCalled();
+    expect(opened.get("lib1")?.writer.put).not.toHaveBeenCalled();
   });
 
   it("takes the saved themes of an imported file", async () => {
