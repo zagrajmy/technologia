@@ -27,8 +27,6 @@ export interface ViewState {
   commandsOpen: boolean;
   openCommands(): void;
   closeCommands(): void;
-  /** Asks for a file and adds its content to the library. */
-  importFile(): void;
 }
 
 export const ViewContext = createContext<ViewState | null>(null);

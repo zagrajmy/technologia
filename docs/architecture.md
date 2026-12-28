@@ -79,7 +79,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 | `src/links/library/yjs.ts`            | Keeps a library in IndexedDB and syncs it over WebRTC |
 | `src/links/index/localstorage.ts`     | Keeps the list of libraries and the open one          |
 | `src/links/file/zod.ts`               | Checks an imported file                               |
-| `src/links/file/browser.ts`           | Checks an imported file and writes an exported one    |
+| `src/links/file/browser.ts`           | Asks for a file, checks it, writes an export          |
 | `src/links/service/http.ts`           | Sends requests to the save service                    |
 | `src/links/login/http.ts`             | Asks the save service and shows the passkey prompts   |
 | `src/links/online/http.ts`            | Asks the save service for the saved libraries         |
@@ -94,6 +94,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 | -------------------------- | ---------------------------------------------------- |
 | `tests/unit/`              | The services with mocked protocols, and pure helpers |
 | `tests/integration/links/` | The adapters against real Yjs and a fake IndexedDB   |
+| `tests/integration/mills/` | The services on real Yjs stores, two devices at once |
 | `tests/integration/gates/` | The HTTP API of the save service                     |
 
 The adapters of the save service run against PGlite, which is PostgreSQL in
