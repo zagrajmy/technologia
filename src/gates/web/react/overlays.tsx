@@ -40,6 +40,8 @@ interface Question {
   details?: ReactNode;
   /** The text of the confirming button. */
   action: string;
+  /** The text of the other button, when "Cancel" would mislead. */
+  cancel?: string;
   danger?: boolean;
 }
 
@@ -163,11 +165,14 @@ function Layer(props: { at: Point; onClosed: () => void; children: ReactNode }) 
   // follows a right click, so the layer listens for the next press instead.
   const { onClosed } = props;
   useEffect(() => {
+    // A question stands above the layer, and its answer must not close the layer that asked.
+    const asking = () => document.querySelector("dialog.confirm[open]") !== null;
     const onPointerDown = (event: PointerEvent) => {
+      if (asking()) return;
       if (event.target instanceof Node && !ref.current?.contains(event.target)) onClosed();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || asking()) return;
       // A prevented Escape does not reach the sheet underneath, so only the layer closes.
       event.preventDefault();
       onClosed();
@@ -245,7 +250,7 @@ function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolea
       {question.details}
       <div className="confirm-actions">
         <button type="button" onClick={() => onSettle(false)}>
-          Cancel
+          {question.cancel ?? "Cancel"}
         </button>
         <button
           type="button"

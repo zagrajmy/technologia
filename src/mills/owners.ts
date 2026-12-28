@@ -1,15 +1,27 @@
 import {
+  LastPasskeyError,
   PasskeyError,
+  RecoveryCodeError,
   TooManyOwnersError,
   type Id,
   type LoginDTO,
+  type NewOwnerDTO,
+  type OwnerAccessDTO,
   type OwnerDTO,
   type OwnerServiceProtocol,
   type OwnerStoreProtocol,
   type PasskeyPortProtocol,
   type PasskeyPromptDTO,
 } from "../pacts";
-import { CHALLENGE_MINUTES, LOGIN_DAYS, OWNER_CREATIONS_PER_HOUR, PASSKEY_LABEL } from "../specs";
+import {
+  CHALLENGE_MINUTES,
+  LOGIN_DAYS,
+  OWNER_CREATIONS_PER_HOUR,
+  PASSKEY_LABEL,
+  RECOVERY_CODE_ALPHABET,
+  RECOVERY_CODE_LETTERS,
+  RECOVERY_CODES,
+} from "../specs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -22,6 +34,19 @@ async function hash(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+/** A code in groups of five letters, such as `ABCDE-FGHJK-LMNPQ-RSTUV`. */
+function newCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(RECOVERY_CODE_LETTERS));
+  // A byte has 256 values and the alphabet has 32 letters, so every letter is as likely as another.
+  const letters = Array.from(bytes, (byte) => RECOVERY_CODE_ALPHABET[byte % 32]).join("");
+  return letters.replace(/(.{5})(?=.)/g, "$1-");
+}
+
+/** The code as the service hashes it: the letters alone. A person may type small letters, spaces or no hyphens. */
+const typedCode = (code: string): string => code.toUpperCase().replace(/[^\dA-Z]/g, "");
+
+const passkeyLabel = (now: Date): string => `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
 
 export class OwnerService implements OwnerServiceProtocol {
   readonly #store: OwnerStoreProtocol;
@@ -44,11 +69,11 @@ export class OwnerService implements OwnerServiceProtocol {
     // Refused here too, so the person makes no passkey that the service then turns down.
     await this.#refuseBusy(address, now);
     const ownerId = crypto.randomUUID();
-    const label = `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
-    return this.#prompt(await this.#passkeys.creationPrompt(ownerId, label), ownerId, now);
+    const prompt = await this.#passkeys.creationPrompt(ownerId, passkeyLabel(now), []);
+    return this.#prompt(prompt, ownerId, now);
   }
 
-  async finishCreation(address: string, response: unknown): Promise<LoginDTO> {
+  async finishCreation(address: string, response: unknown): Promise<NewOwnerDTO> {
     const now = this.#now();
     await this.#refuseBusy(address, now);
     const { challenge } = this.#passkeys.claim(response);
@@ -56,7 +81,8 @@ export class OwnerService implements OwnerServiceProtocol {
     if (!pending?.ownerId) throw new PasskeyError("The passkey prompt ended. Start again.");
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
     await this.#store.createOwner({ ...passkey, ownerId: pending.ownerId }, address, now);
-    return this.#login(pending.ownerId, now);
+    const codes = await this.newCodes(pending.ownerId);
+    return { ...(await this.#login(pending.ownerId, now)), codes };
   }
 
   async beginLogin(): Promise<object> {
@@ -76,6 +102,61 @@ export class OwnerService implements OwnerServiceProtocol {
     const counter = await this.#passkeys.verifyLogin(response, challenge, passkey);
     await this.#store.saveCounter(credentialId, counter);
     return this.#login(passkey.ownerId, now);
+  }
+
+  async loginWithCode(code: string): Promise<LoginDTO> {
+    const ownerId = await this.#store.takeCode(await hash(typedCode(code)));
+    if (ownerId === null) {
+      throw new RecoveryCodeError("No recovery code that still works matches this text.");
+    }
+    return this.#login(ownerId, this.#now());
+  }
+
+  async access(ownerId: Id): Promise<OwnerAccessDTO> {
+    const [passkeys, codes] = await Promise.all([
+      this.#store.passkeys(ownerId),
+      this.#store.countCodes(ownerId),
+    ]);
+    return { passkeys, codes };
+  }
+
+  async beginPasskey(ownerId: Id): Promise<object> {
+    const now = this.#now();
+    const held = (await this.#store.passkeys(ownerId)).map((passkey) => passkey.id);
+    const prompt = await this.#passkeys.creationPrompt(ownerId, passkeyLabel(now), held);
+    return this.#prompt(prompt, ownerId, now);
+  }
+
+  async finishPasskey(ownerId: Id, response: unknown): Promise<void> {
+    const now = this.#now();
+    const { challenge } = this.#passkeys.claim(response);
+    const pending = await this.#store.takeChallenge(challenge, now);
+    // The challenge of another owner, or of a login, must not attach a passkey here.
+    if (pending?.ownerId !== ownerId) {
+      throw new PasskeyError("The passkey prompt ended. Start again.");
+    }
+    const passkey = await this.#passkeys.verifyCreation(response, challenge);
+    await this.#store.addPasskey({ ...passkey, ownerId }, now);
+  }
+
+  async removePasskey(ownerId: Id, credentialId: string): Promise<void> {
+    const held = await this.#store.passkeys(ownerId);
+    // Another tab removed it already, or it belongs to another owner.
+    if (!held.some((passkey) => passkey.id === credentialId)) return;
+    if (!(await this.#store.deletePasskey(ownerId, credentialId))) {
+      throw new LastPasskeyError(
+        "This is your only passkey. Add another one, then remove this one.",
+      );
+    }
+  }
+
+  async newCodes(ownerId: Id): Promise<string[]> {
+    const codes = Array.from({ length: RECOVERY_CODES }, newCode);
+    await this.#store.replaceCodes(
+      ownerId,
+      await Promise.all(codes.map((code) => hash(typedCode(code)))),
+    );
+    return codes;
   }
 
   async owner(token: string): Promise<OwnerDTO | null> {

@@ -1,4 +1,10 @@
-import type { LoginServiceProtocol, LoginStateDTO, OwnerDTO, OwnerGatewayProtocol } from "../pacts";
+import type {
+  LoginServiceProtocol,
+  LoginStateDTO,
+  OwnerAccessDTO,
+  OwnerDTO,
+  OwnerGatewayProtocol,
+} from "../pacts";
 
 export class LoginService implements LoginServiceProtocol {
   readonly #gateway: OwnerGatewayProtocol;
@@ -23,14 +29,36 @@ export class LoginService implements LoginServiceProtocol {
     return () => this.#listeners.delete(listener);
   }
 
-  async create(): Promise<void> {
-    const owner = await this.#gateway.create();
-    if (owner) this.#show(owner);
+  async create(): Promise<string[] | null> {
+    const created = await this.#gateway.create();
+    if (!created) return null;
+    this.#show(created.owner);
+    return created.codes;
   }
 
   async login(): Promise<void> {
     const owner = await this.#gateway.login();
     if (owner) this.#show(owner);
+  }
+
+  async recover(code: string): Promise<void> {
+    this.#show(await this.#gateway.recover(code));
+  }
+
+  access(): Promise<OwnerAccessDTO> {
+    return this.#gateway.access();
+  }
+
+  addPasskey(): Promise<boolean> {
+    return this.#gateway.addPasskey();
+  }
+
+  removePasskey(id: string): Promise<void> {
+    return this.#gateway.removePasskey(id);
+  }
+
+  newCodes(): Promise<string[]> {
+    return this.#gateway.newCodes();
   }
 
   async logout(): Promise<void> {

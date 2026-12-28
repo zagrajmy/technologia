@@ -88,6 +88,12 @@ export const LOGIN_DAYS = 30;
 /** The start of the name a device shows for a passkey. The day the owner was created follows it. */
 export const PASSKEY_LABEL = "Technologia";
 
+/** How many recovery codes an owner gets in one set. */
+export const RECOVERY_CODES = 8;
+/** The letters of a recovery code. There are 32, so 20 of them hold 100 random bits. No letter looks like another. */
+export const RECOVERY_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const RECOVERY_CODE_LETTERS = 20;
+
 /** The most bytes the export file of one saved library may take. */
 export const SAVED_LIBRARY_BYTES = 1024 * 1024;
 /** The most bytes the saved libraries of one owner may take together. */

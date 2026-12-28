@@ -10,6 +10,7 @@ import {
 
 import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
+import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems } from "./actions";
 import { useCanvas } from "./canvas";
 import { CopyLink } from "./CopyLink";
@@ -18,6 +19,7 @@ import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { OpenLibraryViewLink } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
+import { useSignUp } from "./signup";
 import { Button } from "./ui/button";
 import {
   Sidebar as SidebarShell,
@@ -333,7 +335,9 @@ function LoginPanel() {
   const { login } = useServices();
   const owner = useLogin()?.owner;
   const { toast } = useOverlays();
+  const signUp = useSignUp();
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
 
   /** Runs one login action. A refusal or a failure of the save service shows as a message. */
   const run = async (action: () => Promise<void>) => {
@@ -354,6 +358,7 @@ function LoginPanel() {
       <div className="panel">
         <h2>You are logged in</h2>
         <p>Your passkey logs you in on every device that holds it.</p>
+        <OwnerAccess />
         <button type="button" disabled={busy} onClick={() => run(() => login.logout())}>
           Log out
         </button>
@@ -373,8 +378,8 @@ function LoginPanel() {
         once to make one.
       </p>
       <p>
-        The service keeps no name, no email and no password. If you lose the passkey, nobody can log
-        you in again.
+        The service keeps no name, no email and no password. When you sign up, you get recovery
+        codes. A code logs you in if you lose the passkey.
       </p>
       <div className="panel-actions">
         <button
@@ -385,10 +390,29 @@ function LoginPanel() {
         >
           Log in
         </button>
-        <button type="button" disabled={busy} onClick={() => run(() => login.create())}>
+        <button type="button" disabled={busy} onClick={() => run(signUp)}>
           Sign up
         </button>
       </div>
+      <form
+        className="panel-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => login.recover(code));
+        }}
+      >
+        <input
+          aria-label="Recovery code"
+          placeholder="Recovery code"
+          autoComplete="off"
+          required
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+        />
+        <button type="submit" disabled={busy}>
+          Use the code
+        </button>
+      </form>
     </div>
   );
 }

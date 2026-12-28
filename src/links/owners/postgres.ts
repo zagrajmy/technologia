@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import type { Id, OwnerStoreProtocol, PasskeyDTO } from "../../pacts";
+import type { Id, OwnerPasskeyDTO, OwnerStoreProtocol, PasskeyDTO } from "../../pacts";
 import type { SqlProtocol } from "../sql/postgres";
 
 /** One statement, so the driver accepts it without parameters. Every start runs it. */
@@ -29,11 +29,22 @@ const SCHEMA = `do $$ begin
     address text not null,
     created_at timestamptz not null
   );
+  alter table passkeys add column if not exists created_at timestamptz not null default now();
+  create table if not exists recovery_codes (
+    code_hash text primary key,
+    owner_id uuid not null references owners on delete cascade
+  );
 end $$`;
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
 const ownerRows = z.array(z.object({ owner_id: z.string() }));
+const deletedRows = z.array(z.object({ credential_id: z.string() }));
+const ownerPasskeyRows = z.array(
+  z
+    .object({ credential_id: z.string(), created_at: z.date() })
+    .transform((row) => ({ id: row.credential_id, created: row.created_at })),
+);
 const passkeyRows = z.array(
   z
     .object({
@@ -102,9 +113,67 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
           (insert into owners (id, created_at) values ($1, $2)),
         creation as
           (insert into owner_creations (address, created_at) values ($3, $2))
-      insert into passkeys (credential_id, owner_id, public_key, counter) values ($4, $1, $5, $6)`,
+      insert into passkeys (credential_id, owner_id, public_key, counter, created_at)
+        values ($4, $1, $5, $6, $2)`,
       [passkey.ownerId, now, address, passkey.credentialId, passkey.publicKey, passkey.counter],
     );
+  }
+
+  async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
+    await this.#sql.query(
+      `insert into passkeys (credential_id, owner_id, public_key, counter, created_at)
+        values ($1, $2, $3, $4, $5)`,
+      [passkey.credentialId, passkey.ownerId, passkey.publicKey, passkey.counter, now],
+    );
+  }
+
+  async passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]> {
+    const { rows } = await this.#sql.query(
+      `select credential_id, created_at from passkeys where owner_id = $1
+        order by created_at, credential_id`,
+      [ownerId],
+    );
+    return ownerPasskeyRows.parse(rows);
+  }
+
+  async deletePasskey(ownerId: Id, credentialId: string): Promise<boolean> {
+    // The count reads the locked rows. A second removal at the same moment waits for the lock, then counts without the passkey that the first one removed.
+    const { rows } = await this.#sql.query(
+      `with own as
+        (select credential_id from passkeys where owner_id = $1 for update)
+      delete from passkeys where owner_id = $1 and credential_id = $2
+        and (select count(*) from own) > 1
+        returning credential_id`,
+      [ownerId, credentialId],
+    );
+    return deletedRows.parse(rows).length > 0;
+  }
+
+  async replaceCodes(ownerId: Id, hashes: string[]): Promise<void> {
+    // One statement, so the owner never holds both sets or none.
+    await this.#sql.query(
+      `with gone as
+        (delete from recovery_codes where owner_id = $1)
+      insert into recovery_codes (code_hash, owner_id)
+        select hash, $1 from json_array_elements_text($2) hash`,
+      [ownerId, JSON.stringify(hashes)],
+    );
+  }
+
+  async takeCode(hash: string): Promise<Id | null> {
+    const { rows } = await this.#sql.query(
+      "delete from recovery_codes where code_hash = $1 returning owner_id",
+      [hash],
+    );
+    return ownerRows.parse(rows)[0]?.owner_id ?? null;
+  }
+
+  async countCodes(ownerId: Id): Promise<number> {
+    const { rows } = await this.#sql.query(
+      "select count(*) from recovery_codes where owner_id = $1",
+      [ownerId],
+    );
+    return countRows.parse(rows)[0].count;
   }
 
   async passkey(credentialId: string): Promise<PasskeyDTO | null> {

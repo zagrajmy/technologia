@@ -134,3 +134,81 @@ it("deletes one login", async () => {
   expect(await store.loginOwner("first", NOON)).toBeNull();
   expect(await store.loginOwner("second", NOON)).toBe(OWNER);
 });
+
+it("keeps the day a passkey was made, and lists the passkeys of one owner from the oldest", async () => {
+  await store.createOwner(passkey("b"), "203.0.113.1", later(SECOND));
+  await store.createOwner(passkey("other", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.addPasskey(passkey("c"), later(2 * SECOND));
+  await store.addPasskey(passkey("a"), later(2 * SECOND));
+  expect(await store.passkeys(OWNER)).toEqual([
+    { id: "b", created: later(SECOND) },
+    { id: "a", created: later(2 * SECOND) },
+    { id: "c", created: later(2 * SECOND) },
+  ]);
+  expect(await store.passkey("c")).toEqual(passkey("c"));
+  expect(await store.passkeys("11111111-1111-4111-8111-111111111111")).toEqual([]);
+});
+
+it("adds no passkey that an owner has already, and none for an owner it does not hold", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await expect(store.addPasskey(passkey("a"), NOON)).rejects.toThrow(/duplicate key/);
+  await expect(store.addPasskey(passkey("b", OTHER_OWNER), NOON)).rejects.toThrow(/foreign key/);
+});
+
+it("gives a passkey from before the column a day", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await database.query("alter table passkeys drop column created_at");
+  const again = await PostgresOwnerStore.open(database);
+  const [old] = await again.passkeys(OWNER);
+  expect(old?.created).toBeInstanceOf(Date);
+});
+
+it("deletes a passkey of an owner who has another one, and never the last", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.createOwner(passkey("other", OTHER_OWNER), "203.0.113.1", NOON);
+  expect(await store.deletePasskey(OWNER, "a")).toBe(false);
+  await store.addPasskey(passkey("b"), NOON);
+  expect(await store.deletePasskey(OWNER, "other")).toBe(false);
+  expect(await store.deletePasskey(OTHER_OWNER, "a")).toBe(false);
+  expect(await store.deletePasskey(OWNER, "unknown")).toBe(false);
+  expect(await store.deletePasskey(OWNER, "a")).toBe(true);
+  expect(await store.deletePasskey(OWNER, "b")).toBe(false);
+  expect(await store.passkeys(OWNER)).toEqual([{ id: "b", created: NOON }]);
+  expect(await store.passkeys(OTHER_OWNER)).toHaveLength(1);
+});
+
+it("gives the owner of a recovery code once", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.replaceCodes(OWNER, ["one", "two"]);
+  await store.replaceCodes(OTHER_OWNER, ["three"]);
+  expect(await store.countCodes(OWNER)).toBe(2);
+  expect(await store.takeCode("three")).toBe(OTHER_OWNER);
+  expect(await store.takeCode("one")).toBe(OWNER);
+  expect(await store.takeCode("one")).toBeNull();
+  expect(await store.takeCode("unknown")).toBeNull();
+  expect(await store.countCodes(OWNER)).toBe(1);
+  expect(await store.countCodes(OTHER_OWNER)).toBe(0);
+});
+
+it("puts a new set of recovery codes in place of the old set of one owner", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.replaceCodes(OWNER, ["one", "two"]);
+  await store.replaceCodes(OTHER_OWNER, ["three"]);
+  await store.replaceCodes(OWNER, ["four", "five", "six"]);
+  expect(await store.countCodes(OWNER)).toBe(3);
+  expect(await store.takeCode("one")).toBeNull();
+  expect(await store.takeCode("four")).toBe(OWNER);
+  expect(await store.takeCode("three")).toBe(OTHER_OWNER);
+});
+
+it("keeps the old set when a code of the new set belongs to another owner", async () => {
+  await store.createOwner(passkey("a"), "203.0.113.1", NOON);
+  await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", NOON);
+  await store.replaceCodes(OWNER, ["one"]);
+  await store.replaceCodes(OTHER_OWNER, ["three"]);
+  await expect(store.replaceCodes(OWNER, ["four", "three"])).rejects.toThrow(/duplicate key/);
+  expect(await store.takeCode("four")).toBeNull();
+  expect(await store.takeCode("one")).toBe(OWNER);
+});
