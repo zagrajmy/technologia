@@ -385,6 +385,9 @@ describe("LibraryService", () => {
     expect(() => service.setNodeLabel("magic", "ref", "owned", true)).toThrow(
       new ConflictError("A reference has no labels of its own. Change the original."),
     );
+    expect(() => service.setNodeShape("magic", "ref", "diamond")).toThrow(
+      new ConflictError("A reference has no shape of its own. Change the original."),
+    );
     expect(writer.put).not.toHaveBeenCalled();
     expect(writer.remove).not.toHaveBeenCalled();
   });
@@ -563,6 +566,16 @@ describe("LibraryService", () => {
     service.setNodeLabel("c1", "a", "l1", true);
     service.setNodeLabel("c1", "a", "l1", false);
     expect(writer.put).toHaveBeenCalledExactlyOnceWith(path, true);
+    expect(writer.remove).toHaveBeenCalledExactlyOnceWith(path);
+  });
+
+  it("sets the shape of a node and removes it for a rectangle", () => {
+    const { store, writer } = fakeStore(library({ categories: { c1: category({ a: node() }) } }));
+    const service = new LibraryService(() => store);
+    const path = ["categories", "c1", "nodes", "a", "shape"];
+    service.setNodeShape("c1", "a", "diamond");
+    service.setNodeShape("c1", "a", undefined);
+    expect(writer.put).toHaveBeenCalledExactlyOnceWith(path, "diamond");
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(path);
   });
 

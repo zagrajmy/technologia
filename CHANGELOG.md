@@ -53,6 +53,11 @@ and this project adheres to [Semantic Versioning].
 - Saved themes: the theme panel saves the colours in use under a name. Saved
   themes sync with the library and travel in an export of the whole library,
   in the optional `themes` field.
+- Node shapes: the right bar gives a node the outline of a pill, a diamond or
+  a hexagon in place of the rectangle. The shape syncs
+  with the library, shows on the pinned board and on a reference to the node,
+  and travels in exported files. The file format gains the optional `shape`
+  field of a node and stays version 1.
 - Command menu: `Ctrl+K`, or **Search and actions** in the sidebar, lists the
   actions and finds categories and nodes by name or description.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
