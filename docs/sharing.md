@@ -32,6 +32,13 @@ go through the signaling server. The app removes the key from the address bar
 when it reads the link. Give the link only to people who may change the
 library.
 
+## Show a library without sharing it
+
+The **Share** panel also makes a view link, when the site runs a save
+service. A view link shows a saved copy of the library, and nobody can change
+the library through it. Read
+[Show a saved library with a view link](guide.md#show-a-saved-library-with-a-view-link).
+
 ## Export to a file
 
 - To export the open library, open the library menu and choose **Export to a

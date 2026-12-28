@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning].
   and replaces nothing when the two copies are the same. The service refuses
   a save over a copy that the owner did not review, a library above 1 MB, and
   more than 100 libraries or 10 MB for one owner.
+- View links: an owner turns on a view link for a saved library under
+  **Saved libraries…**. The address `#view/<token>` shows the last saved copy
+  on a read-only board to anyone, with no login and nothing else of the app.
+  **Copy to my libraries** puts a copy on the device of the visitor. The owner turns the link off again, and the address then
+  shows that nothing is there. The service answers 60 view requests from one
+  network address in a minute.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
 - The sidebar shows the version, the author, the license, and links to the

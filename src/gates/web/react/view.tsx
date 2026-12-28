@@ -2,23 +2,23 @@ import { createContext, use } from "react";
 
 import type { CategoryDTO, Id, NodeDTO, ReferenceDTO } from "../../../pacts";
 
+import { useCanvas } from "./canvas";
 import { parseFlowId } from "./flowid";
-import { useWorkspace } from "./services";
 
 export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 
 export interface ViewState {
-  /** Null while the library has no category to show. */
-  view: View | null;
-  show(view: View): void;
   /** The label whose next nodes the canvas highlights. */
   nextLabel: Id | null;
-  setNextLabel(labelId: Id | null): void;
   /** The canvas id of the one selected node. */
   selected: string | null;
   select(flowId: string | null): void;
-  /** Opens a category, selects one of its nodes and brings the node into sight. */
+  /** Selects a node, opens its category and brings it into sight. */
   jump(categoryId: Id, nodeId: Id): void;
+  /** Null while the library has no category to show. */
+  view: View | null;
+  show(view: View): void;
+  setNextLabel(labelId: Id | null): void;
   /** The node the canvas brings into sight. Each jump makes a new object. */
   focus: { id: string } | null;
   /** Makes a category, opens it and starts renaming it. */
@@ -48,7 +48,7 @@ export interface SelectedNode {
 
 /** Null when nothing is selected or the selected node is gone. */
 export function useSelectedNode(): SelectedNode | null {
-  const { library } = useWorkspace();
+  const { library } = useCanvas();
   const { selected } = useView();
   if (selected === null) return null;
   const [categoryId, nodeId] = parseFlowId(selected);

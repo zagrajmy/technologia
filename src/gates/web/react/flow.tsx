@@ -18,12 +18,12 @@ import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "r
 
 import type { BoardCategoryDTO, NodeDTO, NodeRefDTO, PaletteDTO } from "../../../pacts";
 
+import { useCanvas } from "./canvas";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
-import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -43,8 +43,7 @@ const skillClass = (kind: string, { emphasis, relation }: SkillData) =>
 
 /** The labels of the node a canvas node shows. */
 function Stickers({ categoryId, nodeId }: NodeRefDTO) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   return (
     <div className="stickers">
       {Object.keys(service.origin(categoryId, nodeId)?.node.labels ?? {}).map((labelId) => {
@@ -56,8 +55,7 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 }
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service, editable } = useCanvas();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
@@ -65,14 +63,18 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   return (
     <div className={skillClass("", data)}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
-      <EditableText
-        editKey={{ kind: "node", id }}
-        className="skill-name"
-        value={node.name}
-        placeholder="Untitled"
-        label="Node name"
-        onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
-      />
+      {editable ? (
+        <EditableText
+          editKey={{ kind: "node", id }}
+          className="skill-name"
+          value={node.name}
+          placeholder="Untitled"
+          label="Node name"
+          onCommit={(name) => service.updateNode(categoryId, nodeId, { name })}
+        />
+      ) : (
+        <span className="skill-name">{node.name || "Untitled"}</span>
+      )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
     </div>
@@ -81,8 +83,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 
 /** A reference shows its original, and has no top handle: nothing can be its prerequisite. */
 function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   const { jump } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
@@ -148,8 +149,7 @@ function keepSelection<T extends { id: string; selected?: boolean }>(shown: T[],
 export function useGraph(
   items: Pick<BoardCategoryDTO, "categoryId" | "dx" | "dy">[],
 ): [ItemNode[], Edge[]] {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
   return useMemo(() => {
     // Worked out once for the selection, keyed by flow id, for the nodes and the links.
@@ -263,17 +263,16 @@ interface MenuExtras {
   referenceItems?: (at: NodeRefDTO) => MenuItem[];
 }
 
-/** Gives the menu of a canvas node. The menu is null when the id names no node. */
+/** Gives the menu of a canvas node. The menu is null when the id names no node, and on a canvas that is not editable. */
 function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service, editable } = useCanvas();
   const { jump } = useView();
   const { rename } = useOverlays();
 
   return (id: string): MenuGroup | null => {
     const [categoryId, nodeId] = parseFlowId(id);
     const node = library.categories[categoryId]?.nodes[nodeId];
-    if (!node) return null;
+    if (!node || !editable) return null;
     const at = { categoryId, nodeId };
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
@@ -319,8 +318,7 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 /** What every canvas has: the theme, the grid, the zoom controls, the node menu and the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, commands, children, ...flow } = props;
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service } = useCanvas();
   const { selected, commandsOpen } = useView();
   const { menu } = useOverlays();
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });

@@ -558,6 +558,10 @@ input.editing {
   resize: vertical;
 }
 
+.node-description {
+  white-space: pre-wrap;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

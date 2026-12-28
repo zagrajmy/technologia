@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import * as z from "zod";
 
 import {
+  DEFAULT_THEME,
   HEX_COLOUR,
   THEME_COLOURS,
   THEME_PRESETS,
@@ -38,12 +39,12 @@ const entries = <T extends z.ZodType>(entry: T) =>
 // A theme colour becomes a CSS value, so a value that is not a hex colour is left out.
 const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
 const look = {
-  preset: z.enum(THEME_PRESETS).catch("device"),
+  preset: z.enum(THEME_PRESETS).catch(DEFAULT_THEME.preset),
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
 };
 const snapshotSchema = z.object({
   meta: z.object({ name: text }),
-  theme: z.object({ ...look, grid: z.boolean().catch(true) }),
+  theme: z.object({ ...look, grid: z.boolean().catch(DEFAULT_THEME.grid) }),
   themes: entries(z.object({ ...look, name: text })),
   categories: entries(
     z.object({

@@ -3,8 +3,10 @@ import { expect, it, vi } from "vitest";
 import { SavedLibraryService } from "../../src/mills/saved";
 import {
   InvalidFileError,
+  NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  TooManyViewsError,
   type FilePortProtocol,
   type LibraryFileDTO,
   type SaveOutcome,
@@ -21,14 +23,17 @@ function setupSaved(outcome: SaveOutcome = "saved") {
     save: vi.fn<SavedLibraryStoreProtocol["save"]>(async () => outcome),
     load: vi.fn<SavedLibraryStoreProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibraryStoreProtocol["delete"]>(async () => {}),
+    setView: vi.fn<SavedLibraryStoreProtocol["setView"]>(async () => true),
+    viewed: vi.fn<SavedLibraryStoreProtocol["viewed"]>(async () => null),
   };
   const files = { parse: vi.fn<FilePortProtocol["parse"]>(() => FILE) };
-  return { service: new SavedLibraryService(store, files), store, files };
+  const clock = { now: new Date("2026-12-27T12:00:00Z") };
+  return { service: new SavedLibraryService(store, files, () => clock.now), store, files, clock };
 }
 
 it("lists the saved libraries of the owner", async () => {
   const { service, store } = setupSaved();
-  const listed = [{ id: "lib1", name: "Mine", revision: "r1" }];
+  const listed = [{ id: "lib1", name: "Mine", revision: "r1", view: null }];
   store.list.mockResolvedValue(listed);
   expect(await service.list("owner")).toBe(listed);
   expect(store.list).toHaveBeenCalledExactlyOnceWith("owner");
@@ -143,4 +148,63 @@ it("deletes a saved library of the owner", async () => {
   const { service, store } = setupSaved();
   await service.delete("owner", "lib1");
   expect(store.delete).toHaveBeenCalledExactlyOnceWith("owner", "lib1");
+});
+
+/** As many views from one address as it may ask for in a minute. */
+const fill = (service: SavedLibraryService) =>
+  Promise.all(Array.from({ length: 60 }, () => service.view("203.0.113.1", "token")));
+
+it("turns the view link on with a new token each time, and off with none", async () => {
+  const { service, store } = setupSaved();
+  const first = await service.openView("owner", "lib1");
+  expect(first).toMatch(/^[\da-f-]{36}$/);
+  expect(store.setView).toHaveBeenLastCalledWith("owner", "lib1", first);
+  expect(await service.openView("owner", "lib1")).not.toBe(first);
+  await service.closeView("owner", "lib1");
+  expect(store.setView).toHaveBeenLastCalledWith("owner", "lib1", null);
+});
+
+it.each([
+  ["a view link", (service: SavedLibraryService) => service.openView("owner", "gone")],
+  ["the end of a view link", (service: SavedLibraryService) => service.closeView("owner", "gone")],
+])("refuses %s for a library that is not saved", async (_, ask) => {
+  const { service, store } = setupSaved();
+  store.setView.mockResolvedValue(false);
+  await expect(ask(service)).rejects.toThrow(
+    new NotSavedError("This library is no longer saved online."),
+  );
+});
+
+it("shows the library of a view link as a checked file, without its id or revision", async () => {
+  const { service, store, files } = setupSaved();
+  store.viewed.mockResolvedValue({ id: "lib1", name: "Mine", revision: "r1", content: "stored" });
+  expect(await service.view("203.0.113.1", "token")).toEqual({ name: "Mine", file: FILE });
+  expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
+  expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
+});
+
+it("shows nothing for a token that no view link has", async () => {
+  const { service, files } = setupSaved();
+  expect(await service.view("203.0.113.1", "token")).toBeNull();
+  expect(files.parse).not.toHaveBeenCalled();
+});
+
+it("answers 60 views of one address in a minute and refuses the next", async () => {
+  const { service, store, clock } = setupSaved();
+  await fill(service);
+  // One millisecond before the minute ends.
+  clock.now = new Date("2026-12-27T12:00:59.999Z");
+  await expect(service.view("203.0.113.1", "token")).rejects.toThrow(
+    new TooManyViewsError("Too many requests from your network. Try again in a minute."),
+  );
+  expect(store.viewed).toHaveBeenCalledTimes(60);
+  expect(await service.view("203.0.113.2", "token")).toBeNull();
+});
+
+it("counts the views of an address again when the minute ends", async () => {
+  const { service, clock } = setupSaved();
+  await fill(service);
+  clock.now = new Date("2026-12-27T12:01:00Z");
+  await fill(service);
+  await expect(service.view("203.0.113.1", "token")).rejects.toThrow(TooManyViewsError);
 });
