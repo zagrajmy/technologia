@@ -449,7 +449,8 @@ export interface LibraryStoresProtocol {
 
 /** The list and the open library are stored apart, so opening a library does not rewrite the list. */
 export interface LibraryIndexProtocol {
-  libraries(): LibraryRefDTO[];
+  /** The stored list, or `null` when nothing readable is stored. An empty list is a list. */
+  libraries(): LibraryRefDTO[] | null;
   saveLibraries(libraries: LibraryRefDTO[]): void;
   currentId(): Id | null;
   saveCurrentId(id: Id): void;

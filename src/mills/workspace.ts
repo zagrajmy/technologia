@@ -86,7 +86,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#stores = stores;
     this.#files = files;
     this.#saved = saved;
-    this.#libraries = index.libraries();
+    this.#libraries = index.libraries() ?? [];
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
     [this.#currentId, this.#store] = current
@@ -403,19 +403,13 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** Takes the list from the store. Every decision about the list starts from this. */
-  #refresh(): void {
-    this.#libraries = this.#listed();
-  }
-
   /**
-   * The list from the store, or the list this tab holds when the store has
-   * none. The app saves no empty list that another tab can read, so an empty
-   * one was cleared from outside the app.
+   * Takes the list from the store. Every decision about the list starts from
+   * this. When the store holds no list, because something outside the app
+   * cleared it, this tab keeps its own list.
    */
-  #listed(): LibraryRefDTO[] {
-    const stored = this.#index.libraries();
-    return stored.length > 0 ? stored : this.#libraries;
+  #refresh(): void {
+    this.#libraries = this.#index.libraries() ?? this.#libraries;
   }
 
   /**
@@ -423,7 +417,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    * opens another one, as a delete in this tab does.
    */
   #reload(): void {
-    this.#libraries = this.#index.libraries();
+    this.#refresh();
     if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
       this.#notify();
       return;
@@ -434,7 +428,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Applies `edit` to the list from the store and saves the result. */
   #edit(edit: ListEdit): void {
-    const edited = edit(this.#listed());
+    this.#refresh();
+    const edited = edit(this.#libraries);
     this.#index.saveLibraries(edited);
     this.#libraries = edited;
   }

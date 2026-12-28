@@ -23,7 +23,8 @@ const TWO_LIBRARIES = {
 };
 
 interface Stored {
-  libraries: LibraryRefDTO[];
+  /** `null` is storage with no list in it. */
+  libraries: LibraryRefDTO[] | null;
   currentId: Id | null;
 }
 
@@ -67,7 +68,15 @@ function setupWorkspace(
   /** What another tab does when it saves the list. */
   const saveInOtherTab = (other: Stored) => {
     changeInOtherTab(other);
+    tellThisTab();
+  };
+  /** What the browser sends to this tab when another tab changes the list. */
+  const tellThisTab = () => {
     for (const listener of otherTabs) listener();
+  };
+  /** What happens when something outside the app removes the stored list. No tab hears of it. */
+  const clearStorage = () => {
+    stored = { ...stored, libraries: null };
   };
   const stores = {
     open: vi.fn<LibraryStoresProtocol["open"]>((id) => {
@@ -100,6 +109,8 @@ function setupWorkspace(
     opened,
     saveInOtherTab,
     changeInOtherTab,
+    tellThisTab,
+    clearStorage,
     stored: () => stored,
   };
 }
@@ -110,6 +121,13 @@ describe("WorkspaceService", () => {
     const { libraries, currentId } = service.state();
     expect(libraries).toEqual([{ id: currentId, name: "My library" }]);
     expect(opened.get(currentId)?.writer.put).toHaveBeenCalledWith(["meta", "name"], "My library");
+  });
+
+  it("creates a first library when no list is stored", () => {
+    const { service, stored } = setupWorkspace({ libraries: null, currentId: null });
+    const { libraries, currentId } = service.state();
+    expect(libraries).toEqual([{ id: currentId, name: "My library" }]);
+    expect(stored().libraries).toEqual(libraries);
   });
 
   it("keeps a joined library apart from the open one", () => {
@@ -356,8 +374,8 @@ describe("WorkspaceService", () => {
   });
 
   it("keeps its libraries when the stored list is cleared before this tab creates one", () => {
-    const { service, stored, changeInOtherTab } = setupWorkspace(TWO_LIBRARIES);
-    changeInOtherTab({ libraries: [], currentId: "lib1" });
+    const { service, stored, clearStorage } = setupWorkspace(TWO_LIBRARIES);
+    clearStorage();
     service.createLibrary("New");
     const { currentId } = service.state();
     const expected = [...TWO_LIBRARIES.libraries, { id: currentId, name: "New" }];
@@ -366,8 +384,8 @@ describe("WorkspaceService", () => {
   });
 
   it("opens a library it holds when the stored list is cleared, and keeps the list", () => {
-    const { service, stored, changeInOtherTab } = setupWorkspace(TWO_LIBRARIES);
-    changeInOtherTab({ libraries: [], currentId: "lib1" });
+    const { service, stored, clearStorage } = setupWorkspace(TWO_LIBRARIES);
+    clearStorage();
     service.openLibrary("lib2");
     expect(service.state().currentId).toBe("lib2");
     service.createLibrary("New");
@@ -376,6 +394,24 @@ describe("WorkspaceService", () => {
       ...TWO_LIBRARIES.libraries,
       { id: currentId, name: "New" },
     ]);
+  });
+
+  it("keeps the other libraries when this tab deletes one after the stored list is cleared", async () => {
+    const { service, stored, clearStorage } = setupWorkspace(TWO_LIBRARIES);
+    clearStorage();
+    await service.deleteLibrary("lib2");
+    expect(stored().libraries).toEqual([{ id: "lib1", name: "Mine" }]);
+    expect(service.state().libraries).toEqual([{ id: "lib1", name: "Mine" }]);
+  });
+
+  it("keeps its libraries when the stored list is cleared and the tab hears of it", () => {
+    const { service, stored, clearStorage, tellThisTab } = setupWorkspace(TWO_LIBRARIES);
+    clearStorage();
+    tellThisTab();
+    expect(service.state().currentId).toBe("lib1");
+    expect(service.state().libraries).toEqual(TWO_LIBRARIES.libraries);
+    service.createLibrary("New");
+    expect(stored().libraries).toHaveLength(3);
   });
 
   it("does not reopen a library another tab deleted when this tab deletes the open one", async () => {
