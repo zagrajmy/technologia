@@ -177,8 +177,8 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
           and (select count(*) from own) > 1
           returning credential_id)
       select
-        (select count(*) from gone) as removed,
-        (select count(*) from own where credential_id = $2) as held`,
+        (select count(*) from gone) removed,
+        (select count(*) from own where credential_id = $2) held`,
       [ownerId, credentialId],
     );
     const [{ removed, held }] = removalRows.parse(rows);
