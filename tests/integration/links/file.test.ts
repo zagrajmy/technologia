@@ -66,8 +66,22 @@ it("parses a file with a theme", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(themed))).toEqual(themed);
 });
 
+const withShape = (shape: string) => ({
+  ...file,
+  categories: {
+    ...file.categories,
+    c1: { ...file.categories.c1, nodes: { a: { ...file.categories.c1?.nodes.a, shape } } },
+  },
+});
+
+it("parses a file with a node that has a shape", () => {
+  const shaped = withShape("hexagon");
+  expect(new BrowserFilePort().parse(JSON.stringify(shaped))).toEqual(shaped);
+});
+
 it.each([
   ["text that is not JSON", "not json"],
+  ["a shape the app does not have", JSON.stringify(withShape("star"))],
   ["another version", JSON.stringify({ ...file, version: 2 })],
   ["a missing collection", JSON.stringify({ version: 1, categories: {} })],
   [

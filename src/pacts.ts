@@ -15,6 +15,10 @@ export interface NodeRefDTO {
   nodeId: Id;
 }
 
+/** The outlines a node can take in place of the rectangle. */
+export const NODE_SHAPES = ["pill", "diamond", "hexagon"] as const;
+export type NodeShape = (typeof NODE_SHAPES)[number];
+
 export interface NodeDTO {
   name: string;
   description: string;
@@ -22,6 +26,8 @@ export interface NodeDTO {
   y: number;
   /** Set of label ids. */
   labels: Record<Id, true>;
+  /** A node without a shape is a rectangle. */
+  shape?: NodeShape;
 }
 
 /**
@@ -417,6 +423,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "name" | "description"], value: string]
   | [path: readonly ["categories", Id, "nodes", Id, "x" | "y"], value: number]
   | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
+  | [path: readonly ["categories", Id, "nodes", Id, "shape"], value: NodeShape]
   | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
@@ -424,7 +431,7 @@ export type StoreWrite =
 
 /**
  * A place in the library that holds a whole record, one label of a node, the
- * original of a reference, or one colour of the theme.
+ * shape of a node, the original of a reference, or one colour of the theme.
  */
 export type StorePath =
   | readonly ["theme", ThemeColour]
@@ -432,6 +439,7 @@ export type StorePath =
   | readonly ["categories", Id]
   | readonly ["categories", Id, "nodes", Id]
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
+  | readonly ["categories", Id, "nodes", Id, "shape"]
   | readonly ["categories", Id, "nodes", Id, "ref"]
   | readonly ["categories", Id, "edges", Id]
   | readonly ["labels", Id];
@@ -665,6 +673,8 @@ export interface LibraryServiceProtocol {
   mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void;
   /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
+  /** Null makes the node a rectangle again. Raises `ConflictError` for a reference. */
+  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | null): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
   /** False when the edge would close a cycle, or when `target` is a reference. */
   canConnect(categoryId: Id, source: Id, target: Id): boolean;

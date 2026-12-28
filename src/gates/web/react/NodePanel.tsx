@@ -1,6 +1,7 @@
 import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
 
 import { useCanvas } from "./canvas";
+import { SHAPE_CHOICES } from "./flow";
 import { flowId } from "./flowid";
 import { originName } from "./origin";
 import { Sign } from "./Sign";
@@ -84,7 +85,7 @@ interface NodeParts {
   node: NodeDTO;
 }
 
-/** The description and the labels of a node, to change. */
+/** The description, the labels and the shape of a node, to change. */
 function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
   const { library, service } = useCanvas();
   const labels = Object.entries(library.labels);
@@ -120,6 +121,20 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
           ))}
         </div>
       )}
+      <h3>Shape</h3>
+      <div className="chips shapes">
+        {SHAPE_CHOICES.map(({ shape, label }) => (
+          <button
+            key={label}
+            type="button"
+            className="chip"
+            aria-pressed={(node.shape ?? null) === shape}
+            onClick={() => service.setNodeShape(categoryId, nodeId, shape)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </>
   );
 }
