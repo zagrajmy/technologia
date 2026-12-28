@@ -453,6 +453,11 @@ export interface StoreWriterProtocol {
 export interface LibraryStoreProtocol {
   /** The same object until the library changes. */
   read(): LibraryDTO;
+  /**
+   * The listener runs after every change to the content, and after every undo
+   * and redo, also one that finds only steps that a peer emptied and so leaves
+   * the content as it was.
+   */
   subscribe(listener: () => void): () => void;
   /**
    * Peers receive the writes of one batch together. A batch is one step of

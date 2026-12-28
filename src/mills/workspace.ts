@@ -141,13 +141,10 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   undo(): void {
     this.#store.undo();
-    // An undo that finds every step emptied by a peer changes the history but not the content.
-    this.#notify();
   }
 
   redo(): void {
     this.#store.redo();
-    this.#notify();
   }
 
   async deleteLibrary(id: Id): Promise<void> {

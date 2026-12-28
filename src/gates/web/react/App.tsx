@@ -89,6 +89,35 @@ function Library() {
     () => ({ library, service, editable: true }),
     [library, service],
   );
-  // A new key drops the view of the library that was open before.
-  return <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />;
+  return (
+    <>
+      <HistoryKeys />
+      {/* A new key drops the view of the library that was open before. */}
+      <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />
+    </>
+  );
+}
+
+/** Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, on the page of the open library. */
+function HistoryKeys() {
+  const { workspace } = useServices();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      // A text field undoes its own typing, and a question that waits must not see the library change under it.
+      const { target } = event;
+      if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (key === "z" && !event.shiftKey) workspace.undo();
+      else workspace.redo();
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [workspace]);
+
+  return null;
 }

@@ -244,6 +244,12 @@ input.editing {
   outline: none;
 }
 
+.menu button[aria-disabled="true"],
+.command[aria-disabled="true"] {
+  color: var(--faint);
+  cursor: default;
+}
+
 .menu .separated {
   margin-top: 5px;
   position: relative;

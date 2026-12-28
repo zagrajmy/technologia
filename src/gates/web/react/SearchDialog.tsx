@@ -10,6 +10,7 @@ export interface Row {
   detail?: string;
   checked?: boolean;
   danger?: boolean;
+  disabled?: boolean;
   run: () => void;
 }
 
@@ -118,7 +119,7 @@ export function SearchDialog({
   }, [current]);
 
   const run = (row: Row | undefined) => {
-    if (!row) return;
+    if (!row || row.disabled) return;
     onClose();
     row.run();
   };
@@ -173,6 +174,7 @@ export function SearchDialog({
                   type="button"
                   aria-current={highlighted || undefined}
                   aria-pressed={row.checked}
+                  aria-disabled={row.disabled || undefined}
                   className={row.danger ? "command danger" : "command"}
                   onClick={() => run(row)}
                 >

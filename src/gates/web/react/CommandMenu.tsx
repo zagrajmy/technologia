@@ -66,6 +66,7 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
             text: item.label,
             checked: item.checked,
             danger: item.danger,
+            disabled: item.disabled,
             run: item.onSelect,
           })),
       })),

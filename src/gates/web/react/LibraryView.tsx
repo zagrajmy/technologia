@@ -12,7 +12,6 @@ import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { originName } from "./origin";
 import { useOverlays } from "./overlays";
-import { useServices } from "./services";
 import { Sidebar, type SidebarParts } from "./Sidebar";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -25,7 +24,6 @@ import { useSelectedNode, useView, ViewContext, type View, type ViewState } from
  * changes the library.
  */
 export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
-  const { workspace } = useServices();
   const { library, service, editable } = canvas;
   const { rename } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
@@ -45,24 +43,6 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
   }, []);
-
-  useEffect(() => {
-    if (!editable) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (key !== "z" && key !== "y") return;
-      // A text field undoes its own typing, and a question that waits must not see the library change under it.
-      const { target } = event;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
-      if (document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      if (key === "z" && !event.shiftKey) workspace.undo();
-      else workspace.redo();
-    };
-    addEventListener("keydown", onKeyDown);
-    return () => removeEventListener("keydown", onKeyDown);
-  }, [editable, workspace]);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;

@@ -19,6 +19,8 @@ export interface MenuItem {
   danger?: boolean;
   /** Present on items that switch something on and off. */
   checked?: boolean;
+  /** Shows the item faint and makes it do nothing. */
+  disabled?: boolean;
   /** Draws a line above the item. */
   separated?: boolean;
 }
@@ -209,10 +211,12 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
           type="button"
           role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
           aria-checked={item.checked}
+          aria-disabled={item.disabled || undefined}
           className={[item.danger && "danger", item.separated && "separated"]
             .filter(Boolean)
             .join(" ")}
           onClick={() => {
+            if (item.disabled) return;
             onDone();
             item.onSelect();
           }}

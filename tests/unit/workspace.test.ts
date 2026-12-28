@@ -1289,25 +1289,17 @@ describe("WorkspaceService", () => {
     expect(service.state().history).toEqual({ undo: true, redo: false });
   });
 
-  it("undoes and redoes in the store, and tells its listeners even when the content stays", () => {
+  it("undoes and redoes in the store of the open library", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
-    const listener = vi.fn<() => void>();
-    service.subscribe(listener);
-    const before = service.state();
 
     service.undo();
     expect(fake?.store.undo).toHaveBeenCalledOnce();
     expect(fake?.store.redo).not.toHaveBeenCalled();
-    expect(listener).toHaveBeenCalledOnce();
-    const undone = service.state();
-    expect(undone).not.toBe(before);
 
     service.redo();
     expect(fake?.store.redo).toHaveBeenCalledOnce();
     expect(fake?.store.undo).toHaveBeenCalledOnce();
-    expect(listener).toHaveBeenCalledTimes(2);
-    expect(service.state()).not.toBe(undone);
   });
 
   it("keeps the repair of a loop out of the history", () => {

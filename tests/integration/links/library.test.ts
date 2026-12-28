@@ -358,6 +358,35 @@ it("leaves an unrecorded batch out of the history, and keeps the step to redo", 
   store.close();
 });
 
+it("tells its listeners about an undo and a redo that change nothing in the content", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  store.batchUnrecorded((w) => w.remove(["categories", "c1"]));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.undo();
+  expect(listener).toHaveBeenCalledOnce();
+  expect(store.history()).toEqual({ undo: false, redo: false });
+
+  store.redo();
+  expect(listener).toHaveBeenCalledTimes(2);
+  store.close();
+});
+
+it("tells its listeners once about an undo that changes the content", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.undo();
+  expect(listener).toHaveBeenCalledOnce();
+  store.redo();
+  expect(listener).toHaveBeenCalledTimes(2);
+  store.close();
+});
+
 it("drops the steps to redo when a new step follows an undo", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => w.put(["categories", "c1"], fire));

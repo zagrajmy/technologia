@@ -20,8 +20,10 @@ import {
 
 const databaseName = (id: Id) => `technologia:${id}`;
 
-/** The parts of the document that the history records. The library name is in none of them. */
-const RECORDED = ["theme", "themes", "categories", "labels"] as const;
+/** The parts of the document that make a library. */
+const PARTS = ["meta", "theme", "themes", "categories", "labels"] as const;
+/** The history records every part but the library name, which is in `meta`. */
+const RECORDED = PARTS.filter((part) => part !== "meta");
 /** The origin of a write that is no step of the history. */
 const UNRECORDED = "unrecorded";
 
@@ -132,6 +134,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
+  #updates = 0;
 
   constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
     this.#signaling = signaling;
@@ -146,21 +149,30 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
     });
     this.#doc.on("update", () => {
+      this.#updates += 1;
       this.#snapshot = null;
-      for (const listener of this.#listeners) listener();
+      this.#notify();
     });
+  }
+
+  #notify(): void {
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Runs a move through the history, and tells the listeners that the history changed even when the content did not. */
+  #travel(move: () => void): void {
+    const before = this.#updates;
+    move();
+    // A move that finds only steps that a peer emptied writes nothing.
+    if (this.#updates === before) this.#notify();
   }
 
   read(): LibraryDTO {
     // shortcut: serializes the whole library on each change; read per-category
     // once a library is large enough for typing to lag.
-    this.#snapshot ??= snapshotSchema.parse({
-      meta: this.#doc.getMap("meta").toJSON(),
-      theme: this.#doc.getMap("theme").toJSON(),
-      themes: this.#doc.getMap("themes").toJSON(),
-      categories: this.#doc.getMap("categories").toJSON(),
-      labels: this.#doc.getMap("labels").toJSON(),
-    });
+    this.#snapshot ??= snapshotSchema.parse(
+      Object.fromEntries(PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
+    );
     return this.#snapshot;
   }
 
@@ -185,11 +197,11 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   undo(): void {
-    this.#history.undo();
+    this.#travel(() => this.#history.undo());
   }
 
   redo(): void {
-    this.#history.redo();
+    this.#travel(() => this.#history.redo());
   }
 
   share(room: string, key: string, onPeers: (count: number) => void): void {
