@@ -86,7 +86,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#stores = stores;
     this.#files = files;
     this.#saved = saved;
-    this.#libraries = index.libraries();
+    this.#libraries = index.libraries() ?? [];
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
     [this.#currentId, this.#store] = current
@@ -417,9 +417,13 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** Takes the list from the store. Every decision about the list starts from this. */
+  /**
+   * Takes the list from the store. Every decision about the list starts from
+   * this. When the store holds no list, because something outside the app
+   * cleared it, this tab keeps its own list.
+   */
   #refresh(): void {
-    this.#libraries = this.#index.libraries();
+    this.#libraries = this.#index.libraries() ?? this.#libraries;
   }
 
   /**
@@ -438,7 +442,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Applies `edit` to the list from the store and saves the result. */
   #edit(edit: ListEdit): void {
-    const edited = edit(this.#index.libraries());
+    this.#refresh();
+    const edited = edit(this.#libraries);
     this.#index.saveLibraries(edited);
     this.#libraries = edited;
   }

@@ -84,8 +84,8 @@ takes the links from it. A link that would close a loop is dropped.
 The app refuses the merge when the copy that becomes a reference has
 prerequisites. Remove those links first, or keep that copy as the original.
 
-A reference has a dashed border. It shows the name and the labels of the
-original, and you change them only on the original. The next-steps highlight
+A reference has a dashed border. It shows the name, the labels and the shape
+of the original, and you change them only on the original. The next-steps highlight
 counts a reference as a node that carries the labels of its original.
 
 When the original or its category is deleted, the reference shows "Missing
@@ -110,6 +110,9 @@ The right bar shows the details of the selected node:
 
 - **Description.** Type a description of the node.
 - **Marked as.** Set or clear each label of the library on this node.
+- **Shape.** Choose the outline of the node: rectangle, pill, diamond or
+  hexagon. Use a shape for a kind of node, such as a milestone, so that a
+  reader finds every node of that kind. A shape changes no rule.
 - **Requires.** The prerequisites of the node.
 - **Unlocks.** The nodes that this node unlocks.
 
@@ -141,7 +144,7 @@ The pinned board shows every pinned category on one canvas, side by side.
   board**. Choose it again to remove the category from the board.
 - To open the board, click **Pinned board** in the sidebar.
 
-On the board you can rename a node and set its labels. To add, move, link or
+On the board you can rename a node and set its labels and its shape. To add, move, link or
 delete nodes, open the category.
 
 ## Search and actions

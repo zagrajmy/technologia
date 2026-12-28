@@ -1,10 +1,10 @@
 import type { CategoryHitDTO } from "../../../pacts";
-import type { MenuGroup } from "./overlays";
+import type { MenuGroup, MenuItem } from "./overlays";
 
-import { useCategoryItems, useLibraryItems } from "./actions";
+import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
-import { useView } from "./view";
+import { useView, type View } from "./view";
 
 /**
  * Every action of the app, and a search through the categories and nodes of
@@ -12,25 +12,79 @@ import { useView } from "./view";
  * that is not editable keeps the search and the actions that change nothing.
  */
 export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
-  const { library, service, editable } = useCanvas();
-  const { view, show, jump, newCategory, nextLabel, setNextLabel, closeCommands } = useView();
+  const groups = canvas?.() ?? [];
+  return useCanvas().editable ? (
+    <EditorCommands groups={groups} />
+  ) : (
+    <ReaderCommands groups={groups} />
+  );
+}
+
+function openBoardItem(show: (view: View) => void): MenuItem {
+  return { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
+}
+
+function ReaderCommands({ groups }: { groups: MenuGroup[] }) {
+  const { show } = useView();
+  return (
+    <Commands
+      name="Search"
+      prompt="Search the library"
+      groups={groups}
+      libraryItems={[openBoardItem(show)]}
+    />
+  );
+}
+
+function EditorCommands({ groups }: { groups: MenuGroup[] }) {
+  const { library } = useCanvas();
+  const { view, show } = useView();
+  const newCategory = useNewCategory();
   const libraryItems = useLibraryItems();
 
   const openId = view?.kind === "category" ? view.categoryId : "";
   // An imported category can have the id "", so the fallback id is not safe to look up.
   const open = view?.kind === "category" ? library.categories[openId] : undefined;
   const categoryItems = useCategoryItems(openId, open);
-  const openBoard = { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
-  const groups: MenuGroup[] = [
-    ...(canvas?.() ?? []),
-    ...(open && editable
-      ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }]
-      : []),
+  return (
+    <Commands
+      name="Search and actions"
+      prompt="Search the library, or name an action"
+      groups={[
+        ...groups,
+        ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
+      ]}
+      libraryItems={[
+        { label: "New category", onSelect: newCategory },
+        openBoardItem(show),
+        ...libraryItems,
+      ]}
+    />
+  );
+}
+
+function Commands({
+  name,
+  prompt,
+  groups,
+  libraryItems,
+}: {
+  /** What a screen reader calls the menu. */
+  name: string;
+  prompt: string;
+  /** The groups before the group of the library. */
+  groups: MenuGroup[];
+  /** The actions of the library. */
+  libraryItems: MenuItem[];
+}) {
+  const { library, service } = useCanvas();
+  const { show, jump, nextLabel, setNextLabel, closeCommands } = useView();
+
+  const allGroups: MenuGroup[] = [
+    ...groups,
     {
       title: `Library: ${library.meta.name || "Untitled library"}`,
-      items: editable
-        ? [{ label: "New category", onSelect: newCategory }, openBoard, ...libraryItems]
-        : [openBoard],
+      items: libraryItems,
     },
     {
       title: "Highlight the next steps",
@@ -56,7 +110,7 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
     const wanted = query.trim().toLowerCase();
     const hits = service.search(query);
     return [
-      ...groups.map((group) => ({
+      ...allGroups.map((group) => ({
         title: group.title,
         rows: group.items
           .filter((item) => item.label.toLowerCase().includes(wanted))
@@ -85,8 +139,8 @@ export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
 
   return (
     <SearchDialog
-      label={editable ? "Search and actions" : "Search"}
-      prompt={editable ? "Search the library, or name an action" : "Search the library"}
+      label={name}
+      prompt={prompt}
       onClose={closeCommands}
       sections={sections}
       empty={(query) => `Nothing matches “${query.trim()}”.`}

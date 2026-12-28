@@ -16,20 +16,20 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
-import type {
-  BoardCategoryDTO,
-  HighlightDTO,
-  NodeDTO,
-  NodeRefDTO,
-  PaletteDTO,
+import {
+  type BoardCategoryDTO,
+  type HighlightDTO,
+  type NodeDTO,
+  type NodeRefDTO,
+  type PaletteDTO,
 } from "../../../pacts";
-
 import { useCanvas } from "./canvas";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -63,7 +63,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   if (!node || "ref" in node) return null;
 
   return (
-    <div className={classes("skill", data.step, data.relation)}>
+    <NodeFrame shape={node.shape} marks={data}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
       {editable ? (
         <EditableText
@@ -79,7 +79,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
       )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
-    </div>
+    </NodeFrame>
   );
 }
 
@@ -92,9 +92,10 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
   const from = origin && (library.categories[origin.categoryId]?.name || "Untitled");
+  const shape = origin?.node.shape;
 
   return (
-    <div className={classes("skill", "reference", data.step, data.relation)}>
+    <NodeFrame shape={shape} reference marks={data}>
       <span className="skill-name">{originName(origin)}</span>
       {origin && (
         <button
@@ -109,7 +110,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
       )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
-    </div>
+    </NodeFrame>
   );
 }
 

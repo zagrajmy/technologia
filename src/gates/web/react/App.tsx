@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import "@fontsource/barlow-semi-condensed/400.css";
 import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
 
 import "./ui.css";
-import type { CanvasState } from "./canvas";
-
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
-import { useServices, useWorkspace } from "./services";
+import { useOpenLibrary, useServices, useWorkspace } from "./services";
 import { parseShareHash, parseViewHash } from "./sharelink";
 import { EDITOR_SIDEBAR } from "./Sidebar";
 import { Viewed } from "./Viewed";
@@ -83,12 +81,8 @@ function JoinFromLink() {
 }
 
 function Library() {
-  const { library: service } = useServices();
-  const { currentId, library } = useWorkspace();
-  const canvas = useMemo<CanvasState>(
-    () => ({ library, service, editable: true }),
-    [library, service],
-  );
+  const { currentId } = useWorkspace();
+  const canvas = useOpenLibrary();
   return (
     <>
       <HistoryKeys />

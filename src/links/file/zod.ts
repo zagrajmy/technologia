@@ -3,6 +3,7 @@ import * as z from "zod";
 import {
   FILE_VERSION,
   HEX_COLOUR,
+  NODE_SHAPES,
   InvalidFileError,
   THEME_COLOURS,
   THEME_PRESETS,
@@ -40,6 +41,7 @@ export const fileSchema = z.object({
             x: z.number(),
             y: z.number(),
             labels: z.record(z.string(), z.literal(true)),
+            shape: z.enum(NODE_SHAPES).optional(),
             ref: z.never().optional(),
           }),
         ]),

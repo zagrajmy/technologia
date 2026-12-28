@@ -1,12 +1,27 @@
 import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts";
+import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
 import { useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
+import { useView } from "./view";
+
+/** Makes a category, opens it and starts renaming it. Only a part of an editable page calls this. */
+export function useNewCategory(): () => void {
+  const { service } = useEditor();
+  const { show } = useView();
+  const { rename } = useOverlays();
+  return () => {
+    const categoryId = service.addCategory("New category");
+    show({ kind: "category", categoryId });
+    rename({ kind: "category", id: categoryId });
+  };
+}
 
 /** The actions of a category, for its menu in the sidebar and for the command menu. */
 export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefined): MenuItem[] {
-  const { library: service, workspace } = useServices();
+  const { service } = useEditor();
+  const { workspace } = useServices();
   const { confirm, rename } = useOverlays();
 
   if (!category) return [];

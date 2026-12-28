@@ -50,6 +50,24 @@ it("writes nested values, single fields and removals", () => {
   store.close();
 });
 
+it("writes the shape of a node, reads no other shape, and removes it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const shape = ["categories", "c1", "nodes", "a", "shape"] as const;
+  const nodes = () => store.read().categories.c1?.nodes;
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "Fire", pinned: false, nodes: { a: node }, edges: {} });
+    w.put(shape, "pill");
+  });
+  expect(nodes()).toStrictEqual({ a: { ...node, shape: "pill" } });
+
+  store.batch((w) => putRaw(w, [...shape], "star"));
+  expect(nodes()).toEqual({ a: node });
+
+  store.batch((w) => w.remove(shape));
+  expect(nodes()).toStrictEqual({ a: node });
+  store.close();
+});
+
 it("returns the same snapshot until the library changes", () => {
   const store = stores.open(crypto.randomUUID());
   const before = store.read();
