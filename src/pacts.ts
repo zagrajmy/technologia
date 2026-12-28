@@ -137,11 +137,19 @@ export interface ShareDTO {
   peers: number;
 }
 
+/** Whether the history of a library holds a step to undo, and a step to redo. */
+export interface HistoryDTO {
+  undo: boolean;
+  redo: boolean;
+}
+
 export interface WorkspaceDTO {
   libraries: LibraryRefDTO[];
   currentId: Id;
   library: LibraryDTO;
   share: ShareDTO | null;
+  /** The history of the open library. */
+  history: HistoryDTO;
 }
 
 /** What a label leads to next: the nodes, and the links that lead to them. */
@@ -431,8 +439,19 @@ export interface LibraryStoreProtocol {
   /** The same object until the library changes. */
   read(): LibraryDTO;
   subscribe(listener: () => void): () => void;
-  /** Peers receive the writes of one batch together. */
+  /**
+   * Peers receive the writes of one batch together. A batch is one step of
+   * the history, and batches that follow one another within a moment are one
+   * step together. A step holds no write to the library name.
+   */
   batch(write: (writer: StoreWriterProtocol) => void): void;
+  /** A batch that is no step of the history, and that leaves the steps to redo in place. */
+  batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void;
+  history(): HistoryDTO;
+  /** Takes back the last step. Leaves the changes of peers in place. Does nothing with no step. */
+  undo(): void;
+  /** Makes the change of the last undo again. Does nothing with no step. */
+  redo(): void;
   /** Ends the sharing session before it, when there is one. */
   share(room: string, key: string, onPeers: (count: number) => void): void;
   stopSharing(): void;
@@ -562,6 +581,10 @@ export interface WorkspaceServiceProtocol {
   createLibrary(name: string): void;
   openLibrary(id: Id): void;
   renameLibrary(name: string): void;
+  /** Takes back the last step that this device made in the open library, when there is one. */
+  undo(): void;
+  /** Makes the change of the last undo again, when there is one. */
+  redo(): void;
   /**
    * Deletes a library from this device, and opens another one when it was the
    * open one. Does nothing when the list no longer holds `id`.

@@ -46,6 +46,24 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     return () => removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!editable) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      // A text field undoes its own typing, and a question that waits must not see the library change under it.
+      const { target } = event;
+      if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (key === "z" && !event.shiftKey) workspace.undo();
+      else workspace.redo();
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [editable, workspace]);
+
   const importFile = async (file: File | undefined) => {
     if (!file) return;
     try {

@@ -15,6 +15,7 @@ import { LibraryService } from "./mills/library";
 import { LoginService } from "./mills/login";
 import { readOnlyLibrary } from "./mills/readonly";
 import { WorkspaceService } from "./mills/workspace";
+import { HISTORY_PAUSE_MS, HISTORY_STEPS } from "./specs";
 
 const signaling: string =
   import.meta.env.VITE_SIGNALING_URL ||
@@ -22,7 +23,7 @@ const signaling: string =
 
 const workspace = new WorkspaceService(
   new LocalStorageLibraryIndex(),
-  new YjsLibraryStores([signaling]),
+  new YjsLibraryStores([signaling], { steps: HISTORY_STEPS, pauseMs: HISTORY_PAUSE_MS }),
   new BrowserFilePort(),
   new HttpSavedLibraries(),
 );

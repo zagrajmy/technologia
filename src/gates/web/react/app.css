@@ -159,6 +159,11 @@ textarea {
   font-size: 0.85rem;
 }
 
+.rail-button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
 .rail-button.live {
   background: var(--marker);
   border-color: var(--marker);

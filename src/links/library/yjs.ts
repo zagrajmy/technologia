@@ -8,6 +8,7 @@ import {
   HEX_COLOUR,
   THEME_COLOURS,
   THEME_PRESETS,
+  type HistoryDTO,
   type Id,
   type LibraryDTO,
   type LibraryStoreProtocol,
@@ -18,6 +19,18 @@ import {
 } from "../../pacts";
 
 const databaseName = (id: Id) => `technologia:${id}`;
+
+/** The parts of the document that the history records. The library name is in none of them. */
+const RECORDED = ["theme", "themes", "categories", "labels"] as const;
+/** The origin of a write that is no step of the history. */
+const UNRECORDED = "unrecorded";
+
+export interface HistoryOptions {
+  /** The most steps the history keeps. */
+  steps: number;
+  /** Batches closer together than this many milliseconds are one step. */
+  pauseMs: number;
+}
 
 // The document comes from disk and from peers. A field that is missing or of
 // the wrong type takes a default, and an entry that is not an object is left
@@ -115,13 +128,23 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #doc = new Y.Doc();
   readonly #persistence: IndexeddbPersistence;
   readonly #signaling: string[];
+  readonly #history: Y.UndoManager;
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
 
-  constructor(id: Id, signaling: string[]) {
+  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
     this.#signaling = signaling;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
+    // The history records the writes with no origin. The device copy and the peers write with an origin of their own.
+    this.#history = new Y.UndoManager(
+      RECORDED.map((root) => this.#doc.getMap(root)),
+      { captureTimeout: pauseMs },
+    );
+    this.#history.on("stack-item-added", () => {
+      // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
+      if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
+    });
     this.#doc.on("update", () => {
       this.#snapshot = null;
       for (const listener of this.#listeners) listener();
@@ -148,6 +171,25 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 
   batch(write: (writer: StoreWriterProtocol) => void): void {
     this.#doc.transact(() => write(new YjsWriter(this.#doc)));
+  }
+
+  batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void {
+    this.#doc.transact(() => write(new YjsWriter(this.#doc)), UNRECORDED);
+  }
+
+  history(): HistoryDTO {
+    return {
+      undo: this.#history.undoStack.length > 0,
+      redo: this.#history.redoStack.length > 0,
+    };
+  }
+
+  undo(): void {
+    this.#history.undo();
+  }
+
+  redo(): void {
+    this.#history.redo();
   }
 
   share(room: string, key: string, onPeers: (count: number) => void): void {
@@ -182,13 +224,15 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 
 export class YjsLibraryStores implements LibraryStoresProtocol {
   readonly #signaling: string[];
+  readonly #history: HistoryOptions;
 
-  constructor(signaling: string[]) {
+  constructor(signaling: string[], history: HistoryOptions) {
     this.#signaling = signaling;
+    this.#history = history;
   }
 
   open(id: Id): LibraryStoreProtocol {
-    return new YjsLibraryStore(id, this.#signaling);
+    return new YjsLibraryStore(id, this.#signaling, this.#history);
   }
 
   destroy(id: Id): Promise<void> {

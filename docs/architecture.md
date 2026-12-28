@@ -47,6 +47,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 - Every change to the content of a library goes through a service in `mills`,
   then through `LibraryStoreProtocol.batch`. The list of libraries and the
   deletion of a library do not use `batch`.
+- The store of the open library keeps a history of the batches that this
+  device wrote, up to 100 steps. Batches less than half a second apart are one
+  step. Undo takes back one step and leaves the changes of peers in place. The
+  history holds no write to the library name, no repair that the app makes by
+  itself, and no content that arrives with a new library. It ends when the
+  store closes.
 - An owner is a person who owns saved libraries. The save service keeps an id
   for each owner and the public key of each passkey. For the sign-up limit it
   also keeps the network address and the time of each sign-up. It removes those

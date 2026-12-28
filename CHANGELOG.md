@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning].
   **Copy to my libraries** puts a copy on the device of the visitor. The owner turns the link off again, and the address then
   shows that nothing is there. The service answers 60 view requests from one
   network address in a minute.
+- Undo and redo: Ctrl+Z takes back the last change to the open library, and
+  Ctrl+Shift+Z or Ctrl+Y makes it again. The sidebar has **Undo** and
+  **Redo**. Undo leaves the changes of peers and the library name in place.
+  The app keeps the last 100 steps until another library opens or the page
+  reloads.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
 - The sidebar shows the version, the author, the license, and links to the

@@ -96,3 +96,8 @@ export const SAVED_LIBRARIES_PER_OWNER = 100;
 
 /** How many times one network address may ask for the library of a view link in a minute. */
 export const VIEW_REQUESTS_PER_MINUTE = 60;
+
+/** How many steps the history of a library keeps for undo. */
+export const HISTORY_STEPS = 100;
+/** Changes that follow one another within this many milliseconds are one step of the history. */
+export const HISTORY_PAUSE_MS = 500;

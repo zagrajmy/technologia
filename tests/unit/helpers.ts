@@ -69,6 +69,10 @@ export function fakeStore(content: LibraryDTO) {
     remove: vi.fn<StoreWriterProtocol["remove"]>(),
   };
   const listeners = new Set<() => void>();
+  const run: LibraryStoreProtocol["batch"] = (write) => {
+    write(writer);
+    for (const listener of listeners) listener();
+  };
   const store = {
     read: vi.fn<LibraryStoreProtocol["read"]>(() => content),
     subscribe: vi.fn<LibraryStoreProtocol["subscribe"]>((listener) => {
@@ -76,10 +80,11 @@ export function fakeStore(content: LibraryDTO) {
       return () => listeners.delete(listener);
     }),
     // Notifies inside the write, as the real store does.
-    batch: vi.fn<LibraryStoreProtocol["batch"]>((write) => {
-      write(writer);
-      for (const listener of listeners) listener();
-    }),
+    batch: vi.fn<LibraryStoreProtocol["batch"]>(run),
+    batchUnrecorded: vi.fn<LibraryStoreProtocol["batchUnrecorded"]>(run),
+    history: vi.fn<LibraryStoreProtocol["history"]>(() => ({ undo: false, redo: false })),
+    undo: vi.fn<LibraryStoreProtocol["undo"]>(),
+    redo: vi.fn<LibraryStoreProtocol["redo"]>(),
     share: vi.fn<LibraryStoreProtocol["share"]>(),
     stopSharing: vi.fn<LibraryStoreProtocol["stopSharing"]>(),
     loaded: vi.fn<LibraryStoreProtocol["loaded"]>(async () => {}),

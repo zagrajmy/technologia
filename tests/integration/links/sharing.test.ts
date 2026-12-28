@@ -37,7 +37,7 @@ const providers = vi.hoisted(() => {
 
 vi.mock("y-webrtc", () => ({ WebrtcProvider: providers }));
 
-const stores = new YjsLibraryStores(["wss://signaling.example"]);
+const stores = new YjsLibraryStores(["wss://signaling.example"], { steps: 3, pauseMs: 0 });
 
 it("shares a library under a room and a key, and counts the peers of both kinds", () => {
   const store = stores.open(crypto.randomUUID());
@@ -77,4 +77,21 @@ it("destroys the document when the library closes", () => {
   expect(doc?.isDestroyed).toBe(false);
   store.close();
   expect(doc?.isDestroyed).toBe(true);
+});
+
+it("leaves the change of a peer in place when it undoes its own step", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.share("room", "key", () => {});
+  const provider = providers.made.at(-1);
+  const label = { name: "Peer", sign: "", colour: "#112233" };
+
+  provider?.doc.transact(() => provider.doc.getMap("labels").set("theirs", label), provider);
+  expect(store.history()).toEqual({ undo: false, redo: false });
+
+  store.batch((w) => w.put(["labels", "mine"], label));
+  provider?.doc.transact(() => provider.doc.getMap("labels").set("later", label), provider);
+  store.undo();
+  expect(Object.keys(store.read().labels).toSorted()).toEqual(["later", "theirs"]);
+  expect(store.history()).toEqual({ undo: false, redo: true });
+  store.close();
 });

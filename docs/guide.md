@@ -155,6 +155,21 @@ library, and the label highlights.
 - To go to a result, click it. A node result opens its category, selects the
   node and puts it in the middle of the canvas.
 
+## Undo and redo
+
+Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z
+or Ctrl+Y to redo it. The sidebar has **Undo** and **Redo** for a screen with
+no keyboard.
+
+- One action is one step. Changes that follow one another within half a
+  second are one step together, so one undo takes back a burst of typing.
+- Undo takes back only your changes. The changes of the people you share the
+  library with stay.
+- Undo leaves the name of the library alone.
+- In a text field, Ctrl+Z undoes the typing in that field.
+- The app keeps the last 100 steps. It forgets them when you open another
+  library or reload the page.
+
 ## Theme
 
 The theme sets the colours and the grid of the canvas. It belongs to the
