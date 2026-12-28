@@ -4,12 +4,12 @@ import {
   type BoardCategoryDTO,
   type CategoryDTO,
   type EdgeDTO,
+  type HighlightsDTO,
   type Id,
   type LabelDTO,
   type LibraryServiceProtocol,
   type LibraryStoreProtocol,
   type NeighboursDTO,
-  type NextStepsDTO,
   type NodeDTO,
   type NodeRefDTO,
   type OriginDTO,
@@ -26,9 +26,9 @@ import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout } from "./layout";
 import {
   edgeId,
+  highlights,
   nearLink,
   neighbours,
-  nextSteps,
   nodeAt,
   origin,
   search,
@@ -268,8 +268,8 @@ export class LibraryService implements LibraryServiceProtocol {
     return origin(this.#store().read(), categoryId, nodeId);
   }
 
-  nextSteps(categoryId: Id, labelId: Id): NextStepsDTO {
-    return nextSteps(this.#store().read(), categoryId, labelId);
+  highlights(categoryId: Id, labelId: Id | null, selectedNodeId: Id | null): HighlightsDTO {
+    return highlights(this.#store().read(), categoryId, labelId, selectedNodeId);
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
