@@ -79,6 +79,7 @@ function setupWorkspace(
   };
   const files = {
     parse: vi.fn<FilePortProtocol["parse"]>(),
+    pick: vi.fn<FilePortProtocol["pick"]>(async () => ({ name: "magic.json", text: "{}" })),
     download: vi.fn<FilePortProtocol["download"]>(),
   };
   const saved = {
@@ -150,13 +151,13 @@ describe("WorkspaceService", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
-  it("imports a file by id, so a second import overwrites", () => {
+  it("imports a file by id, so a second import overwrites", async () => {
     const { service, files, opened } = setupWorkspace();
     const c = category({ a: node() });
     const owned = { name: "owned", sign: "★", colour: "#fff" };
     files.parse.mockReturnValue({ version: 1, categories: { c1: c }, labels: { l1: owned } });
-    service.importFile("{}");
-    service.importFile("{}");
+    await service.importFile();
+    await service.importFile();
     expect(opened.get("lib1")?.writer.put.mock.calls).toEqual([
       [["categories", "c1"], c],
       [["labels", "l1"], owned],
@@ -165,7 +166,23 @@ describe("WorkspaceService", () => {
     ]);
   });
 
-  it("takes the theme of an imported file and drops the colours the file does not replace", () => {
+  it("gives the name of the imported file and parses what the port read", async () => {
+    const { service, files } = setupWorkspace();
+    files.parse.mockReturnValue({ version: 1, categories: {}, labels: {} });
+    files.pick.mockResolvedValue({ name: "mine.json", text: '{"a":1}' });
+    await expect(service.importFile()).resolves.toBe("mine.json");
+    expect(files.parse).toHaveBeenCalledExactlyOnceWith('{"a":1}');
+  });
+
+  it("changes nothing when the person cancels the import", async () => {
+    const { service, files, opened } = setupWorkspace();
+    files.pick.mockResolvedValue(null);
+    await expect(service.importFile()).resolves.toBeNull();
+    expect(files.parse).not.toHaveBeenCalled();
+    expect(opened.get("lib1")?.writer.put).not.toHaveBeenCalled();
+  });
+
+  it("takes the theme of an imported file and drops the colours the file does not replace", async () => {
     const { service, files, opened } = setupWorkspace();
     files.parse.mockReturnValue({
       version: 1,
@@ -173,7 +190,7 @@ describe("WorkspaceService", () => {
       categories: {},
       labels: {},
     });
-    service.importFile("{}");
+    await service.importFile();
     const writer = opened.get("lib1")?.writer;
     expect(writer?.put.mock.calls).toEqual([
       [["theme", "preset"], "night"],
@@ -187,11 +204,11 @@ describe("WorkspaceService", () => {
     );
   });
 
-  it("takes the saved themes of an imported file", () => {
+  it("takes the saved themes of an imported file", async () => {
     const { service, files, opened } = setupWorkspace();
     const mine = { name: "Mine", preset: "paper", link: "#abcdef" } as const;
     files.parse.mockReturnValue({ version: 1, themes: { t1: mine }, categories: {}, labels: {} });
-    service.importFile("{}");
+    await service.importFile();
     expect(opened.get("lib1")?.writer.put).toHaveBeenCalledExactlyOnceWith(["themes", "t1"], mine);
   });
 

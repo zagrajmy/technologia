@@ -460,6 +460,8 @@ export interface LibraryIndexProtocol {
 export interface FilePortProtocol {
   /** Raises `InvalidFileError`. */
   parse(text: string): LibraryFileDTO;
+  /** Asks the person for a file and reads it. Null when they cancel. */
+  pick(): Promise<{ name: string; text: string } | null>;
   download(filename: string, file: LibraryFileDTO): void;
 }
 
@@ -573,8 +575,11 @@ export interface WorkspaceServiceProtocol {
   join(ticket: ShareTicketDTO): void;
   exportLibrary(): void;
   exportCategory(categoryId: Id): void;
-  /** Adds the file's content to the open library. Raises `InvalidFileError`. */
-  importFile(text: string): void;
+  /**
+   * Asks for a file and adds its content to the open library. Gives the name of
+   * the file, or null when the person cancels. Rejects with `InvalidFileError`.
+   */
+  importFile(): Promise<string | null>;
   /** The libraries the save service keeps for the logged-in owner. Rejects with `NotLoggedInError`. */
   savedLibraries(): Promise<ListedLibraryDTO[]>;
   /**

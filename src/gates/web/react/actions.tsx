@@ -93,25 +93,13 @@ function useImportFile(): () => void {
   const { workspace } = useServices();
   const { toast } = useOverlays();
 
-  const add = async (file: File) => {
+  return async () => {
     try {
-      workspace.importFile(await file.text());
-      toast(`Added the content of ${file.name}.`);
+      const name = await workspace.importFile();
+      if (name !== null) toast(`Added the content of ${name}.`);
     } catch (error) {
       if (!(error instanceof InvalidFileError)) throw error;
       toast(error.message);
     }
-  };
-
-  return () => {
-    // The file field lives for one question, so no page holds it.
-    const field = document.createElement("input");
-    field.type = "file";
-    field.accept = "application/json,.json";
-    field.addEventListener("change", () => {
-      const file = field.files?.[0];
-      if (file) void add(file);
-    });
-    field.click();
   };
 }
