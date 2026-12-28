@@ -673,8 +673,8 @@ export interface LibraryServiceProtocol {
   mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void;
   /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
   updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
-  /** Null makes the node a rectangle again. Raises `ConflictError` for a reference. */
-  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | null): void;
+  /** No shape makes the node a rectangle again. Raises `ConflictError` for a reference. */
+  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | undefined): void;
   deleteNode(categoryId: Id, nodeId: Id): void;
   /** False when the edge would close a cycle, or when `target` is a reference. */
   canConnect(categoryId: Id, source: Id, target: Id): boolean;

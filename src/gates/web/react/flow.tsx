@@ -17,12 +17,10 @@ import {
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
 import {
-  NODE_SHAPES,
   type BoardCategoryDTO,
   type HighlightDTO,
   type NodeDTO,
   type NodeRefDTO,
-  type NodeShape,
   type PaletteDTO,
 } from "../../../pacts";
 import { useCanvas } from "./canvas";
@@ -31,6 +29,7 @@ import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { NodeFrame, SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
@@ -57,35 +56,6 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
   );
 }
 
-/** The corners of the shapes that a border radius cannot draw, in hundredths of the node box. */
-const OUTLINES: Partial<Record<NodeShape, string>> = {
-  diamond: "50,0 100,50 50,100 0,50",
-  hexagon: "8,0 92,0 100,50 92,100 8,100 0,50",
-};
-
-/** The drawn outline of a node, for a shape that has corners to draw. */
-function Outline({ shape }: { shape: NodeShape | undefined }) {
-  const points = shape && OUTLINES[shape];
-  if (!points) return null;
-  return (
-    <svg className="skill-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-      <polygon points={points} />
-    </svg>
-  );
-}
-
-const SHAPE_NAMES: Record<NodeShape, string> = {
-  pill: "Pill",
-  diamond: "Diamond",
-  hexagon: "Hexagon",
-};
-
-/** The shapes to choose from. Null is the rectangle of a node without a shape. */
-export const SHAPE_CHOICES: { shape: NodeShape | null; label: string }[] = [
-  { shape: null, label: "Rectangle" },
-  ...NODE_SHAPES.map((shape) => ({ shape, label: SHAPE_NAMES[shape] })),
-];
-
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library, service, editable } = useCanvas();
   const [categoryId, nodeId] = parseFlowId(id);
@@ -93,8 +63,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   if (!node || "ref" in node) return null;
 
   return (
-    <div className={classes("skill", node.shape ?? null, data.step, data.relation)}>
-      <Outline shape={node.shape} />
+    <NodeFrame shape={node.shape} marks={data}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
       {editable ? (
         <EditableText
@@ -110,7 +79,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
       )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
-    </div>
+    </NodeFrame>
   );
 }
 
@@ -126,8 +95,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   const shape = origin?.node.shape;
 
   return (
-    <div className={classes("skill", "reference", shape ?? null, data.step, data.relation)}>
-      <Outline shape={shape} />
+    <NodeFrame shape={shape} reference marks={data}>
       <span className="skill-name">{originName(origin)}</span>
       {origin && (
         <button
@@ -142,7 +110,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
       )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />
       <Handle type="source" position={Position.Bottom} isConnectable={isConnectable} />
-    </div>
+    </NodeFrame>
   );
 }
 
@@ -317,7 +285,7 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
       })),
       ...SHAPE_CHOICES.map(({ shape, label }, index) => ({
         label: `Shape: ${label}`,
-        checked: (node.shape ?? null) === shape,
+        checked: node.shape === shape,
         separated: index === 0,
         onSelect: () => service.setNodeShape(categoryId, nodeId, shape),
       })),

@@ -574,7 +574,7 @@ describe("LibraryService", () => {
     const service = new LibraryService(() => store);
     const path = ["categories", "c1", "nodes", "a", "shape"];
     service.setNodeShape("c1", "a", "diamond");
-    service.setNodeShape("c1", "a", null);
+    service.setNodeShape("c1", "a", undefined);
     expect(writer.put).toHaveBeenCalledExactlyOnceWith(path, "diamond");
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(path);
   });

@@ -1,9 +1,9 @@
 import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
 
 import { useCanvas } from "./canvas";
-import { SHAPE_CHOICES } from "./flow";
 import { flowId } from "./flowid";
 import { originName } from "./origin";
+import { SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
 import { useSelectedNode, useView } from "./view";
 
@@ -128,7 +128,7 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
             key={label}
             type="button"
             className="chip"
-            aria-pressed={(node.shape ?? null) === shape}
+            aria-pressed={node.shape === shape}
             onClick={() => service.setNodeShape(categoryId, nodeId, shape)}
           >
             {label}

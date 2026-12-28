@@ -265,12 +265,12 @@ export class LibraryService implements LibraryServiceProtocol {
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
 
-  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | null): void {
+  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | undefined): void {
     if (this.#isReference(categoryId, nodeId)) {
       throw new ConflictError("A reference has no shape of its own. Change the original.");
     }
     const path = ["categories", categoryId, "nodes", nodeId, "shape"] as const;
-    this.#store().batch((w) => (shape === null ? w.remove(path) : w.put(path, shape)));
+    this.#store().batch((w) => (shape === undefined ? w.remove(path) : w.put(path, shape)));
   }
 
   origin(categoryId: Id, nodeId: Id): OriginDTO | null {

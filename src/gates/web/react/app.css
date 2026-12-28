@@ -707,11 +707,12 @@ input.editing {
   background: var(--canvas);
 }
 
-/* A highlight sets the three variables, so a drawn outline takes the colours that the border takes. */
+/* A highlight sets these variables, so the ring of the box and a drawn outline take the same width and colour. */
 .skill {
   --fill: var(--node);
   --edge: var(--node-ink);
   --ring: 0px;
+  --glow: 0px;
   position: relative;
   width: 180px;
   padding: 10px 12px;
@@ -719,6 +720,9 @@ input.editing {
   color: var(--node-ink);
   border: 1.5px solid var(--edge);
   border-radius: 4px 14px 4px 14px;
+  box-shadow:
+    0 0 0 var(--ring) var(--edge),
+    0 0 0 var(--glow) color-mix(in srgb, var(--marker) 45%, transparent);
   transition:
     opacity 0.2s,
     box-shadow 0.2s;
@@ -727,21 +731,19 @@ input.editing {
 .react-flow__node.selected .skill {
   --edge: var(--selected);
   --ring: 2.5px;
-  box-shadow: 0 0 0 2.5px var(--selected);
+  --glow: 0px;
 }
 
 .skill.requires {
   --edge: var(--requires);
   --fill: color-mix(in srgb, var(--requires) 14%, var(--node));
   --ring: 1.5px;
-  box-shadow: 0 0 0 1.5px var(--requires);
 }
 
 .skill.unlocks {
   --edge: var(--unlocks);
   --fill: color-mix(in srgb, var(--unlocks) 14%, var(--node));
   --ring: 1.5px;
-  box-shadow: 0 0 0 1.5px var(--unlocks);
 }
 
 .skill.dim.requires,
@@ -753,8 +755,8 @@ input.editing {
   --fill: var(--marker);
   --edge: #16233b;
   --ring: 0px;
+  --glow: 5px;
   color: #16233b;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker) 45%, transparent);
 }
 
 .skill.dim {
@@ -766,23 +768,28 @@ input.editing {
   border-style: dashed;
 }
 
-.skill.pill {
-  padding-inline: 20px;
-  border-radius: 999px;
+/* Every shape but the rectangle centres its text and the link to the original. */
+.skill.shaped {
   text-align: center;
 }
 
-/*
- * A drawn outline replaces the border and the ring of the box, which cannot follow its corners.
- * The first class makes the rule win over the ring of a selected node.
- */
-.react-flow__node .skill.diamond,
-.react-flow__node .skill.hexagon {
+.shaped .reference-from {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.skill.pill {
+  padding-inline: 20px;
+  border-radius: 999px;
+}
+
+/* A drawn outline replaces the border and the ring of the box, which cannot follow its corners. */
+.skill.diamond,
+.skill.hexagon {
   isolation: isolate;
   background: none;
   border-color: transparent;
   box-shadow: none;
-  text-align: center;
 }
 
 .skill.hexagon {
@@ -816,13 +823,6 @@ input.editing {
 
 .skill.next .skill-outline {
   filter: drop-shadow(0 0 4px var(--marker));
-}
-
-.pill .reference-from,
-.diamond .reference-from,
-.hexagon .reference-from {
-  margin-inline: auto;
-  text-align: center;
 }
 
 .reference-from {
