@@ -1,11 +1,21 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
 import { useCategoryItems, useLibraryItems } from "./actions";
+import { useCanvas } from "./canvas";
+import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { OpenLibraryViewLink } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { Button } from "./ui/button";
@@ -30,9 +40,33 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   node: false,
 };
 
-export function Sidebar() {
-  const { library } = useWorkspace();
-  const { view, newCategory, openCommands, commandsOpen } = useView();
+/** What a page puts in the sidebar around the list of categories. */
+export interface SidebarParts {
+  /** Shown under the app name. */
+  header: ReactNode;
+  /** One category of the list. */
+  Row: ComponentType<{ categoryId: Id; category: CategoryDTO }>;
+  /** Shown above "About". */
+  footer: ReactNode;
+}
+
+/** The sidebar of the page that changes the open library. */
+export const EDITOR_SIDEBAR: SidebarParts = {
+  header: (
+    <>
+      <LibraryButton />
+      <ShareButton />
+      <LoginButton />
+      <CommandsButton>Search and actions</CommandsButton>
+    </>
+  ),
+  Row: CategoryItem,
+  footer: <NewCategoryButton />,
+};
+
+export function Sidebar({ header, Row, footer }: SidebarParts) {
+  const { library } = useCanvas();
+  const { view, commandsOpen } = useView();
   const { isMobile, setOpenMobile } = useSidebar();
   const go = useGo();
   const { renaming } = useOverlays();
@@ -55,13 +89,7 @@ export function Sidebar() {
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
         <SidebarHeader className="gap-2 p-3">
           <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
-          <LibraryButton />
-          <ShareButton />
-          <LoginButton />
-          <button type="button" className="commands-button" onClick={openCommands}>
-            Search and actions
-            <kbd>Ctrl K</kbd>
-          </button>
+          {header}
         </SidebarHeader>
 
         <SidebarContent>
@@ -79,21 +107,39 @@ export function Sidebar() {
                 <SidebarMenuBadge>{categories.filter(([, c]) => c.pinned).length}</SidebarMenuBadge>
               </SidebarMenuItem>
               {categories.map(([categoryId, category]) => (
-                <CategoryItem key={categoryId} categoryId={categoryId} category={category} />
+                <Row key={categoryId} categoryId={categoryId} category={category} />
               ))}
             </SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
 
         <SidebarFooter className="p-3">
-          <Button variant="outline" className="border-dashed" onClick={newCategory}>
-            <PlusIcon />
-            New category
-          </Button>
+          {footer}
           <About />
         </SidebarFooter>
       </nav>
     </SidebarShell>
+  );
+}
+
+/** Opens the menu that holds the search, and the actions of the page. */
+export function CommandsButton({ children }: { children: ReactNode }) {
+  const { openCommands } = useView();
+  return (
+    <button type="button" className="commands-button" onClick={openCommands}>
+      {children}
+      <kbd>Ctrl K</kbd>
+    </button>
+  );
+}
+
+function NewCategoryButton() {
+  const { newCategory } = useView();
+  return (
+    <Button variant="outline" className="border-dashed" onClick={newCategory}>
+      <PlusIcon />
+      New category
+    </Button>
   );
 }
 
@@ -107,13 +153,42 @@ function useGo() {
   };
 }
 
+/** Opens a category. The props of a button add what the editor does with it. */
+function CategoryButton({
+  categoryId,
+  category,
+  ...props
+}: { categoryId: Id; category: CategoryDTO } & ComponentProps<typeof SidebarMenuButton>) {
+  const { view } = useView();
+  const go = useGo();
+  const current = view?.kind === "category" && view.categoryId === categoryId;
+  return (
+    <SidebarMenuButton
+      className="text-base"
+      isActive={current}
+      aria-current={current ? "page" : undefined}
+      onClick={() => go({ kind: "category", categoryId })}
+      {...props}
+    >
+      <span className="min-w-0 flex-1 truncate">{category.name || "Untitled"}</span>
+      {category.pinned && <span className="text-xs text-muted-foreground">pinned</span>}
+    </SidebarMenuButton>
+  );
+}
+
+/** A category that the page can only open. */
+export function CategoryRow({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
+  return (
+    <SidebarMenuItem>
+      <CategoryButton categoryId={categoryId} category={category} />
+    </SidebarMenuItem>
+  );
+}
+
 function CategoryItem({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
   const { library: service } = useServices();
-  const { view } = useView();
   const { menu, rename } = useOverlays();
-  const go = useGo();
   const editKey: RenameKey = { kind: "category", id: categoryId };
-  const current = view?.kind === "category" && view.categoryId === categoryId;
   const items = useCategoryItems(categoryId, category);
   const openMenu = (at: Point) => menu(at, items);
   const onContextMenu = (event: MouseEvent) => {
@@ -132,18 +207,13 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
         onCommit={(name) => service.renameCategory(categoryId, name)}
         idle={
           <>
-            <SidebarMenuButton
-              className="text-base"
-              isActive={current}
-              aria-current={current ? "page" : undefined}
+            <CategoryButton
+              categoryId={categoryId}
+              category={category}
               title="Double-click to rename"
-              onClick={() => go({ kind: "category", categoryId })}
               onDoubleClick={() => rename(editKey)}
               onContextMenu={onContextMenu}
-            >
-              <span className="min-w-0 flex-1 truncate">{category.name || "Untitled"}</span>
-              {category.pinned && <span className="text-xs text-muted-foreground">pinned</span>}
-            </SidebarMenuButton>
+            />
             <SidebarMenuAction
               showOnHover
               aria-label={`Actions for ${category.name}`}
@@ -208,7 +278,6 @@ function ShareButton() {
 function SharePanel() {
   const { workspace } = useServices();
   const { share } = useWorkspace();
-  const [copied, setCopied] = useState(false);
 
   if (!share) {
     return (
@@ -221,6 +290,7 @@ function SharePanel() {
         <button type="button" className="primary" onClick={() => workspace.share()}>
           Make a link
         </button>
+        <OpenLibraryViewLink />
       </div>
     );
   }
@@ -231,25 +301,13 @@ function SharePanel() {
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
-      <p className="link" aria-label="Share link">
-        {link}
-      </p>
-      <div className="panel-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={async () => {
-            await navigator.clipboard.writeText(link);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Link copied" : "Copy link"}
-        </button>
+      <CopyLink link={link} label="Share link">
         <button type="button" onClick={() => workspace.stopSharing()}>
           Stop sharing
         </button>
-      </div>
+      </CopyLink>
       <p>A new link is made each time you start sharing.</p>
+      <OpenLibraryViewLink />
     </div>
   );
 }

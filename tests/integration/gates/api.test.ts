@@ -106,6 +106,8 @@ it.each(
     { method: "GET", path: "/api/libraries/lib" },
     { method: "PUT", path: "/api/libraries/lib" },
     { method: "DELETE", path: "/api/libraries/lib" },
+    { method: "PUT", path: "/api/libraries/lib/view" },
+    { method: "DELETE", path: "/api/libraries/lib/view" },
   ].flatMap((route) => [
     { ...route, login: "no login", cookie: "" },
     { ...route, login: "a login that is unknown", cookie: "login=unknown" },
@@ -128,7 +130,9 @@ it("saves a library with no name and nothing seen, and answers null for one it d
   const { revision } = await saved.json();
 
   const listed = await service.request("/api/libraries");
-  expect(await listed.json()).toEqual({ libraries: [{ id: "lib", name: "", revision }] });
+  expect(await listed.json()).toEqual({
+    libraries: [{ id: "lib", name: "", revision, view: null }],
+  });
   const missing = await service.request("/api/libraries/other");
   expect(missing.status).toBe(200);
   expect(await missing.json()).toBeNull();
@@ -137,6 +141,56 @@ it("saves a library with no name and nothing seen, and answers null for one it d
   expect(again.status).toBe(409);
   const deleted = await service.request("/api/libraries/lib", { method: "DELETE" });
   expect(deleted.status).toBe(204);
+});
+
+it("shows a library through its view link with no login, and null once the link is off", async () => {
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
+  const turnedOn = await service.request("/api/libraries/lib/view", { method: "PUT" });
+  expect(turnedOn.status).toBe(200);
+  const { view } = await turnedOn.json();
+  expect(view).toMatch(/^[\da-f-]{36}$/);
+
+  // A request with no cookie, from another network address.
+  const visit = () =>
+    service.api.request(
+      `/api/views/${view}`,
+      {},
+      { incoming: { socket: { remoteAddress: "203.0.113.9" } } },
+    );
+  const shown = await visit();
+  expect(shown.status).toBe(200);
+  expect(shown.headers.get("Cache-Control")).toBe("no-store");
+  expect(await shown.json()).toEqual({ name: "Mine", file: JSON.parse(FILE) });
+
+  const turnedOff = await service.request("/api/libraries/lib/view", { method: "DELETE" });
+  expect(turnedOff.status).toBe(204);
+  const gone = await visit();
+  expect(gone.status).toBe(200);
+  expect(await gone.json()).toBeNull();
+});
+
+it("answers 404 to a view link for a library that is not saved", async () => {
+  await loginCookie(service);
+  const answers = await Promise.all(
+    ["PUT", "DELETE"].map((method) => service.request("/api/libraries/gone/view", { method })),
+  );
+  expect(answers.map((answer) => answer.status)).toEqual([404, 404]);
+  expect(await answers[0]?.json()).toEqual({ error: "This library is no longer saved online." });
+});
+
+it("answers 429 to an address that asked for too many views", async () => {
+  const answers = await Promise.all(
+    Array.from({ length: 60 }, () => service.request("/api/views/token")),
+  );
+  expect(answers.every((answer) => answer.status === 200)).toBe(true);
+  const refused = await service.request("/api/views/token");
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({
+    error: "Too many requests from your network. Try again in a minute.",
+  });
+  service.visitor.address = "203.0.113.2";
+  expect((await service.request("/api/views/token")).status).toBe(200);
 });
 
 it("answers 400 to a library that is not an export file", async () => {

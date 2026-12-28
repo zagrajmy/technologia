@@ -11,11 +11,11 @@ import {
   type LibraryStoreProtocol,
   type LibraryCopyDTO,
   type LibraryStoresProtocol,
+  type ListedLibraryDTO,
   type LoadMode,
   type ReviewDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
-  type SavedLibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
   type StorePath,
@@ -190,7 +190,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.batch((w) => writeContent(w, file));
   }
 
-  savedLibraries(): Promise<SavedLibraryRefDTO[]> {
+  savedLibraries(): Promise<ListedLibraryDTO[]> {
     return this.#saved.list();
   }
 
@@ -272,13 +272,29 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#see(id, undefined);
   }
 
+  openViewLink(id: Id): Promise<string> {
+    return this.#saved.openView(id);
+  }
+
+  closeViewLink(id: Id): Promise<void> {
+    return this.#saved.closeView(id);
+  }
+
+  view(token: string): Promise<LibraryCopyDTO | null> {
+    return this.#saved.view(token);
+  }
+
+  addCopy(copy: LibraryCopyDTO): Promise<void> {
+    return this.#loadCopy(copy);
+  }
+
   /** Keeps the stored copy that this device last saw of a library, then notifies. */
   #see(id: Id, revision: string | undefined): void {
     this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, revision } : ref)));
     this.#notify();
   }
 
-  async #loadCopy({ name, file }: SavedLibraryDTO): Promise<void> {
+  async #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
     this.#switch(this.#create(`${name} (saved copy)`));
     const store = await this.#loadedStore();
     store?.batch((w) => writeContent(w, file));

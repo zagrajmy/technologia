@@ -86,6 +86,9 @@ function setupWorkspace(
     save: vi.fn<SavedLibrariesGatewayProtocol["save"]>(async () => "rev-new"),
     load: vi.fn<SavedLibrariesGatewayProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibrariesGatewayProtocol["delete"]>(async () => {}),
+    openView: vi.fn<SavedLibrariesGatewayProtocol["openView"]>(async () => "token"),
+    closeView: vi.fn<SavedLibrariesGatewayProtocol["closeView"]>(async () => {}),
+    view: vi.fn<SavedLibrariesGatewayProtocol["view"]>(async () => null),
   };
   const service = new WorkspaceService(index, stores, files, saved);
   return {
@@ -720,7 +723,7 @@ describe("WorkspaceService", () => {
 
   it("lists the libraries that the save service keeps", async () => {
     const { service, saved } = setupWorkspace();
-    const listed = [{ id: "lib9", name: "Online", revision: "r1" }];
+    const listed = [{ id: "lib9", name: "Online", revision: "r1", view: null }];
     saved.list.mockResolvedValue(listed);
     expect(await service.savedLibraries()).toBe(listed);
   });
@@ -1213,5 +1216,53 @@ describe("WorkspaceService", () => {
     expect(service.state().libraries).toEqual([{ id: "lib1", name: "Mine" }]);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib1");
     expect(opened.get("lib1")?.store.share).toHaveBeenCalledWith("r", "k", expect.any(Function));
+  });
+
+  it("turns the view link of a saved library on and off", async () => {
+    const { service, saved } = setupWorkspace();
+    expect(await service.openViewLink("lib1")).toBe("token");
+    expect(saved.openView).toHaveBeenCalledExactlyOnceWith("lib1");
+    await service.closeViewLink("lib1");
+    expect(saved.closeView).toHaveBeenCalledExactlyOnceWith("lib1");
+  });
+
+  const VIEWED = {
+    name: "Online",
+    file: {
+      version: 1 as const,
+      categories: { c1: category({ a: node() }, [], true), c2: category({}) },
+      labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
+    },
+  };
+
+  it("gives the library of a view link and leaves the open library as it was", async () => {
+    const { service, saved, opened } = setupWorkspace();
+    saved.view.mockResolvedValue(VIEWED);
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    expect(await service.view("token")).toBe(VIEWED);
+    expect(saved.view).toHaveBeenCalledExactlyOnceWith("token");
+    expect(listener).not.toHaveBeenCalled();
+    expect(service.state().library.meta.name).toBe("Mine");
+    expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();
+  });
+
+  it("adds a copy as a new library, also when this device holds the library", async () => {
+    const { service, opened, stored } = setupWorkspace(TWO_LIBRARIES);
+    await service.addCopy(VIEWED);
+
+    const { currentId } = service.state();
+    expect(["lib1", "lib2"]).not.toContain(currentId);
+    expect(stored().libraries).toEqual([
+      ...TWO_LIBRARIES.libraries,
+      { id: currentId, name: "Online (saved copy)" },
+    ]);
+    expect(opened.get(currentId)?.writer.put.mock.calls).toEqual(
+      expect.arrayContaining([
+        [["categories", "c1"], VIEWED.file.categories.c1],
+        [["categories", "c2"], VIEWED.file.categories.c2],
+        [["labels", "l1"], VIEWED.file.labels.l1],
+      ]),
+    );
   });
 });
