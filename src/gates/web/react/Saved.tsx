@@ -141,6 +141,12 @@ type Found =
  * library, and turns the link on and off. Absent while no save service answers.
  */
 export function OpenLibraryViewLink() {
+  const { currentId } = useWorkspace();
+  // The panel lives in the overlay layer and outlives a switch of library. A new key drops the old state and its late answers.
+  return <ViewLinkOfLibrary key={currentId} />;
+}
+
+function ViewLinkOfLibrary() {
   const { workspace, login } = useServices();
   const { currentId } = useWorkspace();
   const loginState = useLogin();

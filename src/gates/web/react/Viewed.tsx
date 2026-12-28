@@ -25,6 +25,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   const mounted = useRef(false);
   const [step, setStep] = useState<Step>("asking");
   const [selected, select] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     // A panel of the app that was open must not stay above the page.
@@ -59,11 +60,15 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   }, []);
 
   const copyToDevice = async (copy: LibraryCopyDTO) => {
+    setCopying(true);
     try {
       await services.workspace.addCopy(copy);
     } catch (error) {
       console.error(error);
-      if (mounted.current) toast("The library was not copied to this device.");
+      if (mounted.current) {
+        setCopying(false);
+        toast("The library was not copied to this device.");
+      }
       return;
     }
     // The person may have opened another view link while the copy ran. This page is gone then.
@@ -110,7 +115,9 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
             <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
               {canvas.library.meta.name || "Untitled library"}
             </h1>
-            <Button onClick={() => copyToDevice(copy)}>Copy to my libraries</Button>
+            <Button disabled={copying} onClick={() => copyToDevice(copy)}>
+              Copy to my libraries
+            </Button>
           </header>
           <Board />
         </div>
