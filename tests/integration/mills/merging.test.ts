@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
-import type { LibraryRefDTO, NodeDTO } from "../../../src/pacts";
+import type { FilePortProtocol, LibraryRefDTO, NodeDTO } from "../../../src/pacts";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
@@ -39,7 +39,7 @@ function peer() {
       subscribe: () => () => {},
     },
     stores,
-    { parse: vi.fn<() => never>(), download: () => {} },
+    { parse: vi.fn<FilePortProtocol["parse"]>(), download: () => {} },
     {
       list: async () => [],
       save: async () => "",
@@ -56,15 +56,18 @@ function peer() {
   return { doc, store: workspace.store(), library: new LibraryService(() => workspace.store()) };
 }
 
-/** Gives each peer what the others hold. The cleanup of a peer writes again, so a second round carries that. */
+/** Gives each peer what the others hold, and repeats until a round changes nothing. */
 function sync(peers: Array<{ doc: Y.Doc }>): void {
-  for (let round = 0; round < 2; round += 1) {
+  const vectors = () => peers.map(({ doc }) => Y.encodeStateVector(doc).join()).join("|");
+  let before: string;
+  do {
+    before = vectors();
     for (const from of peers) {
       for (const to of peers) {
         if (from !== to) Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc));
       }
     }
-  }
+  } while (vectors() !== before);
 }
 
 const node = (name: string, label: string): NodeDTO => ({
@@ -99,6 +102,7 @@ it("keeps one original when two peers merge the same two nodes in opposite direc
   second.library.mergeNodes(A, B);
   sync([first, second]);
 
+  // The node in the category with the least id stays the original, so A stays a full node and B becomes a reference to A.
   for (const { store } of [first, second]) {
     const { categories } = store.read();
     expect(categories.c1?.nodes).toEqual({

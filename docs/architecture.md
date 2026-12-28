@@ -94,6 +94,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 | -------------------------- | ---------------------------------------------------- |
 | `tests/unit/`              | The services with mocked protocols, and pure helpers |
 | `tests/integration/links/` | The adapters against real Yjs and a fake IndexedDB   |
+| `tests/integration/mills/` | The services on real Yjs stores, two devices at once |
 | `tests/integration/gates/` | The HTTP API of the save service                     |
 
 The adapters of the save service run against PGlite, which is PostgreSQL in
