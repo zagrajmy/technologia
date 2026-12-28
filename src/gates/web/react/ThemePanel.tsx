@@ -1,13 +1,7 @@
 import { useState } from "react";
 
-import {
-  THEME_COLOURS,
-  THEME_PRESETS,
-  type LibraryServiceProtocol,
-  type ThemeColour,
-  type ThemePreset,
-} from "../../../pacts";
-import { useWorkspace } from "./services";
+import { THEME_COLOURS, THEME_PRESETS, type ThemeColour, type ThemePreset } from "../../../pacts";
+import { useOpenLibrary } from "./services";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
   device: "Device",
@@ -28,12 +22,9 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
   unlocks: "Unlocked nodes",
 };
 
-/**
- * The theme of the open library: a pre-made or saved theme, its replaced colours and the grid.
- * `service` comes from the page: the panel lives in the overlay layer, outside the page that gives the canvas.
- */
-export function ThemePanel({ service }: { service: LibraryServiceProtocol }) {
-  const { library } = useWorkspace();
+/** The theme of the open library: a pre-made or saved theme, its replaced colours and the grid. */
+export function ThemePanel() {
+  const { library, service } = useOpenLibrary();
   const { theme } = library;
   const { colours, lowContrast } = service.palette();
   const choices = service.themeChoices();

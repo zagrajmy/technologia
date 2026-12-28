@@ -7,6 +7,18 @@ import { useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
 import { useView } from "./view";
 
+/** Makes a category, opens it and starts renaming it. Only a part of an editable page calls this. */
+export function useNewCategory(): () => void {
+  const { service } = useEditor();
+  const { show } = useView();
+  const { rename } = useOverlays();
+  return () => {
+    const categoryId = service.addCategory("New category");
+    show({ kind: "category", categoryId });
+    rename({ kind: "category", id: categoryId });
+  };
+}
+
 /** The actions of a category, for its menu in the sidebar and for the command menu. */
 export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefined): MenuItem[] {
   const { service } = useEditor();
@@ -46,7 +58,6 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 
 /** The libraries and the actions of the open one, for the library menu and for the command menu. */
 export function useLibraryItems(): MenuItem[] {
-  const { service } = useEditor();
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover } = useOverlays();
@@ -71,7 +82,7 @@ export function useLibraryItems(): MenuItem[] {
     { label: "Rename", onSelect: () => rename({ kind: "library" }) },
     {
       label: "Theme…",
-      onSelect: () => popover(besideSidebar(), <ThemePanel service={service} />),
+      onSelect: () => popover(besideSidebar(), <ThemePanel />),
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },

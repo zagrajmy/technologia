@@ -10,7 +10,7 @@ import {
 
 import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
-import { useCategoryItems, useLibraryItems } from "./actions";
+import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
@@ -134,7 +134,7 @@ export function CommandsButton({ children }: { children: ReactNode }) {
 }
 
 function NewCategoryButton() {
-  const { newCategory } = useView();
+  const newCategory = useNewCategory();
   return (
     <Button variant="outline" className="border-dashed" onClick={newCategory}>
       <PlusIcon />

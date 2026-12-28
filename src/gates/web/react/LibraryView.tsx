@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { InvalidFileError, type Id } from "../../../pacts";
+import { useNewCategory } from "./actions";
 import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, CategoryReader } from "./CategoryEditor";
@@ -26,7 +27,7 @@ import { useSelectedNode, useView, ViewContext, type View, type ViewState } from
 export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
   const { workspace } = useServices();
   const { library, editable } = canvas;
-  const { rename, toast } = useOverlays();
+  const { toast } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, select] = useState<string | null>(null);
@@ -81,18 +82,12 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       jump: (categoryId, nodeId) =>
         navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
       focus,
-      newCategory: () => {
-        if (!canvas.editable) throw new Error("This page may not change its library.");
-        const categoryId = canvas.service.addCategory("New category");
-        setChosen({ kind: "category", categoryId });
-        rename({ kind: "category", id: categoryId });
-      },
       commandsOpen,
       openCommands: () => setCommandsOpen(true),
       closeCommands: () => setCommandsOpen(false),
       importFile: () => fileInput.current?.click(),
     }),
-    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, canvas, rename],
+    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels],
   );
   return (
     <ViewContext value={state}>
@@ -115,9 +110,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
                 {editable ? (
                   <>
                     <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-                    <button type="button" className="primary" onClick={state.newCategory}>
-                      New category
-                    </button>
+                    <NewCategoryButton />
                   </>
                 ) : (
                   <p>This library has no category.</p>
@@ -149,6 +142,16 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
         )}
       </CanvasContext>
     </ViewContext>
+  );
+}
+
+/** The button of a library with no category. Only an editable page shows it. */
+function NewCategoryButton() {
+  const newCategory = useNewCategory();
+  return (
+    <button type="button" className="primary" onClick={newCategory}>
+      New category
+    </button>
   );
 }
 

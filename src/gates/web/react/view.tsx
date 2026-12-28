@@ -21,8 +21,6 @@ export interface ViewState {
   setNextLabel(labelId: Id | null): void;
   /** The node the canvas brings into sight. Each jump makes a new object. */
   focus: { id: string } | null;
-  /** Makes a category, opens it and starts renaming it. */
-  newCategory(): void;
   /** True while the menu that holds the search and every action is open. */
   commandsOpen: boolean;
   openCommands(): void;
