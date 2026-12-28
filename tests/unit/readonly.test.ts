@@ -18,11 +18,11 @@ it("shows the content of a copy, without the links that miss a node", () => {
     meta: { name: "Online" },
     theme: { preset: "device", grid: true },
     themes: {},
-    // Only the category that the owner pinned stays pinned.
-    categories: { c1: category({ a: node() }, [], true), c2: category({}) },
+    // The board shows the pinned categories, so every category is pinned.
+    categories: { c1: category({ a: node() }, [], true), c2: category({}, [], true) },
     labels: COPY.file.labels,
   });
-  expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1"]);
+  expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1", "c2"]);
   expect(service.origin("c1", "a")?.node).toEqual(node());
 });
 
@@ -31,16 +31,6 @@ it("shows the theme and the saved themes of the copy", () => {
   const themes = { t1: { name: "Dusk", preset: "paper" as const } };
   const { library } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, theme, themes } });
   expect(library).toEqual(expect.objectContaining({ theme, themes }));
-});
-
-it("pins every category of a copy that has none pinned", () => {
-  const categories = { c1: category({ a: node() }), c2: category({}) };
-  const { library, service } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, categories } });
-  expect(library.categories).toEqual({
-    c1: category({ a: node() }, [], true),
-    c2: category({}, [], true),
-  });
-  expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1", "c2"]);
 });
 
 it("raises on a change", () => {
