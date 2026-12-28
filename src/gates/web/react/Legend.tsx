@@ -1,6 +1,7 @@
 import type { Id } from "../../../pacts";
 
-import { below, useOverlays } from "./overlays";
+import { useCanvas } from "./canvas";
+import { below, useOverlays, type Point } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
@@ -18,12 +19,15 @@ const COLOURS = [
 
 /** The labels of the library. A click on one highlights what comes next for it. */
 export function Legend() {
-  const { library: service } = useServices();
-  const { library } = useWorkspace();
+  const { library, service, editable } = useCanvas();
   const { nextLabel, setNextLabel } = useView();
   const { popover } = useOverlays();
   const labels = Object.entries(library.labels);
   const shown = nextLabel === null ? undefined : library.labels[nextLabel];
+  /** Opens the editor of a label. Null on a page that cannot change the labels. */
+  const edit = editable
+    ? (at: Point, labelId: Id) => popover(at, <LabelEditor labelId={labelId} />)
+    : null;
 
   return (
     <section className="legend" aria-label="Labels">
@@ -36,43 +40,49 @@ export function Legend() {
               className="chip"
               aria-pressed={nextLabel === labelId}
               title="Show what comes next for this label"
-              onContextMenu={(event) => {
-                event.preventDefault();
-                popover({ x: event.clientX, y: event.clientY }, <LabelEditor labelId={labelId} />);
-              }}
+              onContextMenu={
+                edit
+                  ? (event) => {
+                      event.preventDefault();
+                      edit({ x: event.clientX, y: event.clientY }, labelId);
+                    }
+                  : undefined
+              }
               onClick={() => setNextLabel(nextLabel === labelId ? null : labelId)}
             >
               <Sign label={label} />
               {label.name}
             </button>
-            <button
-              type="button"
-              className="more"
-              aria-label={`Edit label ${label.name}`}
-              onClick={(event) =>
-                popover(below(event.currentTarget), <LabelEditor labelId={labelId} />)
-              }
-            >
-              ⋯
-            </button>
+            {edit && (
+              <button
+                type="button"
+                className="more"
+                aria-label={`Edit label ${label.name}`}
+                onClick={(event) => edit(below(event.currentTarget), labelId)}
+              >
+                ⋯
+              </button>
+            )}
           </li>
         ))}
-        <li>
-          <button
-            type="button"
-            className="ghost"
-            onClick={(event) => {
-              const labelId = service.addLabel({
-                name: "New label",
-                sign: "★",
-                colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
-              });
-              popover(below(event.currentTarget), <LabelEditor labelId={labelId} />);
-            }}
-          >
-            + Label
-          </button>
-        </li>
+        {edit && (
+          <li>
+            <button
+              type="button"
+              className="ghost"
+              onClick={(event) => {
+                const labelId = service.addLabel({
+                  name: "New label",
+                  sign: "★",
+                  colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
+                });
+                edit(below(event.currentTarget), labelId);
+              }}
+            >
+              + Label
+            </button>
+          </li>
+        )}
       </ul>
       {shown ? (
         <p className="legend-note">
@@ -88,6 +98,7 @@ export function Legend() {
 }
 
 function LabelEditor({ labelId }: { labelId: Id }) {
+  // The editor lives in the overlay layer, outside the page that gives the canvas.
   const { library: service } = useServices();
   const { library } = useWorkspace();
   const { close } = useOverlays();

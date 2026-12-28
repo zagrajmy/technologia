@@ -25,7 +25,8 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | `src/edges/`                    | Nothing yet                                        |                                            |
 
 The interface reaches the services through `useServices()` and reads state
-through `useWorkspace()` and `useLogin()`.
+through `useWorkspace()` and `useLogin()`. It reads the library that a page
+shows through `useCanvas()`: the open library, or the library of a view link.
 
 The repository holds two programs that share `pacts`, `specs` and the layer
 rules. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
@@ -60,6 +61,13 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   holds another one. The list of libraries on a device keeps the revision
   that the device last saved, loaded or found equal to its own copy, so the
   list of a save can tell that another device made the stored copy.
+- A view link shows a saved library to anyone, with no login. The owner turns
+  it on and off. The service keeps a random token for a link that is on, and
+  the address `#view/<token>` names it. The page of the link holds the
+  library itself, in a store that raises on every change, and the open
+  library stays as it was. The interface reads the library from the page
+  through `useCanvas()`, and shows no control that changes it. The service
+  counts the view requests of each network address in memory, for one minute.
 - The save service gives a challenge for each passkey prompt. A challenge
   works once and for five minutes. A login lasts 30 days and travels in a
   cookie. The service keeps only the hash of the login token.
