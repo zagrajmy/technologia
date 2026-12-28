@@ -290,13 +290,14 @@ export function SavedPanel() {
     if (mode === "copy") rename({ kind: "library" });
   };
 
-  const remove = async (id: Id) => {
-    if (await act(() => workspace.deleteSaved(id))) await refresh();
+  /** Runs one change, then asks the service for the list again. The buttons stay off until then. */
+  const change = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    if (await run(action)) await refresh();
+    setBusy(false);
   };
 
-  const changeViewLink = async (change: () => Promise<unknown>) => {
-    if (await act(change)) await refresh();
-  };
+  const remove = (id: Id) => change(() => workspace.deleteSaved(id));
 
   if (!saved) {
     return (
@@ -322,8 +323,8 @@ export function SavedPanel() {
             viewLink={
               view === null ? null : buildViewLink(location.origin + location.pathname, view)
             }
-            openViewLink={() => changeViewLink(() => workspace.openViewLink(id))}
-            closeViewLink={() => changeViewLink(() => workspace.closeViewLink(id))}
+            openViewLink={() => change(() => workspace.openViewLink(id))}
+            closeViewLink={() => change(() => workspace.closeViewLink(id))}
             busy={busy}
             review={() => review(id)}
             load={(mode, reviewed) => load(id, mode, reviewed)}
