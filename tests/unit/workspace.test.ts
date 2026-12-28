@@ -355,6 +355,29 @@ describe("WorkspaceService", () => {
     });
   });
 
+  it("keeps its libraries when the stored list is cleared before this tab creates one", () => {
+    const { service, stored, changeInOtherTab } = setupWorkspace(TWO_LIBRARIES);
+    changeInOtherTab({ libraries: [], currentId: "lib1" });
+    service.createLibrary("New");
+    const { currentId } = service.state();
+    const expected = [...TWO_LIBRARIES.libraries, { id: currentId, name: "New" }];
+    expect(stored().libraries).toEqual(expected);
+    expect(service.state().libraries).toEqual(expected);
+  });
+
+  it("opens a library it holds when the stored list is cleared, and keeps the list", () => {
+    const { service, stored, changeInOtherTab } = setupWorkspace(TWO_LIBRARIES);
+    changeInOtherTab({ libraries: [], currentId: "lib1" });
+    service.openLibrary("lib2");
+    expect(service.state().currentId).toBe("lib2");
+    service.createLibrary("New");
+    const { currentId } = service.state();
+    expect(stored().libraries).toEqual([
+      ...TWO_LIBRARIES.libraries,
+      { id: currentId, name: "New" },
+    ]);
+  });
+
   it("does not reopen a library another tab deleted when this tab deletes the open one", async () => {
     const { service, stored, changeInOtherTab } = setupWorkspace({
       ...TWO_LIBRARIES,

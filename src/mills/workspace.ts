@@ -405,7 +405,17 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Takes the list from the store. Every decision about the list starts from this. */
   #refresh(): void {
-    this.#libraries = this.#index.libraries();
+    this.#libraries = this.#listed();
+  }
+
+  /**
+   * The list from the store, or the list this tab holds when the store has
+   * none. The app saves no empty list that another tab can read, so an empty
+   * one was cleared from outside the app.
+   */
+  #listed(): LibraryRefDTO[] {
+    const stored = this.#index.libraries();
+    return stored.length > 0 ? stored : this.#libraries;
   }
 
   /**
@@ -413,7 +423,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    * opens another one, as a delete in this tab does.
    */
   #reload(): void {
-    this.#refresh();
+    this.#libraries = this.#index.libraries();
     if (this.#libraries.some((ref) => ref.id === this.#currentId)) {
       this.#notify();
       return;
@@ -424,7 +434,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Applies `edit` to the list from the store and saves the result. */
   #edit(edit: ListEdit): void {
-    const edited = edit(this.#index.libraries());
+    const edited = edit(this.#listed());
     this.#index.saveLibraries(edited);
     this.#libraries = edited;
   }
