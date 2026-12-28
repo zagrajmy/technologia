@@ -53,6 +53,69 @@ it("downloads a file that it parses back, and frees the address it made", async 
   expect(port.parse(blob instanceof Blob ? await blob.text() : "")).toEqual(file);
 });
 
+function fakeInput() {
+  return Object.assign(new EventTarget(), {
+    type: "",
+    accept: "",
+    hidden: false,
+    files: null as { name: string; text: () => Promise<string> }[] | null,
+    remove: vi.fn<() => void>(),
+    click: vi.fn<() => void>(),
+  });
+}
+
+function stubPage() {
+  const input = fakeInput();
+  const append = vi.fn<(node: unknown) => void>();
+  vi.stubGlobal("document", { createElement: () => input, body: { append } });
+  return { input, append };
+}
+
+it("asks for a JSON file in a field that is in the page, and reads the chosen one", async () => {
+  const { input, append } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  expect(input).toMatchObject({ type: "file", accept: "application/json,.json", hidden: true });
+  expect(append).toHaveBeenCalledExactlyOnceWith(input);
+  expect(input.click).toHaveBeenCalledOnce();
+
+  input.files = [{ name: "magic.json", text: async () => "the text" }];
+  input.dispatchEvent(new Event("change"));
+
+  expect(await chosen).toEqual({ name: "magic.json", text: "the text" });
+  expect(input.remove).toHaveBeenCalledOnce();
+});
+
+it("gives null when the person cancels", async () => {
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.dispatchEvent(new Event("cancel"));
+
+  expect(await chosen).toBeNull();
+  expect(input.remove).toHaveBeenCalledOnce();
+});
+
+it("gives null when the field reports no file", async () => {
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.files = [];
+  input.dispatchEvent(new Event("change"));
+
+  expect(await chosen).toBeNull();
+});
+
+it("rejects when the chosen file cannot be read", async () => {
+  const { input } = stubPage();
+  const chosen = new BrowserFilePort().choose();
+
+  input.files = [{ name: "x.json", text: () => Promise.reject(new Error("unreadable")) }];
+  input.dispatchEvent(new Event("change"));
+
+  await expect(chosen).rejects.toThrow("unreadable");
+});
+
 it("parses a file it would export", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(file))).toEqual(file);
 });

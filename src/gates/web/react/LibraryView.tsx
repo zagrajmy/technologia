@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { InvalidFileError, type Id } from "../../../pacts";
+import type { Id } from "../../../pacts";
+
 import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, CategoryReader } from "./CategoryEditor";
@@ -26,14 +27,13 @@ import { useSelectedNode, useView, ViewContext, type View, type ViewState } from
 export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
   const { workspace } = useServices();
   const { library, service, editable } = canvas;
-  const { rename, toast } = useOverlays();
+  const { rename } = useOverlays();
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, select] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -63,17 +63,6 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
   }, [editable, workspace]);
-
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      workspace.importFile(await file.text());
-      toast(`Added the content of ${file.name}.`);
-    } catch (error) {
-      if (!(error instanceof InvalidFileError)) throw error;
-      toast(error.message);
-    }
-  };
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -107,7 +96,6 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       commandsOpen,
       openCommands: () => setCommandsOpen(true),
       closeCommands: () => setCommandsOpen(false),
-      importFile: () => fileInput.current?.click(),
     }),
     [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels, service, rename],
   );
@@ -151,19 +139,6 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
         </SidebarProvider>
         {/* The canvas shows the menu when there is one: it adds its own actions. */}
         {!view && commandsOpen && <CommandMenu />}
-        {editable && (
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            aria-label="Import from a file"
-            hidden
-            onChange={(event) => {
-              void importFile(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-        )}
       </CanvasContext>
     </ViewContext>
   );
