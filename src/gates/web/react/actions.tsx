@@ -47,27 +47,14 @@ export function useLibraryItems(): MenuItem[] {
   const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
 
-  const importFile = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "application/json,.json";
-    input.hidden = true;
-    input.addEventListener("cancel", () => input.remove());
-    input.addEventListener("change", async () => {
-      input.remove();
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        workspace.importFile(await file.text());
-        toast(`Added the content of ${file.name}.`);
-      } catch (error) {
-        if (!(error instanceof InvalidFileError)) throw error;
-        toast(error.message);
-      }
-    });
-    // Safari on iOS reports the chosen file only for a field that is in the page.
-    document.body.append(input);
-    input.click();
+  const importFile = async () => {
+    try {
+      const name = await workspace.importFile();
+      if (name !== null) toast(`Added the content of ${name}.`);
+    } catch (error) {
+      if (!(error instanceof InvalidFileError)) throw error;
+      toast(error.message);
+    }
   };
 
   return [
