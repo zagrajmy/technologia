@@ -1,7 +1,7 @@
 import type { Id } from "../../../pacts";
 
 import { useCanvas } from "./canvas";
-import { below, useOverlays } from "./overlays";
+import { below, useOverlays, type Point } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { Sign } from "./Sign";
 import { useView } from "./view";
@@ -24,6 +24,10 @@ export function Legend() {
   const { popover } = useOverlays();
   const labels = Object.entries(library.labels);
   const shown = nextLabel === null ? undefined : library.labels[nextLabel];
+  /** Opens the editor of a label. Null on a page that cannot change the labels. */
+  const edit = editable
+    ? (at: Point, labelId: Id) => popover(at, <LabelEditor labelId={labelId} />)
+    : null;
 
   return (
     <section className="legend" aria-label="Labels">
@@ -36,31 +40,32 @@ export function Legend() {
               className="chip"
               aria-pressed={nextLabel === labelId}
               title="Show what comes next for this label"
-              onContextMenu={(event) => {
-                if (!editable) return;
-                event.preventDefault();
-                popover({ x: event.clientX, y: event.clientY }, <LabelEditor labelId={labelId} />);
-              }}
+              onContextMenu={
+                edit
+                  ? (event) => {
+                      event.preventDefault();
+                      edit({ x: event.clientX, y: event.clientY }, labelId);
+                    }
+                  : undefined
+              }
               onClick={() => setNextLabel(nextLabel === labelId ? null : labelId)}
             >
               <Sign label={label} />
               {label.name}
             </button>
-            {editable && (
+            {edit && (
               <button
                 type="button"
                 className="more"
                 aria-label={`Edit label ${label.name}`}
-                onClick={(event) =>
-                  popover(below(event.currentTarget), <LabelEditor labelId={labelId} />)
-                }
+                onClick={(event) => edit(below(event.currentTarget), labelId)}
               >
                 ⋯
               </button>
             )}
           </li>
         ))}
-        {editable && (
+        {edit && (
           <li>
             <button
               type="button"
@@ -71,7 +76,7 @@ export function Legend() {
                   sign: "★",
                   colour: COLOURS[labels.length % COLOURS.length] ?? "#495057",
                 });
-                popover(below(event.currentTarget), <LabelEditor labelId={labelId} />);
+                edit(below(event.currentTarget), labelId);
               }}
             >
               + Label

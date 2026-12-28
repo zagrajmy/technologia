@@ -1,4 +1,4 @@
-import type { Id, LabelDTO } from "../../../pacts";
+import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
 
 import { useCanvas } from "./canvas";
 import { flowId } from "./flowid";
@@ -44,16 +44,14 @@ export function NodePanel() {
           <>
             <p className="side-hint">
               A reference to a node in “{library.categories[origin.categoryId]?.name || "Untitled"}
-              ”.{editable && " Change the node there."}
+              ”.
             </p>
             <button type="button" onClick={() => jump(origin.categoryId, origin.nodeId)}>
               Go to the original
             </button>
           </>
         ) : (
-          <p className="side-hint">
-            The node of this reference is gone.{editable && " Delete the reference."}
-          </p>
+          <p className="side-hint">The node of this reference is gone.</p>
         )}
         <Marks marks={marks} />
         <h3>Unlocks</h3>
@@ -66,45 +64,9 @@ export function NodePanel() {
     <section className="node-panel" aria-label="Selected node">
       <h2 className="node-title">{node.name || "Untitled"}</h2>
       {editable ? (
-        <textarea
-          aria-label="Description"
-          placeholder="Add a description"
-          rows={4}
-          value={node.description}
-          onChange={(event) =>
-            service.updateNode(categoryId, nodeId, { description: event.target.value })
-          }
-        />
+        <NodeEditor categoryId={categoryId} nodeId={nodeId} node={node} />
       ) : (
-        node.description && <p className="node-description">{node.description}</p>
-      )}
-
-      {!editable ? (
-        <Marks marks={labels.filter(([labelId]) => node.labels[labelId] === true)} />
-      ) : (
-        <>
-          <h3>Marked as</h3>
-          {labels.length === 0 ? (
-            <p className="side-hint">No labels yet. Add one above.</p>
-          ) : (
-            <div className="chips">
-              {labels.map(([labelId, label]) => (
-                <button
-                  key={labelId}
-                  type="button"
-                  className="chip"
-                  aria-pressed={node.labels[labelId] === true}
-                  onClick={() =>
-                    service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId])
-                  }
-                >
-                  <Sign label={label} />
-                  {label.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+        <NodeReader node={node} />
       )}
 
       <h3>Requires</h3>
@@ -113,6 +75,65 @@ export function NodePanel() {
       <h3>Unlocks</h3>
       {nodeList(unlocks, "unlocks", "Nothing yet.")}
     </section>
+  );
+}
+
+interface NodeParts {
+  categoryId: Id;
+  nodeId: Id;
+  node: NodeDTO;
+}
+
+/** The description and the labels of a node, to change. */
+function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
+  const { library, service } = useCanvas();
+  const labels = Object.entries(library.labels);
+  return (
+    <>
+      <textarea
+        aria-label="Description"
+        placeholder="Add a description"
+        rows={4}
+        value={node.description}
+        onChange={(event) =>
+          service.updateNode(categoryId, nodeId, { description: event.target.value })
+        }
+      />
+      <h3>Marked as</h3>
+      {labels.length === 0 ? (
+        <p className="side-hint">No labels yet. Add one above.</p>
+      ) : (
+        <div className="chips">
+          {labels.map(([labelId, label]) => (
+            <button
+              key={labelId}
+              type="button"
+              className="chip"
+              aria-pressed={node.labels[labelId] === true}
+              onClick={() =>
+                service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId])
+              }
+            >
+              <Sign label={label} />
+              {label.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The description and the labels of a node, to read. */
+function NodeReader({ node }: { node: NodeDTO }) {
+  const { library } = useCanvas();
+  return (
+    <>
+      {node.description && <p className="node-description">{node.description}</p>}
+      <Marks
+        marks={Object.entries(library.labels).filter(([labelId]) => node.labels[labelId] === true)}
+      />
+    </>
   );
 }
 

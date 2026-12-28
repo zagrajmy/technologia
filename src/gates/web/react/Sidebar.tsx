@@ -1,5 +1,12 @@
 import { EllipsisIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
 import { About } from "./About";
@@ -33,10 +40,33 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   node: false,
 };
 
-/** `action` takes the place of "New category" on a page that is not editable. */
-export function Sidebar({ action }: { action?: ReactNode }) {
-  const { library, editable } = useCanvas();
-  const { view, newCategory, openCommands, commandsOpen } = useView();
+/** What a page puts in the sidebar around the list of categories. */
+export interface SidebarParts {
+  /** Shown under the app name. */
+  header: ReactNode;
+  /** One category of the list. */
+  Row: ComponentType<{ categoryId: Id; category: CategoryDTO }>;
+  /** Shown above "About". */
+  footer: ReactNode;
+}
+
+/** The sidebar of the page that changes the open library. */
+export const EDITOR_SIDEBAR: SidebarParts = {
+  header: (
+    <>
+      <LibraryButton />
+      <ShareButton />
+      <LoginButton />
+      <CommandsButton>Search and actions</CommandsButton>
+    </>
+  ),
+  Row: CategoryItem,
+  footer: <NewCategoryButton />,
+};
+
+export function Sidebar({ header, Row, footer }: SidebarParts) {
+  const { library } = useCanvas();
+  const { view, commandsOpen } = useView();
   const { isMobile, setOpenMobile } = useSidebar();
   const go = useGo();
   const { renaming } = useOverlays();
@@ -59,19 +89,7 @@ export function Sidebar({ action }: { action?: ReactNode }) {
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
         <SidebarHeader className="gap-2 p-3">
           <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
-          {editable ? (
-            <>
-              <LibraryButton />
-              <ShareButton />
-              <LoginButton />
-            </>
-          ) : (
-            <p className="nav-name px-2">{library.meta.name || "Untitled library"}</p>
-          )}
-          <button type="button" className="commands-button" onClick={openCommands}>
-            {editable ? "Search and actions" : "Search"}
-            <kbd>Ctrl K</kbd>
-          </button>
+          {header}
         </SidebarHeader>
 
         <SidebarContent>
@@ -88,32 +106,40 @@ export function Sidebar({ action }: { action?: ReactNode }) {
                 </SidebarMenuButton>
                 <SidebarMenuBadge>{categories.filter(([, c]) => c.pinned).length}</SidebarMenuBadge>
               </SidebarMenuItem>
-              {categories.map(([categoryId, category]) =>
-                editable ? (
-                  <CategoryItem key={categoryId} categoryId={categoryId} category={category} />
-                ) : (
-                  <SidebarMenuItem key={categoryId}>
-                    <CategoryButton categoryId={categoryId} category={category} />
-                  </SidebarMenuItem>
-                ),
-              )}
+              {categories.map(([categoryId, category]) => (
+                <Row key={categoryId} categoryId={categoryId} category={category} />
+              ))}
             </SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
 
         <SidebarFooter className="p-3">
-          {editable ? (
-            <Button variant="outline" className="border-dashed" onClick={newCategory}>
-              <PlusIcon />
-              New category
-            </Button>
-          ) : (
-            action
-          )}
+          {footer}
           <About />
         </SidebarFooter>
       </nav>
     </SidebarShell>
+  );
+}
+
+/** Opens the menu that holds the search, and the actions of the page. */
+export function CommandsButton({ children }: { children: ReactNode }) {
+  const { openCommands } = useView();
+  return (
+    <button type="button" className="commands-button" onClick={openCommands}>
+      {children}
+      <kbd>Ctrl K</kbd>
+    </button>
+  );
+}
+
+function NewCategoryButton() {
+  const { newCategory } = useView();
+  return (
+    <Button variant="outline" className="border-dashed" onClick={newCategory}>
+      <PlusIcon />
+      New category
+    </Button>
   );
 }
 
@@ -127,7 +153,7 @@ function useGo() {
   };
 }
 
-/** Opens a category. The props of a button add what an editable page does with it. */
+/** Opens a category. The props of a button add what the editor does with it. */
 function CategoryButton({
   categoryId,
   category,
@@ -147,6 +173,15 @@ function CategoryButton({
       <span className="min-w-0 flex-1 truncate">{category.name || "Untitled"}</span>
       {category.pinned && <span className="text-xs text-muted-foreground">pinned</span>}
     </SidebarMenuButton>
+  );
+}
+
+/** A category that the page can only open. */
+export function CategoryRow({ categoryId, category }: { categoryId: Id; category: CategoryDTO }) {
+  return (
+    <SidebarMenuItem>
+      <CategoryButton categoryId={categoryId} category={category} />
+    </SidebarMenuItem>
   );
 }
 

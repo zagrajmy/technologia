@@ -10,6 +10,7 @@ import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useServices, useWorkspace } from "./services";
 import { parseShareHash, parseViewHash } from "./sharelink";
+import { EDITOR_SIDEBAR } from "./Sidebar";
 import { Viewed } from "./Viewed";
 
 export function App() {
@@ -89,5 +90,5 @@ function Library() {
     [library, service],
   );
   // A new key drops the view of the library that was open before.
-  return <LibraryView key={currentId} canvas={canvas} />;
+  return <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />;
 }

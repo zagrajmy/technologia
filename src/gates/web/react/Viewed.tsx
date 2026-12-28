@@ -6,14 +6,15 @@ import { RefusalError, type LibraryCopyDTO } from "../../../pacts";
 import { LibraryView } from "./LibraryView";
 import { useOverlays } from "./overlays";
 import { useServices } from "./services";
+import { CategoryRow, CommandsButton } from "./Sidebar";
 import { Button } from "./ui/button";
 
-/** Where the answer of the save service stands. A refusal carries its message. */
+/** Where the answer of the save service stands. */
 type Step =
-  | "asking"
-  | "missing"
-  | { refused: string }
-  | { copy: LibraryCopyDTO; canvas: CanvasState };
+  | { kind: "asking" }
+  | { kind: "missing" }
+  | { kind: "refused"; message: string }
+  | { kind: "loaded"; copy: LibraryCopyDTO; canvas: CanvasState };
 
 /**
  * The page of a view link: the saved library as the app shows a library, with
@@ -23,7 +24,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   const services = useServices();
   const { close, toast } = useOverlays();
   const mounted = useRef(false);
-  const [step, setStep] = useState<Step>("asking");
+  const [step, setStep] = useState<Step>({ kind: "asking" });
   const [copying, setCopying] = useState(false);
 
   useEffect(() => {
@@ -34,14 +35,17 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
       (copy) => {
         if (!current) return;
         setStep(
-          copy ? { copy, canvas: { ...services.readOnly(copy), editable: false } } : "missing",
+          copy
+            ? { kind: "loaded", copy, canvas: { ...services.readOnly(copy), editable: false } }
+            : { kind: "missing" },
         );
       },
       (error: unknown) => {
         if (!current) return;
         if (!(error instanceof RefusalError)) console.error(error);
         setStep({
-          refused:
+          kind: "refused",
+          message:
             error instanceof RefusalError ? error.message : "The save service did not answer.",
         });
       },
@@ -74,36 +78,50 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
     if (mounted.current) leave();
   };
 
-  if (step === "asking") {
-    return (
-      <main className="blank h-svh">
-        <p>Asking the save service…</p>
-      </main>
-    );
+  switch (step.kind) {
+    case "asking":
+      return (
+        <main className="blank h-svh">
+          <p>Asking the save service…</p>
+        </main>
+      );
+    case "missing":
+      return (
+        <main className="blank h-svh">
+          <h2>Nothing is here</h2>
+          <p>
+            No library has this view link. Its owner turned the link off, or the address is wrong.
+          </p>
+        </main>
+      );
+    case "refused":
+      return (
+        <main className="blank h-svh">
+          <h2>The library did not load</h2>
+          <p>{step.message}</p>
+        </main>
+      );
+    case "loaded": {
+      const { copy, canvas } = step;
+      return (
+        <LibraryView
+          canvas={canvas}
+          sidebar={{
+            header: (
+              <>
+                <p className="nav-name px-2">{canvas.library.meta.name || "Untitled library"}</p>
+                <CommandsButton>Search</CommandsButton>
+              </>
+            ),
+            Row: CategoryRow,
+            footer: (
+              <Button disabled={copying} onClick={() => copyToDevice(copy)}>
+                Copy to my libraries
+              </Button>
+            ),
+          }}
+        />
+      );
+    }
   }
-
-  if (step === "missing" || "refused" in step) {
-    return (
-      <main className="blank h-svh">
-        <h2>{step === "missing" ? "Nothing is here" : "The library did not load"}</h2>
-        <p>
-          {step === "missing"
-            ? "No library has this view link. Its owner turned the link off, or the address is wrong."
-            : step.refused}
-        </p>
-      </main>
-    );
-  }
-
-  const { copy, canvas } = step;
-  return (
-    <LibraryView
-      canvas={canvas}
-      action={
-        <Button disabled={copying} onClick={() => copyToDevice(copy)}>
-          Copy to my libraries
-        </Button>
-      }
-    />
-  );
 }

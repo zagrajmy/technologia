@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
   RefusalError,
@@ -36,6 +36,27 @@ export function useSaveService() {
     },
     [toast],
   );
+}
+
+/**
+ * Runs actions of the save service through `useSaveService`. `busy` is true
+ * while one runs, so the buttons stay off. `change` also runs `refresh` after
+ * an action that succeeds, and the buttons stay off until it ends.
+ */
+function useBusy(refresh: () => Promise<void>) {
+  const run = useSaveService();
+  const [busy, setBusy] = useState(false);
+  const act = async <T,>(action: () => Promise<T>, after?: () => Promise<void>) => {
+    setBusy(true);
+    const done = await run(action);
+    if (done && after) await after();
+    setBusy(false);
+    return done;
+  };
+  const change = async (action: () => Promise<unknown>) => {
+    await act(action, refresh);
+  };
+  return { busy, act, change };
 }
 
 const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
@@ -154,7 +175,6 @@ function ViewLinkOfLibrary() {
   const run = useSaveService();
   const save = useSaveOnline();
   const [found, setFound] = useState<Found>({ kind: "asking" });
-  const [busy, setBusy] = useState(false);
 
   const ask = useCallback(async (): Promise<Found> => {
     const listed = await run(() => workspace.savedLibraries());
@@ -169,25 +189,15 @@ function ViewLinkOfLibrary() {
     if (loggedIn) void ask().then(setFound);
   }, [loggedIn, ask]);
 
-  const act = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    await run(action);
-    setBusy(false);
-  };
-
-  /** Runs one change of the saved copy or of its link, then asks the service what it holds. */
-  const change = (action: () => Promise<unknown>) =>
-    act(async () => {
-      await action();
-      await refresh();
-    });
+  const { busy, act, change } = useBusy(refresh);
 
   if (!loginState) return null;
-  return (
-    <>
-      <hr />
-      <h2>Show this library to anyone</h2>
-      {!loggedIn && (
+  const state: Found | { kind: "loggedOut" } = loggedIn ? found : { kind: "loggedOut" };
+
+  let body: ReactNode;
+  switch (state.kind) {
+    case "loggedOut":
+      body = (
         <>
           <p>
             A view link shows a saved copy of the library to everyone who has the link. Nobody can
@@ -207,14 +217,20 @@ function ViewLinkOfLibrary() {
             </button>
           </div>
         </>
-      )}
-      {loggedIn && found.kind === "asking" && <p>Asking the save service…</p>}
-      {loggedIn && found.kind === "failed" && (
+      );
+      break;
+    case "asking":
+      body = <p>Asking the save service…</p>;
+      break;
+    case "failed":
+      body = (
         <button type="button" disabled={busy} onClick={() => act(refresh)}>
           Ask the save service again
         </button>
-      )}
-      {loggedIn && found.kind === "unsaved" && (
+      );
+      break;
+    case "unsaved":
+      body = (
         <>
           <p>
             A view link shows a saved copy of the library to everyone who has the link. Nobody can
@@ -233,26 +249,36 @@ function ViewLinkOfLibrary() {
             Save and make a view link
           </button>
         </>
-      )}
-      {loggedIn && found.kind === "saved" && (
+      );
+      break;
+    case "saved":
+      body = (
         <>
           <ViewLinkStep
             viewLink={
-              found.view === null
+              state.view === null
                 ? null
-                : buildViewLink(location.origin + location.pathname, found.view)
+                : buildViewLink(location.origin + location.pathname, state.view)
             }
             busy={busy}
             openViewLink={() => change(() => workspace.openViewLink(currentId))}
             closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
           />
-          {found.view !== null && (
+          {state.view !== null && (
             <button type="button" disabled={busy} onClick={() => act(save)}>
               Save again
             </button>
           )}
         </>
-      )}
+      );
+      break;
+  }
+
+  return (
+    <>
+      <hr />
+      <h2>Show this library to anyone</h2>
+      {body}
     </>
   );
 }
@@ -264,7 +290,6 @@ export function SavedPanel() {
   const { close, rename } = useOverlays();
   const run = useSaveService();
   const [saved, setSaved] = useState<ListedLibraryDTO[] | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     const listed = await run(async () => setSaved(await workspace.savedLibraries()));
@@ -275,12 +300,7 @@ export function SavedPanel() {
     void refresh();
   }, [refresh]);
 
-  const act = async <T,>(action: () => Promise<T>) => {
-    setBusy(true);
-    const done = await run(action);
-    setBusy(false);
-    return done;
-  };
+  const { busy, act, change } = useBusy(refresh);
 
   const review = async (id: Id) => (await act(() => workspace.reviewLoad(id)))?.value ?? null;
 
@@ -288,13 +308,6 @@ export function SavedPanel() {
     if (!(await act(() => workspace.loadSaved(id, mode, reviewed)))) return;
     close();
     if (mode === "copy") rename({ kind: "library" });
-  };
-
-  /** Runs one change, then asks the service for the list again. The buttons stay off until then. */
-  const change = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    if (await run(action)) await refresh();
-    setBusy(false);
   };
 
   const remove = (id: Id) => change(() => workspace.deleteSaved(id));
@@ -383,6 +396,12 @@ function SavedRow({
     setStep(IDLE);
   };
 
+  const cancel = (
+    <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
+      Cancel
+    </button>
+  );
+
   return (
     <li>
       <span className="saved-name">{title}</span>
@@ -424,6 +443,7 @@ function SavedRow({
           <button type="button" disabled={busy} onClick={() => answer(() => load("copy", null))}>
             Add a new library
           </button>
+          {cancel}
         </>
       )}
       {step.kind === "view" && (
@@ -446,10 +466,14 @@ function SavedRow({
           >
             Delete saved library
           </button>
+          {cancel}
         </>
       )}
       {step.kind === "review" && step.found.changes.length === 0 && (
-        <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
+        <>
+          <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
+          {cancel}
+        </>
       )}
       {step.kind === "review" && step.found.changes.length > 0 && (
         <>
@@ -463,12 +487,8 @@ function SavedRow({
           >
             Replace the copy on this device
           </button>
+          {cancel}
         </>
-      )}
-      {step.kind !== "idle" && step.kind !== "view" && (
-        <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
-          Cancel
-        </button>
       )}
     </li>
   );

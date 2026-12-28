@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { InvalidFileError, type Id } from "../../../pacts";
 import { Board } from "./Board";
-import { CanvasContext, SelectionContext, useCanvas, type CanvasState } from "./canvas";
+import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, CategoryReader } from "./CategoryEditor";
 import { CommandMenu } from "./CommandMenu";
 import { flowId } from "./flowid";
@@ -12,7 +12,7 @@ import { NodePanel } from "./NodePanel";
 import { originName } from "./origin";
 import { useOverlays } from "./overlays";
 import { useServices } from "./services";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type SidebarParts } from "./Sidebar";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { SidebarProvider, SidebarTrigger } from "./ui/sidebar";
@@ -21,9 +21,9 @@ import { useSelectedNode, useView, ViewContext, type View, type ViewState } from
 /**
  * The page of one library: the sidebar, the canvas, the side panel and the
  * search. On a canvas that is not editable the page shows no control that
- * changes the library, and `action` takes the place of "New category".
+ * changes the library.
  */
-export function LibraryView({ canvas, action }: { canvas: CanvasState; action?: ReactNode }) {
+export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
   const { workspace } = useServices();
   const { library, service, editable } = canvas;
   const { rename, toast } = useOverlays();
@@ -95,60 +95,58 @@ export function LibraryView({ canvas, action }: { canvas: CanvasState; action?: 
   );
   return (
     <ViewContext value={state}>
-      <SelectionContext value={state}>
-        <CanvasContext value={canvas}>
-          <SidebarProvider className="h-svh">
-            <Sidebar action={action} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <PhoneHeader />
-              {view ? (
-                view.kind === "board" ? (
-                  <Board />
-                ) : editable ? (
-                  <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
-                ) : (
-                  <CategoryReader key={view.categoryId} categoryId={view.categoryId} />
-                )
+      <CanvasContext value={canvas}>
+        <SidebarProvider className="h-svh">
+          <Sidebar {...sidebar} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PhoneHeader />
+            {view ? (
+              view.kind === "board" ? (
+                <Board />
+              ) : editable ? (
+                <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
               ) : (
-                <main className="blank">
-                  <h2>Nothing here yet</h2>
-                  {editable ? (
-                    <>
-                      <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-                      <button type="button" className="primary" onClick={state.newCategory}>
-                        New category
-                      </button>
-                    </>
-                  ) : (
-                    <p>This library has no category.</p>
-                  )}
-                </main>
-              )}
-            </div>
-            {!isMobile && (
-              <aside className="side" aria-label={SIDE_PANEL_LABEL}>
-                <Legend />
-                <NodePanel />
-              </aside>
+                <CategoryReader key={view.categoryId} categoryId={view.categoryId} />
+              )
+            ) : (
+              <main className="blank">
+                <h2>Nothing here yet</h2>
+                {editable ? (
+                  <>
+                    <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+                    <button type="button" className="primary" onClick={state.newCategory}>
+                      New category
+                    </button>
+                  </>
+                ) : (
+                  <p>This library has no category.</p>
+                )}
+              </main>
             )}
-          </SidebarProvider>
-          {/* The canvas shows the menu when there is one: it adds its own actions. */}
-          {!view && commandsOpen && <CommandMenu />}
-          {editable && (
-            <input
-              ref={fileInput}
-              type="file"
-              accept="application/json,.json"
-              aria-label="Import from a file"
-              hidden
-              onChange={(event) => {
-                void importFile(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
+          </div>
+          {!isMobile && (
+            <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+              <Legend />
+              <NodePanel />
+            </aside>
           )}
-        </CanvasContext>
-      </SelectionContext>
+        </SidebarProvider>
+        {/* The canvas shows the menu when there is one: it adds its own actions. */}
+        {!view && commandsOpen && <CommandMenu />}
+        {editable && (
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            aria-label="Import from a file"
+            hidden
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        )}
+      </CanvasContext>
     </ViewContext>
   );
 }

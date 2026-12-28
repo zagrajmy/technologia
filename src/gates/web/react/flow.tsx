@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "r
 
 import type { BoardCategoryDTO, NodeDTO, NodeRefDTO, PaletteDTO } from "../../../pacts";
 
-import { useCanvas, useSelection } from "./canvas";
+import { useCanvas } from "./canvas";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId } from "./flowid";
@@ -84,7 +84,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 /** A reference shows its original, and has no top handle: nothing can be its prerequisite. */
 function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>) {
   const { library, service } = useCanvas();
-  const { jump } = useSelection();
+  const { jump } = useView();
   const [categoryId, nodeId] = parseFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || !("ref" in node)) return null;
@@ -150,7 +150,7 @@ export function useGraph(
   items: Pick<BoardCategoryDTO, "categoryId" | "dx" | "dy">[],
 ): [ItemNode[], Edge[]] {
   const { library, service } = useCanvas();
-  const { nextLabel, selected } = useSelection();
+  const { nextLabel, selected } = useView();
   return useMemo(() => {
     // Worked out once for the selection, keyed by flow id, for the nodes and the links.
     const relations = new Map<string, Relation>();
@@ -216,7 +216,7 @@ export function useGraph(
  * React Flow owns positions and selection; the store wins on every other field.
  */
 export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]) {
-  const { selected, select } = useSelection();
+  const { selected, select } = useView();
   const [nodes, setNodes, onNodesChange] = useNodesState<N>(storeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
   useEffect(() => {
@@ -266,7 +266,7 @@ interface MenuExtras {
 /** Gives the menu of a canvas node. The menu is null when the id names no node, and on a canvas that is not editable. */
 function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
-  const { jump } = useSelection();
+  const { jump } = useView();
   const { rename } = useOverlays();
 
   return (id: string): MenuGroup | null => {
@@ -319,7 +319,7 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selected } = useSelection();
+  const { selected, commandsOpen } = useView();
   const { menu } = useOverlays();
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
 
@@ -352,13 +352,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           </Panel>
         )}
       </ReactFlow>
-      <Commands canvas={commandGroups} />
+      {commandsOpen && <CommandMenu canvas={commandGroups} />}
     </main>
   );
-}
-
-/** The command menu while it is open. */
-function Commands({ canvas }: { canvas: () => MenuGroup[] }) {
-  const { commandsOpen } = useView();
-  return commandsOpen && <CommandMenu canvas={canvas} />;
 }

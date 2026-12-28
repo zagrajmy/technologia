@@ -2,12 +2,19 @@ import { createContext, use } from "react";
 
 import type { CategoryDTO, Id, NodeDTO, ReferenceDTO } from "../../../pacts";
 
-import { useCanvas, type SelectionState } from "./canvas";
+import { useCanvas } from "./canvas";
 import { parseFlowId } from "./flowid";
 
 export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 
-export interface ViewState extends SelectionState {
+export interface ViewState {
+  /** The label whose next nodes the canvas highlights. */
+  nextLabel: Id | null;
+  /** The canvas id of the one selected node. */
+  selected: string | null;
+  select(flowId: string | null): void;
+  /** Selects a node, opens its category and brings it into sight. */
+  jump(categoryId: Id, nodeId: Id): void;
   /** Null while the library has no category to show. */
   view: View | null;
   show(view: View): void;
