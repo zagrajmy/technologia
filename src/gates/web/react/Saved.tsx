@@ -12,6 +12,7 @@ import { CopyLink } from "./CopyLink";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildViewLink } from "./sharelink";
+import { useSignUp } from "./signup";
 
 /**
  * Gives a function that runs one action of the save service. It returns the
@@ -43,7 +44,7 @@ export function useSaveService() {
  * while one runs, so the buttons stay off. `change` also runs `refresh` after
  * an action that succeeds, and the buttons stay off until it ends.
  */
-function useBusy(refresh: () => Promise<void>) {
+export function useBusy(refresh?: () => Promise<void>) {
   const run = useSaveService();
   const [busy, setBusy] = useState(false);
   const act = async <T,>(action: () => Promise<T>, after?: () => Promise<void>) => {
@@ -58,6 +59,8 @@ function useBusy(refresh: () => Promise<void>) {
   };
   return { busy, act, change };
 }
+
+export type Act = ReturnType<typeof useBusy>["act"];
 
 const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   category: "Category",
@@ -174,6 +177,7 @@ function ViewLinkOfLibrary() {
   const loggedIn = Boolean(loginState?.owner);
   const run = useSaveService();
   const save = useSaveOnline();
+  const signUp = useSignUp();
   const [found, setFound] = useState<Found>({ kind: "asking" });
 
   const ask = useCallback(async (): Promise<Found> => {
@@ -212,7 +216,7 @@ function ViewLinkOfLibrary() {
             >
               Log in
             </button>
-            <button type="button" disabled={busy} onClick={() => act(() => login.create())}>
+            <button type="button" disabled={busy} onClick={() => act(signUp)}>
               Sign up
             </button>
           </div>
