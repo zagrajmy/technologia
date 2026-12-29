@@ -114,6 +114,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The target of a reference names a category and a node together, so a write replaces it as one value. */
+const WHOLE_KEY = "ref";
+
 /** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
 function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const key of map.keys()) {
@@ -121,7 +124,7 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   }
   for (const [key, child] of Object.entries(value)) {
     const held = map.get(key);
-    if (held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
+    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
     else if (held !== child || typeof child === "object") map.set(key, toShared(child));
   }
 }
@@ -142,7 +145,7 @@ class YjsWriter implements StoreWriterProtocol {
     if (!parent) return;
     const key = lastKey(path);
     const held = parent.get(key);
-    if (held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
+    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
     else parent.set(key, toShared(value));
   }
 

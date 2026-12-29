@@ -192,6 +192,38 @@ it("leaves a category that a peer made and removed out of what undo keeps", () =
   store.close();
 });
 
+const target = (json: unknown) => z.object({ ref: z.unknown() }).parse(json).ref;
+
+it("takes back the target of a reference as a whole when a peer changed a part of it", () => {
+  const { store, peer } = meetPeer();
+  const path = ["categories", "c1", "nodes", "r"] as const;
+  store.batchUnrecorded((w) =>
+    w.put(["categories", "c1"], {
+      name: "C",
+      pinned: false,
+      nodes: { r: { x: 0, y: 0, ref: { categoryId: "old", nodeId: "a" } } },
+      edges: {},
+    }),
+  );
+  store.batch((w) => w.put([...path, "ref"], { categoryId: "new", nodeId: "b" }));
+  const ref = peer
+    .getMap<Y.Map<Y.Map<Y.Map<Y.Map<unknown>>>>>("categories")
+    .get("c1")
+    ?.get("nodes")
+    ?.get("r")
+    ?.get("ref");
+  ref?.set("nodeId", "c");
+
+  store.undo();
+
+  const expected = { categoryId: "old", nodeId: "a" };
+  expect(target(store.read().categories["c1"]?.nodes["r"])).toEqual(expected);
+  expect(target(peer.getMap<Y.Map<unknown>>("categories").toJSON()["c1"].nodes.r)).toEqual(
+    expected,
+  );
+  store.close();
+});
+
 const kept = (json: unknown) => {
   const c1 = z.object({ name: z.string(), nodes: z.record(z.string(), z.unknown()) }).parse(json);
   return { name: c1.name, nodes: Object.keys(c1.nodes).toSorted() };
