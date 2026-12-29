@@ -27,14 +27,7 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import {
-  flowId,
-  nodeFlowId,
-  parseFlowId,
-  parseNodeFlowId,
-  parseTextFlowId,
-  textFlowId,
-} from "./flowid";
+import { flowId, nodeFlowId, parseNodeFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -67,7 +60,7 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library, service, editable } = useCanvas();
-  const [categoryId, nodeId] = parseFlowId(id);
+  const { categoryId, nodeId } = parseNodeFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
 
@@ -96,7 +89,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>) {
   const { library, service } = useCanvas();
   const { jump } = useView();
-  const [categoryId, nodeId] = parseFlowId(id);
+  const { categoryId, nodeId } = parseNodeFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
