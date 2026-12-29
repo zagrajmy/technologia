@@ -60,7 +60,8 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   step. Undo takes back one step and leaves the changes of peers in place. The
   history holds no write to the library name, no repair that the app makes by
   itself, and no content that arrives with a new library. A store that closes
-  stays in memory with its history, without its sharing session, and the next
+  stays in memory with its history, without its sharing session, for the last
+  eight libraries that closed, and the next
   open of the library gives that store again. The store then reads the device
   copy again, and the history takes what another tab wrote there as the
   changes of a peer. The history ends when the page reloads, and when the

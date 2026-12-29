@@ -167,6 +167,24 @@ it("keeps the history of a library that closes, and makes the first change after
   back.close();
 });
 
+it("keeps the history of the last eight closed libraries and ends that of the older ones", () => {
+  const paused = tab(60_000);
+  const ids = Array.from({ length: 9 }, () => crypto.randomUUID());
+  for (const id of ids) {
+    const store = paused.open(id);
+    store.batch((w) => w.put(["labels", "l1"], label));
+    store.close();
+  }
+
+  const histories = ids.toReversed().map((id) => {
+    const back = paused.open(id);
+    const { undo } = back.history();
+    back.close();
+    return undo;
+  });
+  expect(histories).toEqual([...Array.from({ length: 8 }, () => true), false]);
+});
+
 it("tells the listeners of a library that opened again, and not those from before", () => {
   const id = crypto.randomUUID();
   const before = vi.fn<() => void>();

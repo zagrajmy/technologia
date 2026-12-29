@@ -375,10 +375,12 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 }
 
+/** The most closed libraries that the stores keep in memory with their history. */
+const KEPT_CLOSED = 8;
+
 export class YjsLibraryStores implements LibraryStoresProtocol {
   readonly #signaling: string[];
   readonly #history: HistoryOptions;
-  // shortcut: every library that the session opened stays in memory with what it deleted; keep only the last few once a session with many libraries runs short of memory.
   readonly #closed = new Map<Id, YjsLibraryStore>();
 
   constructor(signaling: string[], history: HistoryOptions) {
@@ -394,7 +396,7 @@ export class YjsLibraryStores implements LibraryStoresProtocol {
     return kept;
   }
 
-  /** Keeps a store that closed, in place of an older one of the same library, or ends it. */
+  /** Keeps a store that closed, in place of an older one of the same library, or ends it. The store that closed longest ago makes room. */
   #leave(id: Id): Left {
     return (store, keep) => {
       const held = this.#closed.get(id);
@@ -403,7 +405,13 @@ export class YjsLibraryStores implements LibraryStoresProtocol {
         store.end();
       } else if (held !== store) {
         held?.end();
+        this.#closed.delete(id);
         this.#closed.set(id, store);
+        if (this.#closed.size > KEPT_CLOSED) {
+          const [oldest] = this.#closed.keys();
+          this.#closed.get(oldest)?.end();
+          this.#closed.delete(oldest);
+        }
       }
     };
   }
