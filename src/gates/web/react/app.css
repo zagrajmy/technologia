@@ -838,15 +838,14 @@ input.editing {
 }
 
 .reference-from {
-  display: block;
+  display: inline-block;
   max-width: 100%;
-  margin: 4px auto 0;
+  margin-top: 4px;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font-size: 0.85rem;
-  text-align: center;
   text-decoration: underline;
   overflow-wrap: anywhere;
   opacity: 0.75;
