@@ -275,6 +275,18 @@ it("tells no text of a category that one copy alone holds", () => {
   expect(changes(copy({ texts: { t2: text("gone") } }), none)).toEqual([]);
 });
 
+it("tells a text that moves to or from a category that neither copy holds", () => {
+  const categories = { c1: { ...category({}), name: "Fire" } };
+  const inside = copy({ categories, texts: { t1: text("c1") } });
+  const outside = copy({ categories, texts: { t1: text("gone") } });
+  expect(changes(inside, outside)).toEqual([
+    { id: "text:t1", what: "text", kind: "removed", name: "t", category: "Fire" },
+  ]);
+  expect(changes(outside, inside)).toEqual([
+    { id: "text:t1", what: "text", kind: "added", name: "t", category: "Fire" },
+  ]);
+});
+
 it("compares an entry whose id is a name every object inherits", () => {
   const from = copy({ labels: { constructor: LABEL } });
   expect(changes(from, copy())).toEqual([
