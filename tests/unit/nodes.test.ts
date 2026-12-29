@@ -149,6 +149,20 @@ describe("origin", () => {
     expect(origin(lib, "combat", "again")).toBeNull();
   });
 
+  it("shows the end of a chain whose first step stays in the category of the reference", () => {
+    const stays = library({
+      categories: {
+        a: category({ r: reference("a", "x"), x: reference("b", "y") }),
+        b: category({ y: node() }),
+      },
+    });
+    expect(origin(stays, "a", "r")).toEqual({
+      categoryId: "b",
+      nodeId: "y",
+      node: node(),
+    });
+  });
+
   it("gives nothing for a chain that ends on a lost original", () => {
     const broken = library({
       categories: {

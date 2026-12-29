@@ -87,8 +87,10 @@ const B = { categoryId: "c2", nodeId: "b" };
 const C = { categoryId: "c3", nodeId: "c" };
 
 /** Gives every peer node A, B and C, each in a category of its own. */
-function seed(all: Array<ReturnType<typeof peer>>): void {
-  all[0]?.store.batch((w) => {
+type Peer = ReturnType<typeof peer>;
+
+function seed(all: [Peer, ...Peer[]]): void {
+  all[0].store.batch((w) => {
     for (const [{ categoryId, nodeId }, name] of [
       [A, "A"],
       [B, "B"],
@@ -132,7 +134,7 @@ it("keeps one original when two peers merge the same two nodes in opposite direc
 
 it("shows the final original on each node when two peers merge three nodes in a line", () => {
   const [first, second] = [peer(), peer()];
-  const all = [first, second];
+  const all: [Peer, ...Peer[]] = [first, second];
   seed(all);
 
   first.library.mergeNodes(B, A);
@@ -154,7 +156,7 @@ it("shows the final original on each node when two peers merge three nodes in a 
 
 it("shows one original on each node when three peers merge three nodes in a ring", () => {
   const [first, second, third] = [peer(), peer(), peer()];
-  const all = [first, second, third];
+  const all: [Peer, ...Peer[]] = [first, second, third];
   seed(all);
 
   first.library.mergeNodes(B, A);

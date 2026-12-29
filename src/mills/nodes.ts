@@ -137,9 +137,10 @@ export function origin(
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
+  let node = nodeAt(library.categories, categoryId, nodeId);
+  if (node && !("ref" in node)) return { categoryId, nodeId, node };
   const walked = new Set<string>();
   let at: NodeRefDTO = { categoryId, nodeId };
-  let node = nodeAt(library.categories, categoryId, nodeId);
   while (node && "ref" in node) {
     const key = JSON.stringify([at.categoryId, at.nodeId]);
     if (walked.has(key)) return null;
@@ -147,7 +148,8 @@ export function origin(
     at = node.ref;
     node = nodeAt(library.categories, at.categoryId, at.nodeId);
   }
-  if (!node || (walked.size > 0 && at.categoryId === categoryId)) return null;
+  // Only the end of the chain matters: it must exist and lie outside the category of the start.
+  if (!node || at.categoryId === categoryId) return null;
   return { categoryId: at.categoryId, nodeId: at.nodeId, node };
 }
 
