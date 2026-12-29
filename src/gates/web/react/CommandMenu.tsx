@@ -113,14 +113,14 @@ function Commands({
       ...allGroups.map((group) => ({
         title: group.title,
         rows: group.items
-          .filter((item) => item.label.toLowerCase().includes(wanted))
+          // A command that cannot run, such as Redo with nothing to redo, is no use in a list to pick from.
+          .filter((item) => !item.disabled && item.label.toLowerCase().includes(wanted))
           // Labels can share a name with each other or with an action.
           .map((item, position) => ({
             key: String(position),
             text: item.label,
             checked: item.checked,
             danger: item.danger,
-            disabled: item.disabled,
             run: item.onSelect,
           })),
       })),

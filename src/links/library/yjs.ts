@@ -144,7 +144,12 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     // The history records the writes with no origin. The device copy and the peers write with an origin of their own.
     this.#history = new Y.UndoManager(
       RECORDED.map((root) => this.#doc.getMap(root)),
-      { captureTimeout: pauseMs },
+      {
+        captureTimeout: pauseMs,
+        // Undoing the creation of a map must not delete what a peer put inside it since.
+        deleteFilter: (item) =>
+          !(item.content instanceof Y.ContentType && this.#holdsPeer(item.content.type)),
+      },
     );
     this.#history.on("stack-item-added", () => {
       // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
@@ -155,6 +160,26 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       this.#snapshot = null;
       this.#notify();
     });
+  }
+
+  /** Whether a live item of another client sits in `type`, at any depth. */
+  #holdsPeer(type: Y.AbstractType<unknown>): boolean {
+    // shortcut: walks the whole document for each item an undo deletes; index the peer items once the library is large enough for undo to lag.
+    const owners = new Map<unknown, Y.Item>();
+    const peerParents = new Set<unknown>();
+    for (const structs of this.#doc.store.clients.values()) {
+      for (const struct of structs) {
+        if (!(struct instanceof Y.Item) || struct.deleted) continue;
+        if (struct.content instanceof Y.ContentType) owners.set(struct.content.type, struct);
+        if (struct.id.client !== this.#doc.clientID) peerParents.add(struct.parent);
+      }
+    }
+    for (const start of peerParents) {
+      for (let at = start; at !== undefined; at = owners.get(at)?.parent) {
+        if (at === type) return true;
+      }
+    }
+    return false;
   }
 
   #notify(): void {

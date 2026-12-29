@@ -95,6 +95,7 @@ function Library() {
 /** Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, on the page of the open library. */
 function HistoryKeys() {
   const { workspace } = useServices();
+  const { close } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,12 +107,14 @@ function HistoryKeys() {
       if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
+      // An open menu holds the items as they were when it opened, so Redo would stay greyed out.
+      close();
       if (key === "z" && !event.shiftKey) workspace.undo();
       else workspace.redo();
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [workspace]);
+  }, [workspace, close]);
 
   return null;
 }

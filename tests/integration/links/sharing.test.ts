@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import type { Doc } from "yjs";
 
 import { expect, it, vi } from "vitest";
+import * as Y from "yjs";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 
@@ -92,6 +93,41 @@ it("leaves the change of a peer in place when it undoes its own step", () => {
   provider?.doc.transact(() => provider.doc.getMap("labels").set("later", label), provider);
   store.undo();
   expect(Object.keys(store.read().labels).toSorted()).toEqual(["later", "theirs"]);
+  expect(store.history()).toEqual({ undo: false, redo: true });
+  store.close();
+});
+
+it("keeps what a peer put into a category when the creation of the category is undone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.share("room", "key", () => {});
+  const local = providers.made.at(-1)?.doc;
+  const peer = new Y.Doc();
+  if (!local) throw new Error("The store made no provider.");
+  local.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin !== "peer") Y.applyUpdate(peer, update, "peer");
+  });
+  peer.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin !== "peer") Y.applyUpdate(local, update, "peer");
+  });
+
+  store.batch((w) =>
+    w.put(["categories", "c1"], { name: "New", pinned: false, nodes: {}, edges: {} }),
+  );
+  const nodes = peer.getMap<Y.Map<unknown>>("categories").get("c1")?.get("nodes");
+  if (!(nodes instanceof Y.Map)) throw new Error("The peer did not receive the category.");
+  const node = new Y.Map<unknown>();
+  node.set("name", "Theirs");
+  node.set("description", "");
+  node.set("x", 0);
+  node.set("y", 0);
+  node.set("labels", new Y.Map());
+  nodes.set("n1", node);
+
+  store.undo();
+
+  const category = store.read().categories["c1"];
+  expect(category?.name).toBe("");
+  expect(Object.keys(category?.nodes ?? {})).toEqual(["n1"]);
   expect(store.history()).toEqual({ undo: false, redo: true });
   store.close();
 });
