@@ -136,6 +136,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
+  #peerHolders: Set<unknown> | null = null;
   #updates = 0;
 
   constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
@@ -158,13 +159,19 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     this.#doc.on("update", () => {
       this.#updates += 1;
       this.#snapshot = null;
+      this.#peerHolders = null;
       this.#notify();
     });
   }
 
   /** Whether a live item of another client sits in `type`, at any depth. */
   #holdsPeer(type: Y.AbstractType<unknown>): boolean {
-    // shortcut: walks the whole document for each item an undo deletes; index the peer items once the library is large enough for undo to lag.
+    this.#peerHolders ??= this.#indexPeerHolders();
+    return this.#peerHolders.has(type);
+  }
+
+  /** Every type that has a live item of another client at any depth. */
+  #indexPeerHolders(): Set<unknown> {
     const owners = new Map<unknown, Y.Item>();
     const peerParents = new Set<unknown>();
     for (const structs of this.#doc.store.clients.values()) {
@@ -174,12 +181,11 @@ class YjsLibraryStore implements LibraryStoreProtocol {
         if (struct.id.client !== this.#doc.clientID) peerParents.add(struct.parent);
       }
     }
+    const holders = new Set<unknown>();
     for (const start of peerParents) {
-      for (let at = start; at !== undefined; at = owners.get(at)?.parent) {
-        if (at === type) return true;
-      }
+      for (let at = start; at !== undefined; at = owners.get(at)?.parent) holders.add(at);
     }
-    return false;
+    return holders;
   }
 
   #notify(): void {
