@@ -134,45 +134,6 @@ textarea {
   color: var(--faint);
 }
 
-/* Rail */
-
-.library-button,
-.rail-button,
-.commands-button {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-}
-
-.library-button {
-  font-weight: 600;
-}
-
-.commands-button {
-  color: var(--faint);
-}
-
-.commands-button kbd {
-  font: inherit;
-  font-size: 0.85rem;
-}
-
-.rail-button.live {
-  background: var(--marker);
-  border-color: var(--marker);
-  color: #16233b;
-  font-weight: 600;
-}
-
-.nav-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .more {
   border-color: transparent;
   padding: 2px 8px;

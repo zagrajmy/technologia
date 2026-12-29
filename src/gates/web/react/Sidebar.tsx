@@ -132,10 +132,14 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
 export function CommandsButton({ children }: { children: ReactNode }) {
   const { openCommands } = useCommands();
   return (
-    <button type="button" className="commands-button" onClick={openCommands}>
+    <Button
+      variant="outline"
+      className="w-full justify-between text-muted-foreground"
+      onClick={openCommands}
+    >
       {children}
-      <kbd>Ctrl K</kbd>
-    </button>
+      <kbd className="font-sans text-xs">Ctrl K</kbd>
+    </Button>
   );
 }
 
@@ -251,33 +255,38 @@ function LibraryButton() {
         label="Library name"
         onCommit={(name) => workspace.renameLibrary(name)}
         idle={
-          <button
-            type="button"
-            className="library-button"
+          <Button
+            variant="outline"
+            className="w-full justify-between font-semibold"
             aria-haspopup="menu"
             onClick={(event) => menu(below(event.currentTarget), items)}
           >
-            <span className="nav-name">{library.meta.name || "Untitled library"}</span>
+            <span className="min-w-0 flex-1 truncate text-left">
+              {library.meta.name || "Untitled library"}
+            </span>
             <span aria-hidden="true">▾</span>
-          </button>
+          </Button>
         }
       />
     </div>
   );
 }
 
+/** The marker colour is the same in light and dark, so the text on it is always dark. */
+const LIVE = "bg-(--marker) font-semibold text-[#16233b] hover:bg-(--marker)/80";
+
 function ShareButton() {
   const { share } = useWorkspace();
   const { popover } = useOverlays();
 
   return (
-    <button
-      type="button"
-      className={share ? "rail-button live" : "rail-button"}
+    <Button
+      variant={share ? "default" : "outline"}
+      className={`w-full justify-between ${share ? LIVE : ""}`}
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}
-    </button>
+    </Button>
   );
 }
 
@@ -325,13 +334,13 @@ function LoginButton() {
 
   if (!login) return null;
   return (
-    <button
-      type="button"
-      className="rail-button"
+    <Button
+      variant="outline"
+      className="w-full justify-between"
       onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
     >
       {login.owner ? "Logged in" : "Log in"}
-    </button>
+    </Button>
   );
 }
 
