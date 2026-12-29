@@ -179,7 +179,6 @@ export interface WorkspaceDTO {
   currentId: Id;
   library: LibraryDTO;
   share: ShareDTO | null;
-  /** The history of the open library. */
   history: HistoryDTO;
 }
 
@@ -529,17 +528,9 @@ export interface StoreWriterProtocol {
 export interface LibraryStoreProtocol {
   /** The same object until the library changes. */
   read(): LibraryDTO;
-  /**
-   * The listener runs after every change to the content, and after every undo
-   * and redo, also one that finds only steps that a peer emptied and so leaves
-   * the content as it was.
-   */
+  /** The listener runs after every change to the content and after every undo and redo. */
   subscribe(listener: () => void): () => void;
-  /**
-   * Peers receive the writes of one batch together. A batch is one step of
-   * the history, and batches that follow one another within a moment are one
-   * step together. A step holds no write to the library name.
-   */
+  /** Peers receive the writes of one batch together. A batch is one step of the history. */
   batch(write: (writer: StoreWriterProtocol) => void): void;
   /** A batch that is no step of the history, and that leaves the steps to redo in place. */
   batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void;
