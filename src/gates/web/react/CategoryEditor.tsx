@@ -1,9 +1,9 @@
 import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO, type TextSize } from "../../../pacts";
 import { useNewCategory } from "./actions";
-import { useCanvas, useEditor } from "./canvas";
+import { useEditor } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -13,7 +13,7 @@ import {
   withBlueArrow,
   type ItemNode,
 } from "./flow";
-import { flowId, parseFlowId } from "./flowid";
+import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -22,15 +22,18 @@ import { useView } from "./view";
  * Where the canvas looks when it opens and after a jump.
  * The opening values are kept from the first render: the canvas is rebuilt for each category.
  */
-function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> | null) {
-  const { library } = useCanvas();
+function useCanvasFocus(
+  categoryId: Id,
+  flow: ReactFlowInstance<ItemNode, Edge> | null,
+  hasItems: boolean,
+) {
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.
-    fitOnOpen: Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 0,
+    fitOnOpen: hasItems,
     fitViewOptions: {
       ...fitViewOptions,
       // A jump opens the canvas on its node, not on the whole category.
@@ -48,9 +51,9 @@ function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> 
 /** One category to read: the canvas changes nothing. */
 export function CategoryReader({ categoryId }: { categoryId: Id }) {
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
-  const opening = useCanvasFocus(categoryId, flow);
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
+  const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
   const state = useFlowState(storeNodes, storeEdges);
 
   return (
@@ -79,19 +82,33 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
     null,
   );
+  /** The node that looks for a node of another category to require. */
+  const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
-  const opening = useCanvasFocus(categoryId, flow);
 
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
+  const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
   const state = useFlowState(storeNodes, storeEdges);
+
+  /** Saves where a node or a text now sits. */
+  const moveItem = (item: ItemNode) => {
+    if (item.type === "text") service.updateText(parseTextFlowId(item.id), item.position);
+    else service.updateNode(categoryId, parseFlowId(item.id)[1], item.position);
+  };
+
+  /** Deletes a node, a reference or a text. */
+  const removeItem = (item: ItemNode) => {
+    if (item.type === "text") service.deleteText(parseTextFlowId(item.id));
+    else service.deleteNode(...parseFlowId(item.id));
+  };
 
   /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
-    if (!node || dragged.length > 1) return null;
+    if (!node || dragged.length > 1 || node.type === "text") return null;
     const nodeId = parseFlowId(node.id)[1];
     return service.nearLink(categoryId, nodeId, node.position);
   };
@@ -113,6 +130,12 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     rename({ kind: "node", id });
   };
 
+  const addTextAt = (point: Point | null, size: TextSize) => {
+    const at = point && flow?.screenToFlowPosition(point);
+    if (!at) return;
+    rename({ kind: "text", id: textFlowId(service.addText(categoryId, size, at)) });
+  };
+
   /** Runs the action and shows a conflict as a message. Any other error goes on. */
   const toastConflict = (action: () => void) => {
     try {
@@ -126,7 +149,17 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const addReferenceAt = (point: Point, original: NodeRefDTO) => {
     const at = nodeAt(point);
     if (!at) return;
-    toastConflict(() => select(flowId(categoryId, service.addReference(categoryId, original, at))));
+    toastConflict(() => {
+      select(flowId(categoryId, service.addReference(categoryId, original, at)));
+      toast("To make it a prerequisite, drag from the dot under the reference to a node.");
+    });
+  };
+
+  const requireOriginal = (original: NodeRefDTO) => {
+    if (!requiring) return;
+    toastConflict(() =>
+      select(flowId(categoryId, service.requireOriginal(requiring.node, original))),
+    );
   };
 
   const mergeWith = (other: NodeRefDTO) => {
@@ -171,8 +204,10 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   /** The actions on the canvas itself. Nodes go at `point`. */
   const canvasActions = (point: Point | null): MenuItem[] => [
     { label: "New node", onSelect: () => addNodeAt(point) },
-    { label: "New reference…", onSelect: () => setReferenceAt(point) },
-    { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
+    { label: "New reference to another category…", onSelect: () => setReferenceAt(point) },
+    { label: "New heading", separated: true, onSelect: () => addTextAt(point, "heading") },
+    { label: "New note", onSelect: () => addTextAt(point, "note") },
+    { label: "Arrange nodes to fit the view", separated: true, onSelect: arrangeToView },
   ];
 
   const commands = (): MenuGroup[] => [{ title: "Canvas", items: canvasActions(centre()) }];
@@ -203,6 +238,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         deleteKeyCode={["Backspace", "Delete"]}
         hint="Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
         nodeItems={(at, node) => [
+          {
+            label: "Require a node of another category…",
+            separated: true,
+            onSelect: () => setRequiring({ node: at, name: node.name || "Untitled" }),
+          },
           ...[true, false].map((keeps, index) => ({
             label: keeps
               ? "Merge a duplicate into this node…"
@@ -213,6 +253,25 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           deleteItem(at, "Delete node"),
         ]}
         referenceItems={(at) => [deleteItem(at, "Delete reference")]}
+        textItems={(textId) => {
+          const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
+          return [
+            {
+              label: "Edit text",
+              onSelect: () => rename({ kind: "text", id: textFlowId(textId) }),
+            },
+            {
+              label: size === "heading" ? "Make it a heading" : "Make it a note",
+              onSelect: () => service.updateText(textId, { size }),
+            },
+            {
+              label: "Delete text",
+              danger: true,
+              separated: true,
+              onSelect: () => service.deleteText(textId),
+            },
+          ];
+        }}
         commands={commands}
         onDoubleClick={(event) => {
           const { target } = event;
@@ -239,9 +298,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           ]);
         }}
         onNodeDragStop={(_event, _node, dragged) => {
-          for (const node of dragged) {
-            service.updateNode(categoryId, parseFlowId(node.id)[1], node.position);
-          }
+          for (const node of dragged) moveItem(node);
           const link = linkOnDrop(dragged);
           if (link) service.connect(categoryId, link.source, link.target);
         }}
@@ -254,7 +311,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           );
         }}
         onNodesDelete={(deleted) => {
-          for (const node of deleted) service.deleteNode(...parseFlowId(node.id));
+          for (const node of deleted) removeItem(node);
         }}
         onEdgesDelete={(deleted) => {
           for (const edge of deleted) service.disconnect(...parseFlowId(edge.id));
@@ -268,7 +325,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           >
             Add a node
           </button>
-          {storeNodes.length > 1 && (
+          {Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 1 && (
             <button
               type="button"
               className="canvas-action"
@@ -283,8 +340,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       {referenceAt && (
         <ReferencePicker
           categoryId={categoryId}
+          hint="Type the name of a node in another category. A reference stands for that node on this canvas, so a node here can require it."
           onPick={(original) => addReferenceAt(referenceAt, original)}
           onClose={() => setReferenceAt(null)}
+        />
+      )}
+      {requiring && (
+        <ReferencePicker
+          categoryId={requiring.node.categoryId}
+          label={`Choose the node that “${requiring.name}” requires`}
+          prompt={`Search for the node that “${requiring.name}” requires`}
+          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, with a link that makes it a prerequisite.`}
+          onPick={requireOriginal}
+          onClose={() => setRequiring(null)}
         />
       )}
       {merging && (

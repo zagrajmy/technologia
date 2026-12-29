@@ -9,6 +9,7 @@ export function ReferencePicker({
   label = "Choose a node to reference",
   prompt = "Search for the node to reference",
   initial,
+  hint = "Type the name of a node in another category.",
   onPick,
   onClose,
 }: {
@@ -17,6 +18,8 @@ export function ReferencePicker({
   prompt?: string;
   /** The text the search box starts with. */
   initial?: string;
+  /** What the list says before the person types. */
+  hint?: string;
   onPick(original: NodeRefDTO): void;
   onClose(): void;
 }) {
@@ -37,11 +40,7 @@ export function ReferencePicker({
             .filter((row) => row !== null),
         },
       ]}
-      empty={(query) =>
-        query.trim() === ""
-          ? "Type the name of a node in another category."
-          : `Nothing matches “${query.trim()}”.`
-      }
+      empty={(query) => (query.trim() === "" ? hint : `Nothing matches “${query.trim()}”.`)}
     />
   );
 }
