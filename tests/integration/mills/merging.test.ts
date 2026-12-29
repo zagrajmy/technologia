@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
-import type { FilePortProtocol, LibraryRefDTO, NodeDTO } from "../../../src/pacts";
+import type { LibraryRefDTO, NodeDTO } from "../../../src/pacts";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
@@ -25,6 +25,11 @@ vi.mock("y-webrtc", () => ({
 
 const stores = new YjsLibraryStores([]);
 
+/** The merging test touches no file, so each method of the file port fails when called. */
+function noFile(): never {
+  throw new Error("The merging test must not use the file port.");
+}
+
 /** One device: its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
 function peer() {
   let libraries: LibraryRefDTO[] = [];
@@ -39,11 +44,7 @@ function peer() {
       subscribe: () => () => {},
     },
     stores,
-    {
-      choose: async () => null,
-      parse: vi.fn<FilePortProtocol["parse"]>(),
-      download: () => {},
-    },
+    { choose: noFile, parse: noFile, download: noFile },
     {
       list: async () => [],
       save: async () => "",
