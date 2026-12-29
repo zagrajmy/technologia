@@ -27,6 +27,8 @@ const PARTS = ["meta", "theme", "themes", "categories", "labels"] as const;
 const RECORDED = PARTS.filter((part) => part !== "meta");
 /** The origin of a write that is no step of the history. */
 const UNRECORDED = "unrecorded";
+/** The maps that a category and a node always hold. A write to a missing one goes nowhere. */
+const STRUCTURE = new Set(["nodes", "edges", "labels"]);
 
 export interface HistoryOptions {
   /** The most steps the history keeps. */
@@ -147,9 +149,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       RECORDED.map((root) => this.#doc.getMap(root)),
       {
         captureTimeout: pauseMs,
-        // Undoing the creation of a map must not delete what a peer put inside it since.
-        deleteFilter: (item) =>
-          !(item.content instanceof Y.ContentType && this.#holdsPeer(item.content.type)),
+        // Undoing the creation of a map must not delete what a peer put inside it since, nor the lists that map needs.
+        deleteFilter: (item) => !this.#survives(item),
       },
     );
     this.#history.on("stack-item-added", () => {
@@ -164,19 +165,47 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     });
   }
 
+  /** Whether undo must leave `item` in place: a map with content of a peer, or a list inside such a map. */
+  #survives(item: Y.Item): boolean {
+    if (!(item.content instanceof Y.ContentType)) return false;
+    if (this.#holdsPeer(item.content.type)) return true;
+    return (
+      item.parentSub !== null &&
+      STRUCTURE.has(item.parentSub) &&
+      item.parent instanceof Y.AbstractType &&
+      this.#holdsPeer(item.parent)
+    );
+  }
+
   /** Whether a live item of another client sits in `type`, at any depth. */
   #holdsPeer(type: Y.AbstractType<unknown>): boolean {
     this.#peerHolders ??= this.#indexPeerHolders();
     return this.#peerHolders.has(type);
   }
 
-  /** Every type that has a live item of another client at any depth. */
+  /** The live item that an undo made from `item`, which was deleted. Yjs links a deleted item to its copy. */
+  #restoredFrom(item: Y.Item): Y.Item | undefined {
+    let at = item;
+    while (at.redone !== null) {
+      at = Y.getItem(this.#doc.store, at.redone);
+    }
+    return at !== item && !at.deleted ? at : undefined;
+  }
+
+  /** Every type that has a live item of another client at any depth. An item that an undo brought back from a peer still counts as the peer's. */
   #indexPeerHolders(): Set<unknown> {
     const owners = new Map<unknown, Y.Item>();
     const peerParents = new Set<unknown>();
     for (const structs of this.#doc.store.clients.values()) {
       for (const struct of structs) {
-        if (!(struct instanceof Y.Item) || struct.deleted) continue;
+        if (!(struct instanceof Y.Item)) continue;
+        if (struct.deleted) {
+          if (struct.id.client !== this.#doc.clientID) {
+            const restored = this.#restoredFrom(struct);
+            if (restored) peerParents.add(restored.parent);
+          }
+          continue;
+        }
         if (struct.content instanceof Y.ContentType) owners.set(struct.content.type, struct);
         if (struct.id.client !== this.#doc.clientID) peerParents.add(struct.parent);
       }

@@ -57,6 +57,8 @@ interface Overlays {
   menu(at: Point, items: MenuItem[]): void;
   popover(at: Point, content: ReactNode): void;
   close(): void;
+  /** Closes the open layer only when it is a menu, not a panel that keeps what the user typed. */
+  closeMenu(): void;
   confirm(question: Question): Promise<boolean>;
   toast(message: string): void;
   /** The text that is being renamed in place. */
@@ -87,7 +89,12 @@ export function besideSidebar(): Point {
 const TOAST_MS = 6000;
 
 export function OverlaysProvider({ children }: { children: ReactNode }) {
-  const [layer, setLayer] = useState<{ id: number; at: Point; content: ReactNode } | null>(null);
+  const [layer, setLayer] = useState<{
+    id: number;
+    at: Point;
+    content: ReactNode;
+    isMenu: boolean;
+  } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RenameKey | null>(null);
@@ -101,16 +108,17 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const actions = useMemo(() => {
-    const popover = (at: Point, content: ReactNode) => {
+    const show = (at: Point, content: ReactNode, isMenu: boolean) => {
       nextId.current += 1;
-      setLayer({ id: nextId.current, at, content });
+      setLayer({ id: nextId.current, at, content, isMenu });
     };
     const close = () => setLayer(null);
     return {
-      popover,
+      popover: (at: Point, content: ReactNode) => show(at, content, false),
       close,
+      closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
       menu: (at: Point, items: MenuItem[]) =>
-        popover(at, <MenuList items={items} onDone={close} />),
+        show(at, <MenuList items={items} onDone={close} />, true),
       confirm: (asked: Question) => {
         setQuestion(asked);
         return new Promise<boolean>((resolve) => {

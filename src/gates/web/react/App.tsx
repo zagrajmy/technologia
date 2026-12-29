@@ -92,10 +92,14 @@ function Library() {
   );
 }
 
+/** The elements that take typing. A colour picker or a checkbox does not. */
+const NON_TEXT_INPUTS = "color checkbox radio range button submit reset file image".split(" ");
+const TEXT_FIELD = `input:not(${NON_TEXT_INPUTS.map((type) => `[type=${type}]`).join(",")}), textarea, [contenteditable]`;
+
 /** Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, on the page of the open library. */
 function HistoryKeys() {
   const { workspace } = useServices();
-  const { close } = useOverlays();
+  const { closeMenu } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -104,17 +108,17 @@ function HistoryKeys() {
       if (key !== "z" && key !== "y") return;
       // A text field undoes its own typing, and a question that waits must not see the library change under it.
       const { target } = event;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
+      if (target instanceof Element && target.closest(TEXT_FIELD)) return;
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
       // An open menu holds the items as they were when it opened, so Redo would stay greyed out.
-      close();
+      closeMenu();
       if (key === "z" && !event.shiftKey) workspace.undo();
       else workspace.redo();
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [workspace, close]);
+  }, [workspace, closeMenu]);
 
   return null;
 }
