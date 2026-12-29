@@ -103,13 +103,21 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
   const afters = new Map(Object.entries(to.file.categories));
   const inBoth = (texts: LibraryCopyDTO["file"]["texts"]) =>
     Object.fromEntries(
-      Object.entries(texts ?? {}).filter(
-        ([, { categoryId }]) => befores.has(categoryId) && afters.has(categoryId),
-      ),
+      Object.entries(texts ?? {}).flatMap(([id, text]) => {
+        const category = afters.get(text.categoryId);
+        return category && befores.has(text.categoryId)
+          ? [[id, { ...text, category: category.name }]]
+          : [];
+      }),
     );
   for (const { id, kind, entry } of compare(inBoth(from.file.texts), inBoth(to.file.texts))) {
-    const { name } = afters.get(entry.categoryId)!;
-    found.push({ id: `text:${id}`, what: "text", kind, name: entry.text, category: name });
+    found.push({
+      id: `text:${id}`,
+      what: "text",
+      kind,
+      name: entry.text,
+      category: entry.category,
+    });
   }
 
   for (const { id, kind, entry } of compare(from.file.labels, to.file.labels)) {
