@@ -7,6 +7,8 @@ export const flowId = (categoryId: Id, id: Id) => `${categoryId}/${id}`;
 const TEXT = "text:";
 export const textFlowId = (id: Id) => `${TEXT}${id}`;
 
+export const nodeFlowId = ({ categoryId, nodeId }: NodeRefDTO) => flowId(categoryId, nodeId);
+
 /** What a canvas id names. A reference is a node here. */
 export type FlowItem = ({ kind: "node" } & NodeRefDTO) | { kind: "text"; textId: Id };
 
