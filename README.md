@@ -273,6 +273,9 @@ mise run site:dev     # the documentation site, with live reload
 mise run site:build   # the documentation site, into site/
 ```
 
+CI runs the mutation tests only after a merge to `main`, and they take about 40
+minutes. Run `mise run mutation` before you ask for a review.
+
 The documentation site is MkDocs Material, built from `docs/`. The build is
 strict: a broken link between pages or a broken anchor fails it. The build
 does not check web addresses.
