@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
 import { ConflictError, type LibraryDTO } from "../../src/pacts";
-import { category, fakeStore, library, named, node, reference, withReference } from "./helpers";
+import {
+  category,
+  fakeStore,
+  library,
+  named,
+  node,
+  reference,
+  text,
+  withReference,
+} from "./helpers";
 
 /** "copy" in "magic" repeats "skill" of "combat", and "spell" requires it. */
 const withDuplicate = (more: Partial<LibraryDTO["categories"]> = {}) =>
@@ -502,6 +511,60 @@ describe("LibraryService", () => {
       [["categories", id, "pinned"], true],
     ]);
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["categories", id]);
+  });
+
+  it("deletes a category together with its texts", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: { c1: category({}), c2: category({}) },
+        texts: { t1: text("c1"), t2: text("c2"), t3: text("c1") },
+      }),
+    );
+    new LibraryService(() => store).deleteCategory("c1");
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.remove.mock.calls).toEqual([
+      [["categories", "c1"]],
+      [["texts", "t1"]],
+      [["texts", "t3"]],
+    ]);
+  });
+
+  it("adds a heading and a note at a place, each under a text of its size", () => {
+    const { store, writer } = fakeStore(library({ categories: { c1: category({}) } }));
+    const service = new LibraryService(() => store);
+    const heading = service.addText("c1", "heading", { x: 3, y: 4 });
+    const note = service.addText("c1", "note", { x: 5, y: 6 });
+    expect(heading).not.toBe(note);
+    expect(writer.put.mock.calls).toEqual([
+      [["texts", heading], { categoryId: "c1", text: "New heading", x: 3, y: 4, size: "heading" }],
+      [["texts", note], { categoryId: "c1", text: "New note", x: 5, y: 6, size: "note" }],
+    ]);
+  });
+
+  it("writes only the fields of a text that it is given, and deletes a text", () => {
+    const { store, writer } = fakeStore(library({ texts: { t1: text("c1") } }));
+    const service = new LibraryService(() => store);
+    service.updateText("t1", { text: "Requires level 5" });
+    service.updateText("t1", { size: "heading" });
+    service.updateText("t1", { x: 0, y: 9 });
+    service.deleteText("t1");
+    expect(writer.put.mock.calls).toEqual([
+      [["texts", "t1", "text"], "Requires level 5"],
+      [["texts", "t1", "size"], "heading"],
+      [["texts", "t1", "x"], 0],
+      [["texts", "t1", "y"], 9],
+    ]);
+    expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["texts", "t1"]);
+  });
+
+  it("gives the texts of the library to the layout of the board", () => {
+    const { store } = fakeStore(
+      library({
+        categories: { c1: category({}, [], true) },
+        texts: { t1: text("c1", 30, 0) },
+      }),
+    );
+    expect(new LibraryService(() => store).board()[0]?.dx).toBe(-30);
   });
 
   it("adds a node at a place, without a description or labels", () => {

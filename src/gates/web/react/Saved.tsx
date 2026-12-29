@@ -63,6 +63,7 @@ const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   category: "Category",
   node: "Node",
   reference: "Reference",
+  text: "Text",
   edge: "Link",
   label: "Label",
 };
@@ -80,6 +81,7 @@ function describe(change: ChangeDTO): string {
       return `${ITEMS[change.what]} ${quoted(change.name)}`;
     case "node":
     case "reference":
+    case "text":
       return `${ITEMS[change.what]} ${quoted(change.name)} in ${quoted(change.category)}`;
     case "edge":
       return `${ITEMS.edge} ${quoted(change.name)} → ${quoted(change.target)} in ${quoted(change.category)}`;

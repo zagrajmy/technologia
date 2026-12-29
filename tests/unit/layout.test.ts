@@ -3,17 +3,20 @@ import { describe, expect, it } from "vitest";
 import type { CategoryDTO, NodeDTO } from "../../src/pacts";
 
 import { arrange, boardLayout, crossings } from "../../src/mills/layout";
-import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
-import { category, many, node } from "./helpers";
+import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH, TEXT_WIDTH } from "../../src/specs";
+import { category, many, node, text } from "./helpers";
 
 describe("boardLayout", () => {
   it("puts categories side by side without overlap", () => {
     const first = category({ a: node(100, 50), b: node(300, 200) });
     const second = category({ c: node(-40, 0) });
-    const [one, two] = boardLayout([
-      ["c1", first],
-      ["c2", second],
-    ]);
+    const [one, two] = boardLayout(
+      [
+        ["c1", first],
+        ["c2", second],
+      ],
+      [],
+    );
     expect(one).toMatchObject({ categoryId: "c1", x: 0, y: 0, dx: -100 });
     // The heading sits at the corner; the top node starts one node height below it.
     expect(50 + (one?.dy ?? 0)).toBe(NODE_HEIGHT);
@@ -23,9 +26,41 @@ describe("boardLayout", () => {
   });
 
   it("gives an empty category a slot", () => {
-    expect(boardLayout([["c1", category({})]])).toEqual([
+    expect(boardLayout([["c1", category({})]], [])).toEqual([
       { categoryId: "c1", x: 0, y: 0, dx: 0, dy: NODE_HEIGHT },
     ]);
+  });
+
+  it("counts the texts of a category in its area, and no text of another category", () => {
+    const [one, two] = boardLayout(
+      [
+        ["c1", category({ a: node(100, 50) })],
+        ["c2", category({})],
+      ],
+      [text("c1", 40, 10), text("c1", 400, 90), text("c2", 7, 9), text("c3", -900, -900)],
+    );
+    // The text to the left and above the node sets the corner of the first category.
+    expect(one).toEqual({ categoryId: "c1", x: 0, y: 0, dx: -40, dy: NODE_HEIGHT - 10 });
+    // The text to the right ends the first category. A category with one text is not empty.
+    const firstRight = 400 - 40 + TEXT_WIDTH;
+    expect(two).toEqual({
+      categoryId: "c2",
+      x: firstRight + BOARD_GAP,
+      y: 0,
+      dx: firstRight + BOARD_GAP - 7,
+      dy: NODE_HEIGHT - 9,
+    });
+  });
+
+  it("measures a node by the width of a node, and a text by the width of a text", () => {
+    const wide = boardLayout(
+      [
+        ["c1", category({ a: node(0, 0) })],
+        ["c2", category({})],
+      ],
+      [text("c1", 0, 0)],
+    );
+    expect(wide[1]?.x).toBe(TEXT_WIDTH + BOARD_GAP);
   });
 });
 

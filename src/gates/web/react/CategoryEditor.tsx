@@ -1,7 +1,7 @@
 import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ConflictError, type Id, type NodeRefDTO } from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO, type TextSize } from "../../../pacts";
 import { useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
 import {
@@ -13,7 +13,7 @@ import {
   withBlueArrow,
   type ItemNode,
 } from "./flow";
-import { flowId, parseFlowId } from "./flowid";
+import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -30,7 +30,9 @@ function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> 
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.
-    fitOnOpen: Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 0,
+    fitOnOpen:
+      Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 0 ||
+      Object.values(library.texts).some((text) => text.categoryId === categoryId),
     fitViewOptions: {
       ...fitViewOptions,
       // A jump opens the canvas on its node, not on the whole category.
@@ -91,7 +93,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
-    if (!node || dragged.length > 1) return null;
+    if (!node || dragged.length > 1 || node.type === "text") return null;
     const nodeId = parseFlowId(node.id)[1];
     return service.nearLink(categoryId, nodeId, node.position);
   };
@@ -111,6 +113,12 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const id = flowId(categoryId, service.addNode(categoryId, at));
     select(id);
     rename({ kind: "node", id });
+  };
+
+  const addTextAt = (point: Point | null, size: TextSize) => {
+    const at = point && flow?.screenToFlowPosition(point);
+    if (!at) return;
+    rename({ kind: "text", id: textFlowId(service.addText(categoryId, size, at)) });
   };
 
   /** Runs the action and shows a conflict as a message. Any other error goes on. */
@@ -172,7 +180,9 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const canvasActions = (point: Point | null): MenuItem[] => [
     { label: "New node", onSelect: () => addNodeAt(point) },
     { label: "New reference…", onSelect: () => setReferenceAt(point) },
-    { label: "Arrange nodes to fit the view", onSelect: arrangeToView },
+    { label: "New heading", separated: true, onSelect: () => addTextAt(point, "heading") },
+    { label: "New note", onSelect: () => addTextAt(point, "note") },
+    { label: "Arrange nodes to fit the view", separated: true, onSelect: arrangeToView },
   ];
 
   const commands = (): MenuGroup[] => [{ title: "Canvas", items: canvasActions(centre()) }];
@@ -213,6 +223,25 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           deleteItem(at, "Delete node"),
         ]}
         referenceItems={(at) => [deleteItem(at, "Delete reference")]}
+        textItems={(textId) => {
+          const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
+          return [
+            {
+              label: "Edit text",
+              onSelect: () => rename({ kind: "text", id: textFlowId(textId) }),
+            },
+            {
+              label: size === "heading" ? "Make it a heading" : "Make it a note",
+              onSelect: () => service.updateText(textId, { size }),
+            },
+            {
+              label: "Delete text",
+              danger: true,
+              separated: true,
+              onSelect: () => service.deleteText(textId),
+            },
+          ];
+        }}
         commands={commands}
         onDoubleClick={(event) => {
           const { target } = event;
@@ -240,7 +269,8 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         }}
         onNodeDragStop={(_event, _node, dragged) => {
           for (const node of dragged) {
-            service.updateNode(categoryId, parseFlowId(node.id)[1], node.position);
+            if (node.type === "text") service.updateText(parseTextFlowId(node.id), node.position);
+            else service.updateNode(categoryId, parseFlowId(node.id)[1], node.position);
           }
           const link = linkOnDrop(dragged);
           if (link) service.connect(categoryId, link.source, link.target);
@@ -254,7 +284,10 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           );
         }}
         onNodesDelete={(deleted) => {
-          for (const node of deleted) service.deleteNode(...parseFlowId(node.id));
+          for (const node of deleted) {
+            if (node.type === "text") service.deleteText(parseTextFlowId(node.id));
+            else service.deleteNode(...parseFlowId(node.id));
+          }
         }}
         onEdgesDelete={(deleted) => {
           for (const edge of deleted) service.disconnect(...parseFlowId(edge.id));
@@ -268,7 +301,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           >
             Add a node
           </button>
-          {storeNodes.length > 1 && (
+          {storeNodes.filter((node) => node.type !== "text").length > 1 && (
             <button
               type="button"
               className="canvas-action"

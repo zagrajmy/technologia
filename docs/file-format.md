@@ -1,5 +1,5 @@
 ---
-description: "Technologia file format, version 1: the JSON structure of categories, nodes, edges and labels, every field and rule, and an example to give a language model."
+description: "Technologia file format, version 1: the JSON structure of categories, nodes, edges, labels and texts, every field and rule, and an example to give a language model."
 ---
 
 # Technologia file format, version 1
@@ -18,6 +18,7 @@ file
 ├─ theme        optional: the look of the canvas
 ├─ themes       optional: object: theme id → saved theme
 ├─ labels       object: label id → label
+├─ texts        optional: object: text id → text
 └─ categories   object: category id → category
    └─ category
       ├─ name
@@ -32,19 +33,20 @@ unlinked and place them apart.
 
 ## Fields
 
-Every field is required, except `theme`, `themes`, the colours in a theme and
-the `shape` of a node.
+Every field is required, except `theme`, `themes`, `texts`, the colours in a
+theme and the `shape` of a node.
 Add no other fields.
 
 ### File
 
-| Field        | Type   | Rule                                       |
-| ------------ | ------ | ------------------------------------------ |
-| `version`    | number | Always `1`.                                |
-| `theme`      | object | Optional. See [Theme](#theme).             |
-| `themes`     | object | Optional. See [Saved theme](#saved-theme). |
-| `labels`     | object | Label id → label. May be `{}`.             |
-| `categories` | object | Category id → category. May be `{}`.       |
+| Field        | Type   | Rule                                         |
+| ------------ | ------ | -------------------------------------------- |
+| `version`    | number | Always `1`.                                  |
+| `theme`      | object | Optional. See [Theme](#theme).               |
+| `themes`     | object | Optional. See [Saved theme](#saved-theme).   |
+| `labels`     | object | Label id → label. May be `{}`.               |
+| `texts`      | object | Optional. Text id → text. See [Text](#text). |
+| `categories` | object | Category id → category. May be `{}`.         |
 
 ### Theme
 
@@ -151,6 +153,25 @@ on it.
 | `categoryId`   | string | Id of the category of the original.       |
 | `nodeId`       | string | Id of the original node in that category. |
 
+### Text
+
+A text is a heading or a note on the canvas of a category. Use a heading to
+name a tree. Use a note for a requirement that is not a node, such as
+"Requires level 5". A text belongs to no tree and has no edges.
+
+The texts of every category sit together in `texts` at the top of the file.
+Each text names its category.
+
+| Field        | Type   | Rule                                            |
+| ------------ | ------ | ----------------------------------------------- |
+| `categoryId` | string | Id of the category that shows the text.         |
+| `text`       | string | One line. The app wraps it at a width of 320.   |
+| `x`          | number | Position of the left edge, as on a node.        |
+| `y`          | number | Position of the top edge, as on a node.         |
+| `size`       | string | `"heading"` for large text, `"note"` for small. |
+
+The app shows no text whose `categoryId` names no category.
+
 ### Edge
 
 An edge says that one node is a prerequisite of another.
@@ -186,7 +207,7 @@ name each other in a ring, it turns one of them back into an empty node.
 9. **A reference is never the `target` of an edge.** It can only be the
    `source`. The app removes a link that ends on a reference.
 
-Import replaces by id. A category or label in the file overwrites the one with
+Import replaces by id. A category, label or text in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
 content without touching what is there. A theme in the file replaces the whole
 theme of the library. A saved theme in the file replaces the saved theme with
@@ -202,12 +223,14 @@ anywhere.
 - Centre a node under its prerequisites where you can, so that links cross
   less.
 - Leave 400 or more between two separate trees in one category.
+- Put the heading of a tree 80 above its top node. Put a note beside the node
+  it tells about, 200 or more to the right of the left edge of that node.
 
 ## Example
 
 Two trees in one category, and a second category. "Spark" carries the label
 "owned". "Campfire" requires "Spark" of the other category through a
-reference.
+reference. Each tree has a heading, and a note stands beside "Ice lance".
 
 ```json
 {
@@ -215,6 +238,29 @@ reference.
   "labels": {
     "owned": { "name": "Owned", "sign": "★", "colour": "#2f9e44" },
     "planned": { "name": "Planned", "sign": "→", "colour": "#1971c2" }
+  },
+  "texts": {
+    "fire-heading": {
+      "categoryId": "magic",
+      "text": "Fire",
+      "x": 120,
+      "y": -80,
+      "size": "heading"
+    },
+    "frost-heading": {
+      "categoryId": "magic",
+      "text": "Frost",
+      "x": 760,
+      "y": -80,
+      "size": "heading"
+    },
+    "lance-note": {
+      "categoryId": "magic",
+      "text": "Requires level 5",
+      "x": 960,
+      "y": 150,
+      "size": "note"
+    }
   },
   "categories": {
     "magic": {
@@ -310,6 +356,6 @@ spells of D&D 5e, levels 1 to 3, one category per school">.
 - Answer with one JSON object and nothing else.
 - Before you answer, check: each edge id is "source>target", each edge joins
   two nodes of its own category, no loop exists, each label id on a node
-  exists in "labels", each reference names a node of another category and
-  no edge ends on a reference.
+  exists in "labels", each reference names a node of another category,
+  no edge ends on a reference and each text names a category of the file.
 ```

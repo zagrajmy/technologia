@@ -1,4 +1,4 @@
-import type { AreaDTO, BoardCategoryDTO, CategoryDTO, Id } from "../pacts";
+import type { AreaDTO, BoardCategoryDTO, CategoryDTO, Id, TextDTO } from "../pacts";
 
 import {
   ARRANGE_MAX_SCALE,
@@ -11,18 +11,25 @@ import {
   BOARD_GAP,
   NODE_HEIGHT,
   NODE_WIDTH,
+  TEXT_WIDTH,
 } from "../specs";
 
 export function boardLayout(
   categories: ReadonlyArray<readonly [Id, CategoryDTO]>,
+  texts: readonly TextDTO[],
 ): BoardCategoryDTO[] {
   let cursor = 0;
   return categories.map(([categoryId, category]) => {
-    const nodes = Object.values(category.nodes);
-    const xs = nodes.length > 0 ? nodes.map((node) => node.x) : [0];
-    const left = Math.min(...xs);
-    const right = Math.max(...xs) + NODE_WIDTH;
-    const top = Math.min(...(nodes.length > 0 ? nodes.map((node) => node.y) : [0]));
+    const held = [
+      ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
+      ...texts
+        .filter((text) => text.categoryId === categoryId)
+        .map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
+    ];
+    const items = held.length > 0 ? held : [{ x: 0, y: 0, width: NODE_WIDTH }];
+    const left = Math.min(...items.map((item) => item.x));
+    const right = Math.max(...items.map((item) => item.x + item.width));
+    const top = Math.min(...items.map((item) => item.y));
     const placed = { categoryId, x: cursor, y: 0, dx: cursor - left, dy: NODE_HEIGHT - top };
     cursor += right - left + BOARD_GAP;
     return placed;

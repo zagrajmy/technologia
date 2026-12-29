@@ -98,6 +98,14 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
     }
   }
 
+  // A text of a category that one copy alone holds belongs to the change of that category.
+  const afters = new Map(Object.entries(to.file.categories));
+  for (const { id, kind, entry } of compare(from.file.texts ?? {}, to.file.texts ?? {})) {
+    const category = afters.get(entry.categoryId);
+    if (!category || !befores.has(entry.categoryId)) continue;
+    found.push({ id: `text:${id}`, what: "text", kind, name: entry.text, category: category.name });
+  }
+
   for (const { id, kind, entry } of compare(from.file.labels, to.file.labels)) {
     found.push({ id: `label:${id}`, what: "label", kind, name: entry.name });
   }

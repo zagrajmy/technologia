@@ -2,6 +2,9 @@
 export const NODE_WIDTH = 180;
 export const NODE_HEIGHT = 70;
 
+/** The most space a text takes across the board. The stylesheet wraps a text at this width. */
+export const TEXT_WIDTH = 320;
+
 /** Horizontal space between two trees on the board. */
 export const BOARD_GAP = 200;
 

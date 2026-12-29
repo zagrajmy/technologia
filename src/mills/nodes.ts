@@ -108,11 +108,23 @@ export function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
   return { ...category, edges };
 }
 
-export function withoutLooseLinksIn(library: LibraryDTO): LibraryDTO {
+/**
+ * `library` as every reader takes it: without the links that miss a node and
+ * the texts that miss their category. A peer can add a text to a category
+ * while another peer deletes the category, and the text then stays in the store.
+ */
+// shortcut: a text of a deleted category stays in the store forever; remove such
+// texts if stored libraries grow from them.
+export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
   const categories = Object.fromEntries(
     Object.entries(library.categories).map(([id, category]) => [id, withoutLooseLinks(category)]),
   );
-  return { ...library, categories };
+  const texts = Object.fromEntries(
+    Object.entries(library.texts).filter(([, text]) =>
+      Object.hasOwn(library.categories, text.categoryId),
+    ),
+  );
+  return { ...library, categories, texts };
 }
 
 /** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */

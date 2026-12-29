@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "r
 import {
   type BoardCategoryDTO,
   type HighlightDTO,
+  type Id,
   type NodeDTO,
   type NodeRefDTO,
   type PaletteDTO,
@@ -26,7 +27,7 @@ import {
 import { useCanvas } from "./canvas";
 import { CommandMenu } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import { flowId, parseFlowId } from "./flowid";
+import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -36,8 +37,9 @@ import { useView } from "./view";
 type SkillData = HighlightDTO & Record<string, unknown>;
 type SkillNode = Node<SkillData, "skill">;
 type ReferenceNode = Node<SkillData, "reference">;
-/** A node or a reference of a category, as the canvas holds it. */
-export type ItemNode = SkillNode | ReferenceNode;
+type TextNode = Node<Record<string, never>, "text">;
+/** A node, a reference or a text of a category, as the canvas holds it. */
+export type ItemNode = SkillNode | ReferenceNode | TextNode;
 
 const classes = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
 
@@ -114,7 +116,28 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   );
 }
 
-export const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView };
+function TextNodeView({ id }: NodeProps<TextNode>) {
+  const canvas = useCanvas();
+  const textId = parseTextFlowId(id);
+  const text = canvas.library.texts[textId];
+  if (!text) return null;
+  const className = `canvas-text ${text.size}`;
+
+  return canvas.editable ? (
+    <EditableText
+      editKey={{ kind: "text", id }}
+      className={className}
+      value={text.text}
+      placeholder="Text"
+      label="Text on the canvas"
+      onCommit={(value) => canvas.service.updateText(textId, { text: value })}
+    />
+  ) : (
+    <span className={className}>{text.text}</span>
+  );
+}
+
+export const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView, text: TextNodeView };
 
 /** The CSS variables that paint the canvas with a theme. Nothing when the canvas follows the device. */
 function themeStyle(colours: PaletteDTO["colours"]): CSSProperties | undefined {
@@ -191,6 +214,17 @@ export function useGraph(
         });
       }
     }
+    const offsets = new Map(items.map((item) => [item.categoryId, item]));
+    for (const [textId, text] of Object.entries(library.texts)) {
+      const offset = offsets.get(text.categoryId);
+      if (!offset) continue;
+      flowNodes.push({
+        id: textFlowId(textId),
+        type: "text",
+        position: { x: text.x + offset.dx, y: text.y + offset.dy },
+        data: {},
+      });
+    }
     return [flowNodes, flowEdges];
   }, [items, library, nextLabel, service, selected]);
 }
@@ -221,7 +255,9 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
   }, [selected, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
-      select(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
+      const [only] = chosen;
+      // The selected node is a node or a reference. A text has no panel and no neighbours.
+      select(only && chosen.length === 1 && only.type !== "text" ? only.id : null);
     },
     [select],
   );
@@ -245,6 +281,7 @@ export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
 interface MenuExtras {
   nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];
   referenceItems?: (at: NodeRefDTO) => MenuItem[];
+  textItems?: (textId: Id) => MenuItem[];
 }
 
 /** Gives the menu of a canvas node. The menu is null when the id names no node, and on a canvas that is not editable. */
@@ -301,7 +338,7 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 
 /** What every canvas has: the theme, the grid, the zoom controls, the node menu and the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, commands, children, ...flow } = props;
+  const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
   const { selected, commandsOpen } = useView();
   const { menu } = useOverlays();
@@ -319,6 +356,10 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
+          if (node.type === "text" && textItems) {
+            event.preventDefault();
+            menu({ x: event.clientX, y: event.clientY }, textItems(parseTextFlowId(node.id)));
+          }
           if (node.type !== "skill" && node.type !== "reference") return;
           const group = nodeMenu(node.id);
           if (!group) return;

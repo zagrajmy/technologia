@@ -7,6 +7,7 @@ import {
   DEFAULT_THEME,
   HEX_COLOUR,
   NODE_SHAPES,
+  TEXT_SIZES,
   THEME_COLOURS,
   THEME_PRESETS,
   type Id,
@@ -74,6 +75,15 @@ const snapshotSchema = z.object({
     }),
   ),
   labels: entries(z.object({ name: text, sign: text, colour: z.string().catch("#495057") })),
+  texts: entries(
+    z.object({
+      categoryId: z.string(),
+      text,
+      x: position,
+      y: position,
+      size: z.enum(TEXT_SIZES).catch("note"),
+    }),
+  ),
 });
 
 function toShared(value: unknown): unknown {
@@ -139,6 +149,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       themes: this.#doc.getMap("themes").toJSON(),
       categories: this.#doc.getMap("categories").toJSON(),
       labels: this.#doc.getMap("labels").toJSON(),
+      texts: this.#doc.getMap("texts").toJSON(),
     });
     return this.#snapshot;
   }

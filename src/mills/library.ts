@@ -17,11 +17,13 @@ import {
   type PaletteDTO,
   type ReferenceDTO,
   type SearchResultDTO,
+  type TextSize,
   type ThemeChoicesDTO,
   type ThemeColour,
   type ThemePreset,
   type UpdateLabelDict,
   type UpdateNodeDict,
+  type UpdateTextDict,
 } from "../pacts";
 import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout } from "./layout";
@@ -62,7 +64,14 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   deleteCategory(id: Id): void {
-    this.#store().batch((w) => w.remove(["categories", id]));
+    const store = this.#store();
+    const texts = Object.entries(store.read().texts);
+    store.batch((w) => {
+      w.remove(["categories", id]);
+      for (const [textId, text] of texts) {
+        if (text.categoryId === id) w.remove(["texts", textId]);
+      }
+    });
   }
 
   addNode(categoryId: Id, at: { x: number; y: number }): Id {
@@ -265,6 +274,28 @@ export class LibraryService implements LibraryServiceProtocol {
     this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
   }
 
+  addText(categoryId: Id, size: TextSize, at: { x: number; y: number }): Id {
+    const id = crypto.randomUUID();
+    const text = size === "heading" ? "New heading" : "New note";
+    this.#store().batch((w) => w.put(["texts", id], { categoryId, text, ...at, size }));
+    return id;
+  }
+
+  updateText(id: Id, data: UpdateTextDict): void {
+    this.#store().batch((w) => {
+      if (data.text !== undefined) w.put(["texts", id, "text"], data.text);
+      if (data.size !== undefined) w.put(["texts", id, "size"], data.size);
+      for (const field of ["x", "y"] as const) {
+        const value = data[field];
+        if (value !== undefined) w.put(["texts", id, field], value);
+      }
+    });
+  }
+
+  deleteText(id: Id): void {
+    this.#store().batch((w) => w.remove(["texts", id]));
+  }
+
   setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | undefined): void {
     if (this.#isReference(categoryId, nodeId)) {
       throw new ConflictError("A reference has no shape of its own. Change the original.");
@@ -356,8 +387,10 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   board(): BoardCategoryDTO[] {
+    const { categories, texts } = this.#store().read();
     return boardLayout(
-      Object.entries(this.#store().read().categories).filter(([, category]) => category.pinned),
+      Object.entries(categories).filter(([, category]) => category.pinned),
+      Object.values(texts),
     );
   }
 
