@@ -10,6 +10,8 @@
   --line: light-dark(#c5d0dd, #2c4266);
   --blue: light-dark(#2b59c3, #8fb1ff);
   --marker: #ffd43b;
+  /* The marker is the same in light and dark, so the text on it is always dark. */
+  --marker-foreground: #16233b;
   /* Around a selected node: what it requires, and what it unlocks. */
   --requires: light-dark(#7048e8, #b197fc);
   --unlocks: light-dark(#0c8599, #66d9e8);
@@ -417,7 +419,7 @@ input.editing {
 .command mark {
   border-radius: 2px;
   background: var(--marker);
-  color: #16233b;
+  color: var(--marker-foreground);
 }
 
 .command-empty {
@@ -471,7 +473,7 @@ input.editing {
 .chip[aria-pressed="true"] {
   background: var(--marker);
   border-color: var(--marker);
-  color: #16233b;
+  color: var(--marker-foreground);
   font-weight: 500;
 }
 
@@ -742,10 +744,10 @@ input.editing {
 
 .skill.next {
   --fill: var(--marker);
-  --edge: #16233b;
+  --edge: var(--marker-foreground);
   --ring: 0px;
   --glow: 5px;
-  color: #16233b;
+  color: var(--marker-foreground);
 }
 
 .skill.dim {

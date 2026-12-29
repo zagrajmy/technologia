@@ -135,7 +135,7 @@ export function CommandsButton({ children }: { children: ReactNode }) {
   return (
     <Button
       variant="outline"
-      className="w-full justify-between text-muted-foreground"
+      className="justify-between text-muted-foreground"
       onClick={openCommands}
     >
       {children}
@@ -301,17 +301,14 @@ function LibraryButton() {
   );
 }
 
-/** The marker colour is the same in light and dark, so the text on it is always dark. */
-const LIVE = "bg-(--marker) font-semibold text-[#16233b] hover:bg-(--marker)/80";
-
 function ShareButton() {
   const { share } = useWorkspace();
   const { popover } = useOverlays();
 
   return (
     <Button
-      variant={share ? "default" : "outline"}
-      className={`w-full justify-between ${share ? LIVE : ""}`}
+      variant={share ? "highlighter" : "outline"}
+      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}
@@ -365,7 +362,7 @@ function LoginButton() {
   return (
     <Button
       variant="outline"
-      className="w-full justify-between"
+      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
     >
       {login.owner ? "Logged in" : "Log in"}
