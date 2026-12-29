@@ -158,9 +158,15 @@ export function origin(
   nodeId: Id,
 ): OriginDTO | null {
   const end = chainEnd(library.categories, categoryId, nodeId);
-  // Only a node itself ends in its own category and still shows.
-  return end && (end.categoryId !== categoryId || end.nodeId === nodeId) ? end : null;
+  return end && !leadsBackIntoOwnCategory(end, categoryId, nodeId) ? end : null;
 }
+
+/** True when a reference at a node ends in the category of that node, on another node. */
+function leadsBackIntoOwnCategory(end: OriginDTO, categoryId: Id, nodeId: Id): boolean {
+  return end.categoryId === categoryId && end.nodeId !== nodeId;
+}
+
+export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
 
 /**
  * The references that lead to a node of their own category, each with that
@@ -169,11 +175,11 @@ export function origin(
  */
 export function referencesToOwnCategory(
   categories: LibraryDTO["categories"],
-): Array<NodeRefDTO & { originalId: Id }> {
+): OwnCategoryReference[] {
   return Object.entries(categories).flatMap(([categoryId, category]) =>
     Object.keys(category.nodes).flatMap((nodeId) => {
       const end = chainEnd(categories, categoryId, nodeId);
-      return end?.categoryId === categoryId && end.nodeId !== nodeId
+      return end && leadsBackIntoOwnCategory(end, categoryId, nodeId)
         ? [{ categoryId, nodeId, originalId: end.nodeId }]
         : [];
     }),
@@ -187,11 +193,10 @@ export function referencesToOwnCategory(
  */
 export function replaceWithOriginal(
   w: StoreWriterProtocol,
-  categoryId: Id,
-  category: CategoryDTO,
-  nodeId: Id,
-  originalId: Id,
+  categories: LibraryDTO["categories"],
+  { categoryId, nodeId, originalId }: OwnCategoryReference,
 ): void {
+  const category = categories[categoryId]!;
   const links = Object.values(category.edges);
   w.remove(["categories", categoryId, "nodes", nodeId]);
   for (const [id, { source, target }] of Object.entries(category.edges)) {

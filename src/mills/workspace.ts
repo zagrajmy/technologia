@@ -405,12 +405,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     if (removals.length > 0 || displaced.length > 0) {
       this.#store.batch((w) => {
         for (const path of removals) w.remove(path);
-        for (const [categoryId, category] of Object.entries(categories)) {
-          for (const reference of displaced) {
-            if (reference.categoryId !== categoryId) continue;
-            replaceWithOriginal(w, categoryId, category, reference.nodeId, reference.originalId);
-          }
-        }
+        for (const reference of displaced) replaceWithOriginal(w, categories, reference);
       });
     }
     this.#changed();

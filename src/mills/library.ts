@@ -147,7 +147,11 @@ export class LibraryService implements LibraryServiceProtocol {
 
       for (const [nodeId, node] of Object.entries(home.nodes)) {
         if (isCopy(node)) {
-          replaceWithOriginal(w, original.categoryId, home, nodeId, original.nodeId);
+          replaceWithOriginal(w, categories, {
+            categoryId: original.categoryId,
+            nodeId,
+            originalId: original.nodeId,
+          });
         }
       }
     });
