@@ -15,10 +15,13 @@ import { ORIGIN } from "./passkeys";
 const database = new PGlite();
 await database.waitReady;
 
-/** The save service on an empty database, and a browser that keeps its cookie. */
-export async function startService(origin = ORIGIN) {
+/**
+ * The save service and a browser that keeps its cookie. The database is empty
+ * unless `keep` is set, which gives a second browser at the same owners.
+ */
+export async function startService(origin = ORIGIN, keep = false) {
   const store = await PostgresOwnerStore.open(database);
-  await database.query("truncate owners, challenges, owner_creations cascade");
+  if (!keep) await database.query("truncate owners, challenges, owner_creations cascade");
   const owners = new OwnerService(store, new SimpleWebAuthnPasskeys("Technologia", origin));
   const visitor = { address: "203.0.113.1" };
   const saved = new SavedLibraryService(

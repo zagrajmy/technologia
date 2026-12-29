@@ -229,6 +229,24 @@ library menu shows two more commands once you are logged in.
 
 Log in with the same passkey on a second device, and load the library there.
 
+### Keep your access
+
+A passkey can be lost with its device. Two things keep your access.
+
+- **Recovery codes.** When you sign up, the app asks for a label for your
+  passkey, then shows eight codes one time.
+  Keep them in a safe place. To log in with no passkey, click **Log in**, type
+  one code and click **Use the code**. Each code works once.
+- **More passkeys.** Click **Logged in**, then **Add a passkey**, on each
+  device that you use. The app asks for a label first, such as "Phone". You
+  can leave the label empty. The list shows each passkey with its label and
+  the day you made it. **Label** changes the label. **Remove** deletes a
+  passkey that you no longer have. The last passkey has no **Remove** button.
+
+**Make new recovery codes** under **Logged in** gives a new set. The old set
+stops working. If you lose every passkey and every code, nobody can log you in
+again.
+
 ### Show a saved library with a view link
 
 A view link shows a saved library to everyone who has the link. They need no
