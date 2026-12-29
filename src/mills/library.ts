@@ -34,7 +34,7 @@ import {
   neighbours,
   nodeAt,
   origin,
-  replaceWithOriginal,
+  replaceWithOriginals,
   search,
   withoutLooseLinks,
   wouldCreateCycle,
@@ -169,15 +169,14 @@ export class LibraryService implements LibraryServiceProtocol {
         }
       }
 
-      for (const [nodeId, node] of Object.entries(home.nodes)) {
-        if (isCopy(node)) {
-          replaceWithOriginal(w, categories, {
-            categoryId: original.categoryId,
-            nodeId,
-            originalId: original.nodeId,
-          });
-        }
-      }
+      const copies = Object.entries(home.nodes)
+        .filter(([, node]) => isCopy(node))
+        .map(([nodeId]) => ({
+          categoryId: original.categoryId,
+          nodeId,
+          originalId: original.nodeId,
+        }));
+      replaceWithOriginals(w, categories, copies);
     });
   }
 

@@ -198,26 +198,69 @@ export function referencesToOwnCategory(
   );
 }
 
+const nodeKey = (categoryId: Id, nodeId: Id) => JSON.stringify([categoryId, nodeId]);
+
 /**
- * Puts the original in the place of a reference of its own category, which
- * cannot name it. The reference goes, and each link out of it starts at the
- * original instead, unless that closes a loop.
+ * Puts the original in the place of each reference of its own category, which
+ * cannot name it. The references go. A reference that named one of them names
+ * the original instead. Each link out of one starts at the original, and ends
+ * at the original when it ended on another of them. A link into one goes. The
+ * loop check reads the links that stay and the links moved so far, in id
+ * order. It leaves out the links that miss a node.
  */
-export function replaceWithOriginal(
+export function replaceWithOriginals(
   w: StoreWriterProtocol,
   categories: LibraryDTO["categories"],
-  { categoryId, nodeId, originalId }: OwnCategoryReference,
+  displaced: readonly OwnCategoryReference[],
 ): void {
-  const edges = categories[categoryId]?.edges ?? {};
-  const links = Object.values(edges);
-  w.remove(["categories", categoryId, "nodes", nodeId]);
-  for (const [id, { source, target }] of Object.entries(edges)) {
-    if (source !== nodeId && target !== nodeId) continue;
-    w.remove(["categories", categoryId, "edges", id]);
-    // A link to the original itself counts as a loop.
-    if (source !== nodeId || wouldCreateCycle(links, originalId, target)) continue;
-    const link = { source: originalId, target };
-    w.put(["categories", categoryId, "edges", edgeId(originalId, target)], link);
+  const originals = new Map(
+    displaced.map(({ categoryId, nodeId, originalId }) => [
+      nodeKey(categoryId, nodeId),
+      originalId,
+    ]),
+  );
+  for (const [categoryId, category] of Object.entries(categories)) {
+    const original = (nodeId: Id) => originals.get(nodeKey(categoryId, nodeId));
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      if (original(nodeId) !== undefined) {
+        w.remove(["categories", categoryId, "nodes", nodeId]);
+      } else if ("ref" in node) {
+        const end = originals.get(nodeKey(node.ref.categoryId, node.ref.nodeId));
+        if (end === undefined) continue;
+        w.put(["categories", categoryId, "nodes", nodeId, "ref"], {
+          categoryId: node.ref.categoryId,
+          nodeId: end,
+        });
+      }
+    }
+
+    const links = Object.entries(category.edges);
+    const touched = links.filter(
+      ([, { source, target }]) => original(source) !== undefined || original(target) !== undefined,
+    );
+    for (const [id] of touched) w.remove(["categories", categoryId, "edges", id]);
+
+    const successors = new Map<Id, Id[]>();
+    for (const [, link] of links) {
+      const stays = original(link.source) === undefined && original(link.target) === undefined;
+      if (
+        stays &&
+        Object.hasOwn(category.nodes, link.source) &&
+        Object.hasOwn(category.nodes, link.target)
+      ) {
+        addSuccessor(successors, link);
+      }
+    }
+    for (const [, { source, target }] of touched.toSorted(([a], [b]) => (a < b ? -1 : 1))) {
+      const from = original(source);
+      if (from === undefined) continue;
+      const to = original(target) ?? target;
+      // A link from a node to itself counts as a loop.
+      if (leadsTo(successors, to, from)) continue;
+      const link = { source: from, target: to };
+      w.put(["categories", categoryId, "edges", edgeId(from, to)], link);
+      addSuccessor(successors, link);
+    }
   }
 }
 

@@ -30,7 +30,7 @@ import {
   loopingEdges,
   referenceRings,
   referencesToOwnCategory,
-  replaceWithOriginal,
+  replaceWithOriginals,
   withoutLooseLinks,
   withoutLooseItems,
 } from "./nodes";
@@ -409,9 +409,23 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     ];
     const displaced = referencesToOwnCategory(categories);
     if (removals.length > 0 || displaced.length > 0) {
+      const removed = new Set(removals.map((path) => JSON.stringify(path)));
+      const kept = Object.fromEntries(
+        Object.entries(categories).map(([categoryId, category]) => [
+          categoryId,
+          {
+            ...category,
+            edges: Object.fromEntries(
+              Object.entries(category.edges).filter(
+                ([id]) => !removed.has(JSON.stringify(["categories", categoryId, "edges", id])),
+              ),
+            ),
+          },
+        ]),
+      );
       this.#store.batch((w) => {
         for (const path of removals) w.remove(path);
-        for (const reference of displaced) replaceWithOriginal(w, categories, reference);
+        replaceWithOriginals(w, kept, displaced);
       });
     }
     this.#changed();
