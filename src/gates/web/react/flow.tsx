@@ -162,6 +162,11 @@ export const withBlueArrow = (edge: Edge): Edge => ({
   markerEnd: { type: MarkerType.ArrowClosed, color: "var(--blue)" },
 });
 
+function nodeRef(id: string): NodeRefDTO {
+  const [categoryId, nodeId] = parseFlowId(id);
+  return { categoryId, nodeId };
+}
+
 /** The items from the store, with the selection of the same items that are shown now. */
 function keepSelection<T extends { id: string; selected?: boolean }>(shown: T[], fresh: T[]): T[] {
   const kept = new Set(shown.filter((item) => item.selected).map((item) => item.id));
@@ -178,7 +183,6 @@ export function useGraph(
   const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
   return useMemo(() => {
-    const [selectedCategory, selectedNode] = selected === null ? [] : parseFlowId(selected);
     const flowNodes: ItemNode[] = [];
     const flowEdges: Edge[] = [];
     for (const { categoryId, dx, dy } of items) {
@@ -187,7 +191,7 @@ export function useGraph(
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        selectedCategory === categoryId ? (selectedNode ?? null) : null,
+        selected?.categoryId === categoryId ? selected.nodeId : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
         const data = marks.nodes[nodeId] ?? NO_MARKS;
@@ -247,17 +251,18 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
   // The side panel and a new node can ask for a node: this selects it here.
   useEffect(() => {
     if (selected === null) return;
+    const id = flowId(selected.categoryId, selected.nodeId);
     setNodes((shown) =>
-      shown.every((node) => (node.selected === true) === (node.id === selected))
+      shown.every((node) => (node.selected === true) === (node.id === id))
         ? shown
-        : shown.map((node) => ({ ...node, selected: node.id === selected })),
+        : shown.map((node) => ({ ...node, selected: node.id === id })),
     );
   }, [selected, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
       // The selected node is a node or a reference. A text has no panel and no neighbours.
-      select(only && chosen.length === 1 && only.type !== "text" ? only.id : null);
+      select(only && chosen.length === 1 && only.type !== "text" ? nodeRef(only.id) : null);
     },
     [select],
   );
@@ -284,17 +289,16 @@ interface MenuExtras {
   textItems?: (textId: Id) => MenuItem[];
 }
 
-/** Gives the menu of a canvas node. The menu is null when the id names no node, and on a canvas that is not editable. */
+/** Gives the menu of a node. The menu is null when the pair names no node, and on a canvas that is not editable. */
 function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
   const { rename } = useOverlays();
 
-  return (id: string): MenuGroup | null => {
-    const [categoryId, nodeId] = parseFlowId(id);
+  return (at: NodeRefDTO): MenuGroup | null => {
+    const { categoryId, nodeId } = at;
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node || !editable) return null;
-    const at = { categoryId, nodeId };
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
       return {
@@ -313,7 +317,7 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
       };
     }
     const items: MenuItem[] = [
-      { label: "Rename", onSelect: () => rename({ kind: "node", id }) },
+      { label: "Rename", onSelect: () => rename({ kind: "node", id: flowId(categoryId, nodeId) }) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
         label: label.name,
         checked: node.labels[labelId] === true,
@@ -345,7 +349,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const node = selected === null ? null : nodeMenu(selected);
+    const node = selected && nodeMenu(selected);
     return [...(commands?.() ?? []), ...(node ? [node] : [])];
   });
 
@@ -361,7 +365,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
             menu({ x: event.clientX, y: event.clientY }, textItems(parseTextFlowId(node.id)));
           }
           if (node.type !== "skill" && node.type !== "reference") return;
-          const group = nodeMenu(node.id);
+          const group = nodeMenu(nodeRef(node.id));
           if (!group) return;
           event.preventDefault();
           if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);

@@ -125,9 +125,9 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const addNodeAt = (point: Point | null) => {
     const at = point && nodeAt(point);
     if (!at) return;
-    const id = flowId(categoryId, service.addNode(categoryId, at));
-    select(id);
-    rename({ kind: "node", id });
+    const nodeId = service.addNode(categoryId, at);
+    select({ categoryId, nodeId });
+    rename({ kind: "node", id: flowId(categoryId, nodeId) });
   };
 
   const addTextAt = (point: Point | null, size: TextSize) => {
@@ -150,7 +150,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = nodeAt(point);
     if (!at) return;
     toastConflict(() => {
-      select(flowId(categoryId, service.addReference(categoryId, original, at)));
+      select({ categoryId, nodeId: service.addReference(categoryId, original, at) });
       toast("To make it a prerequisite, drag from the dot under the reference to a node.");
     });
   };
@@ -158,7 +158,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const requireOriginal = (original: NodeRefDTO) => {
     if (!requiring) return;
     toastConflict(() =>
-      select(flowId(categoryId, service.requireOriginal(requiring.node, original))),
+      select({ categoryId, nodeId: service.requireOriginal(requiring.node, original) }),
     );
   };
 
