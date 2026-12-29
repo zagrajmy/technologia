@@ -29,6 +29,8 @@ import {
   linksIntoReferences,
   loopingEdges,
   referenceRings,
+  referencesToOwnCategory,
+  replaceWithOriginal,
   withoutLooseLinks,
   withoutLooseLinksIn,
 } from "./nodes";
@@ -373,7 +375,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   /**
    * Removes what two peers can combine into a state the rules forbid, then
    * reports the change: the links that close a loop, the links that end on a
-   * reference, and one reference of each ring of references. Imported files
+   * reference, one reference of each ring of references, and the references
+   * that lead to a node of their own category. Imported files
    * can break the same rules. The loop check leaves out the links that miss a
    * node and the links into a reference, so a hidden or forbidden link removes
    * no other link. A link into a node that a ring gives back stays.
@@ -398,9 +401,13 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
       }),
       ...rings,
     ];
-    if (removals.length > 0) {
+    const displaced = referencesToOwnCategory(categories);
+    if (removals.length > 0 || displaced.length > 0) {
       this.#store.batch((w) => {
         for (const path of removals) w.remove(path);
+        for (const { categoryId, nodeId, originalId } of displaced) {
+          replaceWithOriginal(w, categoryId, categories[categoryId]!, nodeId, originalId);
+        }
       });
     }
     this.#changed();

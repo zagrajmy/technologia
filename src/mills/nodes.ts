@@ -14,6 +14,7 @@ import type {
   ReferenceDTO,
   SearchResultDTO,
   StorePath,
+  StoreWriterProtocol,
 } from "../pacts";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
@@ -126,6 +127,25 @@ export function nodeAt(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
+/** The node at the end of the references that start at a node. Null for a ring and for a lost original. */
+function chainEnd(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+): OriginDTO | null {
+  const walked = new Set<string>();
+  let at: NodeRefDTO = { categoryId, nodeId };
+  let node = nodeAt(categories, categoryId, nodeId);
+  while (node && "ref" in node) {
+    const key = JSON.stringify([at.categoryId, at.nodeId]);
+    if (walked.has(key)) return null;
+    walked.add(key);
+    at = node.ref;
+    node = nodeAt(categories, at.categoryId, at.nodeId);
+  }
+  return node ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
+}
+
 /**
  * The node whose name and labels a node shows. Merges on two peers can point
  * a reference at a reference, so the walk follows references until it reaches
@@ -137,20 +157,51 @@ export function origin(
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
-  let node = nodeAt(library.categories, categoryId, nodeId);
-  if (node && !("ref" in node)) return { categoryId, nodeId, node };
-  const walked = new Set<string>();
-  let at: NodeRefDTO = { categoryId, nodeId };
-  while (node && "ref" in node) {
-    const key = JSON.stringify([at.categoryId, at.nodeId]);
-    if (walked.has(key)) return null;
-    walked.add(key);
-    at = node.ref;
-    node = nodeAt(library.categories, at.categoryId, at.nodeId);
+  const end = chainEnd(library.categories, categoryId, nodeId);
+  // Only a node itself ends in its own category and still shows.
+  return end && (end.categoryId !== categoryId || end.nodeId === nodeId) ? end : null;
+}
+
+/**
+ * The references that lead to a node of their own category, each with that
+ * node. Two peers can make one: the first merges a node into a node of
+ * another category while the second merges that node back into the category.
+ */
+export function referencesToOwnCategory(
+  categories: LibraryDTO["categories"],
+): Array<NodeRefDTO & { originalId: Id }> {
+  return Object.entries(categories).flatMap(([categoryId, category]) =>
+    Object.keys(category.nodes).flatMap((nodeId) => {
+      const end = chainEnd(categories, categoryId, nodeId);
+      return end?.categoryId === categoryId && end.nodeId !== nodeId
+        ? [{ categoryId, nodeId, originalId: end.nodeId }]
+        : [];
+    }),
+  );
+}
+
+/**
+ * Puts the original in the place of a reference of its own category, which
+ * cannot name it. The reference goes, and each link out of it starts at the
+ * original instead, unless that closes a loop.
+ */
+export function replaceWithOriginal(
+  w: StoreWriterProtocol,
+  categoryId: Id,
+  category: CategoryDTO,
+  nodeId: Id,
+  originalId: Id,
+): void {
+  const links = Object.values(category.edges);
+  w.remove(["categories", categoryId, "nodes", nodeId]);
+  for (const [id, { source, target }] of Object.entries(category.edges)) {
+    if (source !== nodeId && target !== nodeId) continue;
+    w.remove(["categories", categoryId, "edges", id]);
+    // A link to the original itself counts as a loop.
+    if (source !== nodeId || wouldCreateCycle(links, originalId, target)) continue;
+    const link = { source: originalId, target };
+    w.put(["categories", categoryId, "edges", edgeId(originalId, target)], link);
   }
-  // Only the end of the chain matters: it must exist and lie outside the category of the start.
-  if (!node || at.categoryId === categoryId) return null;
-  return { categoryId: at.categoryId, nodeId: at.nodeId, node };
 }
 
 /**

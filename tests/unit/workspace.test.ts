@@ -551,6 +551,33 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove).not.toHaveBeenCalled();
   });
 
+  it("puts the original in the place of a reference that leads to its own category", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const back = {
+      c1: category({ a: reference("c2", "b"), d: node(), e: node(), f: node() }, [
+        ["a", "e"],
+        ["a", "d"],
+        ["e", "f"],
+      ]),
+      c2: category({ b: reference("c1", "d") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = { ...back, c1: category({ d: node(), e: node(), f: node() }, [["e", "f"]]) };
+      fake.store.read.mockReturnValue(library({ categories: kept }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a"]],
+      [["categories", "c1", "edges", "a>e"]],
+      [["categories", "c1", "edges", "a>d"]],
+    ]);
+    expect(fake?.writer.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "d>e"], { source: "d", target: "e" }],
+    ]);
+  });
+
   it("hides a link that arrived before its node, and shows it once the node arrives", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");

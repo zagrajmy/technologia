@@ -8,6 +8,7 @@ import {
   neighbours,
   origin,
   referenceRings,
+  referencesToOwnCategory,
   search,
   wouldCreateCycle,
 } from "../../src/mills/nodes";
@@ -245,6 +246,38 @@ describe("referenceRings", () => {
       c1: category({ n: reference("c2", "n") }),
     };
     expect(referenceRings(ring)).toEqual([["categories", "c1", "nodes", "n", "ref"]]);
+  });
+});
+
+describe("referencesToOwnCategory", () => {
+  it("finds a reference that leads back to its own category through another category", () => {
+    const back = {
+      c1: category({ a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d") }),
+    };
+    expect(referencesToOwnCategory(back)).toEqual([
+      { categoryId: "c1", nodeId: "a", originalId: "d" },
+    ]);
+  });
+
+  it("finds a reference that names a node of its own category", () => {
+    const own = { c1: category({ r: reference("c1", "s"), s: node() }) };
+    expect(referencesToOwnCategory(own)).toEqual([
+      { categoryId: "c1", nodeId: "r", originalId: "s" },
+    ]);
+  });
+
+  it("leaves a node, a reference to another category, a lost original and a ring", () => {
+    const fine = {
+      c1: category({
+        n: node(),
+        out: reference("c2", "m"),
+        lost: reference("c2", "gone"),
+        ring: reference("c2", "ring"),
+      }),
+      c2: category({ m: node(), ring: reference("c1", "ring") }),
+    };
+    expect(referencesToOwnCategory(fine)).toEqual([]);
   });
 });
 
