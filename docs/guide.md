@@ -54,10 +54,14 @@ A reference stands for a node of another category. Use it when a node
 requires a node of another category: a spell in "Magic" that needs a skill
 from "Combat".
 
-- To add a reference, right-click the canvas and choose **New
-  reference…**. Then type the name of the node and choose it.
-- To make the reference a prerequisite, drag from its bottom dot to the top
-  dot of the node that requires it. A reference has no top dot: add the
+- To add a reference, right-click the node that requires it and choose
+  **Require a node of another category…**. Then type the name of the node
+  of the other category and choose it. The reference goes above the node
+  that requires it, with a link between the two.
+- To add a reference without a link, right-click the canvas and choose **New
+  reference to another category…**.
+- To make such a reference a prerequisite, drag from its bottom dot to the
+  top dot of the node that requires it. A reference has no top dot: add the
   prerequisites of a node to the original.
 - To open the original, click the category name on the reference.
 - To delete a reference, right-click it and choose **Delete reference**. The
@@ -92,9 +96,30 @@ When the original or its category is deleted, the reference shows "Missing
 node". The same happens when you import a category without the category of
 the original. Delete such a reference, or bring the original back.
 
+## Text on the canvas
+
+Put a heading above a tree to name it. Put a note beside a node to state a
+requirement that is not a node, such as "Requires level 5". A text belongs
+to no tree, and it changes no rule.
+
+- To add a text, right-click the canvas and choose **New heading** or **New
+  note**. Then type the text and press Enter. Ctrl+K has the same commands.
+- To change a text, double-click it, or right-click it and choose **Edit
+  text**.
+- To move a text, drag it.
+- To change a heading into a note, or a note into a heading, right-click the
+  text.
+- To delete a text, right-click it and choose **Delete text**. You can also
+  click it and press Delete.
+
+A text syncs with the library, shows on the pinned board and travels in
+exported files. The search does not find it.
+
 ## Arrange
 
-**Arrange to fit** moves the nodes of the open category. It appears in the
+**Arrange to fit** moves the nodes of the open category. Each text moves with
+the node nearest to it, so a heading stays above its tree and a note stays
+beside its node. The command appears in the
 top left corner of the canvas when the category has two or more nodes. The
 canvas menu has the same command: **Arrange nodes to fit the view**.
 
@@ -144,8 +169,9 @@ The pinned board shows every pinned category on one canvas, side by side.
   board**. Choose it again to remove the category from the board.
 - To open the board, click **Pinned board** in the sidebar.
 
-On the board you can rename a node and set its labels and its shape. To add, move, link or
-delete nodes, open the category.
+On the board you can rename a node, set its labels and its shape, and edit a
+text. To add, move, link or delete nodes, or to add, move or delete a text,
+open the category.
 
 ## Search and actions
 

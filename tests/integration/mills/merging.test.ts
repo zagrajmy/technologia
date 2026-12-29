@@ -58,7 +58,12 @@ function peer() {
   workspace.share();
   const doc = documents.at(-1);
   if (!doc) throw new Error("The store made no provider.");
-  return { doc, store: workspace.store(), library: new LibraryService(() => workspace.store()) };
+  return {
+    doc,
+    workspace,
+    store: workspace.store(),
+    library: new LibraryService(() => workspace.store()),
+  };
 }
 
 /** Gives each peer what the others hold, and repeats until a round changes nothing. */
@@ -82,6 +87,40 @@ const node = (name: string, label: string): NodeDTO => ({
   y: 0,
   labels: { [label]: true },
 });
+const empty = { name: "", pinned: false, nodes: {}, edges: {} };
+
+it("keeps the first text of each of two peers in a category made before texts", () => {
+  const [first, second] = [peer(), peer()];
+  first.store.batch((w) => w.put(["categories", "c1"], empty));
+  sync([first, second]);
+
+  const mine = first.library.addText("c1", "heading", { x: 1, y: 2 });
+  const theirs = second.library.addText("c1", "note", { x: 3, y: 4 });
+  sync([first, second]);
+
+  for (const { store } of [first, second]) {
+    expect(store.read().texts).toEqual({
+      [mine]: { categoryId: "c1", text: "New heading", x: 1, y: 2, size: "heading" },
+      [theirs]: { categoryId: "c1", text: "New note", x: 3, y: 4, size: "note" },
+    });
+  }
+});
+
+it("hides a text that one peer adds to a category that another peer deletes", () => {
+  const [first, second] = [peer(), peer()];
+  first.store.batch((w) => w.put(["categories", "c1"], empty));
+  sync([first, second]);
+
+  first.library.deleteCategory("c1");
+  const late = second.library.addText("c1", "note", { x: 0, y: 0 });
+  sync([first, second]);
+
+  for (const { store, workspace } of [first, second]) {
+    expect(Object.keys(store.read().texts)).toEqual([late]);
+    expect(workspace.state().library.texts).toEqual({});
+  }
+});
+
 const A = { categoryId: "c1", nodeId: "a" };
 const B = { categoryId: "c2", nodeId: "b" };
 const C = { categoryId: "c3", nodeId: "c" };

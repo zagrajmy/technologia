@@ -98,6 +98,28 @@ export function changes(from: LibraryCopyDTO, to: LibraryCopyDTO): ChangeDTO[] {
     }
   }
 
+  // A text of a category that one copy alone holds belongs to the change of that category.
+  // A text of a category that neither copy holds is out of both lists, so a move into or out of one shows.
+  const afters = new Map(Object.entries(to.file.categories));
+  const inBoth = (texts: LibraryCopyDTO["file"]["texts"]) =>
+    Object.fromEntries(
+      Object.entries(texts ?? {}).flatMap(([id, text]) => {
+        const category = afters.get(text.categoryId);
+        return category && befores.has(text.categoryId)
+          ? [[id, { ...text, category: category.name }]]
+          : [];
+      }),
+    );
+  for (const { id, kind, entry } of compare(inBoth(from.file.texts), inBoth(to.file.texts))) {
+    found.push({
+      id: `text:${id}`,
+      what: "text",
+      kind,
+      name: entry.text,
+      category: entry.category,
+    });
+  }
+
   for (const { id, kind, entry } of compare(from.file.labels, to.file.labels)) {
     found.push({ id: `label:${id}`, what: "label", kind, name: entry.name });
   }

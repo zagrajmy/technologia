@@ -30,7 +30,7 @@ import {
   loopingEdges,
   referenceRings,
   withoutLooseLinks,
-  withoutLooseLinksIn,
+  withoutLooseItems,
 } from "./nodes";
 import { writeTheme } from "./themes";
 
@@ -42,6 +42,7 @@ function writeContent(w: StoreWriterProtocol, file: LibraryFileDTO): void {
   for (const [id, saved] of Object.entries(file.themes ?? {})) w.put(["themes", id], saved);
   for (const [id, category] of Object.entries(file.categories)) w.put(["categories", id], category);
   for (const [id, label] of Object.entries(file.labels)) w.put(["labels", id], label);
+  for (const [id, text] of Object.entries(file.texts ?? {})) w.put(["texts", id], text);
 }
 
 /** The export file of library content. Every file the app writes starts here. */
@@ -49,9 +50,9 @@ function fileOf(content: Omit<LibraryFileDTO, "version">): LibraryFileDTO {
   return { version: FILE_VERSION, ...content };
 }
 
-/** Removes each theme, category and label of `kept` that the file does not hold. */
+/** Removes each theme, category, label and text of `kept` that the file does not hold. */
 function removeMissing(w: StoreWriterProtocol, kept: LibraryDTO, file: LibraryFileDTO): void {
-  for (const key of ["themes", "categories", "labels"] as const) {
+  for (const key of ["themes", "categories", "labels", "texts"] as const) {
     const held = file[key] ?? {};
     for (const entry of Object.keys(kept[key])) {
       if (!Object.hasOwn(held, entry)) w.remove([key, entry]);
@@ -105,7 +106,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   state(): WorkspaceDTO {
     if (!this.#state) {
-      const library = withoutLooseLinksIn(this.#store.read());
+      const library = withoutLooseItems(this.#store.read());
       // The list holds a name another tab gave, which this tab's content may not hold yet.
       const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
       this.#state = {
@@ -178,11 +179,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   exportCategory(categoryId: Id): void {
-    const { categories, labels } = this.state().library;
+    const { categories, labels, texts } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
+    const own = Object.entries(texts).filter(([, text]) => text.categoryId === categoryId);
     // The theme belongs to the library, so a file of one category must not carry it into another library.
-    this.#download(category.name, { categories: { [categoryId]: category }, labels });
+    this.#download(category.name, {
+      categories: { [categoryId]: category },
+      labels,
+      texts: Object.fromEntries(own),
+    });
   }
 
   async importFile(): Promise<string | null> {
