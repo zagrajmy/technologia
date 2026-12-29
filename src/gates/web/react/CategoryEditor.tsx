@@ -350,7 +350,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           categoryId={requiring.node.categoryId}
           label={`Choose the node that “${requiring.name}” requires`}
           prompt={`Search for the node that “${requiring.name}” requires`}
-          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, linked as a prerequisite.`}
+          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, with a link that makes it a prerequisite.`}
           onPick={requireOriginal}
           onClose={() => setRequiring(null)}
         />
