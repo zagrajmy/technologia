@@ -59,6 +59,27 @@ export interface CategoryDTO {
   edges: Record<Id, EdgeDTO>;
 }
 
+/** The sizes of a text on the canvas: a heading names a tree, and a note states a requirement. */
+export const TEXT_SIZES = ["heading", "note"] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+
+/**
+ * A text on the canvas of a category. It belongs to no tree and takes no part
+ * in prerequisites, labels or the search.
+ *
+ * The texts of every category stay in one group of the library, and each one
+ * names its category. A group inside the category would have to exist before
+ * a peer adds its first text, and two peers that create it at once would lose
+ * one of the texts.
+ */
+export interface TextDTO {
+  categoryId: Id;
+  text: string;
+  x: number;
+  y: number;
+  size: TextSize;
+}
+
 /** `device` is the look without a theme: it follows the light or dark setting of the device. */
 export const THEME_PRESETS = ["device", "paper", "night", "parchment", "contrast"] as const;
 export type ThemePreset = (typeof THEME_PRESETS)[number];
@@ -108,6 +129,8 @@ export interface LibraryDTO {
   themes: Record<Id, SavedThemeDTO>;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
+  /** A reader leaves out a text whose category is gone. */
+  texts: Record<Id, TextDTO>;
 }
 
 export const FILE_VERSION = 1;
@@ -120,6 +143,8 @@ export interface LibraryFileDTO {
   themes?: Record<Id, SavedThemeDTO>;
   categories: Record<Id, CategoryDTO>;
   labels: Record<Id, LabelDTO>;
+  /** A file from before texts leaves them out. */
+  texts?: Record<Id, TextDTO>;
 }
 
 // Workspace: the libraries on this device and the open one.
@@ -221,7 +246,7 @@ export interface BoardCategoryDTO {
   /** The top left corner of the category's area: the place of its heading. */
   x: number;
   y: number;
-  /** The offset to add to each node position of the category. */
+  /** The offset to add to each node position and each text position of the category. */
   dx: number;
   dy: number;
 }
@@ -380,7 +405,8 @@ export type ChangeDTO =
   | (ChangeBase & { what: "theme" })
   | (ChangeBase & { what: "name" | "category" | "label"; name: string })
   | (ChangeBase & {
-      what: "node" | "reference";
+      what: "node" | "reference" | "text";
+      /** The name of a node, or what a text says. */
       name: string | null;
       /** The name of the category that holds the item. */
       category: string;
@@ -412,6 +438,7 @@ export interface ReviewDTO {
 
 export type UpdateNodeDict = Partial<Pick<NodeDTO, "name" | "description" | "x" | "y">>;
 export type UpdateLabelDict = Partial<LabelDTO>;
+export type UpdateTextDict = Partial<Omit<TextDTO, "categoryId">>;
 
 // Errors
 
@@ -471,7 +498,11 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
-  | [path: readonly ["labels", Id, keyof LabelDTO], value: string];
+  | [path: readonly ["labels", Id, keyof LabelDTO], value: string]
+  | [path: readonly ["texts", Id], value: TextDTO]
+  | [path: readonly ["texts", Id, "text"], value: string]
+  | [path: readonly ["texts", Id, "x" | "y"], value: number]
+  | [path: readonly ["texts", Id, "size"], value: TextSize];
 
 /**
  * A place in the library that holds a whole record, one label of a node, the
@@ -486,7 +517,8 @@ export type StorePath =
   | readonly ["categories", Id, "nodes", Id, "shape"]
   | readonly ["categories", Id, "nodes", Id, "ref"]
   | readonly ["categories", Id, "edges", Id]
-  | readonly ["labels", Id];
+  | readonly ["labels", Id]
+  | readonly ["texts", Id];
 
 export interface StoreWriterProtocol {
   /** Sets the value at the path. Does nothing when a parent on the path is gone. */
@@ -811,6 +843,13 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
    */
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
   /**
+   * Adds a reference to `original` as a prerequisite of the node `at`: in a
+   * free place one row above the node, with a link to it. Raises
+   * `ConflictError` as `addReference` does, and when `at` names no node or a
+   * reference.
+   */
+  requireOriginal(at: NodeRefDTO, original: NodeRefDTO): Id;
+  /**
    * Turns `duplicate` into a reference to `original`, and keeps its place and
    * the links from it. `original` gains the labels of `duplicate`, and its
    * description when the two differ. A reference to `duplicate` becomes a
@@ -831,7 +870,8 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
   /**
    * Moves the nodes of a category into rows: a node sits below everything it
    * requires. The rows fill `area` when the nodes fit in it and run past it
-   * when they do not.
+   * when they do not. Each text of the category moves with the node nearest
+   * to it.
    */
   arrangeNodes(categoryId: Id, area: AreaDTO): void;
 
@@ -840,6 +880,10 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
   deleteLabel(id: Id): void;
   /** Raises `ConflictError` on a reference. */
   setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
+
+  addText(categoryId: Id, size: TextSize, at: { x: number; y: number }): Id;
+  updateText(id: Id, data: UpdateTextDict): void;
+  deleteText(id: Id): void;
 
   /**
    * Takes the colours of a pre-made theme and drops every replaced colour.

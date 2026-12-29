@@ -7,6 +7,7 @@ import {
   DEFAULT_THEME,
   HEX_COLOUR,
   NODE_SHAPES,
+  TEXT_SIZES,
   THEME_COLOURS,
   THEME_PRESETS,
   type HistoryDTO,
@@ -22,7 +23,7 @@ import {
 const databaseName = (id: Id) => `technologia:${id}`;
 
 /** The parts of the document that make a library. */
-const PARTS = ["meta", "theme", "themes", "categories", "labels"] as const;
+const PARTS = ["meta", "theme", "themes", "categories", "labels", "texts"] as const;
 /** The history records every part but the library name, which is in `meta`. */
 const RECORDED = PARTS.filter((part) => part !== "meta");
 /** The origin of a write that is no step of the history. */
@@ -91,6 +92,15 @@ const snapshotSchema = z.object({
     }),
   ),
   labels: entries(z.object({ name: text, sign: text, colour: z.string().catch("#495057") })),
+  texts: entries(
+    z.object({
+      categoryId: z.string(),
+      text,
+      x: position,
+      y: position,
+      size: z.enum(TEXT_SIZES).catch("note"),
+    }),
+  ),
 });
 
 function toShared(value: unknown): unknown {

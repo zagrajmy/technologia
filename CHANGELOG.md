@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
+- Text on the canvas: **New heading** and **New note** in the canvas menu put
+  a text on a category. A person edits it in place, drags it, changes its
+  size and deletes it. A text syncs to everyone who shares the library,
+  shows on the pinned board and on the page of a view link, and travels in
+  exported files. The list of changes before a save or a load names each
+  text that the replace adds, changes or removes. The file format gains the
+  optional `texts` field. The version of the format stays 1, so a file
+  without the field stays valid. An earlier version of the app imports a
+  file with texts, and drops them without a message.
+  **Arrange to fit** moves each text with the node nearest to it. The theme
+  colour of the texts is now named **Headings, notes and next steps**.
+- **Require a node of another category…** in the menu of a node puts a
+  reference above that node, with a link between the two. The search box of
+  a reference says what a reference is. The canvas command is now **New
+  reference to another category…**.
 - Save service: an optional server next to the app, started with
   `mise run service`. A person creates an owner with one passkey and logs in
   again with it through **Log in** in the sidebar. The service keeps no name,

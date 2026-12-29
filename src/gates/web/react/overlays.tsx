@@ -47,10 +47,10 @@ interface Question {
   danger?: boolean;
 }
 
-/** Names one text that can be renamed in place. A node's id is its canvas id. */
+/** Names one text that can be renamed in place. The id of a node or of a text on the canvas is its canvas id. */
 export type RenameKey =
   | { kind: "library"; id?: undefined }
-  | { kind: "category" | "node"; id: string };
+  | { kind: "category" | "node" | "text"; id: string };
 
 export const sameRenameKey = (a: RenameKey | null, b: RenameKey) =>
   a?.kind === b.kind && a.id === b.id;

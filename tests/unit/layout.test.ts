@@ -2,18 +2,28 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO, NodeDTO } from "../../src/pacts";
 
-import { arrange, boardLayout, crossings } from "../../src/mills/layout";
-import { BOARD_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
-import { category, many, node } from "./helpers";
+import { arrange, boardLayout, crossings, follow, spotAbove } from "../../src/mills/layout";
+import {
+  ARRANGE_MAX_STEP_X,
+  ARRANGE_MAX_STEP_Y,
+  BOARD_GAP,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  TEXT_WIDTH,
+} from "../../src/specs";
+import { category, many, node, text } from "./helpers";
 
 describe("boardLayout", () => {
   it("puts categories side by side without overlap", () => {
     const first = category({ a: node(100, 50), b: node(300, 200) });
     const second = category({ c: node(-40, 0) });
-    const [one, two] = boardLayout([
-      ["c1", first],
-      ["c2", second],
-    ]);
+    const [one, two] = boardLayout(
+      [
+        ["c1", first],
+        ["c2", second],
+      ],
+      [],
+    );
     expect(one).toMatchObject({ categoryId: "c1", x: 0, y: 0, dx: -100 });
     // The heading sits at the corner; the top node starts one node height below it.
     expect(50 + (one?.dy ?? 0)).toBe(NODE_HEIGHT);
@@ -23,9 +33,41 @@ describe("boardLayout", () => {
   });
 
   it("gives an empty category a slot", () => {
-    expect(boardLayout([["c1", category({})]])).toEqual([
+    expect(boardLayout([["c1", category({})]], [])).toEqual([
       { categoryId: "c1", x: 0, y: 0, dx: 0, dy: NODE_HEIGHT },
     ]);
+  });
+
+  it("counts the texts of a category in its area, and no text of another category", () => {
+    const [one, two] = boardLayout(
+      [
+        ["c1", category({ a: node(100, 50) })],
+        ["c2", category({})],
+      ],
+      [text("c1", 40, 10), text("c1", 400, 90), text("c2", 7, 9), text("c3", -900, -900)],
+    );
+    // The text to the left and above the node sets the corner of the first category.
+    expect(one).toEqual({ categoryId: "c1", x: 0, y: 0, dx: -40, dy: NODE_HEIGHT - 10 });
+    // The text to the right ends the first category. A category with one text is not empty.
+    const firstRight = 400 - 40 + TEXT_WIDTH;
+    expect(two).toEqual({
+      categoryId: "c2",
+      x: firstRight + BOARD_GAP,
+      y: 0,
+      dx: firstRight + BOARD_GAP - 7,
+      dy: NODE_HEIGHT - 9,
+    });
+  });
+
+  it("measures a node by the width of a node, and a text by the width of a text", () => {
+    const wide = boardLayout(
+      [
+        ["c1", category({ a: node(0, 0) })],
+        ["c2", category({})],
+      ],
+      [text("c1", 0, 0)],
+    );
+    expect(wide[1]?.x).toBe(TEXT_WIDTH + BOARD_GAP);
   });
 });
 
@@ -514,5 +556,98 @@ describe("arrange", () => {
 
   it("gives no places for a category without nodes", () => {
     expect(arrange(category({}), area)).toEqual({});
+  });
+});
+
+describe("follow", () => {
+  it("keeps a text as far from the node nearest to it as it was", () => {
+    const nodes = { a: { x: 0, y: 0 }, b: { x: 600, y: 0 } };
+    const moved = { a: { x: 10, y: 300 }, b: { x: -500, y: 40 } };
+    expect(follow({ above: { x: 0, y: -80 }, beside: { x: 800, y: 20 } }, nodes, moved)).toEqual({
+      above: { x: 10, y: 220 },
+      beside: { x: -300, y: 60 },
+    });
+  });
+
+  it("measures from the corner of the text to the edge of each node", () => {
+    const nodes = { a: { x: 0, y: 0 }, b: { x: 0, y: 200 } };
+    const moved = { a: { x: 1000, y: 0 }, b: { x: 0, y: 2000 } };
+    // Right of `a` and below `a`, each nearer to the edge of `a` than to `b`.
+    const right = { x: NODE_WIDTH + 90, y: NODE_HEIGHT };
+    const below = { x: NODE_WIDTH, y: NODE_HEIGHT + 60 };
+    // Left of `b` and above `b`: the corner of `a` is farther than the edge of `b`.
+    const left = { x: -30, y: 200 + NODE_HEIGHT };
+    const over = { x: 0, y: 200 - 60 };
+    // Inside `b`.
+    const inside = { x: NODE_WIDTH, y: 200 + NODE_HEIGHT };
+    expect(follow({ right, below, left, over, inside }, nodes, moved)).toEqual({
+      right: { x: right.x + 1000, y: right.y },
+      below: { x: below.x + 1000, y: below.y },
+      left: { x: left.x, y: left.y + 1800 },
+      over: { x: over.x, y: over.y + 1800 },
+      inside: { x: inside.x, y: inside.y + 1800 },
+    });
+  });
+
+  it("measures a slanted distance in a straight line", () => {
+    const nodes = { a: { x: 0, y: 0 }, b: { x: NODE_WIDTH + 180, y: 100 } };
+    const moved = { a: { x: 0, y: 100 }, b: { x: NODE_WIDTH + 180, y: 1000 } };
+    // 80 right and 80 below `a` is 113 away. `b` is 100 to the right.
+    const at = { x: NODE_WIDTH + 80, y: NODE_HEIGHT + 80 };
+    expect(follow({ t: at }, nodes, moved)).toEqual({ t: { x: at.x, y: at.y + 900 } });
+  });
+
+  it("follows the first of two nodes at the same distance", () => {
+    const nodes = { a: { x: 0, y: 0 }, b: { x: NODE_WIDTH + 100, y: 0 } };
+    const moved = { a: { x: 0, y: 500 }, b: { x: 0, y: 900 } };
+    expect(follow({ t: { x: NODE_WIDTH + 50, y: 0 } }, nodes, moved)).toEqual({
+      t: { x: NODE_WIDTH + 50, y: 500 },
+    });
+  });
+
+  it("follows no node that has a new place and no old one", () => {
+    const nodes = { a: { x: 0, y: 0 } };
+    const moved = { late: { x: 900, y: 900 }, a: { x: 0, y: 50 } };
+    expect(follow({ t: { x: 0, y: -80 } }, nodes, moved)).toEqual({ t: { x: 0, y: -30 } });
+  });
+
+  it("leaves out a text when no node moves", () => {
+    expect(follow({ t: { x: 5, y: 6 } }, { a: { x: 0, y: 0 } }, {})).toEqual({});
+  });
+});
+
+describe("spotAbove", () => {
+  const start = { x: 100, y: 400 };
+  const above = { x: 100, y: 400 - ARRANGE_MAX_STEP_Y };
+
+  it("gives the place one row above the node", () => {
+    expect(spotAbove([start], start)).toEqual(above);
+  });
+
+  it("goes right, one step at a time, past each place that a node covers", () => {
+    const next = { x: above.x + ARRANGE_MAX_STEP_X, y: above.y };
+    expect(spotAbove([start, above], start)).toEqual(next);
+    expect(spotAbove([next, above], start)).toEqual({
+      x: above.x + 2 * ARRANGE_MAX_STEP_X,
+      y: above.y,
+    });
+  });
+
+  it.each([
+    ["to the left", { x: above.x - NODE_WIDTH + 1, y: above.y }],
+    ["to the right", { x: above.x + NODE_WIDTH - 1, y: above.y }],
+    ["higher", { x: above.x, y: above.y - NODE_HEIGHT + 1 }],
+    ["lower", { x: above.x, y: above.y + NODE_HEIGHT - 1 }],
+  ])("counts a node %s that covers a part of the place", (_side, other) => {
+    expect(spotAbove([other], start)).not.toEqual(above);
+  });
+
+  it.each([
+    ["to the left", { x: above.x - NODE_WIDTH, y: above.y }],
+    ["to the right", { x: above.x + NODE_WIDTH, y: above.y }],
+    ["higher", { x: above.x, y: above.y - NODE_HEIGHT }],
+    ["lower", { x: above.x, y: above.y + NODE_HEIGHT }],
+  ])("takes a place that a node %s only touches", (_side, other) => {
+    expect(spotAbove([other], start)).toEqual(above);
   });
 });

@@ -42,6 +42,7 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   library: true,
   category: true,
   node: false,
+  text: false,
 };
 
 /** What a page puts in the sidebar around the list of categories. */

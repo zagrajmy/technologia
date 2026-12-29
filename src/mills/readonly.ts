@@ -6,7 +6,7 @@ import {
   type ReadOnlyLibraryProtocol,
 } from "../pacts";
 import { LibraryService } from "./library";
-import { withoutLooseLinksIn } from "./nodes";
+import { withoutLooseItems } from "./nodes";
 
 const refuse = (): never => {
   throw new Error("A read-only library takes no change.");
@@ -37,7 +37,8 @@ export function readOnlyLibrary({ name, file }: LibraryCopyDTO): ReadOnlyLibrary
     themes: file.themes ?? {},
     categories: file.categories,
     labels: file.labels,
+    texts: file.texts ?? {},
   };
   const store = readOnlyStore(library);
-  return { library: withoutLooseLinksIn(library), service: new LibraryService(() => store) };
+  return { library: withoutLooseItems(library), service: new LibraryService(() => store) };
 }

@@ -142,8 +142,31 @@ it("parses a file with a node that has a shape", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(shaped))).toEqual(shaped);
 });
 
+const note = { categoryId: "c1", text: "Requires level 5", x: 200, y: 40, size: "note" };
+
+it("parses a file with texts", () => {
+  const written = { ...file, texts: { t1: note, t2: { ...note, size: "heading" } } };
+  expect(new BrowserFilePort().parse(JSON.stringify(written))).toEqual(written);
+});
+
 it.each([
   ["text that is not JSON", "not json"],
+  [
+    "a text of a size the app does not have",
+    JSON.stringify({ ...file, texts: { t1: { ...note, size: "huge" } } }),
+  ],
+  [
+    "a text without a category",
+    JSON.stringify({ ...file, texts: { t1: { ...note, categoryId: undefined } } }),
+  ],
+  [
+    "a text without a position",
+    JSON.stringify({ ...file, texts: { t1: { ...note, x: undefined } } }),
+  ],
+  [
+    "a text that says nothing",
+    JSON.stringify({ ...file, texts: { t1: { ...note, text: undefined } } }),
+  ],
   ["a shape the app does not have", JSON.stringify(withShape("star"))],
   ["another version", JSON.stringify({ ...file, version: 2 })],
   ["a missing collection", JSON.stringify({ version: 1, categories: {} })],
