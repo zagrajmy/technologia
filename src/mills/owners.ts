@@ -18,6 +18,7 @@ import {
   LOGIN_DAYS,
   OWNER_CREATIONS_PER_HOUR,
   PASSKEY_LABEL,
+  PASSKEY_LABEL_LETTERS,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LETTERS,
   RECOVERY_CODES,
@@ -55,6 +56,9 @@ function newCode(): string {
 /** The code as the service hashes it: the letters alone. A person may type small letters, spaces or no hyphens. */
 const typedCode = (code: string): string => code.toUpperCase().replace(/[^\dA-Z]/g, "");
 
+/** The label of an owner as the service keeps it. */
+const keptLabel = (label: string): string => label.trim().slice(0, PASSKEY_LABEL_LETTERS);
+
 const passkeyLabel = (now: Date): string => `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
 
 export class OwnerService implements OwnerServiceProtocol {
@@ -82,7 +86,7 @@ export class OwnerService implements OwnerServiceProtocol {
     return this.#prompt(prompt, ownerId, now);
   }
 
-  async finishCreation(address: string, response: unknown): Promise<NewOwnerDTO> {
+  async finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO> {
     const now = this.#now();
     await this.#refuseBusy(address, now);
     const { challenge } = this.#passkeys.claim(response);
@@ -90,7 +94,12 @@ export class OwnerService implements OwnerServiceProtocol {
     if (!pending?.ownerId) throw new PasskeyError("The passkey prompt ended. Start again.");
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
     const { codes, hashes } = await freshCodes();
-    await this.#store.createOwner({ ...passkey, ownerId: pending.ownerId }, address, now, hashes);
+    await this.#store.createOwner(
+      { ...passkey, ownerId: pending.ownerId, label: keptLabel(label) },
+      address,
+      now,
+      hashes,
+    );
     return { ...(await this.#login(pending.ownerId, now)), codes };
   }
 
@@ -141,7 +150,7 @@ export class OwnerService implements OwnerServiceProtocol {
     return this.#prompt(prompt, ownerId, now);
   }
 
-  async finishPasskey(ownerId: Id, response: unknown): Promise<void> {
+  async finishPasskey(ownerId: Id, response: unknown, label: string): Promise<void> {
     const now = this.#now();
     const { challenge } = this.#passkeys.claim(response);
     const pending = await this.#store.takeChallenge(challenge, now);
@@ -150,7 +159,11 @@ export class OwnerService implements OwnerServiceProtocol {
       throw new PasskeyError("The passkey prompt ended. Start again.");
     }
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
-    await this.#store.addPasskey({ ...passkey, ownerId }, now);
+    await this.#store.addPasskey({ ...passkey, ownerId, label: keptLabel(label) }, now);
+  }
+
+  async labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void> {
+    await this.#store.labelPasskey(ownerId, credentialId, keptLabel(label));
   }
 
   async removePasskey(ownerId: Id, credentialId: string): Promise<void> {

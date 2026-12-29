@@ -5,7 +5,7 @@ import type { OwnerAccessDTO } from "../../../pacts";
 import { useOverlays } from "./overlays";
 import { useSaveService, type Act } from "./Saved";
 import { useServices } from "./services";
-import { useShowCodes } from "./signup";
+import { useAskLabel, useShowCodes } from "./signup";
 
 /** The passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
 export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
@@ -13,6 +13,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const { confirm } = useOverlays();
   const run = useSaveService();
   const showCodes = useShowCodes();
+  const askLabel = useAskLabel();
   const [access, setAccess] = useState<OwnerAccessDTO | "failed" | null>(null);
 
   const refresh = useCallback(async () => {
@@ -41,6 +42,18 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     );
   }
 
+  const add = () =>
+    change(async () => {
+      const label = await askLabel();
+      if (label !== null) await login.addPasskey(label);
+    });
+
+  const relabel = (id: string, current: string) =>
+    change(async () => {
+      const label = await askLabel(current);
+      if (label !== null) await login.labelPasskey(id, label);
+    });
+
   const remove = (id: string) =>
     change(async () => {
       const agreed = await confirm({
@@ -67,29 +80,37 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       <h3>Passkeys</h3>
       <ul className="saved-list">
         {access.passkeys.map((passkey) => {
-          const made = passkey.created.toLocaleDateString();
+          const title = `${passkey.label || "Passkey"}, made on ${passkey.created.toLocaleDateString()}`;
           return (
             <li key={passkey.id}>
-              <span>Passkey made on {made}</span>
-              {/* The last passkey stays, so it has no button. */}
-              {access.passkeys.length > 1 && (
-                <div className="panel-actions">
+              <span>{title}</span>
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Change the label of: ${title}`}
+                  onClick={() => relabel(passkey.id, passkey.label)}
+                >
+                  Label
+                </button>
+                {/* The last passkey stays, so it has no button to remove it. */}
+                {access.passkeys.length > 1 && (
                   <button
                     type="button"
                     className="danger"
                     disabled={busy}
-                    aria-label={`Remove the passkey made on ${made}`}
+                    aria-label={`Remove: ${title}`}
                     onClick={() => remove(passkey.id)}
                   >
                     Remove
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
-      <button type="button" disabled={busy} onClick={() => change(() => login.addPasskey())}>
+      <button type="button" disabled={busy} onClick={add}>
         Add a passkey
       </button>
       <h3>Recovery codes</h3>

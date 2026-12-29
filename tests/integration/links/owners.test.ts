@@ -16,6 +16,7 @@ const passkey = (credentialId: string, ownerId = OWNER): PasskeyDTO => ({
   ownerId,
   publicKey: `key-of-${credentialId}`,
   counter: 0,
+  label: "",
 });
 
 // One database for the file: a new one takes seconds to start. The wait
@@ -148,9 +149,9 @@ it("keeps the day a passkey was made, and lists the passkeys of one owner from t
   await store.addPasskey(passkey("c"), later(2 * SECOND));
   await store.addPasskey(passkey("a"), later(2 * SECOND));
   expect(await store.passkeys(OWNER)).toEqual([
-    { id: "b", created: later(SECOND) },
-    { id: "a", created: later(2 * SECOND) },
-    { id: "c", created: later(2 * SECOND) },
+    { id: "b", created: later(SECOND), label: "" },
+    { id: "a", created: later(2 * SECOND), label: "" },
+    { id: "c", created: later(2 * SECOND), label: "" },
   ]);
   expect(await store.passkey("c")).toEqual(passkey("c"));
   expect(await store.passkeys("11111111-1111-4111-8111-111111111111")).toEqual([]);
@@ -167,10 +168,42 @@ it("gives a passkey from before the column the day its owner signed up", async (
   await store.createOwner(passkey("b", OTHER_OWNER), "203.0.113.1", later(SECOND), []);
   await database.query("alter table passkeys drop column created_at");
   const again = await PostgresOwnerStore.open(database);
-  expect(await again.passkeys(OWNER)).toEqual([{ id: "a", created: NOON }]);
-  expect(await again.passkeys(OTHER_OWNER)).toEqual([{ id: "b", created: later(SECOND) }]);
+  expect(await again.passkeys(OWNER)).toEqual([{ id: "a", created: NOON, label: "" }]);
+  expect(await again.passkeys(OTHER_OWNER)).toEqual([
+    { id: "b", created: later(SECOND), label: "" },
+  ]);
   await again.addPasskey(passkey("c"), later(2 * SECOND));
-  expect((await again.passkeys(OWNER)).at(-1)).toEqual({ id: "c", created: later(2 * SECOND) });
+  expect((await again.passkeys(OWNER)).at(-1)).toEqual({
+    id: "c",
+    created: later(2 * SECOND),
+    label: "",
+  });
+});
+
+it("keeps the label a passkey is saved with, and changes the label of one passkey of one owner", async () => {
+  await store.createOwner({ ...passkey("a"), label: "Phone" }, "203.0.113.1", NOON, []);
+  await store.createOwner(passkey("other", OTHER_OWNER), "203.0.113.1", NOON, []);
+  await store.addPasskey({ ...passkey("b"), label: "Laptop" }, later(SECOND));
+  expect(await store.passkey("a")).toEqual({ ...passkey("a"), label: "Phone" });
+  const labels = async (ownerId: string) =>
+    (await store.passkeys(ownerId)).map(({ label }) => label);
+  expect(await labels(OWNER)).toEqual(["Phone", "Laptop"]);
+
+  await store.labelPasskey(OWNER, "b", "Key");
+  await store.labelPasskey(OWNER, "other", "Stolen");
+  await store.labelPasskey(OTHER_OWNER, "a", "Stolen");
+  await store.labelPasskey(OWNER, "unknown", "Stolen");
+  expect(await labels(OWNER)).toEqual(["Phone", "Key"]);
+  expect(await labels(OTHER_OWNER)).toEqual([""]);
+  await store.labelPasskey(OWNER, "b", "");
+  expect(await labels(OWNER)).toEqual(["Phone", ""]);
+});
+
+it("gives a passkey from before the label column the empty label", async () => {
+  await store.createOwner({ ...passkey("a"), label: "Phone" }, "203.0.113.1", NOON, []);
+  await database.query("alter table passkeys drop column label");
+  const again = await PostgresOwnerStore.open(database);
+  expect(await again.passkeys(OWNER)).toEqual([{ id: "a", created: NOON, label: "" }]);
 });
 
 it("deletes a passkey of an owner who has another one, and never the last", async () => {
@@ -184,7 +217,7 @@ it("deletes a passkey of an owner who has another one, and never the last", asyn
   expect(await store.deletePasskey(OWNER, "a")).toBe("removed");
   expect(await store.deletePasskey(OWNER, "a")).toBe("absent");
   expect(await store.deletePasskey(OWNER, "b")).toBe("last");
-  expect(await store.passkeys(OWNER)).toEqual([{ id: "b", created: NOON }]);
+  expect(await store.passkeys(OWNER)).toEqual([{ id: "b", created: NOON, label: "" }]);
   expect(await store.passkeys(OTHER_OWNER)).toHaveLength(1);
 });
 

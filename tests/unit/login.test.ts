@@ -12,7 +12,7 @@ import {
 const OWNER: OwnerDTO = { id: "owner-1" };
 const CODES = ["code-1", "code-2"];
 const ACCESS: OwnerAccessDTO = {
-  passkeys: [{ id: "passkey-a", created: new Date("2026-12-22T12:00:00Z") }],
+  passkeys: [{ id: "passkey-a", created: new Date("2026-12-22T12:00:00Z"), label: "Phone" }],
   codes: 2,
 };
 
@@ -26,6 +26,7 @@ async function setupLogin(current: () => Promise<OwnerDTO | null> = async () => 
     logout: vi.fn<OwnerGatewayProtocol["logout"]>(async () => {}),
     access: vi.fn<OwnerGatewayProtocol["access"]>(async () => ACCESS),
     addPasskey: vi.fn<OwnerGatewayProtocol["addPasskey"]>(async () => true),
+    labelPasskey: vi.fn<OwnerGatewayProtocol["labelPasskey"]>(async () => {}),
     removePasskey: vi.fn<OwnerGatewayProtocol["removePasskey"]>(async () => {}),
     newCodes: vi.fn<OwnerGatewayProtocol["newCodes"]>(async () => CODES),
   };
@@ -72,7 +73,7 @@ it("gives the same state until the login changes", async () => {
 
 it.each(["create", "login"] as const)("shows the owner after %s", async (action) => {
   const { service, gateway, listener } = await setupLogin();
-  await service[action]();
+  await service[action]("Phone");
   expect(gateway[action]).toHaveBeenCalledOnce();
   expect(service.state()).toEqual({ owner: OWNER });
   expect(listener).toHaveBeenCalledTimes(2);
@@ -84,7 +85,7 @@ it.each(["create", "login"] as const)(
     const { service, gateway, listener } = await setupLogin();
     const before = service.state();
     gateway[action].mockResolvedValueOnce(null);
-    await service[action]();
+    await service[action]("Phone");
     expect(service.state()).toBe(before);
     expect(listener).toHaveBeenCalledOnce();
   },
@@ -93,15 +94,16 @@ it.each(["create", "login"] as const)(
 it.each(["create", "login"] as const)("passes on a refusal of %s", async (action) => {
   const { service, gateway } = await setupLogin();
   gateway[action].mockRejectedValueOnce(new PasskeyError("refused"));
-  await expect(service[action]()).rejects.toThrow(new PasskeyError("refused"));
+  await expect(service[action]("Phone")).rejects.toThrow(new PasskeyError("refused"));
   expect(service.state()).toEqual({ owner: null });
 });
 
 it("gives the recovery codes of a new owner, and none when the person cancels", async () => {
   const { service, gateway } = await setupLogin();
-  expect(await service.create()).toEqual(CODES);
+  expect(await service.create("Phone")).toEqual(CODES);
+  expect(gateway.create).toHaveBeenCalledExactlyOnceWith("Phone");
   gateway.create.mockResolvedValueOnce(null);
-  expect(await service.create()).toBeNull();
+  expect(await service.create("")).toBeNull();
 });
 
 it("shows the owner after a login with a recovery code", async () => {
@@ -122,9 +124,12 @@ it("passes on the refusal of a recovery code", async () => {
 it("asks the save service about the passkeys and the recovery codes of the owner", async () => {
   const { service, gateway } = await setupLogin(async () => OWNER);
   expect(await service.access()).toBe(ACCESS);
-  expect(await service.addPasskey()).toBe(true);
+  expect(await service.addPasskey("Laptop")).toBe(true);
+  expect(gateway.addPasskey).toHaveBeenCalledExactlyOnceWith("Laptop");
   gateway.addPasskey.mockResolvedValueOnce(false);
-  expect(await service.addPasskey()).toBe(false);
+  expect(await service.addPasskey("")).toBe(false);
+  await service.labelPasskey("passkey-a", "Key");
+  expect(gateway.labelPasskey).toHaveBeenCalledExactlyOnceWith("passkey-a", "Key");
   await service.removePasskey("passkey-a");
   expect(gateway.removePasskey).toHaveBeenCalledExactlyOnceWith("passkey-a");
   expect(await service.newCodes()).toBe(CODES);

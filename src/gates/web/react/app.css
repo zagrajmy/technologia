@@ -376,6 +376,10 @@ input.editing {
   color: var(--faint);
 }
 
+.confirm .panel-form {
+  margin-top: 12px;
+}
+
 .confirm-actions {
   justify-content: flex-end;
   margin-top: 20px;

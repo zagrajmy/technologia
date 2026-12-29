@@ -52,7 +52,8 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   then through `LibraryStoreProtocol.batch`. The list of libraries and the
   deletion of a library do not use `batch`.
 - An owner is a person who owns saved libraries. The save service keeps an id
-  for each owner, and the public key and the day of creation of each passkey.
+  for each owner, and the public key, the day of creation and the label of each
+  passkey. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
   also keeps the network address and the time of each sign-up. It removes those
   records an hour later, when the next passkey prompt starts. It keeps no other

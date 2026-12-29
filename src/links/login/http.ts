@@ -29,7 +29,7 @@ const codesSchema = z.object({ codes: z.array(z.string()) });
 const signUpSchema = loggedInSchema.extend(codesSchema.shape);
 const accessSchema = z.object({
   // JSON holds a date as text.
-  passkeys: z.array(z.object({ id: z.string(), created: z.coerce.date() })),
+  passkeys: z.array(z.object({ id: z.string(), created: z.coerce.date(), label: z.string() })),
   codes: z.number(),
 });
 // The browser checks the options itself, so they pass through unread.
@@ -41,6 +41,9 @@ const REFUSALS: Refusals = {
   409: LastPasskeyError,
   429: TooManyOwnersError,
 };
+
+/** The label for a passkey, as the end of an address. */
+const labelled = (label: string): string => `?${new URLSearchParams({ label })}`;
 
 /** Null when the person closed the prompt or let it run out, which the browser reports the same way. */
 async function answered<Answer>(prompt: Promise<Answer>): Promise<Answer | null> {
@@ -71,11 +74,11 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
     return sessionSchema.parse(await this.#call("GET", "/api/session")).owner;
   }
 
-  async create(): Promise<SignUpDTO | null> {
+  async create(label: string): Promise<SignUpDTO | null> {
     const optionsJSON = createOptionsSchema.parse(await this.#call("POST", "/api/owners/options"));
     const response = await answered(this.#prompts.create({ optionsJSON }));
     if (!response) return null;
-    return signUpSchema.parse(await this.#call("POST", "/api/owners", response));
+    return signUpSchema.parse(await this.#call("POST", `/api/owners${labelled(label)}`, response));
   }
 
   async login(): Promise<OwnerDTO | null> {
@@ -98,14 +101,18 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
     return accessSchema.parse(await this.#call("GET", "/api/owner"));
   }
 
-  async addPasskey(): Promise<boolean> {
+  async addPasskey(label: string): Promise<boolean> {
     const optionsJSON = createOptionsSchema.parse(
       await this.#call("POST", "/api/owner/passkeys/options"),
     );
     const response = await answered(this.#prompts.create({ optionsJSON }));
     if (!response) return false;
-    await this.#call("POST", "/api/owner/passkeys", response);
+    await this.#call("POST", `/api/owner/passkeys${labelled(label)}`, response);
     return true;
+  }
+
+  async labelPasskey(id: string, label: string): Promise<void> {
+    await this.#call("PUT", `/api/owner/passkeys/${encodeURIComponent(id)}${labelled(label)}`);
   }
 
   async removePasskey(id: string): Promise<void> {

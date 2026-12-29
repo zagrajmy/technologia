@@ -83,7 +83,7 @@ at least one person has the library open and shared.
 A site can also run the save service, which is optional. The app then shows a
 **Log in** button. The service knows an owner by a passkey and keeps no name,
 no email and no password. It keeps the public key of each passkey in a
-PostgreSQL database. A new owner gets recovery codes, and one code logs the
+PostgreSQL database, with the label that the owner gives it. A new owner gets recovery codes, and one code logs the
 owner in when the passkey is lost. The service keeps only the hash of a code.
 A logged-in owner saves a library to the service and
 loads it on another device. The owner can turn on a view link, which shows the

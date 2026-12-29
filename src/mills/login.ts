@@ -29,8 +29,8 @@ export class LoginService implements LoginServiceProtocol {
     return () => this.#listeners.delete(listener);
   }
 
-  async create(): Promise<string[] | null> {
-    const created = await this.#gateway.create();
+  async create(label: string): Promise<string[] | null> {
+    const created = await this.#gateway.create(label);
     if (!created) return null;
     this.#show(created.owner);
     return created.codes;
@@ -49,8 +49,12 @@ export class LoginService implements LoginServiceProtocol {
     return this.#gateway.access();
   }
 
-  addPasskey(): Promise<boolean> {
-    return this.#gateway.addPasskey();
+  addPasskey(label: string): Promise<boolean> {
+    return this.#gateway.addPasskey(label);
+  }
+
+  labelPasskey(id: string, label: string): Promise<void> {
+    return this.#gateway.labelPasskey(id, label);
   }
 
   removePasskey(id: string): Promise<void> {

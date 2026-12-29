@@ -87,6 +87,8 @@ export const CHALLENGE_MINUTES = 5;
 export const LOGIN_DAYS = 30;
 /** The start of the name a device shows for a passkey. The day the owner was created follows it. */
 export const PASSKEY_LABEL = "Technologia";
+/** The most letters of the label that an owner gives a passkey. */
+export const PASSKEY_LABEL_LETTERS = 50;
 
 /** How many recovery codes an owner gets in one set. */
 export const RECOVERY_CODES = 8;

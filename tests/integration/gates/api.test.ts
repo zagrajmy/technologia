@@ -80,8 +80,12 @@ it("lets a logged-in owner see, add and remove passkeys and make new recovery co
   const access = await service.request("/api/owner");
   expect(await access.json()).toEqual({
     passkeys: [
-      { id: first.credentialId, created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) },
-      { id: second.credentialId, created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) },
+      { id: first.credentialId, created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), label: "" },
+      {
+        id: second.credentialId,
+        created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        label: "",
+      },
     ],
     codes: 8,
   });
@@ -101,6 +105,37 @@ it("lets a logged-in owner see, add and remove passkeys and make new recovery co
   const renewed = await service.request("/api/owner/codes", { method: "POST" });
   expect(renewed.status).toBe(200);
   expect((await renewed.json()).codes).toHaveLength(8);
+});
+
+it("keeps the label in the address of a new passkey, and changes it later", async () => {
+  const first = new Device();
+  const second = new Device();
+  const options = await service.request("/api/owners/options", { method: "POST" });
+  await service.request("/api/owners?label=My%20phone", {
+    method: "POST",
+    body: JSON.stringify(first.create(await options.json())),
+  });
+  const more = await service.request("/api/owner/passkeys/options", { method: "POST" });
+  await service.request("/api/owner/passkeys?label=Laptop", {
+    method: "POST",
+    body: JSON.stringify(second.create(await more.json())),
+  });
+  const labels = async () => {
+    const access = await (await service.request("/api/owner")).json();
+    return access.passkeys.map((passkey: { label: string }) => passkey.label);
+  };
+  expect(await labels()).toEqual(["My phone", "Laptop"]);
+
+  const changed = await service.request(`/api/owner/passkeys/${second.credentialId}?label=Key`, {
+    method: "PUT",
+  });
+  expect(changed.status).toBe(204);
+  expect(await labels()).toEqual(["My phone", "Key"]);
+  const emptied = await service.request(`/api/owner/passkeys/${first.credentialId}`, {
+    method: "PUT",
+  });
+  expect(emptied.status).toBe(204);
+  expect(await labels()).toEqual(["", "Key"]);
 });
 
 it("answers 401 to a new passkey that is not valid", async () => {
@@ -162,7 +197,7 @@ it("answers 429 to an address that created too many owners", async () => {
       login: async ({ optionsJSON }) => device.login(optionsJSON),
     });
   };
-  await Promise.all(Array.from({ length: 5 }, () => gateway().create()));
+  await Promise.all(Array.from({ length: 5 }, () => gateway().create("")));
   const answer = await service.request("/api/owners/options", { method: "POST" });
   expect(answer.status).toBe(429);
 });

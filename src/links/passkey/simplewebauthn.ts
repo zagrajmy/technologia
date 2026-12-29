@@ -102,7 +102,10 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
     });
   }
 
-  verifyCreation(response: unknown, challenge: string): Promise<Omit<PasskeyDTO, "ownerId">> {
+  verifyCreation(
+    response: unknown,
+    challenge: string,
+  ): Promise<Omit<PasskeyDTO, "ownerId" | "label">> {
     return checked(async () => {
       const { registrationInfo } = await verifyRegistrationResponse({
         response: { ...creationSchema.parse(response), clientExtensionResults: {} },

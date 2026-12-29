@@ -62,10 +62,17 @@ function setupOwners() {
       madeAt.set(passkey.credentialId, at);
     }),
     passkeys: vi.fn<OwnerStoreProtocol["passkeys"]>(async (ownerId) =>
-      ownPasskeys(ownerId).map(({ credentialId }) => ({
+      ownPasskeys(ownerId).map(({ credentialId, label }) => ({
         id: credentialId,
         created: madeAt.get(credentialId) ?? NOON,
+        label,
       })),
+    ),
+    labelPasskey: vi.fn<OwnerStoreProtocol["labelPasskey"]>(
+      async (ownerId, credentialId, label) => {
+        const held = stored.get(credentialId);
+        if (held?.ownerId === ownerId) stored.set(credentialId, { ...held, label });
+      },
     ),
     deletePasskey: vi.fn<OwnerStoreProtocol["deletePasskey"]>(async (ownerId, credentialId) => {
       const own = ownPasskeys(ownerId);
@@ -127,14 +134,16 @@ function setupOwners() {
 
   const service = new OwnerService(store, passkeys, () => now);
   /** Creates an owner with the passkey `credentialId` and gives the login. */
-  const create = async (credentialId: string, address = ADDRESS) => {
+  const create = async (credentialId: string, address = ADDRESS, label = "") => {
     await service.beginCreation(address);
-    return service.finishCreation(address, { challenge: `challenge-${prompts}`, credentialId });
+    const response = { challenge: `challenge-${prompts}`, credentialId };
+    return service.finishCreation(address, response, label);
   };
   /** Attaches the passkey `credentialId` to the owner. */
-  const attach = async (ownerId: Id, credentialId: string) => {
+  const attach = async (ownerId: Id, credentialId: string, label = "") => {
     await service.beginPasskey(ownerId);
-    await service.finishPasskey(ownerId, { challenge: `challenge-${prompts}`, credentialId });
+    const response = { challenge: `challenge-${prompts}`, credentialId };
+    await service.finishPasskey(ownerId, response, label);
   };
   return {
     service,
@@ -203,7 +212,7 @@ describe("OwnerService", () => {
       "challenge-1",
     );
     expect(store.createOwner).toHaveBeenCalledExactlyOnceWith(
-      { credentialId: "passkey-a", publicKey: "key", counter: 0, ownerId },
+      { credentialId: "passkey-a", publicKey: "key", counter: 0, ownerId, label: "" },
       ADDRESS,
       NOON,
       expect.any(Array),
@@ -345,11 +354,32 @@ describe("OwnerService", () => {
     await service.loginWithCode(codes[0] ?? "");
     expect(await service.access(owner.id)).toEqual({
       passkeys: [
-        { id: "passkey-a", created: NOON },
-        { id: "passkey-b", created: new Date(NOON.getTime() + DAY) },
+        { id: "passkey-a", created: NOON, label: "" },
+        { id: "passkey-b", created: new Date(NOON.getTime() + DAY), label: "" },
       ],
       codes: 7,
     });
+  });
+
+  it("keeps the label of a passkey without the spaces around it and cut to 50 letters", async () => {
+    const { service, create, attach } = setup;
+    const long = "x".repeat(51);
+    const { owner } = await create("passkey-a", ADDRESS, "  My phone ");
+    await attach(owner.id, "passkey-b", ` ${long} `);
+    const labels = async () => (await service.access(owner.id)).passkeys.map(({ label }) => label);
+    expect(await labels()).toEqual(["My phone", "x".repeat(50)]);
+
+    await service.labelPasskey(owner.id, "passkey-a", ` ${long} `);
+    await service.labelPasskey(owner.id, "passkey-b", "   ");
+    expect(await labels()).toEqual(["x".repeat(50), ""]);
+  });
+
+  it("changes no label of a passkey of another owner", async () => {
+    const { service, create } = setup;
+    const first = await create("passkey-a");
+    const second = await create("passkey-b", ADDRESS, "Mine");
+    await service.labelPasskey(first.owner.id, "passkey-b", "Stolen");
+    expect((await service.access(second.owner.id)).passkeys[0]?.label).toBe("Mine");
   });
 
   it("starts one more passkey for an owner with a prompt that leaves out the passkeys they have", async () => {
@@ -380,7 +410,7 @@ describe("OwnerService", () => {
       "challenge-2",
     );
     expect(store.addPasskey).toHaveBeenCalledExactlyOnceWith(
-      { credentialId: "passkey-b", publicKey: "key", counter: 0, ownerId: owner.id },
+      { credentialId: "passkey-b", publicKey: "key", counter: 0, ownerId: owner.id, label: "" },
       NOON,
     );
     await service.beginLogin();
@@ -401,7 +431,7 @@ describe("OwnerService", () => {
     await Promise.all(
       ["challenge-3", "challenge-4", "unknown"].map((challenge) =>
         expect(
-          service.finishPasskey(first.owner.id, { challenge, credentialId: "passkey-c" }),
+          service.finishPasskey(first.owner.id, { challenge, credentialId: "passkey-c" }, ""),
         ).rejects.toThrow(new PasskeyError("The passkey prompt ended. Start again.")),
       ),
     );
@@ -415,7 +445,7 @@ describe("OwnerService", () => {
     await service.beginPasskey(owner.id);
     passTime(5 * MINUTE);
     await expect(
-      service.finishPasskey(owner.id, { challenge: "challenge-2", credentialId: "passkey-b" }),
+      service.finishPasskey(owner.id, { challenge: "challenge-2", credentialId: "passkey-b" }, ""),
     ).rejects.toThrow(PasskeyError);
     expect(store.addPasskey).not.toHaveBeenCalled();
   });
@@ -425,7 +455,9 @@ describe("OwnerService", () => {
     const { owner } = await create("passkey-a");
     await attach(owner.id, "passkey-b");
     await service.removePasskey(owner.id, "passkey-a");
-    expect((await service.access(owner.id)).passkeys).toEqual([{ id: "passkey-b", created: NOON }]);
+    expect((await service.access(owner.id)).passkeys).toEqual([
+      { id: "passkey-b", created: NOON, label: "" },
+    ]);
   });
 
   it("keeps the last passkey of an owner", async () => {
@@ -469,7 +501,7 @@ describe("OwnerService", () => {
   it("creates no owner for a challenge it did not give", async () => {
     const { service, store, passkeys } = setup;
     const response = { challenge: "unknown", credentialId: "passkey-a" };
-    await expect(service.finishCreation(ADDRESS, response)).rejects.toThrow(
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(
       new PasskeyError("The passkey prompt ended. Start again."),
     );
     expect(passkeys.verifyCreation).not.toHaveBeenCalled();
@@ -480,7 +512,7 @@ describe("OwnerService", () => {
     const { service, store } = setup;
     await service.beginLogin();
     const response = { challenge: "challenge-1", credentialId: "passkey-a" };
-    await expect(service.finishCreation(ADDRESS, response)).rejects.toThrow(PasskeyError);
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(PasskeyError);
     expect(store.createOwner).not.toHaveBeenCalled();
   });
 
@@ -489,7 +521,7 @@ describe("OwnerService", () => {
     await service.beginCreation(ADDRESS);
     passTime(5 * MINUTE);
     const response = { challenge: "challenge-1", credentialId: "passkey-a" };
-    await expect(service.finishCreation(ADDRESS, response)).rejects.toThrow(PasskeyError);
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(PasskeyError);
     expect(store.createOwner).not.toHaveBeenCalled();
   });
 
@@ -497,13 +529,13 @@ describe("OwnerService", () => {
     const { service, store, create } = setup;
     await create("passkey-a");
     const response = { challenge: "challenge-1", credentialId: "passkey-b" };
-    await expect(service.finishCreation(ADDRESS, response)).rejects.toThrow(PasskeyError);
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(PasskeyError);
     expect(store.createOwner).toHaveBeenCalledOnce();
   });
 
   it("creates no owner for a response it cannot read", async () => {
     const { service, store } = setup;
-    await expect(service.finishCreation(ADDRESS, null)).rejects.toThrow(PasskeyError);
+    await expect(service.finishCreation(ADDRESS, null, "")).rejects.toThrow(PasskeyError);
     expect(store.createOwner).not.toHaveBeenCalled();
   });
 
@@ -526,7 +558,7 @@ describe("OwnerService", () => {
     await service.beginCreation(ADDRESS);
     creations.push(...Array.from({ length: 5 }, () => ({ address: ADDRESS, at: NOON })));
     const response = { challenge: "challenge-1", credentialId: "passkey-f" };
-    await expect(service.finishCreation(ADDRESS, response)).rejects.toThrow(TooManyOwnersError);
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(TooManyOwnersError);
     expect(store.createOwner).not.toHaveBeenCalled();
     expect(store.takeChallenge).not.toHaveBeenCalled();
   });
@@ -564,6 +596,7 @@ describe("OwnerService", () => {
       publicKey: "key",
       counter: 0,
       ownerId: owner.id,
+      label: "",
     });
     expect(store.saveCounter).toHaveBeenCalledExactlyOnceWith("passkey-a", 8);
     expect(login).toMatchObject({ owner, expires: new Date(NOON.getTime() + 30 * DAY) });

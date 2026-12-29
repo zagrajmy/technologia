@@ -38,7 +38,7 @@ async function signUp(): Promise<void> {
   await new HttpOwnerGateway(service.request, {
     create: async ({ optionsJSON }) => device.create(optionsJSON),
     login: async ({ optionsJSON }) => device.login(optionsJSON),
-  }).create();
+  }).create("");
 }
 
 beforeEach(async () => {

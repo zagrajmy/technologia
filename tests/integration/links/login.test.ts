@@ -45,7 +45,7 @@ it("knows nobody in a browser that never logged in", async () => {
 
 it("creates an owner with a new passkey and stays logged in", async () => {
   const { gateway, prompts } = browser();
-  const created = await gateway.create();
+  const created = await gateway.create("");
   expect(created).toEqual({
     owner: { id: expect.stringMatching(/^[\da-f-]{36}$/) },
     codes: expect.any(Array),
@@ -59,7 +59,7 @@ it("creates an owner with a new passkey and stays logged in", async () => {
 
 it("logs the owner in again with the same passkey", async () => {
   const { gateway } = browser();
-  const owner = (await gateway.create())?.owner;
+  const owner = (await gateway.create(""))?.owner;
   await gateway.logout();
   expect(await gateway.current()).toBeNull();
 
@@ -68,7 +68,7 @@ it("logs the owner in again with the same passkey", async () => {
 });
 
 it("logs the owner in with a recovery code in a browser with no passkey, one time", async () => {
-  const created = await browser().gateway.create();
+  const created = await browser().gateway.create("");
   const code = created?.codes[0] ?? "";
   await freshBrowser();
   const { gateway } = browser();
@@ -92,15 +92,15 @@ it("logs the owner in with a recovery code in a browser with no passkey, one tim
 });
 
 it("attaches a passkey after a login with a recovery code, and logs in with it", async () => {
-  const created = await browser().gateway.create();
+  const created = await browser().gateway.create("");
   await freshBrowser();
   const { gateway, device, prompts } = browser();
   await gateway.recover(created?.codes[0] ?? "");
   request.mockClear();
 
-  expect(await gateway.addPasskey()).toBe(true);
+  expect(await gateway.addPasskey("")).toBe(true);
   expect(request).toHaveBeenNthCalledWith(1, "/api/owner/passkeys/options", { method: "POST" });
-  expect(request).toHaveBeenNthCalledWith(2, "/api/owner/passkeys", {
+  expect(request).toHaveBeenNthCalledWith(2, "/api/owner/passkeys?label=", {
     method: "POST",
     body: expect.stringContaining(`"id":"${device.credentialId}"`),
     headers: { "Content-Type": "application/json" },
@@ -117,11 +117,11 @@ it("attaches a passkey after a login with a recovery code, and logs in with it",
 it("shows the passkeys and the count of recovery codes of the owner", async () => {
   const { gateway, device } = browser();
   const before = Date.now();
-  await gateway.create();
+  await gateway.create("");
   const access = await gateway.access();
   expect(request).toHaveBeenLastCalledWith("/api/owner", { method: "GET" });
   expect(access).toEqual({
-    passkeys: [{ id: device.credentialId, created: expect.any(Date) }],
+    passkeys: [{ id: device.credentialId, created: expect.any(Date), label: "" }],
     codes: 8,
   });
   expect(access.passkeys[0]?.created.getTime()).toBeGreaterThanOrEqual(before);
@@ -130,26 +130,26 @@ it("shows the passkeys and the count of recovery codes of the owner", async () =
 
 it("attaches no passkey when the person closes the prompt", async () => {
   const { gateway, prompts } = browser();
-  await gateway.create();
+  await gateway.create("");
   request.mockClear();
   prompts.create.mockRejectedValueOnce(closed());
-  expect(await gateway.addPasskey()).toBe(false);
+  expect(await gateway.addPasskey("")).toBe(false);
   expect(request).toHaveBeenCalledOnce();
   expect((await gateway.access()).passkeys).toHaveLength(1);
 });
 
 it("removes a passkey, but not the last one", async () => {
   const first = browser();
-  await first.gateway.create();
+  await first.gateway.create("");
   const second = browser();
-  await second.gateway.addPasskey();
+  await second.gateway.addPasskey("");
   await first.gateway.removePasskey(first.device.credentialId);
   expect(request).toHaveBeenLastCalledWith(
     `/api/owner/passkeys/${encodeURIComponent(first.device.credentialId)}`,
     { method: "DELETE" },
   );
   expect((await first.gateway.access()).passkeys).toEqual([
-    { id: second.device.credentialId, created: expect.any(Date) },
+    { id: second.device.credentialId, created: expect.any(Date), label: "" },
   ]);
 
   const refusal = first.gateway.removePasskey(second.device.credentialId);
@@ -159,17 +159,42 @@ it("removes a passkey, but not the last one", async () => {
   await expect(refusal).rejects.toBeInstanceOf(LastPasskeyError);
 });
 
+it("gives a new passkey its label, and changes the label later", async () => {
+  const first = browser();
+  await first.gateway.create("My phone & more");
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/owners?label=My+phone+%26+more",
+    expect.objectContaining({ method: "POST" }),
+  );
+  const second = browser();
+  await second.gateway.addPasskey("Laptop");
+  const labels = async () => (await first.gateway.access()).passkeys.map(({ label }) => label);
+  expect(await labels()).toEqual(["My phone & more", "Laptop"]);
+
+  await first.gateway.labelPasskey(second.device.credentialId, "Key?");
+  expect(request).toHaveBeenLastCalledWith(
+    `/api/owner/passkeys/${encodeURIComponent(second.device.credentialId)}?label=Key%3F`,
+    { method: "PUT" },
+  );
+  await first.gateway.labelPasskey(first.device.credentialId, "");
+  expect(await labels()).toEqual(["", "Key?"]);
+});
+
 it("names a passkey in the address so that no letter of it reads as a part of the path", async () => {
   const asked = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
   await new HttpOwnerGateway(asked).removePasskey("a/b?c");
   expect(asked).toHaveBeenCalledExactlyOnceWith("/api/owner/passkeys/a%2Fb%3Fc", {
     method: "DELETE",
   });
+  await new HttpOwnerGateway(asked).labelPasskey("a/b?c", "");
+  expect(asked).toHaveBeenLastCalledWith("/api/owner/passkeys/a%2Fb%3Fc?label=", {
+    method: "PUT",
+  });
 });
 
 it("makes a new set of recovery codes that cancels the old set", async () => {
   const { gateway } = browser();
-  const created = await gateway.create();
+  const created = await gateway.create("");
   const renewed = await gateway.newCodes();
   expect(request).toHaveBeenLastCalledWith("/api/owner/codes", { method: "POST" });
   expect(renewed).toHaveLength(8);
@@ -181,9 +206,9 @@ it("makes a new set of recovery codes that cancels the old set", async () => {
 
 it("sends a passkey response as JSON", async () => {
   const { gateway, device } = browser();
-  await gateway.create();
+  await gateway.create("");
   expect(request).toHaveBeenNthCalledWith(1, "/api/owners/options", { method: "POST" });
-  expect(request).toHaveBeenNthCalledWith(2, "/api/owners", {
+  expect(request).toHaveBeenNthCalledWith(2, "/api/owners?label=", {
     method: "POST",
     body: expect.stringContaining(`"id":"${device.credentialId}"`),
     headers: { "Content-Type": "application/json" },
@@ -206,14 +231,14 @@ it("sends a passkey response as JSON", async () => {
 it("creates no owner when the person closes the prompt", async () => {
   const { gateway, prompts } = browser();
   prompts.create.mockRejectedValueOnce(closed());
-  expect(await gateway.create()).toBeNull();
+  expect(await gateway.create("")).toBeNull();
   expect(request).toHaveBeenCalledOnce();
   expect(await gateway.current()).toBeNull();
 });
 
 it("logs nobody in when the person closes the prompt", async () => {
   const { gateway, prompts } = browser();
-  await gateway.create();
+  await gateway.create("");
   await gateway.logout();
   request.mockClear();
   prompts.login.mockRejectedValueOnce(closed());
@@ -225,7 +250,7 @@ it("logs nobody in when the person closes the prompt", async () => {
 it("passes on another failure of a prompt", async () => {
   const { gateway, prompts } = browser();
   prompts.create.mockRejectedValueOnce(new TypeError("broken"));
-  await expect(gateway.create()).rejects.toThrow(new TypeError("broken"));
+  await expect(gateway.create("")).rejects.toThrow(new TypeError("broken"));
   prompts.login.mockRejectedValueOnce("broken");
   await expect(gateway.login()).rejects.toBe("broken");
 });
@@ -239,15 +264,15 @@ it("refuses a login with a passkey that no owner has", async () => {
 });
 
 it("refuses the sixth owner from one address in an hour", async () => {
-  await Promise.all(Array.from({ length: 5 }, () => browser().gateway.create()));
-  const refusal = browser().gateway.create();
+  await Promise.all(Array.from({ length: 5 }, () => browser().gateway.create("")));
+  const refusal = browser().gateway.create("");
   await expect(refusal).rejects.toThrow(
     new TooManyOwnersError("Too many people signed up from this network. Try again in an hour."),
   );
   await expect(refusal).rejects.toBeInstanceOf(TooManyOwnersError);
 
   service.visitor.address = "203.0.113.2";
-  expect(await browser().gateway.create()).not.toBeNull();
+  expect(await browser().gateway.create("")).not.toBeNull();
 });
 
 /** A static host answers an unknown path with a page. */
@@ -270,7 +295,7 @@ it("fails on an answer that is not the one it asked for", async () => {
     create: async () => new Device().create({ challenge: "abc" }),
     login: async () => new Device().login({ challenge: "abc" }),
   });
-  await expect(noOwner.create()).rejects.toThrow(/expected object/);
+  await expect(noOwner.create("")).rejects.toThrow(/expected object/);
   await expect(noOwner.login()).rejects.toThrow(/expected object/);
   await expect(noOwner.recover("code")).rejects.toThrow(/expected object/);
   await expect(noOwner.access()).rejects.toThrow(/expected array/);
@@ -279,12 +304,12 @@ it("fails on an answer that is not the one it asked for", async () => {
     create: async () => new Device().create({ challenge: "abc" }),
     login: async () => new Device().login({ challenge: "abc" }),
   });
-  await expect(noCodes.create()).rejects.toThrow(/expected array/);
+  await expect(noCodes.create("")).rejects.toThrow(/expected array/);
 });
 
 it("shows the prompts of the browser when it is given no others", async () => {
   // The test process is no browser, so the real prompt fails by itself.
-  await expect(new HttpOwnerGateway(request).create()).rejects.toThrow(/WebAuthn/);
+  await expect(new HttpOwnerGateway(request).create("")).rejects.toThrow(/WebAuthn/);
   await expect(new HttpOwnerGateway(request).login()).rejects.toThrow(/WebAuthn/);
 });
 

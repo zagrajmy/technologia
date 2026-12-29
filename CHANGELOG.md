@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning].
   when a person signs up. A code logs the owner in with no passkey and works
   one time. Under **Logged in** in the sidebar, an owner sees their passkeys,
   adds one, removes any but the last, and makes a new set of codes, which
-  cancels the old set.
+  cancels the old set. The app asks for a label for each new passkey. The
+  label can be empty, and the owner can change it later.
 - Saved libraries: a logged-in owner saves the open library to the save
   service with **Save online**, and loads or deletes a saved library under
   **Saved libraries…** in the library menu. A load asks whether to replace the

@@ -45,6 +45,7 @@ const SCHEMA = `do $$ begin
     alter table passkeys alter column created_at set default now();
     alter table passkeys alter column created_at set not null;
   end if;
+  alter table passkeys add column if not exists label text not null default '';
   create table if not exists recovery_codes (
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
@@ -57,8 +58,8 @@ const ownerRows = z.array(z.object({ owner_id: z.string() }));
 const removalRows = z.tuple([z.object({ removed: z.coerce.number(), held: z.coerce.number() })]);
 const ownerPasskeyRows = z.array(
   z
-    .object({ credential_id: z.string(), created_at: z.date() })
-    .transform((row) => ({ id: row.credential_id, created: row.created_at })),
+    .object({ credential_id: z.string(), created_at: z.date(), label: z.string() })
+    .transform((row) => ({ id: row.credential_id, created: row.created_at, label: row.label })),
 );
 const passkeyRows = z.array(
   z
@@ -68,12 +69,14 @@ const passkeyRows = z.array(
       public_key: z.string(),
       // The driver gives a `bigint` column as text.
       counter: z.coerce.number(),
+      label: z.string(),
     })
     .transform((row) => ({
       credentialId: row.credential_id,
       ownerId: row.owner_id,
       publicKey: row.public_key,
       counter: row.counter,
+      label: row.label,
     })),
 );
 
@@ -136,8 +139,8 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         codes as
           (insert into recovery_codes (code_hash, owner_id)
             select hash, $1 from json_array_elements_text($7) hash)
-      insert into passkeys (credential_id, owner_id, public_key, counter, created_at)
-        values ($4, $1, $5, $6, $2)`,
+      insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
+        values ($4, $1, $5, $6, $2, $8)`,
       [
         passkey.ownerId,
         now,
@@ -146,21 +149,29 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         passkey.publicKey,
         passkey.counter,
         JSON.stringify(codeHashes),
+        passkey.label,
       ],
     );
   }
 
   async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
     await this.#sql.query(
-      `insert into passkeys (credential_id, owner_id, public_key, counter, created_at)
-        values ($1, $2, $3, $4, $5)`,
-      [passkey.credentialId, passkey.ownerId, passkey.publicKey, passkey.counter, now],
+      `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
+        values ($1, $2, $3, $4, $5, $6)`,
+      [
+        passkey.credentialId,
+        passkey.ownerId,
+        passkey.publicKey,
+        passkey.counter,
+        now,
+        passkey.label,
+      ],
     );
   }
 
   async passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]> {
     const { rows } = await this.#sql.query(
-      `select credential_id, created_at from passkeys where owner_id = $1
+      `select credential_id, created_at, label from passkeys where owner_id = $1
         order by created_at, credential_id`,
       [ownerId],
     );
@@ -184,6 +195,13 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     const [{ removed, held }] = removalRows.parse(rows);
     if (removed > 0) return "removed";
     return held > 0 ? "last" : "absent";
+  }
+
+  async labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void> {
+    await this.#sql.query(
+      "update passkeys set label = $3 where owner_id = $1 and credential_id = $2",
+      [ownerId, credentialId, label],
+    );
   }
 
   async replaceCodes(ownerId: Id, hashes: string[]): Promise<void> {
@@ -221,7 +239,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
 
   async passkey(credentialId: string): Promise<PasskeyDTO | null> {
     const { rows } = await this.#sql.query(
-      "select credential_id, owner_id, public_key, counter from passkeys where credential_id = $1",
+      "select credential_id, owner_id, public_key, counter, label from passkeys where credential_id = $1",
       [credentialId],
     );
     return passkeyRows.parse(rows)[0] ?? null;

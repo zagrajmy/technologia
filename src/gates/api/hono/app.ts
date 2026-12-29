@@ -67,6 +67,9 @@ const address = (context: Context, hops: number): string =>
 
 const body = (context: Context): Promise<unknown> => context.req.json().catch(() => null);
 
+/** The label for a passkey, in the address. A request with none gives the empty label. */
+const sentLabel = (context: Context): string => context.req.query("label") ?? "";
+
 /** The recovery code in a body. A body with none reads as the empty code, which no owner has. */
 const sentCode = (sent: unknown): string =>
   typeof sent === "object" && sent !== null && "code" in sent && typeof sent.code === "string"
@@ -129,7 +132,11 @@ export function createApi(
   );
 
   api.post("/owners", async (context) => {
-    const created = await owners.finishCreation(address(context, site.hops), await body(context));
+    const created = await owners.finishCreation(
+      address(context, site.hops),
+      await body(context),
+      sentLabel(context),
+    );
     setLoginCookie(context, created);
     return context.json({ owner: created.owner, codes: created.codes }, 201);
   });
@@ -173,7 +180,12 @@ export function createApi(
   );
 
   api.post("/owner/passkeys", async (context) => {
-    await owners.finishPasskey(context.get("ownerId"), await body(context));
+    await owners.finishPasskey(context.get("ownerId"), await body(context), sentLabel(context));
+    return context.body(null, 204);
+  });
+
+  api.put("/owner/passkeys/:id", async (context) => {
+    await owners.labelPasskey(context.get("ownerId"), context.req.param("id"), sentLabel(context));
     return context.body(null, 204);
   });
 

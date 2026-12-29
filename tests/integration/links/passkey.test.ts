@@ -12,7 +12,7 @@ async function created() {
   const device = new Device();
   const { challenge } = await passkeys.creationPrompt(OWNER, "label", []);
   const passkey = await passkeys.verifyCreation(device.create({ challenge }), challenge);
-  return { device, passkey: { ...passkey, ownerId: OWNER } };
+  return { device, passkey: { ...passkey, ownerId: OWNER, label: "" } };
 }
 
 /** What `check` throws. */
@@ -95,6 +95,7 @@ it("accepts a new passkey that answers the challenge", async () => {
     ownerId: OWNER,
     publicKey: expect.stringMatching(/^[\w-]{20,}$/),
     counter: 0,
+    label: "",
   });
 });
 
