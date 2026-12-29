@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
 import { ConflictError, type LibraryDTO } from "../../src/pacts";
-import { ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y } from "../../src/specs";
+import {
+  ARRANGE_MAX_STEP_X,
+  ARRANGE_MAX_STEP_Y,
+  BOARD_GAP,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  TEXT_WIDTH,
+} from "../../src/specs";
 import {
   category,
   fakeStore,
@@ -631,14 +638,49 @@ describe("LibraryService", () => {
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["texts", "t1"]);
   });
 
-  it("gives the texts of the library to the layout of the board", () => {
+  it("counts the texts of a category in its area on the board, and no text of another category", () => {
     const { store } = fakeStore(
       library({
-        categories: { c1: category({}, [], true) },
-        texts: { t1: text("c1", 30, 0) },
+        categories: {
+          c1: category({ a: node(100, 50) }, [], true),
+          c2: category({}, [], true),
+        },
+        texts: {
+          t1: text("c1", 40, 10),
+          t2: text("c1", 400, 90),
+          t3: text("c2", 7, 9),
+          t4: text("c3", -900, -900),
+        },
       }),
     );
-    expect(new LibraryService(() => store).board()[0]?.dx).toBe(-30);
+    const [one, two] = new LibraryService(() => store).board();
+    // The text to the left and above the node sets the corner of the first category.
+    expect(one).toEqual({ categoryId: "c1", x: 0, y: 0, dx: -40, dy: NODE_HEIGHT - 10 });
+    // The text to the right ends the first category. A category with one text is not empty.
+    const firstRight = 400 - 40 + TEXT_WIDTH;
+    expect(two).toEqual({
+      categoryId: "c2",
+      x: firstRight + BOARD_GAP,
+      y: 0,
+      dx: firstRight + BOARD_GAP - 7,
+      dy: NODE_HEIGHT - 9,
+    });
+  });
+
+  it("measures a node on the board by the width of a node, and a text by the width of a text", () => {
+    const { store } = fakeStore(
+      library({
+        categories: {
+          c1: category({ a: node(0, 0) }, [], true),
+          c2: category({ b: node(0, 0) }, [], true),
+          c3: category({}, [], true),
+        },
+        texts: { t1: text("c1", 0, 0) },
+      }),
+    );
+    const [, two, three] = new LibraryService(() => store).board();
+    expect(two?.x).toBe(TEXT_WIDTH + BOARD_GAP);
+    expect((three?.x ?? 0) - (two?.x ?? 0)).toBe(NODE_WIDTH + BOARD_GAP);
   });
 
   it("adds a node at a place, without a description or labels", () => {

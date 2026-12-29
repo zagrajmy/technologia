@@ -14,6 +14,7 @@ import type {
   ReferenceDTO,
   SearchResultDTO,
   StorePath,
+  TextDTO,
 } from "../pacts";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
@@ -129,6 +130,21 @@ export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
 }
 
 /** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
+/** The texts of one category, each with its id. */
+export const textsOf = (texts: LibraryDTO["texts"], categoryId: Id): Array<[Id, TextDTO]> =>
+  Object.entries(texts).filter(([, text]) => text.categoryId === categoryId);
+
+/** The texts of every category that has one, found in one pass. */
+export function textsByCategory(texts: LibraryDTO["texts"]): Map<Id, TextDTO[]> {
+  const groups = new Map<Id, TextDTO[]>();
+  for (const text of Object.values(texts)) {
+    const group = groups.get(text.categoryId);
+    if (group) group.push(text);
+    else groups.set(text.categoryId, [text]);
+  }
+  return groups;
+}
+
 export function nodeAt(
   categories: LibraryDTO["categories"],
   categoryId: Id,

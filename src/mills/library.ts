@@ -25,7 +25,7 @@ import {
   type UpdateNodeDict,
   type UpdateTextDict,
 } from "../pacts";
-import { UNSAVED_THEME_ID } from "../specs";
+import { NODE_WIDTH, TEXT_WIDTH, UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, follow, spotAbove } from "./layout";
 import {
   edgeId,
@@ -35,6 +35,8 @@ import {
   nodeAt,
   origin,
   search,
+  textsByCategory,
+  textsOf,
   withoutLooseLinks,
   wouldCreateCycle,
 } from "./nodes";
@@ -65,12 +67,10 @@ export class LibraryService implements LibraryServiceProtocol {
 
   deleteCategory(id: Id): void {
     const store = this.#store();
-    const texts = Object.entries(store.read().texts);
+    const texts = textsOf(store.read().texts, id);
     store.batch((w) => {
       w.remove(["categories", id]);
-      for (const [textId, text] of texts) {
-        if (text.categoryId === id) w.remove(["texts", textId]);
-      }
+      for (const [textId] of texts) w.remove(["texts", textId]);
     });
   }
 
@@ -245,9 +245,7 @@ export class LibraryService implements LibraryServiceProtocol {
     if (!category) return;
     const store = this.#store();
     const moved = arrange(category, area);
-    const texts = Object.fromEntries(
-      Object.entries(store.read().texts).filter(([, text]) => text.categoryId === categoryId),
-    );
+    const texts = Object.fromEntries(textsOf(store.read().texts, categoryId));
     store.batch((w) => {
       for (const [nodeId, at] of Object.entries(moved)) {
         w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
@@ -412,9 +410,17 @@ export class LibraryService implements LibraryServiceProtocol {
 
   board(): BoardCategoryDTO[] {
     const { categories, texts } = this.#store().read();
+    const byCategory = textsByCategory(texts);
     return boardLayout(
-      Object.entries(categories).filter(([, category]) => category.pinned),
-      Object.values(texts),
+      Object.entries(categories)
+        .filter(([, category]) => category.pinned)
+        .map(([id, category]) => [
+          id,
+          [
+            ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
+            ...(byCategory.get(id) ?? []).map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
+          ],
+        ]),
     );
   }
 
