@@ -41,14 +41,7 @@ interface NodeFrameProps {
 
 /** The outer box that a node and a reference share: its classes and its drawn outline. */
 export function NodeFrame({ shape, reference, marks, children }: NodeFrameProps) {
-  const classes = [
-    "skill",
-    reference && "reference",
-    shape && "shaped",
-    shape,
-    marks.step,
-    marks.relation,
-  ];
+  const classes = ["skill", reference && "reference", shape, marks.step, marks.relation];
   return (
     <div className={classes.filter(Boolean).join(" ")}>
       <Outline shape={shape} />
