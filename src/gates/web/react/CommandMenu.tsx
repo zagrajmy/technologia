@@ -1,18 +1,97 @@
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
 import type { CategoryHitDTO } from "../../../pacts";
-import type { MenuGroup, MenuItem } from "./overlays";
 
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
+import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
 import { useView, type View } from "./view";
 
+type Groups = () => MenuGroup[];
+
+interface CommandsState {
+  /** True while the menu that holds the search and every action is open. */
+  commandsOpen: boolean;
+  openCommands(): void;
+  closeCommands(): void;
+  /** Puts the actions of a screen in the menu. The result takes them out. */
+  handOver(groups: Groups): () => void;
+}
+
+const CommandsContext = createContext<CommandsState | null>(null);
+
+export function useCommands(): CommandsState {
+  const state = use(CommandsContext);
+  if (!state) throw new Error("CommandsProvider is missing.");
+  return state;
+}
+
+/** Puts the actions that only this screen has in the command menu, while the screen shows. */
+export function useScreenCommands(groups: Groups) {
+  const { handOver } = useCommands();
+  // No dependency list: the actions read the library and the selection of each draw.
+  useEffect(() => handOver(groups));
+}
+
+/**
+ * Shows the command menu over its children, on Ctrl/Cmd+K or on request. A
+ * change of the actions that a screen hands over draws the menu again, and
+ * not the children.
+ */
+export function CommandsProvider({ children }: { children: ReactNode }) {
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const [screen, setScreen] = useState<Groups | null>(null);
+  const { isAsking } = useOverlays();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      // The menu must not cover a question, or a search window such as the node picker.
+      setCommandsOpen((open) => !open && !isAsking() && !document.querySelector("dialog[open]"));
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [isAsking]);
+
+  const handOver = useCallback((groups: Groups) => {
+    setScreen(() => groups);
+    return () => setScreen(null);
+  }, []);
+  const state = useMemo<CommandsState>(
+    () => ({
+      commandsOpen,
+      openCommands: () => setCommandsOpen(true),
+      closeCommands: () => setCommandsOpen(false),
+      handOver,
+    }),
+    [commandsOpen, handOver],
+  );
+
+  return (
+    <CommandsContext value={state}>
+      {children}
+      {commandsOpen && <CommandMenu screen={screen} />}
+    </CommandsContext>
+  );
+}
+
 /**
  * Every action of the app, and a search through the categories and nodes of
- * the library. `canvas` gives the actions that only the canvas can do. A page
+ * the library. `screen` gives the actions that only the screen can do. A page
  * that is not editable keeps the search and the actions that change nothing.
  */
-export function CommandMenu({ canvas }: { canvas?: () => MenuGroup[] }) {
-  const groups = canvas?.() ?? [];
+function CommandMenu({ screen }: { screen: Groups | null }) {
+  const groups = screen?.() ?? [];
   return useCanvas().editable ? (
     <EditorCommands groups={groups} />
   ) : (
@@ -78,7 +157,8 @@ function Commands({
   libraryItems: MenuItem[];
 }) {
   const { library, service } = useCanvas();
-  const { show, jump, nextLabel, setNextLabel, closeCommands } = useView();
+  const { show, jump, nextLabel, setNextLabel } = useView();
+  const { closeCommands } = useCommands();
 
   const allGroups: MenuGroup[] = [
     ...groups,
