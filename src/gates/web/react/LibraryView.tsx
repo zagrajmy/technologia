@@ -32,18 +32,18 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
-  const { asking } = useOverlays();
+  const { isAsking } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
-      // The menu must not cover a question that waits for its answer.
-      setCommandsOpen((open) => !open && !asking);
+      // The menu must not cover a question, or a search window such as the node picker.
+      setCommandsOpen((open) => !open && !isAsking() && !document.querySelector("dialog[open]"));
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [asking]);
+  }, [isAsking]);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
