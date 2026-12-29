@@ -104,7 +104,9 @@ function HistoryKeys() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const key = event.key.toLowerCase();
+      // A layout without Latin letters, such as Cyrillic, types another character: the physical key names the letter then.
+      const typed = event.key.toLowerCase();
+      const key = /^[a-z]$/.test(typed) ? typed : event.code.replace(/^Key/, "").toLowerCase();
       if (key !== "z" && key !== "y") return;
       // A text field undoes its own typing, and a question that waits must not see the library change under it.
       const { target } = event;

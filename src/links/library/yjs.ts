@@ -100,6 +100,22 @@ function toShared(value: unknown): unknown {
   return map;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
+function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
+  for (const key of map.keys()) {
+    if (!Object.hasOwn(value, key)) map.delete(key);
+  }
+  for (const [key, child] of Object.entries(value)) {
+    const held = map.get(key);
+    if (held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
+    else if (held !== child || typeof child === "object") map.set(key, toShared(child));
+  }
+}
+
 function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
   return rest.at(-1) ?? first;
 }
@@ -112,7 +128,12 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#parent(path)?.set(lastKey(path), toShared(value));
+    const parent = this.#parent(path);
+    if (!parent) return;
+    const key = lastKey(path);
+    const held = parent.get(key);
+    if (held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
+    else parent.set(key, toShared(value));
   }
 
   remove(path: StorePath): void {
@@ -139,6 +160,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
   #peerHolders: Set<unknown> | null = null;
+  /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
+  #moving: Y.UndoManager["undoStack"][number] | undefined;
   #updates = 0;
 
   constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
@@ -192,6 +215,11 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     return at !== item && !at.deleted ? at : undefined;
   }
 
+  /** Whether the step in motion brought `item` in, so that taking the step back deletes it again. */
+  #movesAway(item: Y.Item): boolean {
+    return this.#moving !== undefined && Y.isDeleted(this.#moving.insertions, item.id);
+  }
+
   /** Every type that has a live item of another client at any depth. An item that an undo brought back from a peer still counts as the peer's. */
   #indexPeerHolders(): Set<unknown> {
     const owners = new Map<unknown, Y.Item>();
@@ -202,7 +230,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
         if (struct.deleted) {
           if (struct.id.client !== this.#doc.clientID) {
             const restored = this.#restoredFrom(struct);
-            if (restored) peerParents.add(restored.parent);
+            if (restored && !this.#movesAway(restored)) peerParents.add(restored.parent);
           }
           continue;
         }
@@ -222,9 +250,16 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   /** Runs a move through the history, and tells the listeners that the history changed even when the content did not. */
-  #travel(move: () => void): void {
+  #travel(stack: Y.UndoManager["undoStack"], move: () => void): void {
     const before = this.#updates;
-    move();
+    this.#moving = stack.at(-1);
+    this.#peerHolders = null;
+    try {
+      move();
+    } finally {
+      this.#moving = undefined;
+      this.#peerHolders = null;
+    }
     // A move that finds only steps that a peer emptied writes nothing.
     if (this.#updates === before) this.#notify();
   }
@@ -259,11 +294,11 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   undo(): void {
-    this.#travel(() => this.#history.undo());
+    this.#travel(this.#history.undoStack, () => this.#history.undo());
   }
 
   redo(): void {
-    this.#travel(() => this.#history.redo());
+    this.#travel(this.#history.redoStack, () => this.#history.redo());
   }
 
   share(room: string, key: string, onPeers: (count: number) => void): void {

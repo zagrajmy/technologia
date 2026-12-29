@@ -3,6 +3,7 @@ import type { Doc } from "yjs";
 
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import * as z from "zod";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 
@@ -188,5 +189,34 @@ it("leaves a category that a peer made and removed out of what undo keeps", () =
   store.undo();
 
   expect(store.read().categories).toEqual({});
+  store.close();
+});
+
+const kept = (json: unknown) => {
+  const c1 = z.object({ name: z.string(), nodes: z.record(z.string(), z.unknown()) }).parse(json);
+  return { name: c1.name, nodes: Object.keys(c1.nodes).toSorted() };
+};
+
+it("keeps a node that a peer added to a category that a load replaced, when the load is undone", () => {
+  const { store, peer } = meetPeer();
+  const spark = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
+  const category = (name: string, id: string) => ({
+    name,
+    pinned: false,
+    nodes: { [id]: spark },
+    edges: {},
+  });
+  store.batchUnrecorded((w) => w.put(["categories", "c1"], category("Old", "a")));
+  store.batch((w) => w.put(["categories", "c1"], category("Loaded", "b")));
+  peerAddsNode(peer);
+
+  store.undo();
+
+  const expected = { name: "Old", nodes: ["a", "n1"] };
+  expect(kept(store.read().categories["c1"])).toEqual(expected);
+  expect(kept(peer.getMap("categories").toJSON()["c1"])).toEqual(expected);
+
+  store.redo();
+  expect(kept(store.read().categories["c1"])).toEqual({ name: "Loaded", nodes: ["b", "n1"] });
   store.close();
 });

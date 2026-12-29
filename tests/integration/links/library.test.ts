@@ -458,3 +458,47 @@ it("records no step for what the device kept", async () => {
   });
   first.close();
 });
+
+it("redoes the removal of a node after a reload, and leaves no empty node", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  first.batch((w) => w.put(["categories", "c1"], fire));
+  await first.loaded();
+  const again = await vi.waitFor(async () => {
+    const reopened = stores.open(id);
+    await reopened.loaded();
+    if (!reopened.read().categories.c1) {
+      reopened.close();
+      throw new Error("not saved yet");
+    }
+    return reopened;
+  });
+
+  again.batch((w) => w.remove(["categories", "c1", "nodes", "a"]));
+  again.undo();
+  expect(again.read().categories.c1?.nodes.a).toEqual(node);
+
+  again.redo();
+  expect(again.read().categories.c1?.nodes).toEqual({ b: node });
+  again.close();
+  first.close();
+});
+
+it("writes over an existing category: it holds what was put, and an equal write changes nothing", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  expect(listener).not.toHaveBeenCalled();
+
+  const moved = { ...node, x: 9, labels: { l1: true as const } };
+  store.batch((w) => w.put(["categories", "c1"], { ...fire, name: "Ice", nodes: { a: moved } }));
+  expect(store.read().categories.c1).toEqual({ ...fire, name: "Ice", nodes: { a: moved } });
+
+  const ref = { x: 3, y: 4, ref: { categoryId: "c2", nodeId: "z" } };
+  store.batch((w) => w.put(["categories", "c1", "nodes", "a"], ref));
+  expect(store.read().categories.c1?.nodes).toEqual({ a: ref });
+  store.close();
+});
