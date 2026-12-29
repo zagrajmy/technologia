@@ -9,31 +9,28 @@ export const textFlowId = (id: Id) => `${TEXT}${id}`;
 
 export const nodeFlowId = ({ categoryId, nodeId }: NodeRefDTO) => flowId(categoryId, nodeId);
 
-/** What a canvas id names. A reference is a node here. */
-export type FlowItem = ({ kind: "node" } & NodeRefDTO) | { kind: "text"; textId: Id };
-
-/** A link is not an item, but its id has the form of a node id. */
-export function parseEdgeFlowId(id: string): [categoryId: Id, edgeId: Id] {
+/** Splits `<category>/<item>`. Raises on an id with no slash. */
+function split(id: string): [categoryId: Id, itemId: Id] {
   const cut = id.indexOf("/");
+  if (cut < 0) throw new Error(`The canvas id ${id} has no category.`);
   return [id.slice(0, cut), id.slice(cut + 1)];
 }
 
-export function parseFlowId(id: string): FlowItem {
-  if (id.startsWith(TEXT)) return { kind: "text", textId: id.slice(TEXT.length) };
-  const [categoryId, nodeId] = parseEdgeFlowId(id);
-  return { kind: "node", categoryId, nodeId };
+/** For the id of a link. */
+export function parseEdgeFlowId(id: string): { categoryId: Id; edgeId: Id } {
+  const [categoryId, edgeId] = split(id);
+  return { categoryId, edgeId };
 }
 
 /** For an id that the caller knows is the id of a node. Raises on the id of a text. */
 export function parseNodeFlowId(id: string): NodeRefDTO {
-  const item = parseFlowId(id);
-  if (item.kind !== "node") throw new Error(`The canvas id ${id} names no node.`);
-  return { categoryId: item.categoryId, nodeId: item.nodeId };
+  if (id.startsWith(TEXT)) throw new Error(`The canvas id ${id} names no node.`);
+  const [categoryId, nodeId] = split(id);
+  return { categoryId, nodeId };
 }
 
 /** For an id that the caller knows is the id of a text. Raises on the id of a node. */
 export function parseTextFlowId(id: string): Id {
-  const item = parseFlowId(id);
-  if (item.kind !== "text") throw new Error(`The canvas id ${id} names no text.`);
-  return item.textId;
+  if (!id.startsWith(TEXT)) throw new Error(`The canvas id ${id} names no text.`);
+  return id.slice(TEXT.length);
 }

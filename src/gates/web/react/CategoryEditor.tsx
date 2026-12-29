@@ -17,8 +17,8 @@ import {
   flowId,
   nodeFlowId,
   parseEdgeFlowId,
-  parseFlowId,
   parseNodeFlowId,
+  parseTextFlowId,
   textFlowId,
 } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
@@ -102,24 +102,21 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   /** Saves where a node or a text now sits. */
   const moveItem = (item: ItemNode) => {
-    const at = parseFlowId(item.id);
-    if (at.kind === "text") service.updateText(at.textId, item.position);
-    else service.updateNode(at.categoryId, at.nodeId, item.position);
+    if (item.type === "text") service.updateText(parseTextFlowId(item.id), item.position);
+    else service.updateNode(categoryId, parseNodeFlowId(item.id).nodeId, item.position);
   };
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (item: ItemNode) => {
-    const at = parseFlowId(item.id);
-    if (at.kind === "text") service.deleteText(at.textId);
-    else service.deleteNode(at.categoryId, at.nodeId);
+    if (item.type === "text") service.deleteText(parseTextFlowId(item.id));
+    else service.deleteNode(categoryId, parseNodeFlowId(item.id).nodeId);
   };
 
   /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
-    if (!node || dragged.length > 1) return null;
-    const at = parseFlowId(node.id);
-    return at.kind === "node" ? service.nearLink(categoryId, at.nodeId, node.position) : null;
+    if (!node || node.type === "text" || dragged.length > 1) return null;
+    return service.nearLink(categoryId, parseNodeFlowId(node.id).nodeId, node.position);
   };
   // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
   const offer = linkOnDrop(state.nodes.filter((node) => node.dragging));
@@ -302,7 +299,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             {
               label: "Remove this link",
               danger: true,
-              onSelect: () => service.disconnect(...parseEdgeFlowId(edge.id)),
+              onSelect: () => service.disconnect(categoryId, parseEdgeFlowId(edge.id).edgeId),
             },
           ]);
         }}
@@ -331,7 +328,8 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           for (const node of deleted) removeItem(node);
         }}
         onEdgesDelete={(deleted) => {
-          for (const edge of deleted) service.disconnect(...parseEdgeFlowId(edge.id));
+          for (const edge of deleted)
+            service.disconnect(categoryId, parseEdgeFlowId(edge.id).edgeId);
         }}
       >
         <Panel position="top-left" className="canvas-actions">
