@@ -208,7 +208,7 @@ export function replaceWithOriginal(
   categories: LibraryDTO["categories"],
   { categoryId, nodeId, originalId }: OwnCategoryReference,
 ): void {
-  const edges = categories[categoryId]?.edges ?? {};
+  const edges = categories[categoryId]!.edges;
   const links = Object.values(edges);
   w.remove(["categories", categoryId, "nodes", nodeId]);
   for (const [id, { source, target }] of Object.entries(edges)) {
