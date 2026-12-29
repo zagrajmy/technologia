@@ -21,10 +21,6 @@ export interface ViewState {
   setNextLabel(labelId: Id | null): void;
   /** The node the canvas brings into sight. Each jump makes a new object. */
   focus: { id: string } | null;
-  /** True while the menu that holds the search and every action is open. */
-  commandsOpen: boolean;
-  openCommands(): void;
-  closeCommands(): void;
 }
 
 export const ViewContext = createContext<ViewState | null>(null);
