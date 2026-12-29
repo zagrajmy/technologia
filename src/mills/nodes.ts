@@ -9,6 +9,7 @@ import type {
   NeighboursDTO,
   NodeDTO,
   NodeHitDTO,
+  NodeRefDTO,
   OriginDTO,
   ReferenceDTO,
   SearchResultDTO,
@@ -125,19 +126,29 @@ export function nodeAt(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
+/**
+ * The node whose name and labels a node shows. Merges on two peers can point
+ * a reference at a reference, so the walk follows references until it reaches
+ * a node. A ring, a lost original and an original in the category of the
+ * reference show nothing.
+ */
 export function origin(
   library: Pick<LibraryDTO, "categories">,
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
-  const node = nodeAt(library.categories, categoryId, nodeId);
-  if (!node) return null;
-  if (!("ref" in node)) return { categoryId, nodeId, node };
-  // A reference to a node of its own category shows nothing, as the file format says.
-  if (node.ref.categoryId === categoryId) return null;
-  const original = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);
-  // A file or a peer can point a reference at a reference, even in a loop: such a chain shows nothing.
-  return original && !("ref" in original) ? { ...node.ref, node: original } : null;
+  const walked = new Set<string>();
+  let at: NodeRefDTO = { categoryId, nodeId };
+  let node = nodeAt(library.categories, categoryId, nodeId);
+  while (node && "ref" in node) {
+    const key = JSON.stringify([at.categoryId, at.nodeId]);
+    if (walked.has(key)) return null;
+    walked.add(key);
+    at = node.ref;
+    node = nodeAt(library.categories, at.categoryId, at.nodeId);
+  }
+  if (!node || (walked.size > 0 && at.categoryId === categoryId)) return null;
+  return { categoryId: at.categoryId, nodeId: at.nodeId, node };
 }
 
 /**

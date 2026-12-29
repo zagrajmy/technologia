@@ -165,7 +165,7 @@ An edge says that one node is a prerequisite of another.
 The import checks that each field above is present and has the right type, and
 fails when one does not. It does not check the rules below, and a file that
 breaks one still imports, so the file must follow them. After the import, the app
-hides the links that break rule 4 and removes the links that break rules 5 and 9. It shows a reference that breaks rule 8 as "Missing node". When references
+hides the links that break rule 4 and removes the links that break rules 5 and 9. It follows a reference that names a reference to the node at the end. It shows a reference as "Missing node" when the end is missing or is in the category of the reference. When references
 name each other in a ring, it turns one of them back into an empty node.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
