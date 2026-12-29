@@ -38,16 +38,20 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 
 ## Model
 
-- A library holds categories, labels, one theme and the saved themes. A category is one canvas of nodes
+- A library holds categories, labels, texts, one theme and the saved themes. A category is one canvas of nodes
   and edges.
 - A tree has no record. It is a group of linked nodes.
 - A reference names a node of another category, its original. It sits among
   the nodes but holds only a position and the original. It has links of its
   own. The name and the labels come from the original when they are read.
+- A text is a heading or a note on the canvas of a category. The library
+  holds the texts of every category in one group, and each text names its
+  category. A text whose category is gone stays in the store, and every
+  reader leaves it out.
 - The store snapshot (`LibraryDTO`) and the export file (`LibraryFileDTO`)
-  share the categories, the labels, the theme and the saved themes, so [the file format](file-format.md) also describes that part of
+  share the categories, the labels, the texts, the theme and the saved themes, so [the file format](file-format.md) also describes that part of
   the stored data. The snapshot also holds the library name. The file holds a
-  version number instead, and its theme is optional.
+  version number instead, and its theme and its texts are optional.
 - Every change to the content of a library goes through a service in `mills`,
   then through `LibraryStoreProtocol.batch`. The list of libraries and the
   deletion of a library do not use `batch`.

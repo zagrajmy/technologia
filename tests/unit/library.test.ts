@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
 import { ConflictError, type LibraryDTO } from "../../src/pacts";
-import { category, fakeStore, library, named, node, reference, withReference } from "./helpers";
+import { ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y } from "../../src/specs";
+import {
+  category,
+  fakeStore,
+  library,
+  named,
+  node,
+  reference,
+  text,
+  withReference,
+} from "./helpers";
 
 /** "copy" in "magic" repeats "skill" of "combat", and "spell" requires it. */
 const withDuplicate = (more: Partial<LibraryDTO["categories"]> = {}) =>
@@ -36,6 +46,27 @@ describe("LibraryService", () => {
       "categories/c1/nodes/b/x",
       "categories/c1/nodes/b/y",
     ]);
+  });
+
+  it("moves each text of the category with the node nearest to it", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: { c1: category({ a: node(0, 0), b: node(0, 500) }, [["a", "b"]]) },
+        texts: { above: text("c1", 0, -80), below: text("c1", 40, 600), other: text("c2", 0, -80) },
+      }),
+    );
+    new LibraryService(() => store).arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+    const put = new Map(writer.put.mock.calls.map(([path, value]) => [path.join("/"), value]));
+    const at = (id: string) => ({
+      x: Number(put.get(`categories/c1/nodes/${id}/x`)),
+      y: Number(put.get(`categories/c1/nodes/${id}/y`)),
+    });
+    expect(put.get("texts/above/x")).toBe(at("a").x);
+    expect(put.get("texts/above/y")).toBe(at("a").y - 80);
+    expect(put.get("texts/below/x")).toBe(at("b").x + 40);
+    expect(put.get("texts/below/y")).toBe(at("b").y + 100);
+    expect([...put.keys()].filter((path) => path.startsWith("texts/other"))).toEqual([]);
+    expect(store.batch).toHaveBeenCalledOnce();
   });
 
   it("refuses a link that closes a loop", () => {
@@ -176,6 +207,58 @@ describe("LibraryService", () => {
       expect(writer.put).not.toHaveBeenCalled();
     },
   );
+
+  it("puts a reference above the node that requires it, and links the two", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: {
+          combat: category({ skill: node() }),
+          magic: category({ spell: node(100, 400), base: node(100, 400 - ARRANGE_MAX_STEP_Y) }),
+        },
+      }),
+    );
+    const id = new LibraryService(() => store).requireOriginal(
+      { categoryId: "magic", nodeId: "spell" },
+      { categoryId: "combat", nodeId: "skill" },
+    );
+    expect(writer.put.mock.calls).toEqual([
+      [
+        ["categories", "magic", "nodes", id],
+        {
+          x: 100 + ARRANGE_MAX_STEP_X,
+          y: 400 - ARRANGE_MAX_STEP_Y,
+          ref: { categoryId: "combat", nodeId: "skill" },
+        },
+      ],
+      [["categories", "magic", "edges", `${id}>spell`], { source: id, target: "spell" }],
+    ]);
+  });
+
+  it.each([
+    ["a missing node", { categoryId: "magic", nodeId: "gone" }],
+    ["a reference", { categoryId: "magic", nodeId: "ref" }],
+    ["a node of a missing category", { categoryId: "gone", nodeId: "spell" }],
+    ["a node of a category named as a built-in", { categoryId: "constructor", nodeId: "spell" }],
+  ])("refuses a reference that %s requires", (_case, at) => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() => service.requireOriginal(at, { categoryId: "combat", nodeId: "skill" })).toThrow(
+      new ConflictError("Only a node of this category can require the reference."),
+    );
+    expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("refuses a required reference to a node of the same category", () => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() =>
+      service.requireOriginal(
+        { categoryId: "magic", nodeId: "spell" },
+        { categoryId: "magic", nodeId: "spell" },
+      ),
+    ).toThrow(new ConflictError("A reference needs a node of another category."));
+    expect(writer.put).not.toHaveBeenCalled();
+  });
 
   it("merges a duplicate into the original and leaves a reference in its place", () => {
     const { store, writer } = fakeStore(withDuplicate());
@@ -502,6 +585,60 @@ describe("LibraryService", () => {
       [["categories", id, "pinned"], true],
     ]);
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["categories", id]);
+  });
+
+  it("deletes a category together with its texts", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: { c1: category({}), c2: category({}) },
+        texts: { t1: text("c1"), t2: text("c2"), t3: text("c1") },
+      }),
+    );
+    new LibraryService(() => store).deleteCategory("c1");
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.remove.mock.calls).toEqual([
+      [["categories", "c1"]],
+      [["texts", "t1"]],
+      [["texts", "t3"]],
+    ]);
+  });
+
+  it("adds a heading and a note at a place, each under a text of its size", () => {
+    const { store, writer } = fakeStore(library({ categories: { c1: category({}) } }));
+    const service = new LibraryService(() => store);
+    const heading = service.addText("c1", "heading", { x: 3, y: 4 });
+    const note = service.addText("c1", "note", { x: 5, y: 6 });
+    expect(heading).not.toBe(note);
+    expect(writer.put.mock.calls).toEqual([
+      [["texts", heading], { categoryId: "c1", text: "New heading", x: 3, y: 4, size: "heading" }],
+      [["texts", note], { categoryId: "c1", text: "New note", x: 5, y: 6, size: "note" }],
+    ]);
+  });
+
+  it("writes only the fields of a text that it is given, and deletes a text", () => {
+    const { store, writer } = fakeStore(library({ texts: { t1: text("c1") } }));
+    const service = new LibraryService(() => store);
+    service.updateText("t1", { text: "Requires level 5" });
+    service.updateText("t1", { size: "heading" });
+    service.updateText("t1", { x: 0, y: 9 });
+    service.deleteText("t1");
+    expect(writer.put.mock.calls).toEqual([
+      [["texts", "t1", "text"], "Requires level 5"],
+      [["texts", "t1", "size"], "heading"],
+      [["texts", "t1", "x"], 0],
+      [["texts", "t1", "y"], 9],
+    ]);
+    expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["texts", "t1"]);
+  });
+
+  it("gives the texts of the library to the layout of the board", () => {
+    const { store } = fakeStore(
+      library({
+        categories: { c1: category({}, [], true) },
+        texts: { t1: text("c1", 30, 0) },
+      }),
+    );
+    expect(new LibraryService(() => store).board()[0]?.dx).toBe(-30);
   });
 
   it("adds a node at a place, without a description or labels", () => {

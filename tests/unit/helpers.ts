@@ -7,6 +7,7 @@ import type {
   NodeDTO,
   ReferenceDTO,
   StoreWriterProtocol,
+  TextDTO,
 } from "../../src/pacts";
 
 export const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
@@ -21,6 +22,14 @@ export const reference = (categoryId: string, nodeId: string): ReferenceDTO => (
   x: 0,
   y: 0,
   ref: { categoryId, nodeId },
+});
+
+export const text = (categoryId: string, x = 0, y = 0): TextDTO => ({
+  categoryId,
+  text: "t",
+  x,
+  y,
+  size: "note",
 });
 
 export const named = (name: string, description = ""): NodeDTO => ({
@@ -48,6 +57,7 @@ export const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
   themes: {},
   categories: {},
   labels: {},
+  texts: {},
   ...content,
 });
 

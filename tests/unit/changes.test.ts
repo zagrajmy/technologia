@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { LibraryCopyDTO, LibraryFileDTO } from "../../src/pacts";
 
 import { changes } from "../../src/mills/changes";
-import { category, named, node, reference } from "./helpers";
+import { category, named, node, reference, text } from "./helpers";
 
 const copy = (file: Partial<LibraryFileDTO> = {}, name = "Mine"): LibraryCopyDTO => ({
   name,
@@ -19,6 +19,7 @@ it("finds no change between two copies that hold the same data", () => {
     themes: { t1: { name: "Dusk", preset: "night" as const } },
     categories: { c1: category({ a: named("Axe"), r: reference("c2", "b") }, [["a", "r"]]) },
     labels: { l1: LABEL },
+    texts: { t1: text("c1") },
   };
   expect(changes(copy(file), copy(structuredClone(file)))).toEqual([]);
 });
@@ -242,6 +243,50 @@ it("tells the labels that are added, changed or removed", () => {
   ]);
 });
 
+it("tells the texts that are added, changed or removed, under the name of their category", () => {
+  const fire = { ...category({}), name: "Fire" };
+  const from = copy({
+    categories: { c1: fire },
+    texts: { t1: text("c1"), t2: { ...text("c1"), text: "gone" }, t3: text("c1") },
+  });
+  const to = copy({
+    categories: { c1: { ...fire, name: "Flame" } },
+    texts: { t1: text("c1", 5), t3: text("c1"), t4: { ...text("c1"), text: "new" } },
+  });
+  expect(changes(from, to).filter((change) => change.what === "text")).toEqual([
+    { id: "text:t1", what: "text", kind: "changed", name: "t", category: "Flame" },
+    { id: "text:t2", what: "text", kind: "removed", name: "gone", category: "Flame" },
+    { id: "text:t4", what: "text", kind: "added", name: "new", category: "Flame" },
+  ]);
+});
+
+it("counts no texts as the same as a missing list of them", () => {
+  expect(changes(copy({ texts: {} }), copy())).toEqual([]);
+  expect(changes(copy(), copy({ texts: {} }))).toEqual([]);
+});
+
+it("tells no text of a category that one copy alone holds", () => {
+  const texts = { t1: text("c1"), t2: text("constructor") };
+  const both = copy({ categories: { c1: category({}) }, texts });
+  const none = copy();
+  expect(changes(none, both).map((change) => change.what)).toEqual(["category"]);
+  expect(changes(both, none).map((change) => change.what)).toEqual(["category"]);
+  // The text names a category that neither copy holds.
+  expect(changes(copy({ texts: { t2: text("gone") } }), none)).toEqual([]);
+});
+
+it("tells a text that moves to or from a category that neither copy holds", () => {
+  const categories = { c1: { ...category({}), name: "Fire" } };
+  const inside = copy({ categories, texts: { t1: text("c1") } });
+  const outside = copy({ categories, texts: { t1: text("gone") } });
+  expect(changes(inside, outside)).toEqual([
+    { id: "text:t1", what: "text", kind: "removed", name: "t", category: "Fire" },
+  ]);
+  expect(changes(outside, inside)).toEqual([
+    { id: "text:t1", what: "text", kind: "added", name: "t", category: "Fire" },
+  ]);
+});
+
 it("compares an entry whose id is a name every object inherits", () => {
   const from = copy({ labels: { constructor: LABEL } });
   expect(changes(from, copy())).toEqual([
@@ -259,6 +304,7 @@ it("lists the name, the theme, the categories, their items and the labels in tha
       theme: THEME,
       categories: { c1: category({ a: node() }), c2: category({}) },
       labels: { l1: LABEL },
+      texts: { t1: text("c1") },
     },
     "New",
   );
@@ -267,6 +313,7 @@ it("lists the name, the theme, the categories, their items and the labels in tha
     "theme",
     "category",
     "node",
+    "text",
     "label",
   ]);
 });

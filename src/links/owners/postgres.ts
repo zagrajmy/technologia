@@ -9,7 +9,16 @@ import type {
 } from "../../pacts";
 import type { SqlProtocol } from "../sql/postgres";
 
-/** One statement, so the driver accepts it without parameters. Every start runs it. */
+/**
+ * One statement, so the driver accepts it without parameters. Every start runs it.
+ *
+ * `replace_codes` is a function because each statement in it sees the rows
+ * committed before it starts. A renewal that waited for the owner row then
+ * deletes the codes of the renewal it waited for. One statement would not.
+ * The lock is `for no key update`: it makes two renewals of one owner wait for
+ * each other, and it does not block the login that a spent code creates, which
+ * holds a key share lock on the owner row.
+ */
 const SCHEMA = `do $$ begin
   create table if not exists owners (
     id uuid primary key,
@@ -50,6 +59,14 @@ const SCHEMA = `do $$ begin
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
   );
+  create or replace function replace_codes(p_owner uuid, p_hashes json) returns void
+  language plpgsql as $f$
+  begin
+    perform 1 from owners where id = p_owner for no key update;
+    delete from recovery_codes where owner_id = p_owner;
+    insert into recovery_codes (code_hash, owner_id)
+      select hash, p_owner from json_array_elements_text(p_hashes) hash;
+  end $f$;
 end $$`;
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
@@ -205,14 +222,8 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
   }
 
   async replaceCodes(ownerId: Id, hashes: string[]): Promise<void> {
-    // One statement, so the owner never holds both sets or none.
-    await this.#sql.query(
-      `with gone as
-        (delete from recovery_codes where owner_id = $1)
-      insert into recovery_codes (code_hash, owner_id)
-        select hash, $1 from json_array_elements_text($2) hash`,
-      [ownerId, JSON.stringify(hashes)],
-    );
+    // One call, so the owner never holds both sets or none.
+    await this.#sql.query("select replace_codes($1, $2)", [ownerId, JSON.stringify(hashes)]);
   }
 
   async spendCode(hash: string, tokenHash: string, expires: Date): Promise<Id | null> {

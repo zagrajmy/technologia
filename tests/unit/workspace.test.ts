@@ -12,7 +12,7 @@ import {
   type LibraryStoresProtocol,
   type SavedLibrariesGatewayProtocol,
 } from "../../src/pacts";
-import { category, fakeStore, library, node, reference } from "./helpers";
+import { category, fakeStore, library, node, reference, text } from "./helpers";
 
 const TWO_LIBRARIES = {
   libraries: [
@@ -173,14 +173,22 @@ describe("WorkspaceService", () => {
     const { service, files, opened } = setupWorkspace();
     const c = category({ a: node() });
     const owned = { name: "owned", sign: "★", colour: "#fff" };
-    files.parse.mockReturnValue({ version: 1, categories: { c1: c }, labels: { l1: owned } });
+    const texts = { t1: text("c1") };
+    files.parse.mockReturnValue({
+      version: 1,
+      categories: { c1: c },
+      labels: { l1: owned },
+      texts,
+    });
     await service.importFile();
     await service.importFile();
     expect(opened.get("lib1")?.writer.put.mock.calls).toEqual([
       [["categories", "c1"], c],
       [["labels", "l1"], owned],
+      [["texts", "t1"], texts.t1],
       [["categories", "c1"], c],
       [["labels", "l1"], owned],
+      [["texts", "t1"], texts.t1],
     ]);
   });
 
@@ -242,22 +250,39 @@ describe("WorkspaceService", () => {
       themes,
       categories: {},
       labels: {},
+      texts: {},
     });
   });
 
-  it("exports one category with every label", () => {
+  it("exports one category with every label and with its own texts", () => {
     const { service, files, opened } = setupWorkspace();
     const fire = { ...category({ a: node() }), name: "Fire magic" };
     const labels = { l1: { name: "owned", sign: "★", colour: "#fff" } };
+    const texts = { t1: text("c1"), t2: text("c2") };
     opened
       .get("lib1")
-      ?.store.read.mockReturnValue(library({ categories: { c1: fire, c2: category({}) }, labels }));
+      ?.store.read.mockReturnValue(
+        library({ categories: { c1: fire, c2: category({}) }, labels, texts }),
+      );
     service.exportCategory("c1");
     expect(files.download).toHaveBeenCalledExactlyOnceWith("Fire-magic.technologia.json", {
       version: 1,
       categories: { c1: fire },
       labels,
+      texts: { t1: texts.t1 },
     });
+  });
+
+  it("leaves a text that misses its category out of what it reads and exports", () => {
+    const { service, files, opened } = setupWorkspace();
+    const texts = { t1: text("c1"), t2: text("gone"), t3: text("constructor") };
+    opened
+      .get("lib1")
+      ?.store.read.mockReturnValue(library({ categories: { c1: category({}) }, texts }));
+    opened.get("lib1")?.store.subscribe.mock.lastCall?.[0]();
+    expect(service.state().library.texts).toEqual({ t1: texts.t1 });
+    service.exportLibrary();
+    expect(files.download.mock.lastCall?.[1].texts).toEqual({ t1: texts.t1 });
   });
 
   it("lists a library another tab created and keeps its own open", () => {
@@ -847,6 +872,7 @@ describe("WorkspaceService", () => {
       // A link that misses a node stays out, as in an export.
       categories: { c1: category({ a: node() }) },
       labels: {},
+      texts: {},
     });
     expect(stored().libraries).toEqual([
       { id: "lib1", name: "Mine", revision: "rev-new" },
@@ -961,6 +987,15 @@ describe("WorkspaceService", () => {
     await service.loadSaved("lib2", "replace", null);
     const removed = opened.get("lib2")?.writer.remove.mock.calls;
     expect(removed).toEqual(expect.arrayContaining([[["themes", "t1"]], [["themes", "t2"]]]));
+  });
+
+  it("removes every text when the saved library holds none", async () => {
+    const local = { ...LOCAL, texts: { t1: text("c1"), t2: text("c1") } };
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: local });
+    saved.load.mockResolvedValue(SAVED);
+    await service.loadSaved("lib2", "replace", null);
+    const removed = opened.get("lib2")?.writer.remove.mock.calls;
+    expect(removed).toEqual(expect.arrayContaining([[["texts", "t1"]], [["texts", "t2"]]]));
   });
 
   it("removes an entry whose id is a name every object inherits", async () => {

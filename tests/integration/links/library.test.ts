@@ -21,6 +21,35 @@ it("reads an empty library before anything is written", () => {
     themes: {},
     categories: {},
     labels: {},
+    texts: {},
+  });
+  store.close();
+});
+
+it("writes a text, changes its fields, reads no other size, and removes it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const heading = { categoryId: "c1", text: "Fire", x: 1, y: 2, size: "heading" as const };
+  store.batch((w) => {
+    w.put(["texts", "t1"], heading);
+    w.put(["texts", "t2"], heading);
+    w.put(["texts", "t1", "text"], "Flame");
+    w.put(["texts", "t1", "x"], 50);
+    w.put(["texts", "t1", "size"], "note");
+    w.remove(["texts", "t2"]);
+  });
+  expect(store.read().texts).toStrictEqual({
+    t1: { categoryId: "c1", text: "Flame", x: 50, y: 2, size: "note" },
+  });
+
+  store.batch((w) => {
+    putRaw(w, ["texts", "t1", "size"], "huge");
+    putRaw(w, ["texts", "t3"], { categoryId: "c1" });
+    putRaw(w, ["texts", "bad"], { text: "No category" });
+  });
+  // A left-out entry has no key at all, which only the strict comparison checks.
+  expect(store.read().texts).toStrictEqual({
+    t1: { categoryId: "c1", text: "Flame", x: 50, y: 2, size: "note" },
+    t3: { categoryId: "c1", text: "", x: 0, y: 0, size: "note" },
   });
   store.close();
 });
@@ -138,6 +167,7 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
       },
     },
     labels: { l1: { name: "owned", sign: "", colour: "#495057" } },
+    texts: {},
   });
   store.close();
 });
@@ -170,6 +200,7 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
       },
     },
     labels: { l1: { name: "owned", sign: "★", colour: "#fff" } },
+    texts: {},
   });
   store.close();
 });

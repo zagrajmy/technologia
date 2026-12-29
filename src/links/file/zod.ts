@@ -4,6 +4,7 @@ import {
   FILE_VERSION,
   HEX_COLOUR,
   NODE_SHAPES,
+  TEXT_SIZES,
   InvalidFileError,
   THEME_COLOURS,
   THEME_PRESETS,
@@ -53,6 +54,18 @@ export const fileSchema = z.object({
     z.string(),
     z.object({ name: z.string(), sign: z.string(), colour: z.string() }),
   ),
+  texts: z
+    .record(
+      z.string(),
+      z.object({
+        categoryId: z.string(),
+        text: z.string(),
+        x: z.number(),
+        y: z.number(),
+        size: z.enum(TEXT_SIZES),
+      }),
+    )
+    .optional(),
 });
 
 /** Checks an export file. It uses nothing of the browser, so the save service runs it too. */
