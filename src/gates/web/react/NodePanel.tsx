@@ -46,7 +46,7 @@ export function NodePanel() {
               A reference to a node in “{library.categories[origin.categoryId]?.name || "Untitled"}
               ”.
             </p>
-            <button type="button" onClick={() => jump(origin.categoryId, origin.nodeId)}>
+            <button type="button" onClick={() => jump(origin)}>
               Go to the original
             </button>
           </>

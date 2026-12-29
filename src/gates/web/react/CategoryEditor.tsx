@@ -13,7 +13,7 @@ import {
   withBlueArrow,
   type ItemNode,
 } from "./flow";
-import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import { flowId, nodeFlowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -29,7 +29,7 @@ function useCanvasFocus(
 ) {
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
-  const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
+  const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.

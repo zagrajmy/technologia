@@ -7,7 +7,6 @@ import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, CategoryReader } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
-import { flowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -29,7 +28,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, setSelected] = useState<NodeRefDTO | null>(null);
   const isMobile = useIsMobile();
-  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -51,7 +50,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     (next: View, node: NodeRefDTO | null) => {
       setChosen(next);
       select(node);
-      setFocus(node && { id: flowId(node.categoryId, node.nodeId) });
+      setFocus(node);
     },
     [select],
   );
@@ -64,7 +63,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       setNextLabel,
       selected,
       select,
-      jump: (categoryId, nodeId) =>
+      jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
     }),
