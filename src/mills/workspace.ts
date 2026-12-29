@@ -116,6 +116,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
         currentId: this.#currentId,
         library: { ...library, meta: { ...library.meta, name: listed?.name || library.meta.name } },
         share: this.#share,
+        history: this.#store.history(),
       };
     }
     return this.#state;
@@ -139,6 +140,14 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   renameLibrary(name: string): void {
     this.#seenName = null;
     this.#store.batch((w) => w.put(["meta", "name"], name));
+  }
+
+  undo(): void {
+    this.#store.undo();
+  }
+
+  redo(): void {
+    this.#store.redo();
   }
 
   async deleteLibrary(id: Id): Promise<void> {
@@ -308,7 +317,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   async #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
     this.#switch(this.#create(`${name} (saved copy)`));
     const store = await this.#loadedStore();
-    store?.batch((w) => writeContent(w, file));
+    // The content belongs to the creation of the library, which undo does not take back.
+    store?.batchUnrecorded((w) => writeContent(w, file));
   }
 
   async #loadReplace(
@@ -423,7 +433,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
           },
         ]),
       );
-      this.#store.batch((w) => {
+      // The repair is no step of the person, and a redo must still work after it.
+      this.#store.batchUnrecorded((w) => {
         for (const path of removals) w.remove(path);
         replaceWithOriginals(w, kept, displaced);
       });
