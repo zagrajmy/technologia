@@ -3,6 +3,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -23,11 +24,14 @@ interface CommandsState {
   commandsOpen: boolean;
   openCommands(): void;
   closeCommands(): void;
-  /** Puts the actions of a screen in the menu. The result takes them out. */
-  handOver(groups: Groups): () => void;
 }
 
 const CommandsContext = createContext<CommandsState | null>(null);
+
+/** Puts the actions of a screen in the menu. The result takes them out. */
+type HandOver = (groups: Groups) => () => void;
+
+const HandOverContext = createContext<HandOver | null>(null);
 
 export function useCommands(): CommandsState {
   const state = use(CommandsContext);
@@ -35,11 +39,14 @@ export function useCommands(): CommandsState {
   return state;
 }
 
-/** Puts the actions that only this screen has in the command menu, while the screen shows. */
+/** Puts the actions that only this screen has in the command menu, while the menu is open. */
 export function useScreenCommands(groups: Groups) {
-  const { handOver } = useCommands();
+  const { commandsOpen } = useCommands();
+  const handOver = use(HandOverContext);
+  if (!handOver) throw new Error("CommandsProvider is missing.");
   // No dependency list: the actions read the library and the selection of each draw.
-  useEffect(() => handOver(groups));
+  // The layout effect puts the actions in the menu before its first paint.
+  useLayoutEffect(() => (commandsOpen ? handOver(groups) : undefined));
 }
 
 /**
@@ -63,7 +70,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
     return () => removeEventListener("keydown", onKeyDown);
   }, [isAsking]);
 
-  const handOver = useCallback((groups: Groups) => {
+  const handOver = useCallback<HandOver>((groups) => {
     setScreen(() => groups);
     return () => setScreen(null);
   }, []);
@@ -72,16 +79,17 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       commandsOpen,
       openCommands: () => setCommandsOpen(true),
       closeCommands: () => setCommandsOpen(false),
-      handOver,
     }),
-    [commandsOpen, handOver],
+    [commandsOpen],
   );
 
   return (
-    <CommandsContext value={state}>
-      {children}
-      {commandsOpen && <CommandMenu screen={screen} />}
-    </CommandsContext>
+    <HandOverContext value={handOver}>
+      <CommandsContext value={state}>
+        {children}
+        {commandsOpen && <CommandMenu screen={screen} />}
+      </CommandsContext>
+    </HandOverContext>
   );
 }
 
