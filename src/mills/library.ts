@@ -26,7 +26,7 @@ import {
   type UpdateTextDict,
 } from "../pacts";
 import { UNSAVED_THEME_ID } from "../specs";
-import { arrange, boardLayout, follow, spotAbove } from "./layout";
+import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
   edgeId,
   highlights,
@@ -34,7 +34,10 @@ import {
   neighbours,
   nodeAt,
   origin,
+  replaceWithOriginals,
   search,
+  textsByCategory,
+  textsOf,
   withoutLooseLinks,
   wouldCreateCycle,
 } from "./nodes";
@@ -65,12 +68,10 @@ export class LibraryService implements LibraryServiceProtocol {
 
   deleteCategory(id: Id): void {
     const store = this.#store();
-    const texts = Object.entries(store.read().texts);
+    const texts = textsOf(store.read().texts, id);
     store.batch((w) => {
       w.remove(["categories", id]);
-      for (const [textId, text] of texts) {
-        if (text.categoryId === id) w.remove(["texts", textId]);
-      }
+      for (const textId of Object.keys(texts)) w.remove(["texts", textId]);
     });
   }
 
@@ -168,20 +169,14 @@ export class LibraryService implements LibraryServiceProtocol {
         }
       }
 
-      // A reference cannot name a node of its own category: the original takes its place.
-      const links = Object.values(home.edges);
-      for (const [nodeId, node] of Object.entries(home.nodes)) {
-        if (!isCopy(node)) continue;
-        w.remove(["categories", original.categoryId, "nodes", nodeId]);
-        for (const [id, { source, target }] of Object.entries(home.edges)) {
-          if (source !== nodeId && target !== nodeId) continue;
-          w.remove(["categories", original.categoryId, "edges", id]);
-          // A link to the original itself counts as a loop.
-          if (source !== nodeId || wouldCreateCycle(links, original.nodeId, target)) continue;
-          const link = { source: original.nodeId, target };
-          w.put(["categories", original.categoryId, "edges", edgeId(link.source, target)], link);
-        }
-      }
+      const copies = Object.entries(home.nodes)
+        .filter(([, node]) => isCopy(node))
+        .map(([nodeId]) => ({
+          categoryId: original.categoryId,
+          nodeId,
+          originalId: original.nodeId,
+        }));
+      replaceWithOriginals(w, categories, copies);
     });
   }
 
@@ -245,9 +240,7 @@ export class LibraryService implements LibraryServiceProtocol {
     if (!category) return;
     const store = this.#store();
     const moved = arrange(category, area);
-    const texts = Object.fromEntries(
-      Object.entries(store.read().texts).filter(([, text]) => text.categoryId === categoryId),
-    );
+    const texts = textsOf(store.read().texts, categoryId);
     store.batch((w) => {
       for (const [nodeId, at] of Object.entries(moved)) {
         w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
@@ -412,9 +405,11 @@ export class LibraryService implements LibraryServiceProtocol {
 
   board(): BoardCategoryDTO[] {
     const { categories, texts } = this.#store().read();
+    const byCategory = textsByCategory(texts);
     return boardLayout(
-      Object.entries(categories).filter(([, category]) => category.pinned),
-      Object.values(texts),
+      Object.entries(categories)
+        .filter(([, category]) => category.pinned)
+        .map(([id, category]) => [id, boxesOf(category, byCategory.get(id) ?? [])]),
     );
   }
 

@@ -576,6 +576,55 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove).not.toHaveBeenCalled();
   });
 
+  it("puts the original in the place of a reference that leads to its own category", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const back = {
+      c1: category({ a: reference("c2", "b"), d: node(), e: node(), f: node() }, [
+        ["a", "e"],
+        ["a", "d"],
+        ["e", "f"],
+      ]),
+      c2: category({ b: reference("c1", "d") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = { ...back, c1: category({ d: node(), e: node(), f: node() }, [["e", "f"]]) };
+      fake.store.read.mockReturnValue(library({ categories: kept }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a"]],
+      [["categories", "c1", "edges", "a>e"]],
+      [["categories", "c1", "edges", "a>d"]],
+    ]);
+    expect(fake?.writer.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "d>e"], { source: "d", target: "e" }],
+    ]);
+  });
+
+  it("moves a link of a displaced reference against the links that the cleanup keeps", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    // "x>r" ends on a reference and goes, so "o>x" closes no loop.
+    const back = {
+      c1: category({ r: reference("c2", "m"), o: node(), x: node() }, [
+        ["r", "x"],
+        ["x", "r"],
+      ]),
+      c2: category({ m: reference("c1", "o") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = { ...back, c1: category({ o: node(), x: node() }) };
+      fake.store.read.mockReturnValue(library({ categories: kept }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o>x"], { source: "o", target: "x" }],
+    ]);
+  });
+
   it("hides a link that arrived before its node, and shows it once the node arrives", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
@@ -1375,5 +1424,68 @@ describe("WorkspaceService", () => {
         [["labels", "l1"], VIEWED.file.labels.l1],
       ]),
     );
+  });
+
+  it("shows the history that the store of the open library holds", () => {
+    const { service, opened } = setupWorkspace();
+    opened.get("lib1")?.store.history.mockReturnValue({ undo: true, redo: false });
+    expect(service.state().history).toEqual({ undo: true, redo: false });
+  });
+
+  it("undoes and redoes in the store of the open library", () => {
+    const { service, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+
+    service.undo();
+    expect(fake?.store.undo).toHaveBeenCalledOnce();
+    expect(fake?.store.redo).not.toHaveBeenCalled();
+
+    service.redo();
+    expect(fake?.store.redo).toHaveBeenCalledOnce();
+    expect(fake?.store.undo).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the repair of a loop out of the history", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const looped = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    fake?.store.read.mockReturnValue(library({ categories: { c1: looped } }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = category({ a: node(), b: node() }, [["a", "b"]]);
+      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
+    expect(fake?.store.batch).not.toHaveBeenCalled();
+  });
+
+  it("makes an import one step of the history", async () => {
+    const { service, files, opened } = setupWorkspace();
+    files.parse.mockReturnValue({ version: 1, categories: { c1: category({}) }, labels: {} });
+    await service.importFile();
+    expect(opened.get("lib1")?.store.batch).toHaveBeenCalledOnce();
+    expect(opened.get("lib1")?.store.batchUnrecorded).not.toHaveBeenCalled();
+  });
+
+  it("makes a load that replaces the copy on this device one step of the history", async () => {
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
+    saved.load.mockResolvedValue(SAVED);
+    await service.loadSaved("lib2", "replace", null);
+    expect(opened.get("lib2")?.store.batch).toHaveBeenCalledOnce();
+    expect(opened.get("lib2")?.store.batchUnrecorded).not.toHaveBeenCalled();
+  });
+
+  it("keeps the content of a saved library that it adds as a new library out of the history", async () => {
+    const { service, saved, opened } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
+    saved.load.mockResolvedValue(SAVED);
+    await service.loadSaved("lib2", "copy", null);
+    const fake = opened.get(service.state().currentId);
+    expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
+    // The one recorded batch holds the name, which the history leaves out.
+    expect(fake?.writer.put.mock.calls[0]).toEqual([["meta", "name"], "Online (saved copy)"]);
+    expect(fake?.store.batch).toHaveBeenCalledOnce();
   });
 });

@@ -14,6 +14,8 @@ import type {
   ReferenceDTO,
   SearchResultDTO,
   StorePath,
+  StoreWriterProtocol,
+  TextDTO,
 } from "../pacts";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
@@ -138,6 +140,40 @@ export function nodeAt(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
+/** The node at the end of the references that start at a node. Null for a ring and for a lost original. */
+function chainEnd(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+): OriginDTO | null {
+  const walked = new Set<string>();
+  let at: NodeRefDTO = { categoryId, nodeId };
+  let node = nodeAt(categories, categoryId, nodeId);
+  while (node && "ref" in node) {
+    const key = JSON.stringify([at.categoryId, at.nodeId]);
+    if (walked.has(key)) return null;
+    walked.add(key);
+    at = node.ref;
+    node = nodeAt(categories, at.categoryId, at.nodeId);
+  }
+  return node ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
+}
+
+/** The texts of one category, by id. */
+export const textsOf = (texts: LibraryDTO["texts"], categoryId: Id): Record<Id, TextDTO> =>
+  Object.fromEntries(Object.entries(texts).filter(([, text]) => text.categoryId === categoryId));
+
+/** The texts of every category that has one, found in one pass. */
+export function textsByCategory(texts: LibraryDTO["texts"]): Map<Id, TextDTO[]> {
+  const groups = new Map<Id, TextDTO[]>();
+  for (const text of Object.values(texts)) {
+    const group = groups.get(text.categoryId);
+    if (group) group.push(text);
+    else groups.set(text.categoryId, [text]);
+  }
+  return groups;
+}
+
 /**
  * The node whose name and labels a node shows. Merges on two peers can point
  * a reference at a reference, so the walk follows references until it reaches
@@ -149,20 +185,99 @@ export function origin(
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
-  let node = nodeAt(library.categories, categoryId, nodeId);
-  if (node && !("ref" in node)) return { categoryId, nodeId, node };
-  const walked = new Set<string>();
-  let at: NodeRefDTO = { categoryId, nodeId };
-  while (node && "ref" in node) {
-    const key = JSON.stringify([at.categoryId, at.nodeId]);
-    if (walked.has(key)) return null;
-    walked.add(key);
-    at = node.ref;
-    node = nodeAt(library.categories, at.categoryId, at.nodeId);
+  const end = chainEnd(library.categories, categoryId, nodeId);
+  return end && !leadsBackIntoOwnCategory(end, categoryId, nodeId) ? end : null;
+}
+
+/** True when a reference at a node ends in the category of that node, on another node. */
+function leadsBackIntoOwnCategory(end: OriginDTO, categoryId: Id, nodeId: Id): boolean {
+  return end.categoryId === categoryId && end.nodeId !== nodeId;
+}
+
+export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
+
+/**
+ * The references that lead to a node of their own category, each with that
+ * node. Two peers can make one: the first merges a node into a node of
+ * another category while the second merges that node back into the category.
+ */
+export function referencesToOwnCategory(
+  categories: LibraryDTO["categories"],
+): OwnCategoryReference[] {
+  return Object.entries(categories).flatMap(([categoryId, category]) =>
+    Object.keys(category.nodes).flatMap((nodeId) => {
+      const end = chainEnd(categories, categoryId, nodeId);
+      return end && leadsBackIntoOwnCategory(end, categoryId, nodeId)
+        ? [{ categoryId, nodeId, originalId: end.nodeId }]
+        : [];
+    }),
+  );
+}
+
+const nodeKey = (categoryId: Id, nodeId: Id) => JSON.stringify([categoryId, nodeId]);
+
+/**
+ * Puts the original in the place of each reference of its own category, which
+ * cannot name it. The references go. A reference that named one of them names
+ * the original instead. Each link out of one starts at the original, and ends
+ * at the original when it ended on another of them. A link into one goes. The
+ * loop check reads the links that stay and the links moved so far, in id
+ * order. It leaves out the links that miss a node.
+ */
+export function replaceWithOriginals(
+  w: StoreWriterProtocol,
+  categories: LibraryDTO["categories"],
+  displaced: readonly OwnCategoryReference[],
+): void {
+  const originals = new Map(
+    displaced.map(({ categoryId, nodeId, originalId }) => [
+      nodeKey(categoryId, nodeId),
+      originalId,
+    ]),
+  );
+  for (const [categoryId, category] of Object.entries(categories)) {
+    const original = (nodeId: Id) => originals.get(nodeKey(categoryId, nodeId));
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      if (original(nodeId) !== undefined) {
+        w.remove(["categories", categoryId, "nodes", nodeId]);
+      } else if ("ref" in node) {
+        const end = originals.get(nodeKey(node.ref.categoryId, node.ref.nodeId));
+        if (end === undefined) continue;
+        w.put(["categories", categoryId, "nodes", nodeId, "ref"], {
+          categoryId: node.ref.categoryId,
+          nodeId: end,
+        });
+      }
+    }
+
+    const links = Object.entries(category.edges);
+    const touched = links.filter(
+      ([, { source, target }]) => original(source) !== undefined || original(target) !== undefined,
+    );
+    for (const [id] of touched) w.remove(["categories", categoryId, "edges", id]);
+
+    const successors = new Map<Id, Id[]>();
+    for (const [, link] of links) {
+      const stays = original(link.source) === undefined && original(link.target) === undefined;
+      if (
+        stays &&
+        Object.hasOwn(category.nodes, link.source) &&
+        Object.hasOwn(category.nodes, link.target)
+      ) {
+        addSuccessor(successors, link);
+      }
+    }
+    for (const [, { source, target }] of touched.toSorted(([a], [b]) => (a < b ? -1 : 1))) {
+      const from = original(source);
+      if (from === undefined) continue;
+      const to = original(target) ?? target;
+      // A link from a node to itself counts as a loop.
+      if (leadsTo(successors, to, from)) continue;
+      const link = { source: from, target: to };
+      w.put(["categories", categoryId, "edges", edgeId(from, to)], link);
+      addSuccessor(successors, link);
+    }
   }
-  // Only the end of the chain matters: it must exist and lie outside the category of the start.
-  if (!node || at.categoryId === categoryId) return null;
-  return { categoryId: at.categoryId, nodeId: at.nodeId, node };
 }
 
 /**

@@ -48,6 +48,8 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
 - **Search and actions.** Ctrl+K opens one menu. It lists the actions of the
   canvas, the selected node, the open category and the library, and the label
   highlights. It also finds categories and nodes by name or description.
+- **Undo and redo.** Ctrl+Z takes back your last change to the open library,
+  and Ctrl+Shift+Z makes it again.
 - **Pinned board.** Pin the categories you use. The board shows all of them on
   one canvas.
 - **Sharing.** "Share" makes a link. Everyone who opens it sees the whole

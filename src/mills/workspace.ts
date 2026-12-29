@@ -29,6 +29,9 @@ import {
   linksIntoReferences,
   loopingEdges,
   referenceRings,
+  referencesToOwnCategory,
+  replaceWithOriginals,
+  textsOf,
   withoutLooseLinks,
   withoutLooseItems,
 } from "./nodes";
@@ -114,6 +117,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
         currentId: this.#currentId,
         library: { ...library, meta: { ...library.meta, name: listed?.name || library.meta.name } },
         share: this.#share,
+        history: this.#store.history(),
       };
     }
     return this.#state;
@@ -137,6 +141,14 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   renameLibrary(name: string): void {
     this.#seenName = null;
     this.#store.batch((w) => w.put(["meta", "name"], name));
+  }
+
+  undo(): void {
+    this.#store.undo();
+  }
+
+  redo(): void {
+    this.#store.redo();
   }
 
   async deleteLibrary(id: Id): Promise<void> {
@@ -182,12 +194,11 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { categories, labels, texts } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
-    const own = Object.entries(texts).filter(([, text]) => text.categoryId === categoryId);
     // The theme belongs to the library, so a file of one category must not carry it into another library.
     this.#download(category.name, {
       categories: { [categoryId]: category },
       labels,
-      texts: Object.fromEntries(own),
+      texts: textsOf(texts, categoryId),
     });
   }
 
@@ -306,7 +317,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   async #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
     this.#switch(this.#create(`${name} (saved copy)`));
     const store = await this.#loadedStore();
-    store?.batch((w) => writeContent(w, file));
+    // The content belongs to the creation of the library, which undo does not take back.
+    store?.batchUnrecorded((w) => writeContent(w, file));
   }
 
   async #loadReplace(
@@ -379,7 +391,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   /**
    * Removes what two peers can combine into a state the rules forbid, then
    * reports the change: the links that close a loop, the links that end on a
-   * reference, and one reference of each ring of references. Imported files
+   * reference, one reference of each ring of references, and the references
+   * that lead to a node of their own category. Imported files
    * can break the same rules. The loop check leaves out the links that miss a
    * node and the links into a reference, so a hidden or forbidden link removes
    * no other link. A link into a node that a ring gives back stays.
@@ -404,9 +417,26 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
       }),
       ...rings,
     ];
-    if (removals.length > 0) {
-      this.#store.batch((w) => {
+    const displaced = referencesToOwnCategory(categories);
+    if (removals.length > 0 || displaced.length > 0) {
+      const removed = new Set(removals.map((path) => JSON.stringify(path)));
+      const kept = Object.fromEntries(
+        Object.entries(categories).map(([categoryId, category]) => [
+          categoryId,
+          {
+            ...category,
+            edges: Object.fromEntries(
+              Object.entries(category.edges).filter(
+                ([id]) => !removed.has(JSON.stringify(["categories", categoryId, "edges", id])),
+              ),
+            ),
+          },
+        ]),
+      );
+      // The repair is no step of the person, and a redo must still work after it.
+      this.#store.batchUnrecorded((w) => {
         for (const path of removals) w.remove(path);
+        replaceWithOriginals(w, kept, displaced);
       });
     }
     this.#changed();
