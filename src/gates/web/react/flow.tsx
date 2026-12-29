@@ -27,7 +27,7 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import { flowId, parseFlowId, parseNodeFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -60,7 +60,7 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library, service, editable } = useCanvas();
-  const [categoryId, nodeId] = parseFlowId(id);
+  const { categoryId, nodeId } = parseNodeFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
 
@@ -89,7 +89,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>) {
   const { library, service } = useCanvas();
   const { jump } = useView();
-  const [categoryId, nodeId] = parseFlowId(id);
+  const { categoryId, nodeId } = parseNodeFlowId(id);
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
@@ -178,7 +178,7 @@ export function useGraph(
   const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
   return useMemo(() => {
-    const [selectedCategory, selectedNode] = selected === null ? [] : parseFlowId(selected);
+    const chosen = selected === null ? null : parseFlowId(selected);
     const flowNodes: ItemNode[] = [];
     const flowEdges: Edge[] = [];
     for (const { categoryId, dx, dy } of items) {
@@ -187,7 +187,7 @@ export function useGraph(
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        selectedCategory === categoryId ? (selectedNode ?? null) : null,
+        chosen?.kind === "node" && chosen.categoryId === categoryId ? chosen.nodeId : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
         const data = marks.nodes[nodeId] ?? NO_MARKS;
@@ -291,7 +291,9 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { rename } = useOverlays();
 
   return (id: string): MenuGroup | null => {
-    const [categoryId, nodeId] = parseFlowId(id);
+    const item = parseFlowId(id);
+    if (item.kind !== "node") return null;
+    const { categoryId, nodeId } = item;
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node || !editable) return null;
     const at = { categoryId, nodeId };

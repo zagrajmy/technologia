@@ -43,7 +43,9 @@ export function useSelectedNode(): SelectedNode | null {
   const { library } = useCanvas();
   const { selected } = useView();
   if (selected === null) return null;
-  const [categoryId, nodeId] = parseFlowId(selected);
+  const item = parseFlowId(selected);
+  if (item.kind !== "node") return null;
+  const { categoryId, nodeId } = item;
   const category = library.categories[categoryId];
   const node = category?.nodes[nodeId];
   return category && node ? { categoryId, nodeId, category, node } : null;

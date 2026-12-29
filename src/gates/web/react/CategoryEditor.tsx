@@ -13,7 +13,7 @@ import {
   withBlueArrow,
   type ItemNode,
 } from "./flow";
-import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import { flowId, parseEdgeFlowId, parseFlowId, parseNodeFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -29,7 +29,9 @@ function useCanvasFocus(
 ) {
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
-  const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
+  const target = focus && parseFlowId(focus.id);
+  const jumpedTo =
+    focus && target?.kind === "node" && target.categoryId === categoryId ? focus.id : null;
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.
@@ -95,22 +97,24 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   /** Saves where a node or a text now sits. */
   const moveItem = (item: ItemNode) => {
-    if (item.type === "text") service.updateText(parseTextFlowId(item.id), item.position);
-    else service.updateNode(categoryId, parseFlowId(item.id)[1], item.position);
+    const at = parseFlowId(item.id);
+    if (at.kind === "text") service.updateText(at.textId, item.position);
+    else service.updateNode(at.categoryId, at.nodeId, item.position);
   };
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (item: ItemNode) => {
-    if (item.type === "text") service.deleteText(parseTextFlowId(item.id));
-    else service.deleteNode(...parseFlowId(item.id));
+    const at = parseFlowId(item.id);
+    if (at.kind === "text") service.deleteText(at.textId);
+    else service.deleteNode(at.categoryId, at.nodeId);
   };
 
   /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
-    if (!node || dragged.length > 1 || node.type === "text") return null;
-    const nodeId = parseFlowId(node.id)[1];
-    return service.nearLink(categoryId, nodeId, node.position);
+    if (!node || dragged.length > 1) return null;
+    const at = parseFlowId(node.id);
+    return at.kind === "node" ? service.nearLink(categoryId, at.nodeId, node.position) : null;
   };
   // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
   const offer = linkOnDrop(state.nodes.filter((node) => node.dragging));
@@ -293,7 +297,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             {
               label: "Remove this link",
               danger: true,
-              onSelect: () => service.disconnect(...parseFlowId(edge.id)),
+              onSelect: () => service.disconnect(...parseEdgeFlowId(edge.id)),
             },
           ]);
         }}
@@ -303,18 +307,26 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           if (link) service.connect(categoryId, link.source, link.target);
         }}
         isValidConnection={({ source, target }) =>
-          service.canConnect(categoryId, parseFlowId(source)[1], parseFlowId(target)[1])
+          service.canConnect(
+            categoryId,
+            parseNodeFlowId(source).nodeId,
+            parseNodeFlowId(target).nodeId,
+          )
         }
         onConnect={({ source, target }) => {
           toastConflict(() =>
-            service.connect(categoryId, parseFlowId(source)[1], parseFlowId(target)[1]),
+            service.connect(
+              categoryId,
+              parseNodeFlowId(source).nodeId,
+              parseNodeFlowId(target).nodeId,
+            ),
           );
         }}
         onNodesDelete={(deleted) => {
           for (const node of deleted) removeItem(node);
         }}
         onEdgesDelete={(deleted) => {
-          for (const edge of deleted) service.disconnect(...parseFlowId(edge.id));
+          for (const edge of deleted) service.disconnect(...parseEdgeFlowId(edge.id));
         }}
       >
         <Panel position="top-left" className="canvas-actions">
