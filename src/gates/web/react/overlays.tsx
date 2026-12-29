@@ -56,6 +56,8 @@ interface Overlays {
   popover(at: Point, content: ReactNode): void;
   close(): void;
   confirm(question: Question): Promise<boolean>;
+  /** True while a question waits for its answer. */
+  asking: boolean;
   toast(message: string): void;
   /** The text that is being renamed in place. */
   renaming: RenameKey | null;
@@ -119,7 +121,8 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       rename: setRenaming,
     };
   }, []);
-  const overlays = useMemo(() => ({ ...actions, renaming }), [actions, renaming]);
+  const asking = question !== null;
+  const overlays = useMemo(() => ({ ...actions, asking, renaming }), [actions, asking, renaming]);
 
   const settle = (confirmed: boolean) => {
     setQuestion(null);
