@@ -196,10 +196,10 @@ export function replaceWithOriginal(
   categories: LibraryDTO["categories"],
   { categoryId, nodeId, originalId }: OwnCategoryReference,
 ): void {
-  const category = categories[categoryId]!;
-  const links = Object.values(category.edges);
+  const edges = categories[categoryId]?.edges ?? {};
+  const links = Object.values(edges);
   w.remove(["categories", categoryId, "nodes", nodeId]);
-  for (const [id, { source, target }] of Object.entries(category.edges)) {
+  for (const [id, { source, target }] of Object.entries(edges)) {
     if (source !== nodeId && target !== nodeId) continue;
     w.remove(["categories", categoryId, "edges", id]);
     // A link to the original itself counts as a loop.
