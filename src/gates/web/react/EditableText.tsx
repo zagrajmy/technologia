@@ -25,8 +25,17 @@ export function EditableText(props: EditableTextProps) {
   useEffect(() => {
     if (!editing) return;
     cancelled.current = false;
-    input.current?.focus();
-    input.current?.select();
+    let frame = 0;
+    // React Flow hides a new node until it has measured it, and a hidden input takes no focus.
+    const focus = () => {
+      const field = input.current;
+      if (!field) return;
+      field.focus();
+      if (document.activeElement === field) field.select();
+      else frame = requestAnimationFrame(focus);
+    };
+    focus();
+    return () => cancelAnimationFrame(frame);
   }, [editing]);
 
   if (!editing) {
