@@ -96,8 +96,9 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
  * before its node, and cannot tell that from a link to a deleted node, so
  * such a link stays in the store and every reader leaves it out.
  */
-// shortcut: a link to a deleted node stays in the store forever, and the loop
-// check still counts it; clean such links up if people report a refused link.
+// shortcut: a link to a deleted node, or a text of a deleted category, stays in the
+// store forever, and the loop check still counts the link; clean them up if people
+// report a refused link or stored libraries grow from them.
 export function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
   const { nodes } = category;
   const edges = Object.fromEntries(
@@ -113,8 +114,6 @@ export function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
  * the texts that miss their category. A peer can add a text to a category
  * while another peer deletes the category, and the text then stays in the store.
  */
-// shortcut: a text of a deleted category stays in the store forever; remove such
-// texts if stored libraries grow from them.
 export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
   const categories = Object.fromEntries(
     Object.entries(library.categories).map(([id, category]) => [id, withoutLooseLinks(category)]),
