@@ -25,7 +25,7 @@ import {
   type PaletteDTO,
 } from "../../../pacts";
 import { useCanvas } from "./canvas";
-import { CommandMenu } from "./CommandMenu";
+import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { originName } from "./origin";
@@ -336,18 +336,18 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
   commands?: () => MenuGroup[];
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the node menu and the command menu. */
+/** What every canvas has: the theme, the grid, the zoom controls, the node menu and its actions in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selected, commandsOpen } = useView();
+  const { selected } = useView();
   const { menu } = useOverlays();
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
 
-  const commandGroups = (): MenuGroup[] => {
+  useScreenCommands((): MenuGroup[] => {
     const node = selected === null ? null : nodeMenu(selected);
     return [...(commands?.() ?? []), ...(node ? [node] : [])];
-  };
+  });
 
   return (
     <main className="canvas" ref={ref}>
@@ -377,7 +377,6 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           </Panel>
         )}
       </ReactFlow>
-      {commandsOpen && <CommandMenu canvas={commandGroups} />}
     </main>
   );
 }
