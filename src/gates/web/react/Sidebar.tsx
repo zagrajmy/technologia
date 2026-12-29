@@ -14,6 +14,7 @@ import { About } from "./About";
 import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
+import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
@@ -70,7 +71,8 @@ export const EDITOR_SIDEBAR: SidebarParts = {
 
 export function Sidebar({ header, Row, footer }: SidebarParts) {
   const { library } = useCanvas();
-  const { view, commandsOpen } = useView();
+  const { view } = useView();
+  const { commandsOpen } = useCommands();
   const { isMobile, setOpenMobile } = useSidebar();
   const go = useGo();
   const { renaming } = useOverlays();
@@ -128,7 +130,7 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
 
 /** Opens the menu that holds the search, and the actions of the page. */
 export function CommandsButton({ children }: { children: ReactNode }) {
-  const { openCommands } = useView();
+  const { openCommands } = useCommands();
   return (
     <button type="button" className="commands-button" onClick={openCommands}>
       {children}

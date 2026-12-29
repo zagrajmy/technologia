@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { Id } from "../../../pacts";
 
@@ -6,13 +6,12 @@ import { useNewCategory } from "./actions";
 import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, CategoryReader } from "./CategoryEditor";
-import { CommandMenu } from "./CommandMenu";
+import { CommandsProvider } from "./CommandMenu";
 import { flowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { originName } from "./origin";
-import { useOverlays } from "./overlays";
 import { Sidebar, type SidebarParts } from "./Sidebar";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -31,19 +30,6 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const [selected, select] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<{ id: string } | null>(null);
-  const [commandsOpen, setCommandsOpen] = useState(false);
-  const { isAsking } = useOverlays();
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
-      event.preventDefault();
-      // The menu must not cover a question, or a search window such as the node picker.
-      setCommandsOpen((open) => !open && !isAsking() && !document.querySelector("dialog[open]"));
-    };
-    addEventListener("keydown", onKeyDown);
-    return () => removeEventListener("keydown", onKeyDown);
-  }, [isAsking]);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -69,50 +55,47 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       jump: (categoryId, nodeId) =>
         navigate({ kind: "category", categoryId }, flowId(categoryId, nodeId)),
       focus,
-      commandsOpen,
-      openCommands: () => setCommandsOpen(true),
-      closeCommands: () => setCommandsOpen(false),
     }),
-    [view, navigate, nextLabel, selected, focus, commandsOpen, library.labels],
+    [view, navigate, nextLabel, selected, focus, library.labels],
   );
   return (
     <ViewContext value={state}>
       <CanvasContext value={canvas}>
-        <SidebarProvider className="h-svh">
-          <Sidebar {...sidebar} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <PhoneHeader />
-            {view ? (
-              view.kind === "board" ? (
-                <Board />
-              ) : editable ? (
-                <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
-              ) : (
-                <CategoryReader key={view.categoryId} categoryId={view.categoryId} />
-              )
-            ) : (
-              <main className="blank">
-                <h2>Nothing here yet</h2>
-                {editable ? (
-                  <>
-                    <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
-                    <NewCategoryButton />
-                  </>
+        <CommandsProvider>
+          <SidebarProvider className="h-svh">
+            <Sidebar {...sidebar} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <PhoneHeader />
+              {view ? (
+                view.kind === "board" ? (
+                  <Board />
+                ) : editable ? (
+                  <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
                 ) : (
-                  <p>This library has no category.</p>
-                )}
-              </main>
+                  <CategoryReader key={view.categoryId} categoryId={view.categoryId} />
+                )
+              ) : (
+                <main className="blank">
+                  <h2>Nothing here yet</h2>
+                  {editable ? (
+                    <>
+                      <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+                      <NewCategoryButton />
+                    </>
+                  ) : (
+                    <p>This library has no category.</p>
+                  )}
+                </main>
+              )}
+            </div>
+            {!isMobile && (
+              <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+                <Legend />
+                <NodePanel />
+              </aside>
             )}
-          </div>
-          {!isMobile && (
-            <aside className="side" aria-label={SIDE_PANEL_LABEL}>
-              <Legend />
-              <NodePanel />
-            </aside>
-          )}
-        </SidebarProvider>
-        {/* The canvas shows the menu when there is one: it adds its own actions. */}
-        {!view && commandsOpen && <CommandMenu />}
+          </SidebarProvider>
+        </CommandsProvider>
       </CanvasContext>
     </ViewContext>
   );
