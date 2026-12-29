@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CategoryDTO, StoreWriterProtocol } from "../../src/pacts";
 
 import { arrange } from "../../src/mills/layout";
 import {
@@ -8,6 +10,8 @@ import {
   neighbours,
   origin,
   referenceRings,
+  referencesToOwnCategory,
+  replaceWithOriginals,
   search,
   textsByCategory,
   textsOf,
@@ -247,6 +251,158 @@ describe("referenceRings", () => {
       c1: category({ n: reference("c2", "n") }),
     };
     expect(referenceRings(ring)).toEqual([["categories", "c1", "nodes", "n", "ref"]]);
+  });
+});
+
+describe("referencesToOwnCategory", () => {
+  it("finds a reference that leads back to its own category through another category", () => {
+    const back = {
+      c1: category({ a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d") }),
+    };
+    expect(referencesToOwnCategory(back)).toEqual([
+      { categoryId: "c1", nodeId: "a", originalId: "d" },
+    ]);
+  });
+
+  it("finds a reference that names a node of its own category", () => {
+    const own = { c1: category({ r: reference("c1", "s"), s: node() }) };
+    expect(referencesToOwnCategory(own)).toEqual([
+      { categoryId: "c1", nodeId: "r", originalId: "s" },
+    ]);
+  });
+
+  it("leaves a node, a reference to another category, a lost original and a ring", () => {
+    const fine = {
+      c1: category({
+        n: node(),
+        out: reference("c2", "m"),
+        lost: reference("c2", "gone"),
+        ring: reference("c2", "ring"),
+      }),
+      c2: category({ m: node(), ring: reference("c1", "ring") }),
+    };
+    expect(referencesToOwnCategory(fine)).toEqual([]);
+  });
+});
+
+const runReplace = (categories: Record<string, CategoryDTO>, ids: [string, string, string][]) => {
+  const w = {
+    put: vi.fn<StoreWriterProtocol["put"]>(),
+    remove: vi.fn<StoreWriterProtocol["remove"]>(),
+  };
+  replaceWithOriginals(
+    w,
+    categories,
+    ids.map(([categoryId, nodeId, originalId]) => ({ categoryId, nodeId, originalId })),
+  );
+  return w;
+};
+
+describe("replaceWithOriginals", () => {
+  it("points a reference that named the removed reference at the original", () => {
+    const chain = {
+      c1: category({ a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d") }),
+      c3: category({ x: reference("c1", "a"), y: reference("c2", "b") }),
+    };
+    const w = runReplace(chain, [["c1", "a", "d"]]);
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a"]]]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c3", "nodes", "x", "ref"], { categoryId: "c1", nodeId: "d" }],
+    ]);
+  });
+
+  it("does not point a reference that is removed itself", () => {
+    const chain = {
+      c1: category({ p: reference("c1", "a"), a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d") }),
+    };
+    const w = runReplace(chain, [
+      ["c1", "p", "d"],
+      ["c1", "a", "d"],
+    ]);
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "p"]],
+      [["categories", "c1", "nodes", "a"]],
+    ]);
+    expect(w.put).not.toHaveBeenCalled();
+  });
+
+  it("moves the links of the reference to the original", () => {
+    const c1 = category({ r: reference("c2", "m"), o: node(), x: node() }, [["r", "x"]]);
+    const w = runReplace({ c1, c2: category({ m: reference("c1", "o") }) }, [["c1", "r", "o"]]);
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "r"]],
+      [["categories", "c1", "edges", "r>x"]],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o>x"], { source: "o", target: "x" }],
+    ]);
+  });
+
+  it("moves a link between two replaced references to their originals", () => {
+    const c1 = category(
+      { r1: reference("c2", "m1"), r2: reference("c2", "m2"), o1: node(), o2: node() },
+      [["r1", "r2"]],
+    );
+    const w = runReplace({ c1, c2: category({}) }, [
+      ["c1", "r1", "o1"],
+      ["c1", "r2", "o2"],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o1>o2"], { source: "o1", target: "o2" }],
+    ]);
+  });
+
+  it("checks a moved link against the graph without the removed links", () => {
+    // "x>r" goes with "r", so "o>x" closes no loop.
+    const c1 = category({ r: reference("c2", "m"), o: node(), x: node() }, [
+      ["r", "x"],
+      ["r", "o"],
+      ["x", "r"],
+    ]);
+    const w = runReplace({ c1, c2: category({}) }, [["c1", "r", "o"]]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o>x"], { source: "o", target: "x" }],
+    ]);
+  });
+
+  it("drops a moved link that closes a loop with a link that stays", () => {
+    const c1 = category({ r: reference("c2", "m"), o: node(), x: node() }, [
+      ["r", "x"],
+      ["x", "o"],
+    ]);
+    const w = runReplace({ c1, c2: category({}) }, [["c1", "r", "o"]]);
+    expect(w.put).not.toHaveBeenCalled();
+  });
+
+  it("drops a moved link that closes a loop with another moved link", () => {
+    const c1 = category(
+      { r1: reference("c2", "m1"), r2: reference("c2", "m2"), o1: node(), o2: node() },
+      [
+        ["r1", "o2"],
+        ["r2", "o1"],
+      ],
+    );
+    const w = runReplace({ c1, c2: category({}) }, [
+      ["c1", "r1", "o1"],
+      ["c1", "r2", "o2"],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o1>o2"], { source: "o1", target: "o2" }],
+    ]);
+  });
+
+  it("keeps a link to a node that has not arrived, and ignores it in the loop check", () => {
+    const c1 = category({ r: reference("c2", "m"), o: node() }, [
+      ["r", "late"],
+      ["late", "o"],
+    ]);
+    const w = runReplace({ c1, c2: category({}) }, [["c1", "r", "o"]]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o>late"], { source: "o", target: "late" }],
+    ]);
   });
 });
 

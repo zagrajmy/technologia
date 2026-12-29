@@ -34,6 +34,7 @@ import {
   neighbours,
   nodeAt,
   origin,
+  replaceWithOriginals,
   search,
   textsByCategory,
   textsOf,
@@ -168,20 +169,14 @@ export class LibraryService implements LibraryServiceProtocol {
         }
       }
 
-      // A reference cannot name a node of its own category: the original takes its place.
-      const links = Object.values(home.edges);
-      for (const [nodeId, node] of Object.entries(home.nodes)) {
-        if (!isCopy(node)) continue;
-        w.remove(["categories", original.categoryId, "nodes", nodeId]);
-        for (const [id, { source, target }] of Object.entries(home.edges)) {
-          if (source !== nodeId && target !== nodeId) continue;
-          w.remove(["categories", original.categoryId, "edges", id]);
-          // A link to the original itself counts as a loop.
-          if (source !== nodeId || wouldCreateCycle(links, original.nodeId, target)) continue;
-          const link = { source: original.nodeId, target };
-          w.put(["categories", original.categoryId, "edges", edgeId(link.source, target)], link);
-        }
-      }
+      const copies = Object.entries(home.nodes)
+        .filter(([, node]) => isCopy(node))
+        .map(([nodeId]) => ({
+          categoryId: original.categoryId,
+          nodeId,
+          originalId: original.nodeId,
+        }));
+      replaceWithOriginals(w, categories, copies);
     });
   }
 

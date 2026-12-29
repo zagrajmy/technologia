@@ -214,3 +214,29 @@ it("shows one original on each node when three peers merge three nodes in a ring
     }
   }
 });
+
+it("puts the original in the place of a reference when two peers merge into its own category", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seed(all);
+  const D = { categoryId: "c1", nodeId: "d" };
+  first.store.batch((w) => {
+    w.put(["categories", "c1", "nodes", "d"], node("D", "ld"));
+    w.put(["categories", "c1", "nodes", "e"], node("E", "le"));
+    w.put(["categories", "c1", "edges", "a>e"], { source: "a", target: "e" });
+  });
+  sync(all);
+
+  first.library.mergeNodes(B, A);
+  second.library.mergeNodes(D, B);
+  sync(all);
+
+  // A led to D of its own category through B, so D takes the place of A and its link.
+  for (const { store } of all) {
+    const { categories } = store.read();
+    expect(Object.keys(categories.c1?.nodes ?? {})).toEqual(["d", "e"]);
+    expect(categories.c1?.edges).toEqual({ "d>e": { source: "d", target: "e" } });
+    expect(categories.c2?.nodes).toEqual({ b: { x: 0, y: 0, ref: D } });
+    expect(origin({ categories }, "c2", "b")).toMatchObject({ ...D, node: { name: "D" } });
+  }
+});
