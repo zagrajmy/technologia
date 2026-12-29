@@ -12,6 +12,7 @@ import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { originName } from "./origin";
+import { useOverlays } from "./overlays";
 import { Sidebar, type SidebarParts } from "./Sidebar";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -31,17 +32,18 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const { isAsking } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
-      // The menu must not cover a question that waits for its answer.
-      setCommandsOpen((open) => !open && !document.querySelector("dialog[open]"));
+      // The menu must not cover a question, or a search window such as the node picker.
+      setCommandsOpen((open) => !open && !isAsking() && !document.querySelector("dialog[open]"));
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [isAsking]);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;

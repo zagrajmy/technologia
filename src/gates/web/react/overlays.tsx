@@ -62,6 +62,8 @@ interface Overlays {
   /** Closes the open layer only when it is a menu, not a panel that keeps what the user typed. */
   closeMenu(): void;
   confirm(question: Question): Promise<boolean>;
+  /** True while a question waits for its answer. Reading it does not redraw the reader. */
+  isAsking(): boolean;
   toast(message: string): void;
   /** The text that is being renamed in place. */
   renaming: RenameKey | null;
@@ -101,6 +103,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RenameKey | null>(null);
   const answer = useRef<(confirmed: boolean) => void>(() => {});
+  const asking = useRef(false);
   const nextId = useRef(0);
 
   useEffect(() => {
@@ -121,7 +124,9 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
       menu: (at: Point, items: MenuItem[]) =>
         show(at, <MenuList items={items} onDone={close} />, true),
+      isAsking: () => asking.current,
       confirm: (asked: Question) => {
+        asking.current = true;
         setQuestion(asked);
         return new Promise<boolean>((resolve) => {
           answer.current = resolve;
@@ -134,6 +139,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const overlays = useMemo(() => ({ ...actions, renaming }), [actions, renaming]);
 
   const settle = (confirmed: boolean) => {
+    asking.current = false;
     setQuestion(null);
     answer.current(confirmed);
   };
