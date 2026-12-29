@@ -31,6 +31,7 @@ import {
   referenceRings,
   referencesToOwnCategory,
   replaceWithOriginals,
+  textsOf,
   withoutLooseLinks,
   withoutLooseItems,
 } from "./nodes";
@@ -193,12 +194,11 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     const { categories, labels, texts } = this.state().library;
     const category = categories[categoryId];
     if (!category) return;
-    const own = Object.entries(texts).filter(([, text]) => text.categoryId === categoryId);
     // The theme belongs to the library, so a file of one category must not carry it into another library.
     this.#download(category.name, {
       categories: { [categoryId]: category },
       labels,
-      texts: Object.fromEntries(own),
+      texts: textsOf(texts, categoryId),
     });
   }
 

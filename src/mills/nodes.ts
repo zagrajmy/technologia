@@ -15,6 +15,7 @@ import type {
   SearchResultDTO,
   StorePath,
   StoreWriterProtocol,
+  TextDTO,
 } from "../pacts";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
@@ -156,6 +157,21 @@ function chainEnd(
     node = nodeAt(categories, at.categoryId, at.nodeId);
   }
   return node ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
+}
+
+/** The texts of one category, by id. */
+export const textsOf = (texts: LibraryDTO["texts"], categoryId: Id): Record<Id, TextDTO> =>
+  Object.fromEntries(Object.entries(texts).filter(([, text]) => text.categoryId === categoryId));
+
+/** The texts of every category that has one, found in one pass. */
+export function textsByCategory(texts: LibraryDTO["texts"]): Map<Id, TextDTO[]> {
+  const groups = new Map<Id, TextDTO[]>();
+  for (const text of Object.values(texts)) {
+    const group = groups.get(text.categoryId);
+    if (group) group.push(text);
+    else groups.set(text.categoryId, [text]);
+  }
+  return groups;
 }
 
 /**

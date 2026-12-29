@@ -13,10 +13,12 @@ import {
   referencesToOwnCategory,
   replaceWithOriginals,
   search,
+  textsByCategory,
+  textsOf,
   wouldCreateCycle,
 } from "../../src/mills/nodes";
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
-import { category, library, many, named, node, reference, withReference } from "./helpers";
+import { category, library, many, named, node, reference, text, withReference } from "./helpers";
 
 describe("wouldCreateCycle", () => {
   const edges = [
@@ -401,6 +403,26 @@ describe("replaceWithOriginals", () => {
     expect(w.put.mock.calls).toEqual([
       [["categories", "c1", "edges", "o>late"], { source: "o", target: "late" }],
     ]);
+  });
+});
+
+describe("textsOf", () => {
+  it("gives the texts of one category with their ids, and no text of another category", () => {
+    const texts = { t1: text("c1", 1), t2: text("c2", 2), t3: text("c1", 3) };
+    expect(textsOf(texts, "c1")).toEqual({ t1: texts.t1, t3: texts.t3 });
+    expect(textsOf(texts, "c3")).toEqual({});
+  });
+});
+
+describe("textsByCategory", () => {
+  it("groups the texts by their category", () => {
+    const texts = { t1: text("c1", 1), t2: text("c2", 2), t3: text("c1", 3) };
+    expect(textsByCategory(texts)).toEqual(
+      new Map([
+        ["c1", [texts.t1, texts.t3]],
+        ["c2", [texts.t2]],
+      ]),
+    );
   });
 });
 
