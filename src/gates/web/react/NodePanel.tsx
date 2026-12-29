@@ -1,7 +1,6 @@
 import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
 
 import { useCanvas, useEditor } from "./canvas";
-import { flowId } from "./flowid";
 import { originName } from "./origin";
 import { SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
@@ -27,7 +26,7 @@ export function NodePanel() {
       <ul className={`node-list ${relation}`}>
         {ids.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => select(flowId(categoryId, id))}>
+            <button type="button" onClick={() => select({ categoryId, nodeId: id })}>
               {originName(service.origin(categoryId, id))}
             </button>
           </li>
@@ -47,7 +46,7 @@ export function NodePanel() {
               A reference to a node in “{library.categories[origin.categoryId]?.name || "Untitled"}
               ”.
             </p>
-            <button type="button" onClick={() => jump(origin.categoryId, origin.nodeId)}>
+            <button type="button" onClick={() => jump(origin)}>
               Go to the original
             </button>
           </>
