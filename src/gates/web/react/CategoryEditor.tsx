@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConflictError, type Id, type NodeRefDTO, type TextSize } from "../../../pacts";
 import { useNewCategory } from "./actions";
-import { useCanvas, useEditor } from "./canvas";
+import { useEditor } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -22,17 +22,18 @@ import { useView } from "./view";
  * Where the canvas looks when it opens and after a jump.
  * The opening values are kept from the first render: the canvas is rebuilt for each category.
  */
-function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> | null) {
-  const { library } = useCanvas();
+function useCanvasFocus(
+  categoryId: Id,
+  flow: ReactFlowInstance<ItemNode, Edge> | null,
+  hasItems: boolean,
+) {
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.
-    fitOnOpen:
-      Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 0 ||
-      Object.values(library.texts).some((text) => text.categoryId === categoryId),
+    fitOnOpen: hasItems,
     fitViewOptions: {
       ...fitViewOptions,
       // A jump opens the canvas on its node, not on the whole category.
@@ -50,9 +51,9 @@ function useCanvasFocus(categoryId: Id, flow: ReactFlowInstance<ItemNode, Edge> 
 /** One category to read: the canvas changes nothing. */
 export function CategoryReader({ categoryId }: { categoryId: Id }) {
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
-  const opening = useCanvasFocus(categoryId, flow);
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
+  const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
   const state = useFlowState(storeNodes, storeEdges);
 
   return (
@@ -84,11 +85,23 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
-  const opening = useCanvasFocus(categoryId, flow);
 
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
+  const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
   const state = useFlowState(storeNodes, storeEdges);
+
+  /** Saves where a node or a text now sits. */
+  const moveItem = (item: ItemNode) => {
+    if (item.type === "text") service.updateText(parseTextFlowId(item.id), item.position);
+    else service.updateNode(categoryId, parseFlowId(item.id)[1], item.position);
+  };
+
+  /** Deletes a node, a reference or a text. */
+  const removeItem = (item: ItemNode) => {
+    if (item.type === "text") service.deleteText(parseTextFlowId(item.id));
+    else service.deleteNode(...parseFlowId(item.id));
+  };
 
   /** The link a drop of these nodes would add. Nodes dragged together keep their links as they are. */
   const linkOnDrop = (dragged: ItemNode[]) => {
@@ -268,10 +281,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           ]);
         }}
         onNodeDragStop={(_event, _node, dragged) => {
-          for (const node of dragged) {
-            if (node.type === "text") service.updateText(parseTextFlowId(node.id), node.position);
-            else service.updateNode(categoryId, parseFlowId(node.id)[1], node.position);
-          }
+          for (const node of dragged) moveItem(node);
           const link = linkOnDrop(dragged);
           if (link) service.connect(categoryId, link.source, link.target);
         }}
@@ -284,10 +294,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           );
         }}
         onNodesDelete={(deleted) => {
-          for (const node of deleted) {
-            if (node.type === "text") service.deleteText(parseTextFlowId(node.id));
-            else service.deleteNode(...parseFlowId(node.id));
-          }
+          for (const node of deleted) removeItem(node);
         }}
         onEdgesDelete={(deleted) => {
           for (const edge of deleted) service.disconnect(...parseFlowId(edge.id));
@@ -301,7 +308,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           >
             Add a node
           </button>
-          {storeNodes.filter((node) => node.type !== "text").length > 1 && (
+          {Object.keys(library.categories[categoryId]?.nodes ?? {}).length > 1 && (
             <button
               type="button"
               className="canvas-action"

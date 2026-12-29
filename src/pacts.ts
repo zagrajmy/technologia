@@ -367,16 +367,10 @@ export type ChangeDTO =
   | (ChangeBase & { what: "theme" })
   | (ChangeBase & { what: "name" | "category" | "label"; name: string })
   | (ChangeBase & {
-      what: "node" | "reference";
+      what: "node" | "reference" | "text";
+      /** The name of a node, or what a text says. */
       name: string | null;
       /** The name of the category that holds the item. */
-      category: string;
-    })
-  | (ChangeBase & {
-      what: "text";
-      /** What the text says. */
-      name: string;
-      /** The name of the category that holds the text. */
       category: string;
     })
   | (ChangeBase & {

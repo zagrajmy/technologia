@@ -14,6 +14,9 @@ interface EditableTextProps {
   onCommit: (value: string) => void;
 }
 
+/** About one second of frames. */
+const FOCUS_TRIES = 60;
+
 /** Text that turns into an input on double click, or when a menu asks for a rename. */
 export function EditableText(props: EditableTextProps) {
   const { editKey, value, placeholder, label, className = "", idle, onCommit } = props;
@@ -26,17 +29,20 @@ export function EditableText(props: EditableTextProps) {
     if (!editing) return;
     cancelled.current = false;
     let frame = 0;
+    let triesLeft = FOCUS_TRIES;
     // React Flow hides a new node until it has measured it, and a hidden input takes no focus.
+    // An input that still has no focus after the tries ends the rename: no blur would.
     const focus = () => {
       const field = input.current;
       if (!field) return;
       field.focus();
       if (document.activeElement === field) field.select();
-      else frame = requestAnimationFrame(focus);
+      else if (triesLeft-- > 0) frame = requestAnimationFrame(focus);
+      else rename(null);
     };
     focus();
     return () => cancelAnimationFrame(frame);
-  }, [editing]);
+  }, [editing, rename]);
 
   if (!editing) {
     return (
