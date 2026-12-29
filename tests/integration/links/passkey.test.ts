@@ -10,9 +10,9 @@ const passkeys = new SimpleWebAuthnPasskeys("Technologia", ORIGIN);
 /** A device with a passkey that the port accepted, and the passkey as a store keeps it. */
 async function created() {
   const device = new Device();
-  const { challenge } = await passkeys.creationPrompt(OWNER, "label");
+  const { challenge } = await passkeys.creationPrompt(OWNER, "label", []);
   const passkey = await passkeys.verifyCreation(device.create({ challenge }), challenge);
-  return { device, passkey: { ...passkey, ownerId: OWNER } };
+  return { device, passkey: { ...passkey, ownerId: OWNER, label: "" } };
 }
 
 /** What `check` throws. */
@@ -31,7 +31,7 @@ const isRefusal = (error: unknown) =>
   error.cause instanceof Error;
 
 it("asks for a passkey that holds the owner and verifies the person", async () => {
-  const { options, challenge } = await passkeys.creationPrompt(OWNER, "Technologia 2026-12-22");
+  const { options, challenge } = await passkeys.creationPrompt(OWNER, "Technologia 2026-12-22", []);
   expect(options).toMatchObject({
     challenge,
     rp: { name: "Technologia", id: HOST },
@@ -42,13 +42,24 @@ it("asks for a passkey that holds the owner and verifies the person", async () =
     },
     attestation: "none",
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    excludeCredentials: [],
   });
   expect(challenge).not.toBe("");
 });
 
+it("asks for no passkey from a device that holds one the owner has", async () => {
+  const { options } = await passkeys.creationPrompt(OWNER, "label", ["YWJj", "ZGVm"]);
+  expect(options).toMatchObject({
+    excludeCredentials: [
+      { id: "YWJj", type: "public-key" },
+      { id: "ZGVm", type: "public-key" },
+    ],
+  });
+});
+
 it("asks each time with a new challenge", async () => {
-  const first = await passkeys.creationPrompt(OWNER, "label");
-  const second = await passkeys.creationPrompt(OWNER, "label");
+  const first = await passkeys.creationPrompt(OWNER, "label", []);
+  const second = await passkeys.creationPrompt(OWNER, "label", []);
   expect(first.challenge).not.toBe(second.challenge);
   expect((await passkeys.loginPrompt()).challenge).not.toBe(
     (await passkeys.loginPrompt()).challenge,
@@ -84,6 +95,7 @@ it("accepts a new passkey that answers the challenge", async () => {
     ownerId: OWNER,
     publicKey: expect.stringMatching(/^[\w-]{20,}$/),
     counter: 0,
+    label: "",
   });
 });
 
