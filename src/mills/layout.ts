@@ -1,4 +1,4 @@
-import type { AreaDTO, BoardCategoryDTO, CategoryDTO, Id } from "../pacts";
+import type { AreaDTO, BoardCategoryDTO, CategoryDTO, Id, TextDTO } from "../pacts";
 
 import {
   ARRANGE_MAX_SCALE,
@@ -11,6 +11,7 @@ import {
   BOARD_GAP,
   NODE_HEIGHT,
   NODE_WIDTH,
+  TEXT_WIDTH,
 } from "../specs";
 
 /** The place and the width of one item that a category holds on its canvas. */
@@ -19,6 +20,12 @@ export interface Box {
   y: number;
   width: number;
 }
+
+/** The box of every node of `category` and of every text in `texts`, which are its texts. */
+export const boxesOf = (category: CategoryDTO, texts: readonly TextDTO[]): Box[] => [
+  ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
+  ...texts.map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
+];
 
 /** Puts the categories side by side. `held` is the boxes of every item of a category. */
 export function boardLayout(

@@ -7,7 +7,6 @@ import {
   ARRANGE_MAX_STEP_Y,
   BOARD_GAP,
   NODE_HEIGHT,
-  NODE_WIDTH,
   TEXT_WIDTH,
 } from "../../src/specs";
 import {
@@ -665,22 +664,6 @@ describe("LibraryService", () => {
       dx: firstRight + BOARD_GAP - 7,
       dy: NODE_HEIGHT - 9,
     });
-  });
-
-  it("measures a node on the board by the width of a node, and a text by the width of a text", () => {
-    const { store } = fakeStore(
-      library({
-        categories: {
-          c1: category({ a: node(0, 0) }, [], true),
-          c2: category({ b: node(0, 0) }, [], true),
-          c3: category({}, [], true),
-        },
-        texts: { t1: text("c1", 0, 0) },
-      }),
-    );
-    const [, two, three] = new LibraryService(() => store).board();
-    expect(two?.x).toBe(TEXT_WIDTH + BOARD_GAP);
-    expect((three?.x ?? 0) - (two?.x ?? 0)).toBe(NODE_WIDTH + BOARD_GAP);
   });
 
   it("adds a node at a place, without a description or labels", () => {

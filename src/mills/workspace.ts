@@ -187,7 +187,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#download(category.name, {
       categories: { [categoryId]: category },
       labels,
-      texts: Object.fromEntries(textsOf(texts, categoryId)),
+      texts: textsOf(texts, categoryId),
     });
   }
 

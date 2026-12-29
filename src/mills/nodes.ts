@@ -130,9 +130,18 @@ export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
 }
 
 /** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
-/** The texts of one category, each with its id. */
-export const textsOf = (texts: LibraryDTO["texts"], categoryId: Id): Array<[Id, TextDTO]> =>
-  Object.entries(texts).filter(([, text]) => text.categoryId === categoryId);
+export function nodeAt(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+): NodeDTO | ReferenceDTO | undefined {
+  const category = Object.hasOwn(categories, categoryId) ? categories[categoryId] : undefined;
+  return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
+}
+
+/** The texts of one category, by id. */
+export const textsOf = (texts: LibraryDTO["texts"], categoryId: Id): Record<Id, TextDTO> =>
+  Object.fromEntries(Object.entries(texts).filter(([, text]) => text.categoryId === categoryId));
 
 /** The texts of every category that has one, found in one pass. */
 export function textsByCategory(texts: LibraryDTO["texts"]): Map<Id, TextDTO[]> {
@@ -143,15 +152,6 @@ export function textsByCategory(texts: LibraryDTO["texts"]): Map<Id, TextDTO[]> 
     else groups.set(text.categoryId, [text]);
   }
   return groups;
-}
-
-export function nodeAt(
-  categories: LibraryDTO["categories"],
-  categoryId: Id,
-  nodeId: Id,
-): NodeDTO | ReferenceDTO | undefined {
-  const category = Object.hasOwn(categories, categoryId) ? categories[categoryId] : undefined;
-  return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
 /**

@@ -253,11 +253,8 @@ describe("referenceRings", () => {
 describe("textsOf", () => {
   it("gives the texts of one category with their ids, and no text of another category", () => {
     const texts = { t1: text("c1", 1), t2: text("c2", 2), t3: text("c1", 3) };
-    expect(textsOf(texts, "c1")).toEqual([
-      ["t1", texts.t1],
-      ["t3", texts.t3],
-    ]);
-    expect(textsOf(texts, "c3")).toEqual([]);
+    expect(textsOf(texts, "c1")).toEqual({ t1: texts.t1, t3: texts.t3 });
+    expect(textsOf(texts, "c3")).toEqual({});
   });
 });
 

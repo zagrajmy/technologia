@@ -25,8 +25,8 @@ import {
   type UpdateNodeDict,
   type UpdateTextDict,
 } from "../pacts";
-import { NODE_WIDTH, TEXT_WIDTH, UNSAVED_THEME_ID } from "../specs";
-import { arrange, boardLayout, follow, spotAbove } from "./layout";
+import { UNSAVED_THEME_ID } from "../specs";
+import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
   edgeId,
   highlights,
@@ -70,7 +70,7 @@ export class LibraryService implements LibraryServiceProtocol {
     const texts = textsOf(store.read().texts, id);
     store.batch((w) => {
       w.remove(["categories", id]);
-      for (const [textId] of texts) w.remove(["texts", textId]);
+      for (const textId of Object.keys(texts)) w.remove(["texts", textId]);
     });
   }
 
@@ -245,7 +245,7 @@ export class LibraryService implements LibraryServiceProtocol {
     if (!category) return;
     const store = this.#store();
     const moved = arrange(category, area);
-    const texts = Object.fromEntries(textsOf(store.read().texts, categoryId));
+    const texts = textsOf(store.read().texts, categoryId);
     store.batch((w) => {
       for (const [nodeId, at] of Object.entries(moved)) {
         w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
@@ -414,13 +414,7 @@ export class LibraryService implements LibraryServiceProtocol {
     return boardLayout(
       Object.entries(categories)
         .filter(([, category]) => category.pinned)
-        .map(([id, category]) => [
-          id,
-          [
-            ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
-            ...(byCategory.get(id) ?? []).map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
-          ],
-        ]),
+        .map(([id, category]) => [id, boxesOf(category, byCategory.get(id) ?? [])]),
     );
   }
 

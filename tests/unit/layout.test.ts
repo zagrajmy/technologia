@@ -2,17 +2,38 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO, NodeDTO } from "../../src/pacts";
 
-import { arrange, boardLayout, crossings, follow, spotAbove } from "../../src/mills/layout";
+import {
+  arrange,
+  boardLayout,
+  boxesOf,
+  crossings,
+  follow,
+  spotAbove,
+} from "../../src/mills/layout";
 import {
   ARRANGE_MAX_STEP_X,
   ARRANGE_MAX_STEP_Y,
   BOARD_GAP,
   NODE_HEIGHT,
   NODE_WIDTH,
+  TEXT_WIDTH,
 } from "../../src/specs";
-import { category, many, node } from "./helpers";
+import { category, many, node, text } from "./helpers";
 
 const box = (x: number, y: number, width = NODE_WIDTH) => ({ x, y, width });
+
+describe("boxesOf", () => {
+  it("measures a node by the width of a node, and a text by the width of a text", () => {
+    expect(boxesOf(category({ a: node(1, 2) }), [text("c1", 3, 4)])).toEqual([
+      { x: 1, y: 2, width: NODE_WIDTH },
+      { x: 3, y: 4, width: TEXT_WIDTH },
+    ]);
+  });
+
+  it("gives no box for a category without nodes or texts", () => {
+    expect(boxesOf(category({}), [])).toEqual([]);
+  });
+});
 
 describe("boardLayout", () => {
   it("puts categories side by side without overlap", () => {
