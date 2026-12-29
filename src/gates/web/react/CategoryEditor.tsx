@@ -13,7 +13,7 @@ import {
   withBlueArrow,
   type ItemNode,
 } from "./flow";
-import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import { flowId, nodeFlowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -29,7 +29,7 @@ function useCanvasFocus(
 ) {
   const { focus } = useView();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
-  const jumpedTo = focus && parseFlowId(focus.id)[0] === categoryId ? focus.id : null;
+  const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
     focus,
     // An empty canvas must not jump to its first node: the node stays where it was put.
@@ -125,9 +125,9 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const addNodeAt = (point: Point | null) => {
     const at = point && nodeAt(point);
     if (!at) return;
-    const id = flowId(categoryId, service.addNode(categoryId, at));
-    select(id);
-    rename({ kind: "node", id });
+    const nodeId = service.addNode(categoryId, at);
+    select({ categoryId, nodeId });
+    rename({ kind: "node", id: flowId(categoryId, nodeId) });
   };
 
   const addTextAt = (point: Point | null, size: TextSize) => {
@@ -150,7 +150,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = nodeAt(point);
     if (!at) return;
     toastConflict(() => {
-      select(flowId(categoryId, service.addReference(categoryId, original, at)));
+      select({ categoryId, nodeId: service.addReference(categoryId, original, at) });
       toast("To make it a prerequisite, drag from the dot under the reference to a node.");
     });
   };
@@ -158,7 +158,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const requireOriginal = (original: NodeRefDTO) => {
     if (!requiring) return;
     toastConflict(() =>
-      select(flowId(categoryId, service.requireOriginal(requiring.node, original))),
+      select({ categoryId, nodeId: service.requireOriginal(requiring.node, original) }),
     );
   };
 

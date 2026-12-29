@@ -218,7 +218,7 @@ function Commands({
       {
         title: "Nodes",
         rows: hits.nodes
-          .map((hit) => nodeRow(library, hit, () => jump(hit.categoryId, hit.nodeId)))
+          .map((hit) => nodeRow(library, hit, () => jump(hit)))
           .filter((row) => row !== null),
       },
     ];
