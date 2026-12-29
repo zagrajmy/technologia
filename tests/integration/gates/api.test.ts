@@ -10,16 +10,140 @@ beforeEach(async () => {
   service = await startService();
 });
 
-/** The cookie that the service sets when it creates an owner. */
-async function loginCookie({ request }: typeof service, device = new Device()): Promise<string> {
+/** The answer of the service when it creates an owner. */
+async function created({ request }: typeof service, device = new Device()): Promise<Response> {
   const options = await request("/api/owners/options", { method: "POST" });
   const answer = await request("/api/owners", {
     method: "POST",
     body: JSON.stringify(device.create(await options.json())),
   });
   expect(answer.status).toBe(201);
-  return answer.headers.get("Set-Cookie") ?? "";
+  return answer;
 }
+
+/** The cookie that the service sets when it creates an owner. */
+const loginCookie = async (site: typeof service, device = new Device()): Promise<string> =>
+  (await created(site, device)).headers.get("Set-Cookie") ?? "";
+
+it("gives a new owner their id and eight recovery codes", async () => {
+  const answer = await created(service);
+  expect(await answer.json()).toEqual({
+    owner: { id: expect.stringMatching(/^[\da-f-]{36}$/) },
+    codes: expect.any(Array),
+  });
+});
+
+it("sets the login cookie for a recovery code, and answers 401 to a code that no owner has", async () => {
+  const { codes } = await (await created(service)).json();
+  await service.request("/api/session", { method: "DELETE" });
+  const answer = await service.request("/api/session/code", {
+    method: "POST",
+    body: JSON.stringify({ code: codes[0] }),
+  });
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("Set-Cookie")).toMatch(/^login=[\da-f-]{72}; /);
+  expect(await answer.json()).toEqual({ owner: { id: expect.any(String) } });
+
+  const bodies = [
+    JSON.stringify({ code: codes[0] }),
+    JSON.stringify({ code: 7 }),
+    JSON.stringify({ other: codes[1] }),
+    JSON.stringify(codes[1]),
+    "null",
+    "not json",
+  ];
+  await Promise.all(
+    bodies.map(async (body) => {
+      const refused = await service.request("/api/session/code", { method: "POST", body });
+      expect(refused.status).toBe(401);
+      expect(refused.headers.get("Set-Cookie")).toBeNull();
+      expect(await refused.json()).toEqual({
+        error: "No recovery code that still works matches this text.",
+      });
+    }),
+  );
+});
+
+it("lets a logged-in owner see, add and remove passkeys and make new recovery codes", async () => {
+  const first = new Device();
+  const second = new Device();
+  await created(service, first);
+
+  const options = await service.request("/api/owner/passkeys/options", { method: "POST" });
+  expect(options.status).toBe(200);
+  const added = await service.request("/api/owner/passkeys", {
+    method: "POST",
+    body: JSON.stringify(second.create(await options.json())),
+  });
+  expect(added.status).toBe(204);
+
+  const access = await service.request("/api/owner");
+  expect(await access.json()).toEqual({
+    passkeys: [
+      { id: first.credentialId, created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), label: "" },
+      {
+        id: second.credentialId,
+        created: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        label: "",
+      },
+    ],
+    codes: 8,
+  });
+
+  const removed = await service.request(`/api/owner/passkeys/${first.credentialId}`, {
+    method: "DELETE",
+  });
+  expect(removed.status).toBe(204);
+  const last = await service.request(`/api/owner/passkeys/${second.credentialId}`, {
+    method: "DELETE",
+  });
+  expect(last.status).toBe(409);
+  expect(await last.json()).toEqual({
+    error: "This is your only passkey. Add another one, then remove this one.",
+  });
+
+  const renewed = await service.request("/api/owner/codes", { method: "POST" });
+  expect(renewed.status).toBe(200);
+  expect((await renewed.json()).codes).toHaveLength(8);
+});
+
+it("keeps the label in the address of a new passkey, and changes it later", async () => {
+  const first = new Device();
+  const second = new Device();
+  const options = await service.request("/api/owners/options", { method: "POST" });
+  await service.request("/api/owners?label=My%20phone", {
+    method: "POST",
+    body: JSON.stringify(first.create(await options.json())),
+  });
+  const more = await service.request("/api/owner/passkeys/options", { method: "POST" });
+  await service.request("/api/owner/passkeys?label=Laptop", {
+    method: "POST",
+    body: JSON.stringify(second.create(await more.json())),
+  });
+  const labels = async () => {
+    const access = await (await service.request("/api/owner")).json();
+    return access.passkeys.map((passkey: { label: string }) => passkey.label);
+  };
+  expect(await labels()).toEqual(["My phone", "Laptop"]);
+
+  const changed = await service.request(`/api/owner/passkeys/${second.credentialId}?label=Key`, {
+    method: "PUT",
+  });
+  expect(changed.status).toBe(204);
+  expect(await labels()).toEqual(["My phone", "Key"]);
+  const emptied = await service.request(`/api/owner/passkeys/${first.credentialId}`, {
+    method: "PUT",
+  });
+  expect(emptied.status).toBe(204);
+  expect(await labels()).toEqual(["", "Key"]);
+});
+
+it("answers 401 to a new passkey that is not valid", async () => {
+  await created(service);
+  const answer = await service.request("/api/owner/passkeys", { method: "POST", body: "not json" });
+  expect(answer.status).toBe(401);
+  expect(await answer.json()).toEqual({ error: "The passkey response is not valid." });
+});
 
 it("sets a login cookie that scripts and other sites cannot use", async () => {
   const cookie = await loginCookie(service);
@@ -73,7 +197,7 @@ it("answers 429 to an address that created too many owners", async () => {
       login: async ({ optionsJSON }) => device.login(optionsJSON),
     });
   };
-  await Promise.all(Array.from({ length: 5 }, () => gateway().create()));
+  await Promise.all(Array.from({ length: 5 }, () => gateway().create("")));
   const answer = await service.request("/api/owners/options", { method: "POST" });
   expect(answer.status).toBe(429);
 });
@@ -108,6 +232,11 @@ it.each(
     { method: "DELETE", path: "/api/libraries/lib" },
     { method: "PUT", path: "/api/libraries/lib/view" },
     { method: "DELETE", path: "/api/libraries/lib/view" },
+    { method: "GET", path: "/api/owner" },
+    { method: "POST", path: "/api/owner/passkeys/options" },
+    { method: "POST", path: "/api/owner/passkeys" },
+    { method: "DELETE", path: "/api/owner/passkeys/passkey" },
+    { method: "POST", path: "/api/owner/codes" },
   ].flatMap((route) => [
     { ...route, login: "no login", cookie: "" },
     { ...route, login: "a login that is unknown", cookie: "login=unknown" },
@@ -116,7 +245,7 @@ it.each(
   const headers = { Origin: ORIGIN, Cookie: cookie };
   const answer = await service.api.request(path, { method, headers });
   expect(answer.status).toBe(401);
-  expect(await answer.json()).toEqual({ error: "Log in to reach your saved libraries." });
+  expect(await answer.json()).toEqual({ error: "Log in to continue." });
 });
 
 const FILE = JSON.stringify({ version: 1, categories: {}, labels: {} });
@@ -237,7 +366,12 @@ it.each([
   ["POST", "/api/owners/options"],
   ["POST", "/api/owners"],
   ["POST", "/api/session/options"],
+  ["POST", "/api/session/code"],
   ["DELETE", "/api/session"],
+  ["POST", "/api/owner/passkeys/options"],
+  ["POST", "/api/owner/passkeys"],
+  ["DELETE", "/api/owner/passkeys/passkey"],
+  ["POST", "/api/owner/codes"],
 ])("refuses %s %s from another site", async (method, path) => {
   const answer = await service.api.request(path, {
     method,

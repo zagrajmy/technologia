@@ -325,6 +325,21 @@ input.editing {
   color: var(--faint);
 }
 
+.panel h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  user-select: all;
+}
+
 .panel-actions,
 .confirm-actions {
   display: flex;
@@ -359,6 +374,10 @@ input.editing {
 .confirm p {
   margin-top: 8px;
   color: var(--faint);
+}
+
+.confirm .panel-form {
+  margin-top: 12px;
 }
 
 .confirm-actions {
@@ -661,12 +680,14 @@ input.editing {
   align-items: center;
 }
 
-.theme-save {
+.theme-save,
+.panel-form {
   display: flex;
   gap: 6px;
 }
 
-.theme-save input {
+.theme-save input,
+.panel-form input {
   flex: 1;
   min-width: 0;
 }

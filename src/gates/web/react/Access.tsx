@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useState } from "react";
+
+import type { OwnerAccessDTO } from "../../../pacts";
+
+import { useOverlays } from "./overlays";
+import { useSaveService, type Act } from "./Saved";
+import { useServices } from "./services";
+import { useAskLabel, useShowCodes } from "./signup";
+
+/** The passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
+export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
+  const { login } = useServices();
+  const { confirm } = useOverlays();
+  const run = useSaveService();
+  const showCodes = useShowCodes();
+  const askLabel = useAskLabel();
+  const [access, setAccess] = useState<OwnerAccessDTO | "failed" | null>(null);
+
+  const refresh = useCallback(async () => {
+    await run(async () => {
+      try {
+        setAccess(await login.access());
+      } catch (error) {
+        setAccess("failed");
+        throw error;
+      }
+    });
+  }, [run, login]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const change = (action: () => Promise<unknown>) => act(action, refresh);
+
+  if (!access) return <p>Asking the save service…</p>;
+  if (access === "failed") {
+    return (
+      <button type="button" disabled={busy} onClick={() => act(refresh)}>
+        Ask the save service again
+      </button>
+    );
+  }
+
+  const add = () =>
+    change(async () => {
+      const label = await askLabel();
+      if (label !== null) await login.addPasskey(label);
+    });
+
+  const relabel = (id: string, current: string) =>
+    change(async () => {
+      const label = await askLabel(current);
+      if (label !== null) await login.labelPasskey(id, label);
+    });
+
+  const remove = (id: string) =>
+    change(async () => {
+      const agreed = await confirm({
+        title: "Remove this passkey?",
+        body: "The device that holds it can no longer log you in.",
+        action: "Remove",
+        danger: true,
+      });
+      if (agreed) await login.removePasskey(id);
+    });
+
+  const renew = () =>
+    change(async () => {
+      const agreed = await confirm({
+        title: "Make new recovery codes?",
+        body: "The codes that you have now stop working.",
+        action: "Make new codes",
+      });
+      if (agreed) await showCodes(await login.newCodes());
+    });
+
+  return (
+    <>
+      <h3>Passkeys</h3>
+      <ul className="saved-list">
+        {access.passkeys.map((passkey) => {
+          const title = `${passkey.label || "Passkey"}, made on ${passkey.created.toLocaleDateString()}`;
+          return (
+            <li key={passkey.id}>
+              <span>{title}</span>
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Change the label of: ${title}`}
+                  onClick={() => relabel(passkey.id, passkey.label)}
+                >
+                  Label
+                </button>
+                {/* The last passkey stays, so it has no button to remove it. */}
+                {access.passkeys.length > 1 && (
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={busy}
+                    aria-label={`Remove: ${title}`}
+                    onClick={() => remove(passkey.id)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" disabled={busy} onClick={add}>
+        Add a passkey
+      </button>
+      <h3>Recovery codes</h3>
+      <p>
+        {access.codes === 1 ? "1 code still works." : `${access.codes} codes still work.`} A code
+        logs you in when you have no passkey.
+      </p>
+      <button type="button" disabled={busy} onClick={renew}>
+        Make new recovery codes
+      </button>
+    </>
+  );
+}
