@@ -815,6 +815,13 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
    */
   addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
   /**
+   * Adds a reference to `original` as a prerequisite of the node `at`: in a
+   * free place one row above the node, with a link to it. Raises
+   * `ConflictError` as `addReference` does, and when `at` names no node or a
+   * reference.
+   */
+  requireOriginal(at: NodeRefDTO, original: NodeRefDTO): Id;
+  /**
    * Turns `duplicate` into a reference to `original`, and keeps its place and
    * the links from it. `original` gains the labels of `duplicate`, and its
    * description when the two differ. A reference to `duplicate` becomes a
@@ -835,7 +842,8 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
   /**
    * Moves the nodes of a category into rows: a node sits below everything it
    * requires. The rows fill `area` when the nodes fit in it and run past it
-   * when they do not.
+   * when they do not. Each text of the category moves with the node nearest
+   * to it.
    */
   arrangeNodes(categoryId: Id, area: AreaDTO): void;
 

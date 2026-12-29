@@ -82,6 +82,8 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
     null,
   );
+  /** The node that looks for a node of another category to require. */
+  const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
   const { menu, toast, rename } = useOverlays();
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
   const wrapper = useRef<HTMLElement>(null);
@@ -147,7 +149,17 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const addReferenceAt = (point: Point, original: NodeRefDTO) => {
     const at = nodeAt(point);
     if (!at) return;
-    toastConflict(() => select(flowId(categoryId, service.addReference(categoryId, original, at))));
+    toastConflict(() => {
+      select(flowId(categoryId, service.addReference(categoryId, original, at)));
+      toast("To make it a prerequisite, drag from the dot under the reference to a node.");
+    });
+  };
+
+  const requireOriginal = (original: NodeRefDTO) => {
+    if (!requiring) return;
+    toastConflict(() =>
+      select(flowId(categoryId, service.requireOriginal(requiring.node, original))),
+    );
   };
 
   const mergeWith = (other: NodeRefDTO) => {
@@ -192,7 +204,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   /** The actions on the canvas itself. Nodes go at `point`. */
   const canvasActions = (point: Point | null): MenuItem[] => [
     { label: "New node", onSelect: () => addNodeAt(point) },
-    { label: "New reference…", onSelect: () => setReferenceAt(point) },
+    { label: "New reference to another category…", onSelect: () => setReferenceAt(point) },
     { label: "New heading", separated: true, onSelect: () => addTextAt(point, "heading") },
     { label: "New note", onSelect: () => addTextAt(point, "note") },
     { label: "Arrange nodes to fit the view", separated: true, onSelect: arrangeToView },
@@ -226,6 +238,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         deleteKeyCode={["Backspace", "Delete"]}
         hint="Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
         nodeItems={(at, node) => [
+          {
+            label: "Require a node of another category…",
+            separated: true,
+            onSelect: () => setRequiring({ node: at, name: node.name || "Untitled" }),
+          },
           ...[true, false].map((keeps, index) => ({
             label: keeps
               ? "Merge a duplicate into this node…"
@@ -323,8 +340,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       {referenceAt && (
         <ReferencePicker
           categoryId={categoryId}
+          hint="Type the name of a node in another category. A reference stands for that node on this canvas, so a node here can require it."
           onPick={(original) => addReferenceAt(referenceAt, original)}
           onClose={() => setReferenceAt(null)}
+        />
+      )}
+      {requiring && (
+        <ReferencePicker
+          categoryId={requiring.node.categoryId}
+          label={`Choose the node that “${requiring.name}” requires`}
+          prompt={`Search for the node that “${requiring.name}” requires`}
+          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, linked as a prerequisite.`}
+          onPick={requireOriginal}
+          onClose={() => setRequiring(null)}
         />
       )}
       {merging && (

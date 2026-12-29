@@ -26,7 +26,7 @@ import {
   type UpdateTextDict,
 } from "../pacts";
 import { UNSAVED_THEME_ID } from "../specs";
-import { arrange, boardLayout } from "./layout";
+import { arrange, boardLayout, follow, spotAbove } from "./layout";
 import {
   edgeId,
   highlights,
@@ -103,6 +103,21 @@ export class LibraryService implements LibraryServiceProtocol {
         ref: { categoryId: fromId, nodeId },
       }),
     );
+    return id;
+  }
+
+  requireOriginal(at: NodeRefDTO, original: NodeRefDTO): Id {
+    const { categories } = this.#store().read();
+    const category = Object.hasOwn(categories, at.categoryId)
+      ? categories[at.categoryId]
+      : undefined;
+    const node = category && nodeAt(categories, at.categoryId, at.nodeId);
+    if (!category || !node || "ref" in node) {
+      throw new ConflictError("Only a node of this category can require the reference.");
+    }
+    const spot = spotAbove(Object.values(category.nodes), node);
+    const id = this.addReference(at.categoryId, original, spot);
+    this.connect(at.categoryId, id, at.nodeId);
     return id;
   }
 
@@ -228,10 +243,19 @@ export class LibraryService implements LibraryServiceProtocol {
   arrangeNodes(categoryId: Id, area: AreaDTO): void {
     const category = this.#category(categoryId);
     if (!category) return;
-    this.#store().batch((w) => {
-      for (const [nodeId, at] of Object.entries(arrange(category, area))) {
+    const store = this.#store();
+    const moved = arrange(category, area);
+    const texts = Object.fromEntries(
+      Object.entries(store.read().texts).filter(([, text]) => text.categoryId === categoryId),
+    );
+    store.batch((w) => {
+      for (const [nodeId, at] of Object.entries(moved)) {
         w.put(["categories", categoryId, "nodes", nodeId, "x"], at.x);
         w.put(["categories", categoryId, "nodes", nodeId, "y"], at.y);
+      }
+      for (const [textId, at] of Object.entries(follow(texts, category.nodes, moved))) {
+        w.put(["texts", textId, "x"], at.x);
+        w.put(["texts", textId, "y"], at.y);
       }
     });
   }

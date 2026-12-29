@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
 import { ConflictError, type LibraryDTO } from "../../src/pacts";
+import { ARRANGE_MAX_STEP_X, ARRANGE_MAX_STEP_Y } from "../../src/specs";
 import {
   category,
   fakeStore,
@@ -45,6 +46,27 @@ describe("LibraryService", () => {
       "categories/c1/nodes/b/x",
       "categories/c1/nodes/b/y",
     ]);
+  });
+
+  it("moves each text of the category with the node nearest to it", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: { c1: category({ a: node(0, 0), b: node(0, 500) }, [["a", "b"]]) },
+        texts: { above: text("c1", 0, -80), below: text("c1", 40, 600), other: text("c2", 0, -80) },
+      }),
+    );
+    new LibraryService(() => store).arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+    const put = new Map(writer.put.mock.calls.map(([path, value]) => [path.join("/"), value]));
+    const at = (id: string) => ({
+      x: Number(put.get(`categories/c1/nodes/${id}/x`)),
+      y: Number(put.get(`categories/c1/nodes/${id}/y`)),
+    });
+    expect(put.get("texts/above/x")).toBe(at("a").x);
+    expect(put.get("texts/above/y")).toBe(at("a").y - 80);
+    expect(put.get("texts/below/x")).toBe(at("b").x + 40);
+    expect(put.get("texts/below/y")).toBe(at("b").y + 100);
+    expect([...put.keys()].filter((path) => path.startsWith("texts/other"))).toEqual([]);
+    expect(store.batch).toHaveBeenCalledOnce();
   });
 
   it("refuses a link that closes a loop", () => {
@@ -185,6 +207,58 @@ describe("LibraryService", () => {
       expect(writer.put).not.toHaveBeenCalled();
     },
   );
+
+  it("puts a reference above the node that requires it, and links the two", () => {
+    const { store, writer } = fakeStore(
+      library({
+        categories: {
+          combat: category({ skill: node() }),
+          magic: category({ spell: node(100, 400), base: node(100, 400 - ARRANGE_MAX_STEP_Y) }),
+        },
+      }),
+    );
+    const id = new LibraryService(() => store).requireOriginal(
+      { categoryId: "magic", nodeId: "spell" },
+      { categoryId: "combat", nodeId: "skill" },
+    );
+    expect(writer.put.mock.calls).toEqual([
+      [
+        ["categories", "magic", "nodes", id],
+        {
+          x: 100 + ARRANGE_MAX_STEP_X,
+          y: 400 - ARRANGE_MAX_STEP_Y,
+          ref: { categoryId: "combat", nodeId: "skill" },
+        },
+      ],
+      [["categories", "magic", "edges", `${id}>spell`], { source: id, target: "spell" }],
+    ]);
+  });
+
+  it.each([
+    ["a missing node", { categoryId: "magic", nodeId: "gone" }],
+    ["a reference", { categoryId: "magic", nodeId: "ref" }],
+    ["a node of a missing category", { categoryId: "gone", nodeId: "spell" }],
+    ["a node of a category named as a built-in", { categoryId: "constructor", nodeId: "spell" }],
+  ])("refuses a reference that %s requires", (_case, at) => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() => service.requireOriginal(at, { categoryId: "combat", nodeId: "skill" })).toThrow(
+      new ConflictError("Only a node of this category can require the reference."),
+    );
+    expect(writer.put).not.toHaveBeenCalled();
+  });
+
+  it("refuses a required reference to a node of the same category", () => {
+    const { store, writer } = fakeStore(withReference());
+    const service = new LibraryService(() => store);
+    expect(() =>
+      service.requireOriginal(
+        { categoryId: "magic", nodeId: "spell" },
+        { categoryId: "magic", nodeId: "spell" },
+      ),
+    ).toThrow(new ConflictError("A reference needs a node of another category."));
+    expect(writer.put).not.toHaveBeenCalled();
+  });
 
   it("merges a duplicate into the original and leaves a reference in its place", () => {
     const { store, writer } = fakeStore(withDuplicate());

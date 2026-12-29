@@ -266,3 +266,54 @@ export function arrange(category: CategoryDTO, area: AreaDTO): Record<Id, Point>
     ]),
   );
 }
+
+/** How far a point is from the nearest edge of the node at `node`. A point inside the node is at 0. */
+const gap = (point: Point, node: Point) =>
+  Math.hypot(
+    Math.max(node.x - point.x, 0, point.x - node.x - NODE_WIDTH),
+    Math.max(node.y - point.y, 0, point.y - node.y - NODE_HEIGHT),
+  );
+
+/**
+ * Where each text goes when the nodes go from `nodes` to `moved`: it stays as
+ * far from the node nearest to its corner as it was, so a heading stays above
+ * its tree and a note beside its node. Without a moved node a text gets no place.
+ */
+export function follow(
+  texts: Record<Id, Point>,
+  nodes: Record<Id, Point>,
+  moved: Record<Id, Point>,
+): Record<Id, Point> {
+  const moves = Object.entries(moved).flatMap(([id, to]) => {
+    const from = nodes[id];
+    return from ? [{ from, to }] : [];
+  });
+  const at: Record<Id, Point> = {};
+  for (const [id, text] of Object.entries(texts)) {
+    let nearest: (typeof moves)[number] | undefined;
+    for (const move of moves) {
+      if (!nearest || gap(text, move.from) < gap(text, nearest.from)) nearest = move;
+    }
+    if (!nearest) continue;
+    at[id] = {
+      x: text.x + nearest.to.x - nearest.from.x,
+      y: text.y + nearest.to.y - nearest.from.y,
+    };
+  }
+  return at;
+}
+
+/**
+ * A free place for a prerequisite of the node at `node`: one row above it, or
+ * the first place to the right of that which no node of `nodes` covers.
+ */
+export function spotAbove(nodes: readonly Point[], node: Point): Point {
+  const y = node.y - ARRANGE_MAX_STEP_Y;
+  let { x } = node;
+  const covered = () =>
+    nodes.some(
+      (other) => Math.abs(other.x - x) < NODE_WIDTH && Math.abs(other.y - y) < NODE_HEIGHT,
+    );
+  while (covered()) x += ARRANGE_MAX_STEP_X;
+  return { x, y };
+}

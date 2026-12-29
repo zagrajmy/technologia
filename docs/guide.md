@@ -54,10 +54,14 @@ A reference stands for a node of another category. Use it when a node
 requires a node of another category: a spell in "Magic" that needs a skill
 from "Combat".
 
-- To add a reference, right-click the canvas and choose **New
-  reference…**. Then type the name of the node and choose it.
-- To make the reference a prerequisite, drag from its bottom dot to the top
-  dot of the node that requires it. A reference has no top dot: add the
+- To add a reference, right-click the node that requires it and choose
+  **Require a node of another category…**. Then type the name of the node
+  of the other category and choose it. The reference goes above the node
+  that requires it, with a link between the two.
+- To add a reference without a link, right-click the canvas and choose **New
+  reference to another category…**.
+- To make such a reference a prerequisite, drag from its bottom dot to the
+  top dot of the node that requires it. A reference has no top dot: add the
   prerequisites of a node to the original.
 - To open the original, click the category name on the reference.
 - To delete a reference, right-click it and choose **Delete reference**. The
@@ -113,8 +117,9 @@ exported files. The search does not find it.
 
 ## Arrange
 
-**Arrange to fit** moves the nodes of the open category. It leaves each text
-in its place. It appears in the
+**Arrange to fit** moves the nodes of the open category. Each text moves with
+the node nearest to it, so a heading stays above its tree and a note stays
+beside its node. The command appears in the
 top left corner of the canvas when the category has two or more nodes. The
 canvas menu has the same command: **Arrange nodes to fit the view**.
 
