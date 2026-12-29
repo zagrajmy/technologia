@@ -52,8 +52,8 @@ and this project adheres to [Semantic Versioning].
 - Undo and redo: Ctrl+Z takes back the last change to the open library, and
   Ctrl+Shift+Z or Ctrl+Y makes it again. The sidebar has **Undo** and
   **Redo**. Undo leaves the changes of peers and the library name in place.
-  The app keeps the last 100 steps until another library opens or the page
-  reloads.
+  The app keeps the last 100 steps of each library until the page reloads,
+  also while another library is open.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
 - The sidebar shows the version, the author, the license, and links to the

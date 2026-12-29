@@ -196,8 +196,9 @@ no keyboard.
   library with stay.
 - Undo leaves the name of the library alone.
 - In a text field, Ctrl+Z undoes the typing in that field.
-- The app keeps the last 100 steps. It forgets them when you open another
-  library or reload the page.
+- The app keeps the last 100 steps of each library. They stay while you work
+  in another library, so you can come back and undo. The app forgets them
+  when you reload the page or delete the library.
 
 ## Theme
 

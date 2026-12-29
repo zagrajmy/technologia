@@ -1,4 +1,4 @@
-import { IndexeddbPersistence } from "y-indexeddb";
+import { fetchUpdates, IndexeddbPersistence } from "y-indexeddb";
 import { WebrtcProvider } from "y-webrtc";
 import * as Y from "yjs";
 import * as z from "zod";
@@ -164,6 +164,9 @@ class YjsWriter implements StoreWriterProtocol {
   }
 }
 
+/** Runs when a store closes, and when a closed store loses its device copy. A store with `keep` stays in memory for the next open. */
+type Left = (store: YjsLibraryStore, keep: boolean) => void;
+
 class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #doc = new Y.Doc();
   readonly #persistence: IndexeddbPersistence;
@@ -176,10 +179,24 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
   #moving: Y.UndoManager["undoStack"][number] | undefined;
   #updates = 0;
+  readonly #left: Left;
+  #loaded: Promise<unknown>;
+  #closed = false;
+  /** Another tab deleted the device copy, so the store must not stay in memory after it closes. */
+  #deleted = false;
 
-  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
+  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions, left: Left) {
     this.#signaling = signaling;
+    this.#left = left;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
+    this.#loaded = this.#persistence.whenSynced;
+    // The browser sends this event when a tab asks to delete the database.
+    void this.#persistence.whenSynced.then(({ db }) =>
+      db?.addEventListener("versionchange", () => {
+        this.#deleted = true;
+        if (this.#closed) this.#left(this, false);
+      }),
+    );
     // The history records the writes with no origin. The device copy and the peers write with an origin of their own.
     this.#history = new Y.UndoManager(
       RECORDED.map((root) => this.#doc.getMap(root)),
@@ -333,12 +350,26 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   async loaded(): Promise<void> {
-    await this.#persistence.whenSynced;
+    await this.#loaded;
   }
 
   close(): void {
     this.stopSharing();
     this.#listeners.clear();
+    // The first change after the return is a step of its own.
+    this.#history.stopCapturing();
+    this.#closed = true;
+    this.#left(this, !this.#deleted);
+  }
+
+  /** Opens a closed store again. Another tab can write to the device copy in the meantime, so the store reads it again. */
+  reopen(): void {
+    this.#closed = false;
+    this.#loaded = this.#loaded.then(() => fetchUpdates(this.#persistence));
+  }
+
+  /** Lets go of the device copy and ends the history. */
+  end(): void {
     void this.#persistence.destroy();
     this.#doc.destroy();
   }
@@ -347,6 +378,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 export class YjsLibraryStores implements LibraryStoresProtocol {
   readonly #signaling: string[];
   readonly #history: HistoryOptions;
+  // shortcut: every library that the session opened stays in memory with what it deleted; keep only the last few once a session with many libraries runs short of memory.
+  readonly #closed = new Map<Id, YjsLibraryStore>();
 
   constructor(signaling: string[], history: HistoryOptions) {
     this.#signaling = signaling;
@@ -354,10 +387,30 @@ export class YjsLibraryStores implements LibraryStoresProtocol {
   }
 
   open(id: Id): LibraryStoreProtocol {
-    return new YjsLibraryStore(id, this.#signaling, this.#history);
+    const kept = this.#closed.get(id);
+    if (!kept) return new YjsLibraryStore(id, this.#signaling, this.#history, this.#leave(id));
+    this.#closed.delete(id);
+    kept.reopen();
+    return kept;
+  }
+
+  /** Keeps a store that closed, in place of an older one of the same library, or ends it. */
+  #leave(id: Id): Left {
+    return (store, keep) => {
+      const held = this.#closed.get(id);
+      if (!keep) {
+        if (held === store) this.#closed.delete(id);
+        store.end();
+      } else if (held !== store) {
+        held?.end();
+        this.#closed.set(id, store);
+      }
+    };
   }
 
   destroy(id: Id): Promise<void> {
+    this.#closed.get(id)?.end();
+    this.#closed.delete(id);
     return new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase(databaseName(id));
       request.addEventListener("success", () => resolve());
