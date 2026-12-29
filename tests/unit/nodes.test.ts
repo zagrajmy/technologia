@@ -132,10 +132,57 @@ describe("origin", () => {
     });
   });
 
-  it("gives nothing for a missing node, a lost original and a reference to a reference", () => {
+  it("gives nothing for a missing node and a lost original", () => {
     expect(origin(lib, "magic", "nowhere")).toBeNull();
     expect(origin(lib, "magic", "lost")).toBeNull();
-    expect(origin(lib, "magic", "chained")).toBeNull();
+  });
+
+  it("follows a chain of references to the final original", () => {
+    expect(origin(lib, "magic", "chained")).toEqual({
+      categoryId: "combat",
+      nodeId: "skill",
+      node: skill,
+    });
+  });
+
+  it("gives nothing for a chain that ends in the category of the reference", () => {
+    expect(origin(lib, "combat", "again")).toBeNull();
+  });
+
+  it("shows the end of a chain whose first step stays in the category of the reference", () => {
+    const stays = library({
+      categories: {
+        a: category({ r: reference("a", "x"), x: reference("b", "y") }),
+        b: category({ y: node() }),
+      },
+    });
+    expect(origin(stays, "a", "r")).toEqual({
+      categoryId: "b",
+      nodeId: "y",
+      node: node(),
+    });
+  });
+
+  it("gives nothing for a chain that ends on a lost original", () => {
+    const broken = library({
+      categories: {
+        a: category({ r: reference("b", "r") }),
+        b: category({ r: reference("c", "gone") }),
+      },
+    });
+    expect(origin(broken, "a", "r")).toBeNull();
+  });
+
+  it("gives nothing for a ring of references and for a reference that leads into one", () => {
+    const ring = library({
+      categories: {
+        a: category({ r: reference("b", "r"), tail: reference("b", "r") }),
+        b: category({ r: reference("c", "r") }),
+        c: category({ r: reference("b", "r") }),
+      },
+    });
+    expect(origin(ring, "b", "r")).toBeNull();
+    expect(origin(ring, "a", "tail")).toBeNull();
   });
 
   it("gives nothing for a reference to a node of its own category", () => {
