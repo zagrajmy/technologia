@@ -9,7 +9,16 @@ import type {
 } from "../../pacts";
 import type { SqlProtocol } from "../sql/postgres";
 
-/** One statement, so the driver accepts it without parameters. Every start runs it. */
+/**
+ * One statement, so the driver accepts it without parameters. Every start runs it.
+ *
+ * `replace_codes` is a function because each statement in it sees the rows
+ * committed before it starts. A renewal that waited for the owner row then
+ * deletes the codes of the renewal it waited for. One statement would not.
+ * The lock is `for no key update`: it makes two renewals of one owner wait for
+ * each other, and it does not block the login that a spent code creates, which
+ * holds a key share lock on the owner row.
+ */
 const SCHEMA = `do $$ begin
   create table if not exists owners (
     id uuid primary key,
@@ -50,14 +59,13 @@ const SCHEMA = `do $$ begin
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
   );
-  -- A function, because each statement in it sees the rows committed before it starts. A renewal that waited for the owner row then deletes the codes of the renewal it waited for. One statement, with any lock, deletes only the codes committed before it started.
-  create or replace function replace_codes(owner uuid, hashes json) returns void
+  create or replace function replace_codes(p_owner uuid, p_hashes json) returns void
   language plpgsql as $f$
   begin
-    perform 1 from owners where id = owner for update;
-    delete from recovery_codes where owner_id = owner;
+    perform 1 from owners where id = p_owner for no key update;
+    delete from recovery_codes where owner_id = p_owner;
     insert into recovery_codes (code_hash, owner_id)
-      select hash, owner from json_array_elements_text(hashes) hash;
+      select hash, p_owner from json_array_elements_text(p_hashes) hash;
   end $f$;
 end $$`;
 
