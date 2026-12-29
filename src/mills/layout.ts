@@ -14,18 +14,26 @@ import {
   TEXT_WIDTH,
 } from "../specs";
 
+/** The place and the width of one item that a category holds on its canvas. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+}
+
+/** The box of every node of `category` and of every text in `texts`, which are its texts. */
+export const boxesOf = (category: CategoryDTO, texts: readonly TextDTO[]): Box[] => [
+  ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
+  ...texts.map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
+];
+
+/** Puts the categories side by side. `held` is the boxes of every item of a category. */
 export function boardLayout(
-  categories: ReadonlyArray<readonly [Id, CategoryDTO]>,
-  texts: readonly TextDTO[],
+  categories: ReadonlyArray<readonly [Id, readonly Box[]]>,
 ): BoardCategoryDTO[] {
   let cursor = 0;
-  return categories.map(([categoryId, category]) => {
-    const held = [
-      ...Object.values(category.nodes).map(({ x, y }) => ({ x, y, width: NODE_WIDTH })),
-      ...texts
-        .filter((text) => text.categoryId === categoryId)
-        .map(({ x, y }) => ({ x, y, width: TEXT_WIDTH })),
-    ];
+  return categories.map(([categoryId, held]) => {
+    // A category that holds nothing takes the room of one node.
     const items = held.length > 0 ? held : [{ x: 0, y: 0, width: NODE_WIDTH }];
     const left = Math.min(...items.map((item) => item.x));
     const right = Math.max(...items.map((item) => item.x + item.width));
