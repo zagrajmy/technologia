@@ -70,7 +70,7 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
     this.#host = new URL(origin).hostname;
   }
 
-  async creationPrompt(ownerId: Id, label: string): Promise<PasskeyPromptDTO> {
+  async creationPrompt(ownerId: Id, label: string, exclude: string[]): Promise<PasskeyPromptDTO> {
     const options = await generateRegistrationOptions({
       rpName: this.#name,
       rpID: this.#host,
@@ -78,6 +78,8 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
       userDisplayName: label,
       userID: new TextEncoder().encode(ownerId),
       attestationType: "none",
+      // A device makes one passkey for an owner, and a second one would replace the first.
+      excludeCredentials: exclude.map((id) => ({ id })),
       // The login names no owner, so the passkey itself must hold the owner.
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
@@ -100,7 +102,10 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
     });
   }
 
-  verifyCreation(response: unknown, challenge: string): Promise<Omit<PasskeyDTO, "ownerId">> {
+  verifyCreation(
+    response: unknown,
+    challenge: string,
+  ): Promise<Omit<PasskeyDTO, "ownerId" | "label">> {
     return checked(async () => {
       const { registrationInfo } = await verifyRegistrationResponse({
         response: { ...creationSchema.parse(response), clientExtensionResults: {} },

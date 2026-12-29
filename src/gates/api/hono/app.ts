@@ -1,5 +1,5 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
@@ -7,9 +7,11 @@ import { HTTPException } from "hono/http-exception";
 
 import {
   InvalidFileError,
+  LastPasskeyError,
   NotLoggedInError,
   NotSavedError,
   PasskeyError,
+  RecoveryCodeError,
   SaveLimitError,
   StaleCopyError,
   TooManyOwnersError,
@@ -42,7 +44,9 @@ const REFUSALS = [
   [InvalidFileError, 400],
   [NotLoggedInError, 401],
   [PasskeyError, 401],
+  [RecoveryCodeError, 401],
   [NotSavedError, 404],
+  [LastPasskeyError, 409],
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [TooManyOwnersError, 429],
@@ -62,6 +66,15 @@ const address = (context: Context, hops: number): string =>
   );
 
 const body = (context: Context): Promise<unknown> => context.req.json().catch(() => null);
+
+/** The label for a passkey, in the address. A request with none gives the empty label. */
+const sentLabel = (context: Context): string => context.req.query("label") ?? "";
+
+/** The recovery code in a body. A body with none reads as the empty code, which no owner has. */
+const sentCode = (sent: unknown): string =>
+  typeof sent === "object" && sent !== null && "code" in sent && typeof sent.code === "string"
+    ? sent.code
+    : "";
 
 export function createApi(
   owners: OwnerServiceProtocol,
@@ -97,7 +110,7 @@ export function createApi(
     return context.json({ error: "The save service failed." }, 500);
   });
 
-  const loggedIn = (context: Context, login: LoginDTO, status: 200 | 201) => {
+  const setLoginCookie = (context: Context, login: LoginDTO) => {
     setCookie(context, COOKIE, login.token, {
       httpOnly: true,
       // Over HTTPS the cookie travels over HTTPS only.
@@ -107,7 +120,6 @@ export function createApi(
       path: PATH,
       expires: login.expires,
     });
-    return context.json({ owner: login.owner }, status);
   };
 
   api.get("/session", async (context) => {
@@ -119,19 +131,29 @@ export function createApi(
     context.json(await owners.beginCreation(address(context, site.hops))),
   );
 
-  api.post("/owners", async (context) =>
-    loggedIn(
-      context,
-      await owners.finishCreation(address(context, site.hops), await body(context)),
-      201,
-    ),
-  );
+  api.post("/owners", async (context) => {
+    const created = await owners.finishCreation(
+      address(context, site.hops),
+      await body(context),
+      sentLabel(context),
+    );
+    setLoginCookie(context, created);
+    return context.json({ owner: created.owner, codes: created.codes }, 201);
+  });
 
   api.post("/session/options", async (context) => context.json(await owners.beginLogin()));
 
-  api.post("/session", async (context) =>
-    loggedIn(context, await owners.finishLogin(await body(context)), 200),
-  );
+  api.post("/session", async (context) => {
+    const login = await owners.finishLogin(await body(context));
+    setLoginCookie(context, login);
+    return context.json({ owner: login.owner }, 200);
+  });
+
+  api.post("/session/code", async (context) => {
+    const login = await owners.loginWithCode(sentCode(await body(context)));
+    setLoginCookie(context, login);
+    return context.json({ owner: login.owner }, 200);
+  });
 
   api.delete("/session", async (context) => {
     const token = getCookie(context, COOKIE);
@@ -140,14 +162,41 @@ export function createApi(
     return context.body(null, 204);
   });
 
-  // Every route of the saved libraries is for a logged-in owner.
-  api.use("/libraries/*", async (context, next) => {
+  // Every route of the saved libraries, and of the access of an owner, is for a logged-in owner.
+  const requireOwner: MiddlewareHandler<Env> = async (context, next) => {
     const token = getCookie(context, COOKIE);
     const owner = token ? await owners.owner(token) : null;
-    if (!owner) throw new NotLoggedInError("Log in to reach your saved libraries.");
+    if (!owner) throw new NotLoggedInError("Log in to continue.");
     context.set("ownerId", owner.id);
     await next();
+  };
+  api.use("/libraries/*", requireOwner);
+  api.use("/owner/*", requireOwner);
+
+  api.get("/owner", async (context) => context.json(await owners.access(context.get("ownerId"))));
+
+  api.post("/owner/passkeys/options", async (context) =>
+    context.json(await owners.beginPasskey(context.get("ownerId"))),
+  );
+
+  api.post("/owner/passkeys", async (context) => {
+    await owners.finishPasskey(context.get("ownerId"), await body(context), sentLabel(context));
+    return context.body(null, 204);
   });
+
+  api.put("/owner/passkeys/:id", async (context) => {
+    await owners.labelPasskey(context.get("ownerId"), context.req.param("id"), sentLabel(context));
+    return context.body(null, 204);
+  });
+
+  api.delete("/owner/passkeys/:id", async (context) => {
+    await owners.removePasskey(context.get("ownerId"), context.req.param("id"));
+    return context.body(null, 204);
+  });
+
+  api.post("/owner/codes", async (context) =>
+    context.json({ codes: await owners.newCodes(context.get("ownerId")) }),
+  );
 
   api.get("/libraries", async (context) =>
     context.json({ libraries: await saved.list(context.get("ownerId")) }),

@@ -8,16 +8,19 @@ import {
   type ReactNode,
 } from "react";
 
-import { RefusalError, type CategoryDTO, type Id } from "../../../pacts";
+import type { CategoryDTO, Id } from "../../../pacts";
+
 import { About } from "./About";
+import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
-import { OpenLibraryViewLink } from "./Saved";
+import { OpenLibraryViewLink, useBusy } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
+import { useSignUp } from "./signup";
 import { Button } from "./ui/button";
 import {
   Sidebar as SidebarShell,
@@ -332,29 +335,18 @@ function LoginButton() {
 function LoginPanel() {
   const { login } = useServices();
   const owner = useLogin()?.owner;
-  const { toast } = useOverlays();
-  const [busy, setBusy] = useState(false);
-
-  /** Runs one login action. A refusal or a failure of the save service shows as a message. */
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      const refused = error instanceof RefusalError;
-      if (!refused) console.error(error);
-      toast(refused ? error.message : "The save service did not answer. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const signUp = useSignUp();
+  // One flag for the whole panel, so no action starts while another runs.
+  const { busy, act } = useBusy();
+  const [code, setCode] = useState("");
 
   if (owner) {
     return (
       <div className="panel">
         <h2>You are logged in</h2>
         <p>Your passkey logs you in on every device that holds it.</p>
-        <button type="button" disabled={busy} onClick={() => run(() => login.logout())}>
+        <OwnerAccess busy={busy} act={act} />
+        <button type="button" disabled={busy} onClick={() => act(() => login.logout())}>
           Log out
         </button>
       </div>
@@ -373,22 +365,41 @@ function LoginPanel() {
         once to make one.
       </p>
       <p>
-        The service keeps no name, no email and no password. If you lose the passkey, nobody can log
-        you in again.
+        The service keeps no name, no email and no password. When you sign up, you get recovery
+        codes. A code logs you in if you lose the passkey.
       </p>
       <div className="panel-actions">
         <button
           type="button"
           className="primary"
           disabled={busy}
-          onClick={() => run(() => login.login())}
+          onClick={() => act(() => login.login())}
         >
           Log in
         </button>
-        <button type="button" disabled={busy} onClick={() => run(() => login.create())}>
+        <button type="button" disabled={busy} onClick={() => act(signUp)}>
           Sign up
         </button>
       </div>
+      <form
+        className="panel-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void act(() => login.recover(code));
+        }}
+      >
+        <input
+          aria-label="Recovery code"
+          placeholder="Recovery code"
+          autoComplete="off"
+          required
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+        />
+        <button type="submit" disabled={busy}>
+          Use the code
+        </button>
+      </form>
     </div>
   );
 }
