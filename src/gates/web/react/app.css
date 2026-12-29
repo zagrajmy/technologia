@@ -739,6 +739,7 @@ input.editing {
   padding: 10px 12px;
   background: var(--fill);
   color: var(--node-ink);
+  text-align: center;
   border: 1.5px solid var(--edge);
   border-radius: 4px 14px 4px 14px;
   box-shadow:
@@ -787,16 +788,6 @@ input.editing {
 /* A reference: the look of a node, with a broken edge to say that the node lives elsewhere. */
 .skill.reference {
   border-style: dashed;
-}
-
-/* Every shape but the rectangle centres its text and the link to the original. */
-.skill.shaped {
-  text-align: center;
-}
-
-.shaped .reference-from {
-  margin-inline: auto;
-  text-align: center;
 }
 
 .skill.pill {
@@ -849,13 +840,13 @@ input.editing {
 .reference-from {
   display: block;
   max-width: 100%;
-  margin-top: 4px;
+  margin: 4px auto 0;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font-size: 0.85rem;
-  text-align: left;
+  text-align: center;
   text-decoration: underline;
   overflow-wrap: anywhere;
   opacity: 0.75;
@@ -867,6 +858,7 @@ input.editing {
 
 .skill input.editing {
   background: var(--node);
+  text-align: center;
 }
 
 .skill-name {
