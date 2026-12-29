@@ -27,7 +27,14 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import { flowId, parseFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import {
+  flowId,
+  nodeFlowId,
+  parseFlowId,
+  parseNodeFlowId,
+  parseTextFlowId,
+  textFlowId,
+} from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -104,7 +111,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
           type="button"
           className="reference-from nodrag"
           title={`Go to the original in “${from}”`}
-          onClick={() => jump(origin.categoryId, origin.nodeId)}
+          onClick={() => jump(origin)}
         >
           <span aria-hidden="true">↗ </span>
           {from}
@@ -178,7 +185,6 @@ export function useGraph(
   const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
   return useMemo(() => {
-    const [selectedCategory, selectedNode] = selected === null ? [] : parseFlowId(selected);
     const flowNodes: ItemNode[] = [];
     const flowEdges: Edge[] = [];
     for (const { categoryId, dx, dy } of items) {
@@ -187,7 +193,7 @@ export function useGraph(
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        selectedCategory === categoryId ? (selectedNode ?? null) : null,
+        selected?.categoryId === categoryId ? selected.nodeId : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
         const data = marks.nodes[nodeId] ?? NO_MARKS;
@@ -247,17 +253,18 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
   // The side panel and a new node can ask for a node: this selects it here.
   useEffect(() => {
     if (selected === null) return;
+    const id = nodeFlowId(selected);
     setNodes((shown) =>
-      shown.every((node) => (node.selected === true) === (node.id === selected))
+      shown.every((node) => (node.selected === true) === (node.id === id))
         ? shown
-        : shown.map((node) => ({ ...node, selected: node.id === selected })),
+        : shown.map((node) => ({ ...node, selected: node.id === id })),
     );
   }, [selected, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
       // The selected node is a node or a reference. A text has no panel and no neighbours.
-      select(only && chosen.length === 1 && only.type !== "text" ? only.id : null);
+      select(only && chosen.length === 1 && only.type !== "text" ? parseNodeFlowId(only.id) : null);
     },
     [select],
   );
@@ -284,17 +291,16 @@ interface MenuExtras {
   textItems?: (textId: Id) => MenuItem[];
 }
 
-/** Gives the menu of a canvas node. The menu is null when the id names no node, and on a canvas that is not editable. */
+/** Gives the menu of a node. The menu is null when the pair names no node, and on a canvas that is not editable. */
 function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
   const { rename } = useOverlays();
 
-  return (id: string): MenuGroup | null => {
-    const [categoryId, nodeId] = parseFlowId(id);
+  return (at: NodeRefDTO): MenuGroup | null => {
+    const { categoryId, nodeId } = at;
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node || !editable) return null;
-    const at = { categoryId, nodeId };
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
       return {
@@ -304,7 +310,7 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
             ? [
                 {
                   label: "Go to the original",
-                  onSelect: () => jump(origin.categoryId, origin.nodeId),
+                  onSelect: () => jump(origin),
                 },
               ]
             : []),
@@ -313,7 +319,7 @@ function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
       };
     }
     const items: MenuItem[] = [
-      { label: "Rename", onSelect: () => rename({ kind: "node", id }) },
+      { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(at) }) },
       ...Object.entries(library.labels).map(([labelId, label], index) => ({
         label: label.name,
         checked: node.labels[labelId] === true,
@@ -345,7 +351,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const node = selected === null ? null : nodeMenu(selected);
+    const node = selected && nodeMenu(selected);
     return [...(commands?.() ?? []), ...(node ? [node] : [])];
   });
 
@@ -361,7 +367,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
             menu({ x: event.clientX, y: event.clientY }, textItems(parseTextFlowId(node.id)));
           }
           if (node.type !== "skill" && node.type !== "reference") return;
-          const group = nodeMenu(node.id);
+          const group = nodeMenu(parseNodeFlowId(node.id));
           if (!group) return;
           event.preventDefault();
           if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
