@@ -23,7 +23,7 @@ vi.mock("y-webrtc", () => ({
   },
 }));
 
-const stores = new YjsLibraryStores([]);
+const stores = new YjsLibraryStores([], { steps: 3, pauseMs: 0 });
 
 /** The merging test touches no file, so each method of the file port fails when called. */
 function noFile(): never {

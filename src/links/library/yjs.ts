@@ -10,6 +10,7 @@ import {
   TEXT_SIZES,
   THEME_COLOURS,
   THEME_PRESETS,
+  type HistoryDTO,
   type Id,
   type LibraryDTO,
   type LibraryStoreProtocol,
@@ -20,6 +21,22 @@ import {
 } from "../../pacts";
 
 const databaseName = (id: Id) => `technologia:${id}`;
+
+/** The parts of the document that make a library. */
+const PARTS = ["meta", "theme", "themes", "categories", "labels", "texts"] as const;
+/** The history records every part but the library name, which is in `meta`. */
+const RECORDED = PARTS.filter((part) => part !== "meta");
+/** The origin of a write that is no step of the history. */
+const UNRECORDED = "unrecorded";
+/** The maps that a category and a node always hold. A write to a missing one goes nowhere. */
+const STRUCTURE = new Set(["nodes", "edges", "labels"]);
+
+export interface HistoryOptions {
+  /** The most steps the history keeps. */
+  steps: number;
+  /** Batches closer together than this many milliseconds are one step. */
+  pauseMs: number;
+}
 
 // The document comes from disk and from peers. A field that is missing or of
 // the wrong type takes a default, and an entry that is not an object is left
@@ -93,6 +110,25 @@ function toShared(value: unknown): unknown {
   return map;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The target of a reference names a category and a node together, so a write replaces it as one value. */
+const WHOLE_KEY = "ref";
+
+/** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
+function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
+  for (const key of map.keys()) {
+    if (!Object.hasOwn(value, key)) map.delete(key);
+  }
+  for (const [key, child] of Object.entries(value)) {
+    const held = map.get(key);
+    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
+    else if (held !== child || typeof child === "object") map.set(key, toShared(child));
+  }
+}
+
 function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
   return rest.at(-1) ?? first;
 }
@@ -105,7 +141,12 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    this.#parent(path)?.set(lastKey(path), toShared(value));
+    const parent = this.#parent(path);
+    if (!parent) return;
+    const key = lastKey(path);
+    const held = parent.get(key);
+    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
+    else parent.set(key, toShared(value));
   }
 
   remove(path: StorePath): void {
@@ -127,30 +168,121 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #doc = new Y.Doc();
   readonly #persistence: IndexeddbPersistence;
   readonly #signaling: string[];
+  readonly #history: Y.UndoManager;
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
+  #peerHolders: Set<unknown> | null = null;
+  /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
+  #moving: Y.UndoManager["undoStack"][number] | undefined;
+  #updates = 0;
 
-  constructor(id: Id, signaling: string[]) {
+  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions) {
     this.#signaling = signaling;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
-    this.#doc.on("update", () => {
-      this.#snapshot = null;
-      for (const listener of this.#listeners) listener();
+    // The history records the writes with no origin. The device copy and the peers write with an origin of their own.
+    this.#history = new Y.UndoManager(
+      RECORDED.map((root) => this.#doc.getMap(root)),
+      {
+        captureTimeout: pauseMs,
+        // Undoing the creation of a map must not delete what a peer put inside it since, nor the lists that map needs.
+        deleteFilter: (item) => !this.#survives(item),
+      },
+    );
+    this.#history.on("stack-item-added", () => {
+      // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
+      if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
     });
+    this.#doc.on("update", () => {
+      this.#updates += 1;
+      this.#snapshot = null;
+      this.#peerHolders = null;
+      this.#notify();
+    });
+  }
+
+  /** Whether undo must leave `item` in place: a map with content of a peer, or a list inside such a map. */
+  #survives(item: Y.Item): boolean {
+    if (!(item.content instanceof Y.ContentType)) return false;
+    if (this.#holdsPeer(item.content.type)) return true;
+    return (
+      item.parentSub !== null &&
+      STRUCTURE.has(item.parentSub) &&
+      item.parent instanceof Y.AbstractType &&
+      this.#holdsPeer(item.parent)
+    );
+  }
+
+  /** Whether a live item of another client sits in `type`, at any depth. */
+  #holdsPeer(type: Y.AbstractType<unknown>): boolean {
+    this.#peerHolders ??= this.#indexPeerHolders();
+    return this.#peerHolders.has(type);
+  }
+
+  /** The live item that an undo made from `item`, which was deleted. Yjs links a deleted item to its copy. */
+  #restoredFrom(item: Y.Item): Y.Item | undefined {
+    let at = item;
+    while (at.redone !== null) {
+      at = Y.getItem(this.#doc.store, at.redone);
+    }
+    return at !== item && !at.deleted ? at : undefined;
+  }
+
+  /** Whether the step in motion brought `item` in, so that taking the step back deletes it again. */
+  #movesAway(item: Y.Item): boolean {
+    return this.#moving !== undefined && Y.isDeleted(this.#moving.insertions, item.id);
+  }
+
+  /** Every type that has a live item of another client at any depth. An item that an undo brought back from a peer still counts as the peer's. */
+  #indexPeerHolders(): Set<unknown> {
+    const owners = new Map<unknown, Y.Item>();
+    const peerParents = new Set<unknown>();
+    for (const structs of this.#doc.store.clients.values()) {
+      for (const struct of structs) {
+        if (!(struct instanceof Y.Item)) continue;
+        if (struct.deleted) {
+          if (struct.id.client !== this.#doc.clientID) {
+            const restored = this.#restoredFrom(struct);
+            if (restored && !this.#movesAway(restored)) peerParents.add(restored.parent);
+          }
+          continue;
+        }
+        if (struct.content instanceof Y.ContentType) owners.set(struct.content.type, struct);
+        if (struct.id.client !== this.#doc.clientID) peerParents.add(struct.parent);
+      }
+    }
+    const holders = new Set<unknown>();
+    for (const start of peerParents) {
+      for (let at = start; at !== undefined; at = owners.get(at)?.parent) holders.add(at);
+    }
+    return holders;
+  }
+
+  #notify(): void {
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Runs a move through the history, and tells the listeners that the history changed even when the content did not. */
+  #travel(stack: Y.UndoManager["undoStack"], move: () => void): void {
+    const before = this.#updates;
+    this.#moving = stack.at(-1);
+    this.#peerHolders = null;
+    try {
+      move();
+    } finally {
+      this.#moving = undefined;
+      this.#peerHolders = null;
+    }
+    // A move that finds only steps that a peer emptied writes nothing.
+    if (this.#updates === before) this.#notify();
   }
 
   read(): LibraryDTO {
     // shortcut: serializes the whole library on each change; read per-category
     // once a library is large enough for typing to lag.
-    this.#snapshot ??= snapshotSchema.parse({
-      meta: this.#doc.getMap("meta").toJSON(),
-      theme: this.#doc.getMap("theme").toJSON(),
-      themes: this.#doc.getMap("themes").toJSON(),
-      categories: this.#doc.getMap("categories").toJSON(),
-      labels: this.#doc.getMap("labels").toJSON(),
-      texts: this.#doc.getMap("texts").toJSON(),
-    });
+    this.#snapshot ??= snapshotSchema.parse(
+      Object.fromEntries(PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
+    );
     return this.#snapshot;
   }
 
@@ -161,6 +293,25 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 
   batch(write: (writer: StoreWriterProtocol) => void): void {
     this.#doc.transact(() => write(new YjsWriter(this.#doc)));
+  }
+
+  batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void {
+    this.#doc.transact(() => write(new YjsWriter(this.#doc)), UNRECORDED);
+  }
+
+  history(): HistoryDTO {
+    return {
+      undo: this.#history.undoStack.length > 0,
+      redo: this.#history.redoStack.length > 0,
+    };
+  }
+
+  undo(): void {
+    this.#travel(this.#history.undoStack, () => this.#history.undo());
+  }
+
+  redo(): void {
+    this.#travel(this.#history.redoStack, () => this.#history.redo());
   }
 
   share(room: string, key: string, onPeers: (count: number) => void): void {
@@ -195,13 +346,15 @@ class YjsLibraryStore implements LibraryStoreProtocol {
 
 export class YjsLibraryStores implements LibraryStoresProtocol {
   readonly #signaling: string[];
+  readonly #history: HistoryOptions;
 
-  constructor(signaling: string[]) {
+  constructor(signaling: string[], history: HistoryOptions) {
     this.#signaling = signaling;
+    this.#history = history;
   }
 
   open(id: Id): LibraryStoreProtocol {
-    return new YjsLibraryStore(id, this.#signaling);
+    return new YjsLibraryStore(id, this.#signaling, this.#history);
   }
 
   destroy(id: Id): Promise<void> {

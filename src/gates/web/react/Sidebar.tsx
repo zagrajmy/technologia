@@ -1,4 +1,4 @@
-import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
 import {
   useEffect,
   useState,
@@ -62,6 +62,7 @@ export const EDITOR_SIDEBAR: SidebarParts = {
       <LibraryButton />
       <ShareButton />
       <LoginButton />
+      <HistoryButtons />
       <CommandsButton>Search and actions</CommandsButton>
     </>
   ),
@@ -136,6 +137,34 @@ export function CommandsButton({ children }: { children: ReactNode }) {
       {children}
       <kbd>Ctrl K</kbd>
     </button>
+  );
+}
+
+/** Undo and redo for the open library, for a screen with no keyboard. */
+function HistoryButtons() {
+  const { workspace } = useServices();
+  const { history } = useWorkspace();
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        className="rail-button"
+        disabled={!history.undo}
+        onClick={() => workspace.undo()}
+      >
+        Undo
+        <Undo2Icon aria-hidden="true" className="size-4" />
+      </button>
+      <button
+        type="button"
+        className="rail-button"
+        disabled={!history.redo}
+        onClick={() => workspace.redo()}
+      >
+        Redo
+        <Redo2Icon aria-hidden="true" className="size-4" />
+      </button>
+    </div>
   );
 }
 

@@ -10,7 +10,7 @@ const putRaw = (w: StoreWriterProtocol, path: string[], value: unknown): void =>
   Reflect.apply(w.put, w, [path, value]);
 };
 
-const stores = new YjsLibraryStores([]);
+const stores = new YjsLibraryStores([], { steps: 3, pauseMs: 0 });
 const node = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
 
 it("reads an empty library before anything is written", () => {
@@ -331,4 +331,205 @@ it("fails to forget a library when the browser refuses to delete its data", asyn
     },
   });
   await expect(stores.destroy(crypto.randomUUID())).rejects.toBe(refused);
+});
+
+const fire = { name: "Fire", pinned: false, nodes: { a: node, b: node }, edges: {} };
+
+it("has no step in a new library, and undo and redo then change nothing", () => {
+  const store = stores.open(crypto.randomUUID());
+  const before = store.read();
+  expect(store.history()).toEqual({ undo: false, redo: false });
+  store.undo();
+  store.redo();
+  expect(store.read()).toBe(before);
+  store.close();
+});
+
+it("undoes the removal of a node with its links, and redoes it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const linked = { ...fire, edges: { e: { source: "a", target: "b" } } };
+  store.batch((w) => w.put(["categories", "c1"], linked));
+  store.batch((w) => {
+    w.remove(["categories", "c1", "nodes", "b"]);
+    w.remove(["categories", "c1", "edges", "e"]);
+  });
+  expect(store.read().categories.c1).toEqual({ ...fire, nodes: { a: node } });
+  expect(store.history()).toEqual({ undo: true, redo: false });
+
+  store.undo();
+  expect(store.read().categories.c1).toEqual(linked);
+  expect(store.history()).toEqual({ undo: true, redo: true });
+
+  store.redo();
+  expect(store.read().categories.c1).toEqual({ ...fire, nodes: { a: node } });
+  expect(store.history()).toEqual({ undo: true, redo: false });
+  store.close();
+});
+
+it("undoes a batch as one step in every part of the content, and leaves the library name", () => {
+  const store = stores.open(crypto.randomUUID());
+  const empty = store.read();
+  store.batch((w) => {
+    w.put(["meta", "name"], "Mine");
+    w.put(["theme", "preset"], "night");
+    w.put(["themes", "t1"], { preset: "paper", name: "Calm" });
+    w.put(["categories", "c1"], fire);
+    w.put(["labels", "l1"], { name: "Done", sign: "", colour: "#112233" });
+  });
+
+  store.undo();
+  expect(store.read()).toEqual({ ...empty, meta: { name: "Mine" } });
+  expect(store.history()).toEqual({ undo: false, redo: true });
+  store.close();
+});
+
+it("records no step for a change of the library name alone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["meta", "name"], "Mine"));
+  expect(store.history()).toEqual({ undo: false, redo: false });
+  store.close();
+});
+
+it("leaves an unrecorded batch out of the history, and keeps the step to redo", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  store.undo();
+  store.batchUnrecorded((w) =>
+    w.put(["labels", "l1"], { name: "Fix", sign: "", colour: "#112233" }),
+  );
+  expect(store.history()).toEqual({ undo: false, redo: true });
+
+  store.redo();
+  expect(Object.keys(store.read().categories)).toEqual(["c1"]);
+  store.undo();
+  expect(store.read().categories).toEqual({});
+  expect(Object.keys(store.read().labels)).toEqual(["l1"]);
+  store.close();
+});
+
+it("tells its listeners about an undo and a redo that change nothing in the content", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  store.batchUnrecorded((w) => w.remove(["categories", "c1"]));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.undo();
+  expect(listener).toHaveBeenCalledOnce();
+  expect(store.history()).toEqual({ undo: false, redo: false });
+
+  store.redo();
+  expect(listener).toHaveBeenCalledTimes(2);
+  store.close();
+});
+
+it("tells its listeners once about an undo that changes the content", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.undo();
+  expect(listener).toHaveBeenCalledOnce();
+  store.redo();
+  expect(listener).toHaveBeenCalledTimes(2);
+  store.close();
+});
+
+it("drops the steps to redo when a new step follows an undo", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  store.undo();
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  expect(store.history()).toEqual({ undo: true, redo: false });
+  store.close();
+});
+
+it("keeps only the last steps, up to its limit", () => {
+  const store = stores.open(crypto.randomUUID());
+  for (const id of ["c1", "c2", "c3", "c4"]) store.batch((w) => w.put(["categories", id], fire));
+  store.undo();
+  store.undo();
+  expect(store.history().undo).toBe(true);
+  store.undo();
+  expect(store.history()).toEqual({ undo: false, redo: true });
+  expect(Object.keys(store.read().categories)).toEqual(["c1"]);
+  store.close();
+});
+
+it("makes one step of the batches that follow one another within the pause", async () => {
+  // Yjs reads a clock that fake timers do not reach, so the test waits for real.
+  const store = new YjsLibraryStores([], { steps: 3, pauseMs: 200 }).open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  store.batch((w) => w.put(["categories", "c3"], fire));
+
+  store.undo();
+  expect(Object.keys(store.read().categories)).toEqual(["c1", "c2"]);
+  store.undo();
+  expect(store.read().categories).toEqual({});
+  expect(store.history().undo).toBe(false);
+  store.close();
+});
+
+it("records no step for what the device kept", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  first.batch((w) => w.put(["categories", "c1"], fire));
+  await first.loaded();
+  await vi.waitFor(async () => {
+    const again = stores.open(id);
+    await again.loaded();
+    const kept = Object.keys(again.read().categories);
+    const history = again.history();
+    again.close();
+    expect(kept).toEqual(["c1"]);
+    expect(history).toEqual({ undo: false, redo: false });
+  });
+  first.close();
+});
+
+it("redoes the removal of a node after a reload, and leaves no empty node", async () => {
+  const id = crypto.randomUUID();
+  const first = stores.open(id);
+  first.batch((w) => w.put(["categories", "c1"], fire));
+  await first.loaded();
+  const again = await vi.waitFor(async () => {
+    const reopened = stores.open(id);
+    await reopened.loaded();
+    if (!reopened.read().categories.c1) {
+      reopened.close();
+      throw new Error("not saved yet");
+    }
+    return reopened;
+  });
+
+  again.batch((w) => w.remove(["categories", "c1", "nodes", "a"]));
+  again.undo();
+  expect(again.read().categories.c1?.nodes.a).toEqual(node);
+
+  again.redo();
+  expect(again.read().categories.c1?.nodes).toEqual({ b: node });
+  again.close();
+  first.close();
+});
+
+it("writes over an existing category: it holds what was put, and an equal write changes nothing", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  expect(listener).not.toHaveBeenCalled();
+
+  const moved = { ...node, x: 9, labels: { l1: true as const } };
+  store.batch((w) => w.put(["categories", "c1"], { ...fire, name: "Ice", nodes: { a: moved } }));
+  expect(store.read().categories.c1).toEqual({ ...fire, name: "Ice", nodes: { a: moved } });
+
+  const ref = { x: 3, y: 4, ref: { categoryId: "c2", nodeId: "z" } };
+  store.batch((w) => w.put(["categories", "c1", "nodes", "a"], ref));
+  expect(store.read().categories.c1?.nodes).toEqual({ a: ref });
+  store.close();
 });

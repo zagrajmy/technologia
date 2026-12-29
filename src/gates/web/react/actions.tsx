@@ -58,7 +58,7 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 /** The libraries and the actions of the open one, for the library menu and for the command menu. */
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
-  const { libraries, currentId, library } = useWorkspace();
+  const { libraries, currentId, library, history } = useWorkspace();
   const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
 
@@ -88,6 +88,8 @@ export function useLibraryItems(): MenuItem[] {
       },
     },
     { label: "Rename", onSelect: () => rename({ kind: "library" }) },
+    { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
+    { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
     {
       label: "Theme…",
       onSelect: () => popover(besideSidebar(), <ThemePanel />),

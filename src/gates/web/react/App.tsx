@@ -83,6 +83,44 @@ function JoinFromLink() {
 function Library() {
   const { currentId } = useWorkspace();
   const canvas = useOpenLibrary();
-  // A new key drops the view of the library that was open before.
-  return <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />;
+  return (
+    <>
+      <HistoryKeys />
+      {/* A new key drops the view of the library that was open before. */}
+      <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />
+    </>
+  );
+}
+
+/** The elements that take typing. A colour picker or a checkbox does not. */
+const NON_TEXT_INPUTS = "color checkbox radio range button submit reset file image".split(" ");
+const TEXT_FIELD = `input:not(${NON_TEXT_INPUTS.map((type) => `[type=${type}]`).join(",")}), textarea, [contenteditable]`;
+
+/** Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, on the page of the open library. */
+function HistoryKeys() {
+  const { workspace } = useServices();
+  const { closeMenu } = useOverlays();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      // A layout without Latin letters, such as Cyrillic, types another character: the physical key names the letter then.
+      const typed = event.key.toLowerCase();
+      const key = /^[a-z]$/.test(typed) ? typed : event.code.replace(/^Key/, "").toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      // A text field undoes its own typing, and a question that waits must not see the library change under it.
+      const { target } = event;
+      if (target instanceof Element && target.closest(TEXT_FIELD)) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      // An open menu holds the items as they were when it opened, so Redo would stay greyed out.
+      closeMenu();
+      if (key === "z" && !event.shiftKey) workspace.undo();
+      else workspace.redo();
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [workspace, closeMenu]);
+
+  return null;
 }
