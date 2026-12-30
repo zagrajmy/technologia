@@ -118,6 +118,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const WHOLE_KEY = "ref";
 
 const LABELS_KEY = "labels";
+/** Where the labels key of a node sits in `keys` of `categories/{category}/nodes/{node}/labels/{label}`. */
+const NODE_LABELS_DEPTH = 3;
 
 /** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
 function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
@@ -165,10 +167,16 @@ class YjsWriter implements StoreWriterProtocol {
     create = false,
   ): Y.Map<unknown> | undefined {
     let map: unknown = this.#doc.getMap(root);
-    for (const key of keys.slice(0, -1)) {
+    for (const [depth, key] of keys.slice(0, -1).entries()) {
       if (!(map instanceof Y.Map)) return undefined;
       let next: unknown = map.get(key);
-      if (next === undefined && create && key === LABELS_KEY) {
+      if (
+        next === undefined &&
+        create &&
+        root === "categories" &&
+        depth === NODE_LABELS_DEPTH &&
+        key === LABELS_KEY
+      ) {
         next = new Y.Map<unknown>();
         map.set(key, next);
       }

@@ -127,6 +127,19 @@ it("makes the labels map of a node that has none, and no map under a node that i
   store.close();
 });
 
+it("makes no labels map where a record is named labels and is gone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: {}, edges: {} });
+    w.put(["categories", "c1", "nodes", "labels", "labels", "L"], true);
+    w.put(["categories", "labels", "nodes", "a", "labels", "L"], true);
+  });
+  expect(store.read().categories).toEqual({
+    c1: { name: "", pinned: false, nodes: {}, edges: {} },
+  });
+  store.close();
+});
+
 it("drops a removal whose parent is gone", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => w.remove(["categories", "deleted", "nodes", "a"]));
