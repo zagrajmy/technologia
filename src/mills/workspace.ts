@@ -401,11 +401,14 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   #updated(): void {
     const { categories } = this.#store.read();
     const { direct, lastOfChains } = referencesToOwnCategory(categories);
-    const restoredPaths = [...referenceRings(categories), ...lastOfChains];
+    const restoredReferences = [...referenceRings(categories), ...lastOfChains];
+    const restoredPaths = restoredReferences.map(
+      ({ categoryId, nodeId }) => ["categories", categoryId, "nodes", nodeId, "ref"] as const,
+    );
     const removals: StorePath[] = [
       ...Object.entries(categories).flatMap(([categoryId, category]) => {
         const restored = new Set(
-          restoredPaths.filter((path) => path[1] === categoryId).map((path) => String(path[3])),
+          restoredReferences.filter((at) => at.categoryId === categoryId).map((at) => at.nodeId),
         );
         const forbidden = linksIntoReferences(category, restored);
         const forbiddenIds = new Set(forbidden);

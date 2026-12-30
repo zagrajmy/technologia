@@ -13,7 +13,6 @@ import type {
   OriginDTO,
   ReferenceDTO,
   SearchResultDTO,
-  StorePath,
   StoreWriterProtocol,
   TextDTO,
 } from "../pacts";
@@ -204,9 +203,11 @@ export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
 
 /**
  * The references that lead to a node of their own category, in two groups.
- * `direct` holds each reference that names such a node, with that node. Only
- * a file can hold one, and the original takes its place. `lastOfChains` holds
- * the last reference of each chain that gets there through other references.
+ * Each chain goes into the group of its last reference, so no reference is in
+ * both. `direct` holds each reference that names a node of its own category,
+ * with that node. A file can hold one, and the original takes its place.
+ * `lastOfChains` holds the last reference of each chain that gets there
+ * through other references and names a node of another category.
  * Two peers can make such a chain: the first merges a node into a node of
  * another category while the second merges that node back into the category.
  * The last reference stops being one, so its data shows again and the chain
@@ -216,29 +217,24 @@ export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
  */
 export function referencesToOwnCategory(categories: LibraryDTO["categories"]): {
   direct: OwnCategoryReference[];
-  lastOfChains: StorePath[];
+  lastOfChains: NodeRefDTO[];
 } {
-  const direct: OwnCategoryReference[] = [];
-  const lastOfChains = new Map<string, StorePath>();
+  const direct = new Map<string, OwnCategoryReference>();
+  const lastOfChains = new Map<string, NodeRefDTO>();
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const nodeId of Object.keys(category.nodes)) {
       const found = chain(categories, categoryId, nodeId);
       if (!found || !leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) continue;
-      const { last } = found;
-      if (last.categoryId === categoryId && last.nodeId === nodeId) {
-        direct.push({ categoryId, nodeId, originalId: found.end.nodeId });
+      const { last, end } = found;
+      const key = nodeKey(last.categoryId, last.nodeId);
+      if (last.categoryId === end.categoryId) {
+        direct.set(key, { ...last, originalId: end.nodeId });
       } else {
-        lastOfChains.set(nodeKey(last.categoryId, last.nodeId), [
-          "categories",
-          last.categoryId,
-          "nodes",
-          last.nodeId,
-          "ref",
-        ]);
+        lastOfChains.set(key, last);
       }
     }
   }
-  return { direct, lastOfChains: [...lastOfChains.values()] };
+  return { direct: [...direct.values()], lastOfChains: [...lastOfChains.values()] };
 }
 
 const nodeKey = (categoryId: Id, nodeId: Id) => JSON.stringify([categoryId, nodeId]);
@@ -324,9 +320,9 @@ export function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet
  * reference with the least place stops being one and its data shows again.
  * Every peer with the same nodes picks the same one.
  */
-export function referenceRings(categories: LibraryDTO["categories"]): StorePath[] {
+export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO[] {
   const done = new Set<string>();
-  const rings: StorePath[] = [];
+  const rings: NodeRefDTO[] = [];
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const nodeId of Object.keys(category.nodes)) {
       const walked = new Map<string, [Id, Id]>();
@@ -336,7 +332,7 @@ export function referenceRings(categories: LibraryDTO["categories"]): StorePath[
         if (walked.has(key)) {
           const ring = [...walked].slice([...walked.keys()].indexOf(key));
           const [, [leastCategory, leastNode]] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
-          rings.push(["categories", leastCategory, "nodes", leastNode, "ref"]);
+          rings.push({ categoryId: leastCategory, nodeId: leastNode });
           break;
         }
         walked.set(key, at);
