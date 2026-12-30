@@ -356,7 +356,7 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
   commands?: () => MenuGroup[];
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the node menu and its actions in the command menu. */
+/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
@@ -377,7 +377,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
           // A canvas can hold a node of its own kind, whose id names no item.
-          if (node.type !== "skill" && node.type !== "reference" && node.type !== "text") return;
+          if (!node.type || !Object.hasOwn(nodeTypes, node.type)) return;
           const group = itemMenu(parseFlowId(node.id));
           if (!group) return;
           event.preventDefault();
