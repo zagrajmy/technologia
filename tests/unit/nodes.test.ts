@@ -255,21 +255,23 @@ describe("referenceRings", () => {
 });
 
 describe("referencesToOwnCategory", () => {
-  it("finds a reference that leads back to its own category through another category", () => {
+  it("finds once the last reference of the chains that lead back to their own category", () => {
     const back = {
-      c1: category({ a: reference("c2", "b"), d: node() }),
+      c1: category({ a: reference("c2", "b"), again: reference("c2", "b"), d: node() }),
       c2: category({ b: reference("c1", "d") }),
     };
-    expect(referencesToOwnCategory(back)).toEqual([
-      { categoryId: "c1", nodeId: "a", originalId: "d" },
-    ]);
+    expect(referencesToOwnCategory(back)).toEqual({
+      direct: [],
+      lastOfChains: [["categories", "c2", "nodes", "b", "ref"]],
+    });
   });
 
   it("finds a reference that names a node of its own category", () => {
     const own = { c1: category({ r: reference("c1", "s"), s: node() }) };
-    expect(referencesToOwnCategory(own)).toEqual([
-      { categoryId: "c1", nodeId: "r", originalId: "s" },
-    ]);
+    expect(referencesToOwnCategory(own)).toEqual({
+      direct: [{ categoryId: "c1", nodeId: "r", originalId: "s" }],
+      lastOfChains: [],
+    });
   });
 
   it("leaves a node, a reference to another category, a lost original and a ring", () => {
@@ -282,7 +284,7 @@ describe("referencesToOwnCategory", () => {
       }),
       c2: category({ m: node(), ring: reference("c1", "ring") }),
     };
-    expect(referencesToOwnCategory(fine)).toEqual([]);
+    expect(referencesToOwnCategory(fine)).toEqual({ direct: [], lastOfChains: [] });
   });
 });
 
