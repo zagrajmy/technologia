@@ -133,10 +133,14 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
 export function CommandsButton({ children }: { children: ReactNode }) {
   const { openCommands } = useCommands();
   return (
-    <button type="button" className="commands-button" onClick={openCommands}>
+    <Button
+      variant="outline"
+      className="justify-between text-muted-foreground"
+      onClick={openCommands}
+    >
       {children}
-      <kbd>Ctrl K</kbd>
-    </button>
+      <kbd className="font-sans text-xs">Ctrl K</kbd>
+    </Button>
   );
 }
 
@@ -146,24 +150,24 @@ function HistoryButtons() {
   const { history } = useWorkspace();
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button
-        type="button"
-        className="rail-button"
+      <Button
+        variant="outline"
+        className="justify-between"
         disabled={!history.undo}
         onClick={() => workspace.undo()}
       >
         Undo
         <Undo2Icon aria-hidden="true" className="size-4" />
-      </button>
-      <button
-        type="button"
-        className="rail-button"
+      </Button>
+      <Button
+        variant="outline"
+        className="justify-between"
         disabled={!history.redo}
         onClick={() => workspace.redo()}
       >
         Redo
         <Redo2Icon aria-hidden="true" className="size-4" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -280,15 +284,17 @@ function LibraryButton() {
         label="Library name"
         onCommit={(name) => workspace.renameLibrary(name)}
         idle={
-          <button
-            type="button"
-            className="library-button"
+          <Button
+            variant="outline"
+            className="w-full justify-between font-semibold"
             aria-haspopup="menu"
             onClick={(event) => menu(below(event.currentTarget), items)}
           >
-            <span className="nav-name">{library.meta.name || "Untitled library"}</span>
+            <span className="min-w-0 flex-1 truncate text-left">
+              {library.meta.name || "Untitled library"}
+            </span>
             <span aria-hidden="true">▾</span>
-          </button>
+          </Button>
         }
       />
     </div>
@@ -300,13 +306,13 @@ function ShareButton() {
   const { popover } = useOverlays();
 
   return (
-    <button
-      type="button"
-      className={share ? "rail-button live" : "rail-button"}
+    <Button
+      variant={share ? "highlighter" : "outline"}
+      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}
-    </button>
+    </Button>
   );
 }
 
@@ -354,13 +360,13 @@ function LoginButton() {
 
   if (!login) return null;
   return (
-    <button
-      type="button"
-      className="rail-button"
+    <Button
+      variant="outline"
+      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
     >
       {login.owner ? "Logged in" : "Log in"}
-    </button>
+    </Button>
   );
 }
 
