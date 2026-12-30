@@ -164,8 +164,11 @@ class YjsWriter implements StoreWriterProtocol {
   }
 }
 
-/** Runs when a store closes, and when a closed store loses its device copy. A store with `keep` stays in memory for the next open. */
-type Left = (store: YjsLibraryStore, keep: boolean) => void;
+/** What the set of stores does with a store that closes, and with a store that loses its device copy. */
+interface Hooks {
+  closed(store: YjsLibraryStore): void;
+  deleted(store: YjsLibraryStore): void;
+}
 
 class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #doc = new Y.Doc();
@@ -179,23 +182,17 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
   #moving: Y.UndoManager["undoStack"][number] | undefined;
   #updates = 0;
-  readonly #left: Left;
-  #loaded: Promise<unknown>;
-  #closed = false;
-  /** Another tab deleted the device copy, so the store must not stay in memory after it closes. */
-  #deleted = false;
+  readonly #hooks: Hooks;
+  #loaded: Promise<void>;
 
-  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions, left: Left) {
+  constructor(id: Id, signaling: string[], { steps, pauseMs }: HistoryOptions, hooks: Hooks) {
     this.#signaling = signaling;
-    this.#left = left;
+    this.#hooks = hooks;
     this.#persistence = new IndexeddbPersistence(databaseName(id), this.#doc);
-    this.#loaded = this.#persistence.whenSynced;
+    this.#loaded = this.#persistence.whenSynced.then(() => undefined);
     // The browser sends this event when a tab asks to delete the database.
     void this.#persistence.whenSynced.then(({ db }) =>
-      db?.addEventListener("versionchange", () => {
-        this.#deleted = true;
-        if (this.#closed) this.#left(this, false);
-      }),
+      db?.addEventListener("versionchange", () => this.#hooks.deleted(this)),
     );
     // The history records the writes with no origin. The device copy and the peers write with an origin of their own.
     this.#history = new Y.UndoManager(
@@ -358,14 +355,17 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     this.#listeners.clear();
     // The first change after the return is a step of its own.
     this.#history.stopCapturing();
-    this.#closed = true;
-    this.#left(this, !this.#deleted);
+    this.#hooks.closed(this);
   }
 
   /** Opens a closed store again. Another tab can write to the device copy in the meantime, so the store reads it again. */
   reopen(): void {
-    this.#closed = false;
-    this.#loaded = this.#loaded.then(() => fetchUpdates(this.#persistence));
+    this.#loaded = this.#reread();
+  }
+
+  async #reread(): Promise<void> {
+    await this.#persistence.whenSynced;
+    await fetchUpdates(this.#persistence);
   }
 
   /** Lets go of the device copy and ends the history. */
@@ -382,38 +382,49 @@ export class YjsLibraryStores implements LibraryStoresProtocol {
   readonly #signaling: string[];
   readonly #history: HistoryOptions;
   readonly #closed = new Map<Id, YjsLibraryStore>();
+  /** Open stores whose device copy another tab deleted. They end when they close. */
+  readonly #doomed = new WeakSet<YjsLibraryStore>();
 
   constructor(signaling: string[], history: HistoryOptions) {
     this.#signaling = signaling;
     this.#history = history;
   }
 
+  /** The tab holds one open store for each library. */
   open(id: Id): LibraryStoreProtocol {
     const kept = this.#closed.get(id);
-    if (!kept) return new YjsLibraryStore(id, this.#signaling, this.#history, this.#leave(id));
+    if (!kept) return new YjsLibraryStore(id, this.#signaling, this.#history, this.#hooks(id));
     this.#closed.delete(id);
     kept.reopen();
     return kept;
   }
 
-  /** Keeps a store that closed, in place of an older one of the same library, or ends it. The store that closed longest ago makes room. */
-  #leave(id: Id): Left {
-    return (store, keep) => {
-      const held = this.#closed.get(id);
-      if (!keep) {
-        if (held === store) this.#closed.delete(id);
-        store.end();
-      } else if (held !== store) {
-        held?.end();
-        this.#closed.delete(id);
-        this.#closed.set(id, store);
-        if (this.#closed.size > KEPT_CLOSED) {
-          const [oldest] = this.#closed.keys();
-          this.#closed.get(oldest)?.end();
-          this.#closed.delete(oldest);
+  #hooks(id: Id): Hooks {
+    return {
+      closed: (store) => {
+        if (this.#doomed.has(store)) store.end();
+        else this.#keep(id, store);
+      },
+      deleted: (store) => {
+        if (this.#closed.get(id) !== store) {
+          this.#doomed.add(store);
+          return;
         }
-      }
+        this.#closed.delete(id);
+        store.end();
+      },
     };
+  }
+
+  /** Keeps a closed store for the next open of its library. The store that closed longest ago makes room. */
+  #keep(id: Id, store: YjsLibraryStore): void {
+    this.#closed.set(id, store);
+    if (this.#closed.size <= KEPT_CLOSED) return;
+    for (const [oldest, kept] of this.#closed) {
+      kept.end();
+      this.#closed.delete(oldest);
+      break;
+    }
   }
 
   destroy(id: Id): Promise<void> {

@@ -154,7 +154,6 @@ it("keeps the history of a library that closes, and makes the first change after
   const store = paused.open(id);
   store.batch((w) => w.put(["labels", "before"], label));
   store.close();
-  store.close();
 
   const back = paused.open(id);
   expect(back.history()).toEqual({ undo: true, redo: false });
@@ -231,23 +230,6 @@ it("gives a library that opens again what another tab wrote, and undo leaves it 
   other.close();
 });
 
-it("keeps the store that closed last when two stores of one library close", () => {
-  const id = crypto.randomUUID();
-  const [first, second] = [stores.open(id), stores.open(id)];
-  first.batch((w) => w.put(["labels", "l1"], label));
-  first.close();
-  second.close();
-
-  const back = stores.open(id);
-  expect(back).toBe(second);
-  expect(back.history()).toEqual({ undo: false, redo: false });
-  // The store is open now, so the next open of the library makes a store of its own.
-  const beside = stores.open(id);
-  expect(beside).not.toBe(back);
-  back.close();
-  beside.close();
-});
-
 it("ends the history of a library that it destroys", async () => {
   const id = crypto.randomUUID();
   const store = stores.open(id);
@@ -279,22 +261,67 @@ it("ends a closed library that another tab destroys", async () => {
   back.close();
 });
 
-it("ends an open library that another tab destroys once it closes, and keeps a later store of it", async () => {
+it("ends an open library that another tab destroys once it closes", async () => {
   const id = crypto.randomUUID();
   const store = stores.open(id);
   store.batch((w) => w.put(["labels", "l1"], label));
   await store.loaded();
   await tab().destroy(id);
 
-  const later = stores.open(id);
-  later.batch((w) => w.put(["labels", "l2"], label));
-  later.close();
   store.close();
   const back = stores.open(id);
-  expect(back).toBe(later);
-  expect(Object.keys(back.read().labels)).toEqual(["l2"]);
-  expect(back.history()).toEqual({ undo: true, redo: false });
+  await back.loaded();
+  expect(back).not.toBe(store);
+  expect(back.read().labels).toEqual({});
+  expect(back.history()).toEqual({ undo: false, redo: false });
   back.close();
+});
+
+it("opens a library again after one read of the device copy failed", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  await store.loaded();
+  store.close();
+
+  const refuse = vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementationOnce(() => {
+    throw new Error("The device refused the read.");
+  });
+  const failed = stores.open(id);
+  await expect(failed.loaded()).rejects.toThrow("The device refused the read.");
+  refuse.mockRestore();
+  failed.close();
+
+  const back = stores.open(id);
+  await expect(back.loaded()).resolves.toBeUndefined();
+  back.close();
+});
+
+it("reads a copy with missing or wrong fields as a complete library", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    putRaw(w, ["categories", "bare"], { name: "Magic", pinned: false });
+    putRaw(w, ["categories", "odd"], { name: 7, nodes: { a: { name: "Spark", x: "left" } } });
+    putRaw(w, ["labels", "l1"], { name: "owned" });
+    putRaw(w, ["meta", "name"], null);
+  });
+
+  expect(store.read()).toEqual({
+    meta: { name: "" },
+    theme: { preset: "device", grid: true },
+    themes: {},
+    categories: {
+      bare: { name: "Magic", pinned: false, nodes: {}, edges: {} },
+      odd: {
+        name: "",
+        pinned: false,
+        nodes: { a: { name: "Spark", description: "", x: 0, y: 0, labels: {} } },
+        edges: {},
+      },
+    },
+    labels: { l1: { name: "owned", sign: "", colour: "#495057" } },
+    texts: {},
+  });
+  store.close();
 });
 
 it("leaves out a malformed entry and keeps the valid ones beside it", () => {

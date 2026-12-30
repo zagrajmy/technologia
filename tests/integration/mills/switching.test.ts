@@ -1,42 +1,13 @@
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
 
-import type { LibraryRefDTO } from "../../../src/pacts";
-
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
-import { WorkspaceService } from "../../../src/mills/workspace";
-
-/** The switching test touches no file, so each method of the file port fails when called. */
-function noFile(): never {
-  throw new Error("The switching test must not use the file port.");
-}
+import { workspaceOn } from "../workspace";
 
 /** One tab with its own list of libraries. */
 function tab() {
-  let libraries: LibraryRefDTO[] = [];
-  const workspace = new WorkspaceService(
-    {
-      libraries: () => libraries,
-      saveLibraries: (saved) => {
-        libraries = saved;
-      },
-      currentId: () => null,
-      saveCurrentId: () => {},
-      subscribe: () => () => {},
-    },
-    new YjsLibraryStores([], { steps: 3, pauseMs: 0 }),
-    { choose: noFile, parse: noFile, download: noFile },
-    {
-      list: async () => [],
-      save: async () => "",
-      load: async () => null,
-      delete: async () => {},
-      openView: async () => "",
-      closeView: async () => {},
-      view: async () => null,
-    },
-  );
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs: 0 }));
   return { workspace, library: new LibraryService(() => workspace.store()) };
 }
 

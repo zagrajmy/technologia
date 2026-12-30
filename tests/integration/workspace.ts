@@ -1,0 +1,35 @@
+import type { LibraryRefDTO, LibraryStoresProtocol } from "../../src/pacts";
+
+import { WorkspaceService } from "../../src/mills/workspace";
+
+/** These tests touch no file, so each method of the file port fails when called. */
+function noFile(): never {
+  throw new Error("The test must not use the file port.");
+}
+
+/** One device: its own list of libraries, on the given stores. */
+export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
+  let libraries: LibraryRefDTO[] = [];
+  return new WorkspaceService(
+    {
+      libraries: () => libraries,
+      saveLibraries: (saved) => {
+        libraries = saved;
+      },
+      currentId: () => null,
+      saveCurrentId: () => {},
+      subscribe: () => () => {},
+    },
+    stores,
+    { choose: noFile, parse: noFile, download: noFile },
+    {
+      list: async () => [],
+      save: async () => "",
+      load: async () => null,
+      delete: async () => {},
+      openView: async () => "",
+      closeView: async () => {},
+      view: async () => null,
+    },
+  );
+}

@@ -2,12 +2,12 @@ import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
-import type { LibraryRefDTO, NodeDTO } from "../../../src/pacts";
+import type { NodeDTO } from "../../../src/pacts";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
 import { origin } from "../../../src/mills/nodes";
-import { WorkspaceService } from "../../../src/mills/workspace";
+import { workspaceOn } from "../workspace";
 
 // y-webrtc allows one provider for each room in a process, so the test carries the changes between the documents itself.
 const documents = vi.hoisted((): Y.Doc[] => []);
@@ -23,38 +23,9 @@ vi.mock("y-webrtc", () => ({
   },
 }));
 
-const stores = new YjsLibraryStores([], { steps: 3, pauseMs: 0 });
-
-/** The merging test touches no file, so each method of the file port fails when called. */
-function noFile(): never {
-  throw new Error("The merging test must not use the file port.");
-}
-
-/** One device: its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
+/** One device: its own stores, its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
 function peer() {
-  let libraries: LibraryRefDTO[] = [];
-  const workspace = new WorkspaceService(
-    {
-      libraries: () => libraries,
-      saveLibraries: (saved) => {
-        libraries = saved;
-      },
-      currentId: () => null,
-      saveCurrentId: () => {},
-      subscribe: () => () => {},
-    },
-    stores,
-    { choose: noFile, parse: noFile, download: noFile },
-    {
-      list: async () => [],
-      save: async () => "",
-      load: async () => null,
-      delete: async () => {},
-      openView: async () => "",
-      closeView: async () => {},
-      view: async () => null,
-    },
-  );
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs: 0 }));
   workspace.share();
   const doc = documents.at(-1);
   if (!doc) throw new Error("The store made no provider.");

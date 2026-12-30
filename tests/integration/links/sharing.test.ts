@@ -119,17 +119,6 @@ it.each([
   },
 );
 
-it("destroys the document of a closed store when a later store of the library closes", () => {
-  const id = crypto.randomUUID();
-  const [first, second] = [stores.open(id), stores.open(id)];
-  first.share("room", "key", () => {});
-  const doc = providers.made.at(-1)?.doc;
-  first.close();
-  expect(doc?.isDestroyed).toBe(false);
-  second.close();
-  expect(doc?.isDestroyed).toBe(true);
-});
-
 it("leaves the change of a peer in place when it undoes its own step", () => {
   const store = stores.open(crypto.randomUUID());
   store.share("room", "key", () => {});
