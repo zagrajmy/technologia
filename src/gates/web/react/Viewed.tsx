@@ -109,7 +109,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
           sidebar={{
             header: (
               <>
-                <p className="nav-name px-2">{canvas.library.meta.name || "Untitled library"}</p>
+                <p className="truncate px-2">{canvas.library.meta.name || "Untitled library"}</p>
                 <CommandsButton>Search</CommandsButton>
               </>
             ),

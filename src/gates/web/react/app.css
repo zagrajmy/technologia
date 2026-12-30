@@ -10,6 +10,8 @@
   --line: light-dark(#c5d0dd, #2c4266);
   --blue: light-dark(#2b59c3, #8fb1ff);
   --marker: #ffd43b;
+  /* The marker is the same in light and dark, so the text on it is always dark. */
+  --marker-foreground: #16233b;
   /* Around a selected node: what it requires, and what it unlocks. */
   --requires: light-dark(#7048e8, #b197fc);
   --unlocks: light-dark(#0c8599, #66d9e8);
@@ -132,50 +134,6 @@ textarea {
 .blank p {
   max-width: 44ch;
   color: var(--faint);
-}
-
-/* Rail */
-
-.library-button,
-.rail-button,
-.commands-button {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-}
-
-.library-button {
-  font-weight: 600;
-}
-
-.commands-button {
-  color: var(--faint);
-}
-
-.commands-button kbd {
-  font: inherit;
-  font-size: 0.85rem;
-}
-
-.rail-button:disabled {
-  color: var(--faint);
-  cursor: default;
-}
-
-.rail-button.live {
-  background: var(--marker);
-  border-color: var(--marker);
-  color: #16233b;
-  font-weight: 600;
-}
-
-.nav-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .more {
@@ -461,7 +419,7 @@ input.editing {
 .command mark {
   border-radius: 2px;
   background: var(--marker);
-  color: #16233b;
+  color: var(--marker-foreground);
 }
 
 .command-empty {
@@ -515,7 +473,7 @@ input.editing {
 .chip[aria-pressed="true"] {
   background: var(--marker);
   border-color: var(--marker);
-  color: #16233b;
+  color: var(--marker-foreground);
   font-weight: 500;
 }
 
@@ -786,10 +744,10 @@ input.editing {
 
 .skill.next {
   --fill: var(--marker);
-  --edge: #16233b;
+  --edge: var(--marker-foreground);
   --ring: 0px;
   --glow: 5px;
-  color: #16233b;
+  color: var(--marker-foreground);
 }
 
 .skill.dim {
