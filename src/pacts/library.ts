@@ -39,11 +39,14 @@ export interface ReferenceDTO {
   x: number;
   y: number;
   ref: NodeRefDTO;
-  /**
-   * The description and the labels that a merged node holds in the store
-   * under its reference. No file holds them. Absent when both are empty.
-   */
-  kept?: { description: string; labels: Record<Id, true> };
+}
+
+export type ContentDTO = Pick<NodeDTO, "description" | "labels">;
+
+/** What a merged node holds in the store under its reference. No file holds it. */
+export interface MergedDTO extends ContentDTO {
+  /** What the merge copied to the original. Without it, the view adds nothing for this node. */
+  carried?: ContentDTO;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -140,6 +143,8 @@ export interface LibraryDTO {
   labels: Record<Id, LabelDTO>;
   /** A reader leaves out a text whose category is gone. */
   texts: Record<Id, TextDTO>;
+  /** By category id and node id of the reference. A reference that holds nothing is left out. */
+  merged: Record<Id, Record<Id, MergedDTO>>;
 }
 
 export const FILE_VERSION = 1;
@@ -287,6 +292,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "labels", Id], value: true]
   | [path: readonly ["categories", Id, "nodes", Id, "shape"], value: NodeShape]
   | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
+  | [path: readonly ["categories", Id, "nodes", Id, "carried"], value: ContentDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string]

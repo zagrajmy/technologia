@@ -18,6 +18,7 @@ const node = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
 it("reads an empty library before anything is written", () => {
   const store = stores.open(crypto.randomUUID());
   expect(store.read()).toEqual({
+    merged: {},
     meta: { name: "" },
     theme: { preset: "device", grid: true },
     themes: {},
@@ -333,6 +334,7 @@ it("reads a copy with missing or wrong fields as a complete library", () => {
   });
 
   expect(store.read()).toEqual({
+    merged: {},
     meta: { name: "" },
     theme: { preset: "device", grid: true },
     themes: {},
@@ -367,6 +369,7 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
 
   // A left-out entry has no key at all, which only the strict comparison checks.
   expect(store.read()).toStrictEqual({
+    merged: {},
     meta: { name: "" },
     theme: { preset: "device", grid: true },
     themes: {},
@@ -397,14 +400,27 @@ it("keeps a reference with its original and leaves out one that names no node", 
       ...reference,
       labels: { l: true },
     });
+    putRaw(w, ["categories", "c2", "nodes", "full"], {
+      ...reference,
+      description: "d",
+      carried: { description: "c", labels: { l: true } },
+    });
   });
 
-  // A merged node keeps its data under its reference. Only a description or a label reads as kept.
+  // A merged node keeps its data under its reference, and the snapshot holds it apart from the node.
   expect(store.read().categories.c2?.nodes).toEqual({
     r: reference,
     old: reference,
-    told: { ...reference, kept: { description: "d", labels: {} } },
-    marked: { ...reference, kept: { description: "", labels: { l: true } } },
+    told: reference,
+    marked: reference,
+    full: reference,
+  });
+  expect(store.read().merged).toEqual({
+    c2: {
+      told: { description: "d", labels: {} },
+      marked: { description: "", labels: { l: true } },
+      full: { description: "d", labels: {}, carried: { description: "c", labels: { l: true } } },
+    },
   });
   store.close();
 });

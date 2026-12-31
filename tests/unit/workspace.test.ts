@@ -14,7 +14,7 @@ import {
   type SavedLibrariesGatewayProtocol,
 } from "../../src/pacts/saved";
 import { type LibraryIndexProtocol, type LibraryRefDTO } from "../../src/pacts/workspace";
-import { category, fakeStore, library, named, node, reference, text } from "./helpers";
+import { category, fakeStore, library, node, reference, text } from "./helpers";
 
 const TWO_LIBRARIES = {
   libraries: [
@@ -264,15 +264,17 @@ describe("WorkspaceService", () => {
     });
   });
 
-  it("exports a merged node without what it keeps under its reference", () => {
+  it("exports what a merged node adds to its original, and not what it holds", () => {
     const { service, files, opened } = setupWorkspace();
-    const kept = { description: "About A", labels: { la: true as const } };
-    const categories = { c1: category({ a: { ...reference("c2", "b"), kept }, n: node() }) };
-    opened.get("lib1")?.store.read.mockReturnValue(library({ categories }));
+    const categories = { c1: category({ a: reference("c2", "b") }), c2: category({ b: node() }) };
+    const held = { description: "About A", labels: {}, carried: { description: "", labels: {} } };
+    opened
+      .get("lib1")
+      ?.store.read.mockReturnValue(library({ categories, merged: { c1: { a: held } } }));
     service.exportLibrary();
-    expect(files.download.mock.lastCall?.[1].categories).toEqual({
-      c1: category({ a: reference("c2", "b"), n: node() }),
-    });
+    const file = files.download.mock.lastCall?.[1];
+    expect(file).not.toHaveProperty("merged");
+    expect(file?.categories.c2).toEqual(category({ b: { ...node(), description: "About A" } }));
   });
 
   it("exports one category with every label and with its own texts", () => {
@@ -582,53 +584,6 @@ describe("WorkspaceService", () => {
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
-  });
-
-  const line = {
-    c1: category({
-      a: { ...reference("c2", "b"), kept: { description: "About A", labels: { la: true } } },
-      x: node(),
-    }),
-    c2: category({ b: reference("c3", "c") }),
-    c3: category({ c: named("C", "About C") }),
-  };
-
-  it("gives an original what a reference kept behind another reference, outside the history", () => {
-    const { opened } = setupWorkspace();
-    const fake = opened.get("lib1");
-    fake?.store.read.mockReturnValue(library({ categories: line }));
-    fake?.writer.put.mockImplementation(() => {
-      fake.store.read.mockReturnValue(library({}));
-    });
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.writer.put.mock.calls).toEqual([
-      [["categories", "c1", "nodes", "a", "ref"], { categoryId: "c3", nodeId: "c" }],
-      [["categories", "c3", "nodes", "c", "description"], "About C\n\nAbout A"],
-      [["categories", "c3", "nodes", "c", "labels", "la"], true],
-    ]);
-    expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
-    expect(fake?.store.batch).not.toHaveBeenCalled();
-  });
-
-  it("moves no kept content while another repair is left", () => {
-    const { opened } = setupWorkspace();
-    const fake = opened.get("lib1");
-    const linked = { ...line, c1: category(line.c1.nodes, [["x", "a"]]) };
-    fake?.store.read.mockReturnValue(library({ categories: linked }));
-    fake?.writer.remove.mockImplementation(() => {
-      fake.store.read.mockReturnValue(library({}));
-    });
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "x>a"]]]);
-    expect(fake?.writer.put).not.toHaveBeenCalled();
-  });
-
-  it("writes nothing for a library with no content to move", () => {
-    const { opened } = setupWorkspace();
-    const fake = opened.get("lib1");
-    fake?.store.read.mockReturnValue(library({ categories: { c3: line.c3 } }));
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.store.batchUnrecorded).not.toHaveBeenCalled();
   });
 
   it("leaves a chain of references that does not close", () => {

@@ -33,6 +33,7 @@ it("shows the content of a copy, without the links that miss a node", () => {
     categories: { c1: category({ a: node() }, [], true), c2: category({}) },
     labels: COPY.file.labels,
     texts: {},
+    merged: {},
   });
   expect(service.board().map(({ categoryId }) => categoryId)).toEqual(["c1"]);
   expect(service.search("c").categories.map(({ categoryId }) => categoryId)).toEqual(["c1", "c2"]);
