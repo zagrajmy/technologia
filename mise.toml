@@ -1,14 +1,18 @@
 [tools]
-aube = "2.10.0"
+aube = "2.13.0"
 node = "26.15.1"
 "pipx:tingle" = "0.9.0"
 "pipx:mkdocs" = { version = "1.6.1", uvx_args = "--with mkdocs-material==9.8.2" }
-uv = "0.13.10"
+uv = "0.14.0"
 resvg = "0.51.0"
 
 [tasks.install]
 description = "Install dependencies"
 run = "aube install"
+
+[tasks.update]
+description = "Upgrade the mise tools and the dependencies, then list what stays outdated"
+run = ["mise upgrade --bump --minimum-release-age=7d", "aube update", "aube outdated"]
 
 [tasks.dev]
 description = "Start the app and the save service"

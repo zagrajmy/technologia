@@ -49,7 +49,7 @@ name = "ts-suppress"
 type = "regex_count"
 group = "typing"
 description = "Type checks suppressed."
-pattern = '@ts-(ignore|expect-error|nocheck)'
+pattern = "@ts-(ignore|expect-error|nocheck)"
 
 [[metrics]]
 name = "type-any"
