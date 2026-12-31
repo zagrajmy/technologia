@@ -275,16 +275,16 @@ export function referenceRepairs(categories: LibraryDTO["categories"]): Referenc
 
   // The categories of the references behind each place, filled from the far ends back.
   // `back` holds each reference with a reference of the category of its original behind it.
-  // shortcut: one set for each reference, so a chain through thousands of categories
-  // costs quadratic time; share the sets if such a file appears.
   const behind = new Map<string, Set<Id>>();
   const back = new Set<string>();
   for (const { at, parent } of order.toReversed()) {
     const own = behind.get(placeKey(at)) ?? new Set<Id>();
     if (own.has(parent.categoryId)) back.add(placeKey(at));
-    const above = behind.get(placeKey(parent)) ?? new Set<Id>();
-    for (const categoryId of own) above.add(categoryId);
-    behind.set(placeKey(parent), above.add(at.categoryId));
+    const above = behind.get(placeKey(parent));
+    // The smaller set goes into the larger one, so a long chain stays cheap.
+    const [from, into] = above && above.size > own.size ? [own, above] : [above ?? [], own];
+    for (const categoryId of from) into.add(categoryId);
+    behind.set(placeKey(parent), into.add(at.categoryId));
   }
 
   const replaced: OwnCategoryReference[] = [];
@@ -307,18 +307,16 @@ export function withRestored(
   categories: LibraryDTO["categories"],
   restored: readonly NodeRefDTO[],
 ): Record<Id, LinkedCategory> {
-  const repaired: Record<Id, LinkedCategory> = Object.fromEntries(
-    Object.entries(categories).map(([id, category]) => [
-      id,
-      { ...category, nodes: { ...category.nodes } },
-    ]),
+  const places = new Set(restored.map(placeKey));
+  return Object.fromEntries(
+    Object.entries(categories).map(([categoryId, category]) => {
+      const nodes = Object.entries(category.nodes).map(([nodeId, node]) => [
+        nodeId,
+        places.has(placeKey({ categoryId, nodeId })) ? { x: node.x, y: node.y } : node,
+      ]);
+      return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }];
+    }),
   );
-  for (const { categoryId, nodeId } of restored) {
-    const { nodes } = repaired[categoryId]!;
-    const { x, y } = nodes[nodeId]!;
-    nodes[nodeId] = { x, y };
-  }
-  return repaired;
 }
 
 /**
@@ -385,8 +383,11 @@ export function replaceWithOriginals(
  * behind.
  */
 export function linksIntoReferences(category: LinkedCategory): Id[] {
+  const references = new Set(
+    Object.entries(category.nodes).flatMap(([id, node]) => ("ref" in node ? [id] : [])),
+  );
   return Object.entries(withoutLooseLinks(category).edges)
-    .filter(([, edge]) => "ref" in category.nodes[edge.target]!)
+    .filter(([, edge]) => references.has(edge.target))
     .map(([id]) => id);
 }
 

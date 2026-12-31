@@ -460,6 +460,15 @@ describe("referenceRepairs", () => {
     expect(referenceRepairs(forked)).toEqual({ restored: [place("c2", "b")], replaced: [] });
   });
 
+  it("keeps the categories of a long branch when a short branch joins it", () => {
+    const joined = {
+      c1: category({ hub: reference("c2", "t") }),
+      c3: category({ short: reference("c1", "hub"), mid: reference("c1", "hub") }),
+      c2: category({ deep: reference("c3", "mid"), t: node() }),
+    };
+    expect(referenceRepairs(joined)).toEqual({ restored: [place("c1", "hub")], replaced: [] });
+  });
+
   it("leaves a node, a reference to another category, a lost original and what leads to it", () => {
     const fine = {
       c1: category({
