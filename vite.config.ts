@@ -12,21 +12,8 @@ export default defineConfig({
       "/signaling": { target: "http://127.0.0.1:4444", ws: true },
       "/api": "http://127.0.0.1:4445",
     },
-    fs: {
-      // This list replaces the default of Vite, so the first six entries repeat it. The rest
-      // keep the local database of the save service and the local tool settings off the server.
-      deny: [
-        ".env",
-        ".env.*",
-        "*.{crt,pem,key,p12,pfx,cer,der}",
-        ".npmrc",
-        ".yarnrc.yml",
-        "**/.git/**",
-        "**/.service-data/**",
-        ".mise.local.toml",
-        "**/.claude/**",
-      ],
-    },
+    // Only what the app loads. A list of private files to refuse misses the next one.
+    fs: { allow: ["index.html", "src", "node_modules"] },
   },
   test: {
     // Stryker copies the tests into its working folder, and a stopped run leaves the copy behind.
