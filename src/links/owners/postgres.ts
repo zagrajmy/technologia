@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import type { Id } from "../../pacts/common";
 import type {
+  CreationLimitDTO,
   OwnerPasskeyDTO,
   OwnerStoreProtocol,
   PasskeyDTO,
@@ -18,6 +19,9 @@ import type { SqlProtocol } from "../sql/postgres";
  * The lock is `for no key update`: it makes two renewals of one owner wait for
  * each other, and it does not block the login that a spent code creates, which
  * holds a key share lock on the owner row.
+ *
+ * `create_owner` is a function for the same reason: its count sees the
+ * creations of the address that it waited for.
  */
 const SCHEMA = `do $$ begin
   create table if not exists owners (
@@ -67,9 +71,29 @@ const SCHEMA = `do $$ begin
     insert into recovery_codes (code_hash, owner_id)
       select hash, p_owner from json_array_elements_text(p_hashes) hash;
   end $f$;
+  create or replace function create_owner(
+    p_owner uuid, p_now timestamptz, p_address text, p_credential text, p_key text,
+    p_counter bigint, p_hashes json, p_label text, p_since timestamptz, p_limit int
+  ) returns boolean
+  language plpgsql as $f$
+  begin
+    perform pg_advisory_xact_lock(hashtextextended(p_address, 0));
+    if (select count(*) from owner_creations
+        where address = p_address and created_at >= p_since) >= p_limit then
+      return false;
+    end if;
+    insert into owners (id, created_at) values (p_owner, p_now);
+    insert into owner_creations (address, created_at) values (p_address, p_now);
+    insert into recovery_codes (code_hash, owner_id)
+      select hash, p_owner from json_array_elements_text(p_hashes) hash;
+    insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
+      values (p_credential, p_owner, p_key, p_counter, p_now, p_label);
+    return true;
+  end $f$;
 end $$`;
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
+const createdRows = z.tuple([z.object({ create_owner: z.boolean() })]);
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
 const ownerRows = z.array(z.object({ owner_id: z.string() }));
 const removalRows = z.tuple([z.object({ removed: z.coerce.number(), held: z.coerce.number() })]);
@@ -145,19 +169,11 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     address: string,
     now: Date,
     codeHashes: string[],
-  ): Promise<void> {
-    // One statement, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
-    await this.#sql.query(
-      `with
-        new_owner as
-          (insert into owners (id, created_at) values ($1, $2)),
-        creation as
-          (insert into owner_creations (address, created_at) values ($3, $2)),
-        codes as
-          (insert into recovery_codes (code_hash, owner_id)
-            select hash, $1 from json_array_elements_text($7) hash)
-      insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
-        values ($4, $1, $5, $6, $2, $8)`,
+    limit: CreationLimitDTO,
+  ): Promise<boolean> {
+    // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
+    const { rows } = await this.#sql.query(
+      "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
       [
         passkey.ownerId,
         now,
@@ -167,8 +183,11 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         passkey.counter,
         JSON.stringify(codeHashes),
         passkey.label,
+        limit.since,
+        limit.owners,
       ],
     );
+    return createdRows.parse(rows)[0].create_owner;
   }
 
   async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
