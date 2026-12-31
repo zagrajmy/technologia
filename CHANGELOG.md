@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning].
   a hexagon in place of the rectangle. The shape syncs with the library,
   shows on the pinned board and on a reference to the node, and travels in
   exported files. The file format gains the optional `shape` field of a node
-  and stays version 1.
+  and stays version 1. An earlier version of the app imports a file with
+  shapes, and drops them without a message.
 - Save service: an optional server next to the app, started with
   `mise run service`. A person creates an owner with one passkey and logs in
   again with it through **Log in** in the sidebar. The service keeps no name,
