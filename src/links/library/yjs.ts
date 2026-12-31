@@ -175,6 +175,21 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const [key, child] of Object.entries(value)) assign(map, key, child);
 }
 
+const withLabels = (node: unknown): unknown =>
+  isRecord(node) && !Object.hasOwn(node, LABELS_KEY) ? { ...node, [LABELS_KEY]: {} } : node;
+
+/**
+ * `value` with a labels map in each node that it makes. Two devices that each
+ * made the map of one node later would keep one map and lose the label in the other.
+ */
+function withLabelMaps([root, ...keys]: readonly string[], value: unknown): unknown {
+  if (root !== "categories") return value;
+  if (keys.length === NODE_LABELS_DEPTH && keys[1] === "nodes") return withLabels(value);
+  if (!isRecord(value) || !isRecord(value["nodes"])) return value;
+  const nodes = Object.entries(value["nodes"]).map(([id, node]) => [id, withLabels(node)]);
+  return { ...value, nodes: Object.fromEntries(nodes) };
+}
+
 function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
   return rest.at(-1) ?? first;
 }
@@ -189,7 +204,7 @@ class YjsWriter implements StoreWriterProtocol {
   put(...[path, value]: StoreWrite): void {
     const parent = this.#parent(path, true);
     if (!parent) return;
-    assign(parent, lastKey(path), value);
+    assign(parent, lastKey(path), withLabelMaps(path, value));
   }
 
   remove(path: StorePath): void {
@@ -199,7 +214,7 @@ class YjsWriter implements StoreWriterProtocol {
   /**
    * The map that holds the last key of `path`, when every map on the way exists.
    * A write also makes the labels map of a node that exists but has none, as a
-   * reference that became a node again has none.
+   * node from a copy that made no such map for a reference has none.
    */
   #parent(
     [root, ...keys]: readonly [string, string, ...string[]],
