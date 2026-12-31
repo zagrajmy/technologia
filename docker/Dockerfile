@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY mise.toml package.json aube-lock.yaml ./
 
-# The other tools in mise.toml check the repository; the build needs these two.
+# The other tools in mise.toml measure debt and build the docs site; the build needs these two.
 RUN mise trust && mise install aube node
 
 FROM tools AS deps

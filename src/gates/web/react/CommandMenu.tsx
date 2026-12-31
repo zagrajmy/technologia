@@ -20,7 +20,7 @@ import { useView, type View } from "./view";
 type Groups = () => MenuGroup[];
 
 interface CommandsState {
-  /** True while the menu that holds the search and every action is open. */
+  /** True while the command menu is open. */
   commandsOpen: boolean;
   openCommands(): void;
   closeCommands(): void;
@@ -94,8 +94,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Every action of the app, and a search through the categories and nodes of
- * the library. `screen` gives the actions that only the screen can do. A page
+ * The actions of the library, the open category and the screen, and a search
+ * through the categories and nodes of the library. `screen` gives the actions that only the screen can do. A page
  * that is not editable keeps the search and the actions that change nothing.
  */
 function CommandMenu({ screen }: { screen: Groups | null }) {

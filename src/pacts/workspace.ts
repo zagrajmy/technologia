@@ -5,7 +5,7 @@ import { type ListedLibraryDTO, type LoadMode, type LibraryCopyDTO, type ReviewD
 export interface LibraryRefDTO {
   id: Id;
   name: string;
-  /** The stored copy of the save service that this device last saved or loaded. */
+  /** The stored copy of the save service that this device last saved, loaded or found equal to its own. */
   revision?: string;
 }
 

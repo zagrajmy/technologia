@@ -56,12 +56,13 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   library and can change it. Each person keeps a copy.
 - **Themes.** Pick a pre-made theme for the canvas of a library, replace
   single colours, save them as a named theme and hide the grid. Everyone who shares the library sees it.
-- **Libraries.** A library holds categories and labels. Create, rename,
+- **Libraries.** A library holds categories, labels, the texts on its canvases and its themes. Create, rename,
   switch and delete libraries in the menu at the top of the sidebar.
 - **Files.** Export a library or one category to a JSON file. Import adds the
-  file's content to the open library. A category or label in the file
-  replaces the one with the same id, so importing an old export removes the
-  nodes added since. [The file format](https://technologia.fancysnake.dev/file-format/) is written so
+  file's content to the open library. A category, label, text or saved theme in
+  the file replaces the one with the same id, so importing an old export
+  removes the nodes added since. A theme in the file replaces the theme of the
+  library. [The file format](https://technologia.fancysnake.dev/file-format/) is written so
   that you can paste it into a language model and ask for a whole tree.
 - **Example library.** Add `#demo` to the address of the app. The app adds an
   example library to your device and opens it: spells of four elements and
@@ -82,8 +83,8 @@ for each task.
 
 <!-- --8<-- [start:data] -->
 
-The app has no database. A library lives in the browser's IndexedDB, and in
-the files you export. Shared changes travel between browsers over WebRTC.
+A library lives in the browser's IndexedDB, and in the files you export. A
+site that runs the save service can also keep a copy. Shared changes travel between browsers over WebRTC.
 
 WebRTC needs a signaling server so that two browsers can find each other. The
 server passes connection messages and stores nothing. A share link works while
@@ -97,8 +98,7 @@ owner in when the passkey is lost. The service keeps only the hash of a code.
 A logged-in owner saves a library to the service and
 loads it on another device. The owner can turn on a view link, which shows the
 saved library to everyone who has the link. The service keeps a saved library
-as its export file, not encrypted. Without the service the app works as before and shows no
-login.
+as its export file, not encrypted. Without the service the app shows no login, and everything else works.
 <!-- --8<-- [end:data] -->
 
 ## Run it
@@ -241,8 +241,8 @@ copy the folder.
 
 The dump holds every saved library, and the network addresses of recent
 sign-ups, in readable form. Keep each backup private. Delete old backups on a
-schedule, because the service removes those addresses after an hour but a
-backup keeps them.
+schedule, because the service removes an address at the first sign-up or login prompt that
+starts an hour or more after the sign-up, but a backup keeps it.
 
 Restore into an empty database, then start the service:
 

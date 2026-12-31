@@ -122,7 +122,7 @@ export interface SavedLibraryStoreProtocol {
   viewed(token: string): Promise<StoredLibraryDTO | null>;
 }
 
-/** The saved libraries of the logged-in owner, as the app reaches them. Every method rejects with `NotLoggedInError`. */
+/** The saved libraries of the logged-in owner, as the app reaches them. Every method but `view` rejects with `NotLoggedInError`. */
 export interface SavedLibrariesGatewayProtocol {
   list(): Promise<ListedLibraryDTO[]>;
   /**

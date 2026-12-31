@@ -180,7 +180,8 @@ the actions of the canvas, the selected node, the open category and the
 library, and the label highlights.
 
 - To find an action, type a part of its name.
-- To find a category or a node, type a part of its name or its description.
+- To find a category, type a part of its name. To find a node, type a part of
+  its name or its description.
 - To go to a result, click it. A node result opens its category, selects the
   node and puts it in the middle of the canvas.
 
@@ -219,7 +220,8 @@ Open the library menu and choose **Theme…**.
 - To save the colours you changed, type a name and click **Save theme**. The
   saved theme shows beside the pre-made themes. To change a saved theme, pick
   it, change its colours and save them under the same name.
-- To delete a saved theme, pick it and click **Delete theme**. The canvas
+- To delete a saved theme, pick it and click the button that starts
+  with **Delete theme**. The canvas
   keeps its colours.
 
 Colours that you changed and did not save show as **Unsaved**. When you pick
@@ -267,7 +269,8 @@ library menu shows two more commands once you are logged in.
   lists what the save changes in the saved copy, and you confirm or cancel.
   Nothing is saved in the background: you start every save.
 - To see what is saved, choose **Saved libraries…**. Each saved library has
-  **Load**, **View link** and **Delete**.
+  **Load**, **View link** and **Delete**. The button reads **View link: on**
+  while the link is on.
 - **Load** opens the saved library. When your device holds a copy of that
   library, the app asks what to do. **Replace the copy on this device** opens
   that copy and lists what the load changes in it. Confirm, and the saved
@@ -339,14 +342,16 @@ The service answers 60 requests for view links from one network address in a
 minute.
 
 The list shows the library name, the theme, and each category, node,
-reference, link and label that is added, changed or removed. A category that
+reference, text, link and label that is added, changed or removed. A change
+to a saved theme shows as the theme. A category that
 only one copy holds is one line. When the two copies are the same, the app
 says so and replaces nothing.
 
 When another device saved the library after your device last saved or loaded
 it, the list of a save says so. The save then replaces the work from that
-device. The service refuses a save or a load when the saved copy changes
-after the app made the list. Start again to see the new list. The app does
+device. The app refuses a save or a load when the saved copy changes
+after it made the list. It also refuses when the copy on your device changes
+after the list. Start again to see the new list. The app does
 not merge two copies.
 
 One saved library can take 1 MB. One owner can keep 100 saved libraries, and

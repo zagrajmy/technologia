@@ -2,7 +2,7 @@ import { type Id, RefusalError } from "./common";
 
 // The save service and the app share these shapes.
 
-/** A person who owns saved libraries. The save service holds no other data about them. */
+/** A person who owns saved libraries. The app knows an owner by this id only. */
 export interface OwnerDTO {
   id: Id;
 }
