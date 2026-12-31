@@ -31,7 +31,7 @@ RUN mise run build && mise run service:build
 # Keep this version in sync with `node` in mise.toml.
 FROM node:26.15.1-alpine AS prod
 
-COPY --from=caddy:2.10-alpine /usr/bin/caddy /usr/bin/caddy
+COPY --from=caddy:2.11-alpine /usr/bin/caddy /usr/bin/caddy
 
 WORKDIR /app
 
