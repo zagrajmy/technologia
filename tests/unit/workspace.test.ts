@@ -1556,23 +1556,49 @@ describe("WorkspaceService", () => {
     expect(fake?.store.undo).toHaveBeenCalledOnce();
   });
 
-  it("names the step that the store of the open library would take back", () => {
-    const { service, opened } = setupWorkspace();
-    opened.get("lib1")?.store.step.mockReturnValue(7);
-    expect(service.step()).toBe(7);
-  });
-
-  it("undoes a step that is newer than the given one, and no other", () => {
+  it("keeps the undo of a field above the step that the field started on", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
-    fake?.store.step.mockReturnValue(7);
+    fake?.store.endStep.mockReturnValue(7);
 
-    expect(service.undoSince(7)).toBe(false);
-    expect(service.undoSince(8)).toBe(false);
-    expect(fake?.store.undo).not.toHaveBeenCalled();
+    service.fieldHistory().undo();
+    expect(fake?.store.undo).toHaveBeenCalledExactlyOnceWith(7);
+  });
 
-    expect(service.undoSince(6)).toBe(true);
-    expect(fake?.store.undo).toHaveBeenCalledOnce();
+  it("redoes in a field as many steps as the field took back", () => {
+    const { service, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.history.mockReturnValue({ undo: true, redo: true });
+    const field = service.fieldHistory();
+
+    field.undo();
+    field.redo();
+    expect(fake?.store.redo).not.toHaveBeenCalled();
+
+    fake?.store.undo.mockReturnValue(true);
+    field.undo();
+    field.redo();
+    field.redo();
+    expect(fake?.store.redo).toHaveBeenCalledOnce();
+  });
+
+  it("forgets what a field took back once a new step leaves nothing to redo", () => {
+    const { service, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.history.mockReturnValue({ undo: true, redo: true });
+    fake?.store.undo.mockReturnValue(true);
+    const field = service.fieldHistory();
+    field.undo();
+
+    fake?.store.history.mockReturnValue({ undo: true, redo: false });
+    field.redo();
+    expect(fake?.store.redo).not.toHaveBeenCalled();
+    field.undo();
+
+    fake?.store.history.mockReturnValue({ undo: true, redo: true });
+    field.redo();
+    field.redo();
+    expect(fake?.store.redo).toHaveBeenCalledOnce();
   });
 
   it("keeps the repair of a loop out of the history", () => {

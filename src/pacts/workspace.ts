@@ -40,6 +40,13 @@ export interface LibraryIndexProtocol {
   subscribe(listener: () => void): () => void;
 }
 
+/** Undo and redo among the steps made since a field took the focus, and among no other. */
+export interface FieldHistoryProtocol {
+  undo(): void;
+  /** Makes the change of the last undo of this field again, when there is one. */
+  redo(): void;
+}
+
 export interface WorkspaceServiceProtocol {
   /** The same object until anything in the workspace changes. */
   state(): WorkspaceDTO;
@@ -51,10 +58,8 @@ export interface WorkspaceServiceProtocol {
   undo(): void;
   /** Makes the change of the last undo again, when there is one. */
   redo(): void;
-  /** The number of the step that `undo` would take back in the open library, and 0 with no step. */
-  step(): number;
-  /** Takes back the last step when it is newer than the step that has the number `step`. Tells whether it did. */
-  undoSince(step: number): boolean;
+  /** Starts the history of one field of the open library, when the field takes the focus. */
+  fieldHistory(): FieldHistoryProtocol;
   /**
    * Deletes a library from this device, and opens another one when it was the
    * open one. Does nothing when the list no longer holds `id`.

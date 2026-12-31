@@ -20,6 +20,7 @@ import {
   type SavedLibraryDTO,
 } from "../pacts/saved";
 import {
+  type FieldHistoryProtocol,
   type WorkspaceServiceProtocol,
   type LibraryIndexProtocol,
   type LibraryRefDTO,
@@ -154,14 +155,22 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.redo();
   }
 
-  step(): number {
-    return this.#store.step();
-  }
-
-  undoSince(step: number): boolean {
-    if (this.#store.step() <= step) return false;
-    this.#store.undo();
-    return true;
+  fieldHistory(): FieldHistoryProtocol {
+    const store = this.#store;
+    const start = store.endStep();
+    let undone = 0;
+    return {
+      undo: () => {
+        // A new step empties the steps to redo, those of this field included.
+        if (!store.history().redo) undone = 0;
+        if (store.undo(start)) undone += 1;
+      },
+      redo: () => {
+        if (undone === 0 || !store.history().redo) return;
+        undone -= 1;
+        store.redo();
+      },
+    };
   }
 
   async deleteLibrary(id: Id): Promise<void> {

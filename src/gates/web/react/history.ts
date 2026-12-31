@@ -1,5 +1,6 @@
-import { useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useRef, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
+import { type FieldHistoryProtocol } from "../../../pacts/workspace";
 import { useServices } from "./services";
 
 /** What a key press asks of the history: Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z redoes. */
@@ -20,23 +21,23 @@ export function historyMove(event: KeyboardEvent | ReactKeyboardEvent): "undo" |
  */
 export function useFieldHistory() {
   const { workspace } = useServices();
-  const start = useRef(0);
-  const undone = useRef(0);
+  const session = useRef<{ field: Element; history: FieldHistoryProtocol } | null>(null);
   return {
-    onFocus: () => {
-      start.current = workspace.step();
-      undone.current = 0;
+    onFocus: ({ currentTarget }: FocusEvent) => {
+      // A field takes the focus again when its window does, and its session goes on.
+      // The element is compared because a field that leaves the page sends no blur to React.
+      if (session.current?.field === currentTarget) return;
+      session.current = { field: currentTarget, history: workspace.fieldHistory() };
+    },
+    onBlur: ({ currentTarget }: FocusEvent) => {
+      // A window that loses the focus leaves the field the active element.
+      if (document.activeElement !== currentTarget) session.current = null;
     },
     onKeyDown: (event: ReactKeyboardEvent) => {
       const move = historyMove(event);
       if (!move) return;
       event.preventDefault();
-      if (move === "undo") {
-        if (workspace.undoSince(start.current)) undone.current += 1;
-      } else if (undone.current > 0) {
-        undone.current -= 1;
-        workspace.redo();
-      }
+      session.current?.history[move]();
     },
   };
 }

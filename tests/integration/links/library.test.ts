@@ -667,32 +667,54 @@ it("makes one step of the batches that follow one another within the pause", asy
 
 it("numbers each step, and names the step that undo would take back", () => {
   const store = stores.open(crypto.randomUUID());
-  expect(store.step()).toBe(0);
+  expect(store.endStep()).toBe(0);
   store.batch((w) => w.put(["categories", "c1"], fire));
-  const first = store.step();
+  const first = store.endStep();
   expect(first).toBeGreaterThan(0);
   store.batchUnrecorded((w) => w.put(["categories", "c0"], fire));
-  expect(store.step()).toBe(first);
+  expect(store.endStep()).toBe(first);
   store.batch((w) => w.put(["categories", "c2"], fire));
-  const second = store.step();
+  const second = store.endStep();
   expect(second).toBeGreaterThan(first);
 
   store.undo();
-  expect(store.step()).toBe(first);
+  expect(store.endStep()).toBe(first);
   store.redo();
-  expect(store.step()).toBeGreaterThan(second);
+  expect(store.endStep()).toBeGreaterThan(second);
   store.undo();
   store.undo();
-  expect(store.step()).toBe(0);
+  expect(store.endStep()).toBe(0);
   store.close();
 });
 
-it("gives one number to the batches that follow one another within the pause", () => {
+it("starts a new step after the end of one, within the pause too", () => {
   const store = tab(60_000).open(crypto.randomUUID());
   store.batch((w) => w.put(["categories", "c1"], fire));
-  const first = store.step();
+  const first = store.endStep();
   store.batch((w) => w.put(["categories", "c2"], fire));
-  expect(store.step()).toBe(first);
+  store.batch((w) => w.put(["categories", "c3"], fire));
+  expect(store.endStep()).toBeGreaterThan(first);
+  store.undo();
+  expect(Object.keys(store.read().categories)).toEqual(["c1"]);
+  store.close();
+});
+
+it("takes back no step up to the given one, and keeps them all", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.endStep();
+  expect(store.undo(first)).toBe(false);
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  // The step above the bound has no effect left, and the listeners still see the steps below it.
+  store.batchUnrecorded((w) => w.remove(["categories", "c2"]));
+  const seen: boolean[] = [];
+  store.subscribe(() => seen.push(store.history().undo));
+
+  expect(store.undo(first)).toBe(false);
+  expect(seen).toEqual([true]);
+  expect(store.endStep()).toBe(first);
+  expect(store.undo()).toBe(true);
+  expect(store.read().categories).toEqual({});
   store.close();
 });
 
