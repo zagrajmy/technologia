@@ -10,6 +10,6 @@ things differently. Harassment, insults and personal attacks have no place
 here.
 
 To report behaviour that breaks these rules, write to the maintainer,
-[@fancysnake](https://github.com/fancysnake). The maintainer reads every
+[@fancysnake](mailto:radoslaw@ganczarek.in). The maintainer reads every
 report, keeps the name of the reporter private and decides what to do under
 the enforcement guidelines of the Covenant.

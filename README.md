@@ -7,8 +7,12 @@
 A tech tree manager that runs in the browser. Use it for spells, skills,
 technologies, or anything else where one thing unlocks the next.
 
+<!-- --8<-- [start:try-it] -->
+
 Try it at [tech.radekmg.pl](https://tech.radekmg.pl/), or open the
 [example library](https://tech.radekmg.pl#demo). The app needs no account.
+
+<!-- --8<-- [end:try-it] -->
 
 The name comes from the "Technologia!" meme.
 

@@ -1,6 +1,7 @@
 name: Feature
 description: Something new that a user of the app can see.
 labels: [feature]
+type: Feature
 body:
   - type: textarea
     id: status
