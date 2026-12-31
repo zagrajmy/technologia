@@ -27,7 +27,15 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import { flowId, nodeFlowId, parseNodeFlowId, parseTextFlowId, textFlowId } from "./flowid";
+import {
+  flowId,
+  nodeFlowId,
+  parseFlowId,
+  parseNodeFlowId,
+  parseTextFlowId,
+  textFlowId,
+  type FlowItem,
+} from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -277,23 +285,36 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
  */
 export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
 
-/** The items a canvas adds to the menu of a node, after the items every canvas has. */
+/** The items a canvas adds to the menu of a node, a reference or a text, after the items every canvas has. */
 interface MenuExtras {
   nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];
   referenceItems?: (at: NodeRefDTO) => MenuItem[];
   textItems?: (textId: Id) => MenuItem[];
 }
 
-/** Gives the menu of a node. The menu is null when the pair names no node, and on a canvas that is not editable. */
-function useNodeMenu({ nodeItems, referenceItems }: MenuExtras) {
+/** Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable. */
+function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
   const { rename } = useOverlays();
 
-  return (at: NodeRefDTO): MenuGroup | null => {
-    const { categoryId, nodeId } = at;
+  return (item: FlowItem): MenuGroup | null => {
+    if (!editable) return null;
+    if (item.kind === "text") {
+      const { textId } = item;
+      if (!library.texts[textId]) return null;
+      return {
+        title: "Text",
+        items: [
+          { label: "Edit text", onSelect: () => rename({ kind: "text", id: textFlowId(textId) }) },
+          ...(textItems?.(textId) ?? []),
+        ],
+      };
+    }
+    const { categoryId, nodeId } = item;
+    const at = { categoryId, nodeId };
     const node = library.categories[categoryId]?.nodes[nodeId];
-    if (!node || !editable) return null;
+    if (!node) return null;
     if ("ref" in node) {
       const origin = service.origin(categoryId, nodeId);
       return {
@@ -335,16 +356,16 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
   commands?: () => MenuGroup[];
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the node menu and its actions in the command menu. */
+/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
   const { selected } = useView();
   const { menu } = useOverlays();
-  const nodeMenu = useNodeMenu({ nodeItems, referenceItems });
+  const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const node = selected && nodeMenu(selected);
+    const node = selected && itemMenu({ kind: "node", ...selected });
     return [...(commands?.() ?? []), ...(node ? [node] : [])];
   });
 
@@ -355,12 +376,9 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
-          if (node.type === "text" && textItems) {
-            event.preventDefault();
-            menu({ x: event.clientX, y: event.clientY }, textItems(parseTextFlowId(node.id)));
-          }
-          if (node.type !== "skill" && node.type !== "reference") return;
-          const group = nodeMenu(parseNodeFlowId(node.id));
+          // A canvas can hold a node of its own kind, whose id names no item.
+          if (!node.type || !Object.hasOwn(nodeTypes, node.type)) return;
+          const group = itemMenu(parseFlowId(node.id));
           if (!group) return;
           event.preventDefault();
           if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);

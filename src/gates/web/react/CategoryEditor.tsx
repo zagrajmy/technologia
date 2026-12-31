@@ -266,10 +266,6 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
           return [
             {
-              label: "Edit text",
-              onSelect: () => rename({ kind: "text", id: textFlowId(textId) }),
-            },
-            {
               label: size === "heading" ? "Make it a heading" : "Make it a note",
               onSelect: () => service.updateText(textId, { size }),
             },
