@@ -9,11 +9,17 @@ import docs from "../../overrides/main.html?raw";
 
 // The app page repeats these by hand. The docs template reads them from mkdocs.yml.
 const url = /^site_url: (\S+)$/m.exec(site)?.[1];
+const name = /^site_name: (.*)$/m.exec(site)?.[1];
 const description = /^site_description: "(.*)"$/m.exec(site)?.[1];
 
 it("describes the app as the docs site does", () => {
   const meta = /name="description"\s+property="og:description"\s+content="([^"]*)"/.exec(app);
   expect(meta?.[1]).toBe(description);
+});
+
+it("titles the app as the docs homepage", () => {
+  const words = new RegExp(`property="og:title" content="${name}([^"]*)"`).exec(app)?.[1];
+  expect(docs).toContain(`config.site_name ~ "${words}"`);
 });
 
 it("names the pictures that site:card renders", () => {
