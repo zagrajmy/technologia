@@ -45,6 +45,11 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 - A reference names a node of another category, its original. It sits among
   the nodes but holds only a position and the original. It has links of its
   own. The name and the labels come from the original when they are read.
+  A node that a merge turns into a reference keeps its description and its
+  labels in the store, under the reference. No file holds them. When two
+  people merge at the same time, a reference can name another reference. The
+  app then gives the final original what the first reference kept, and points
+  that reference at the final original.
 - A text is a heading or a note on the canvas of a category. The library
   holds the texts of every category in one group, and each text names its
   category. A text whose category is gone stays in the store, and every

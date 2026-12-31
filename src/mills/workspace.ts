@@ -31,6 +31,7 @@ import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from 
 import { changes } from "./changes";
 import { copyOf, fileOf } from "./files";
 import {
+  keptContent,
   linksIntoReferences,
   loopingEdges,
   referenceRings,
@@ -409,6 +410,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    * the same rules. The loop check leaves out the links that miss a
    * node and the links into a reference, so a hidden or forbidden link removes
    * no other link. A link into a node that stops being a reference stays.
+   * When nothing of that is left, an original takes the content that the
+   * merges of two peers left under a reference, which then names it directly.
    */
   #updated(): void {
     const { categories } = this.#store.read();
@@ -454,6 +457,21 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
         for (const path of removals) w.remove(path);
         replaceWithOriginals(w, kept, direct);
       });
+    } else {
+      // The other repairs decide where a chain leads, so the content moves only after them.
+      const { shortened, gained } = keptContent(categories);
+      if (shortened.length > 0) {
+        this.#store.batchUnrecorded((w) => {
+          for (const { at, original } of shortened) {
+            w.put(["categories", at.categoryId, "nodes", at.nodeId, "ref"], original);
+          }
+          for (const { categoryId, nodeId, description, labels } of gained) {
+            const path = ["categories", categoryId, "nodes", nodeId] as const;
+            w.put([...path, "description"], description);
+            for (const labelId of labels) w.put([...path, "labels", labelId], true);
+          }
+        });
+      }
     }
     this.#changed();
   }

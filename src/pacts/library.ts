@@ -33,12 +33,17 @@ export interface NodeDTO {
 
 /**
  * A node that stands for a node of another category, its original. It shows
- * the name and the labels of the original and keeps only its own position.
+ * the name and the labels of the original at its own position.
  */
 export interface ReferenceDTO {
   x: number;
   y: number;
   ref: NodeRefDTO;
+  /**
+   * The description and the labels that a merged node holds in the store
+   * under its reference. No file holds them. Absent when both are empty.
+   */
+  kept?: { description: string; labels: Record<Id, true> };
 }
 
 /** `source` is the prerequisite of `target`. */

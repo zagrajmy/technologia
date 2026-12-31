@@ -5,6 +5,7 @@ import type { CategoryDTO, StoreWriterProtocol } from "../../src/pacts/library";
 import { arrange } from "../../src/mills/layout";
 import {
   highlights,
+  keptContent,
   loopingEdges,
   nearLink,
   neighbours,
@@ -251,6 +252,99 @@ describe("referenceRings", () => {
       c1: category({ n: reference("c2", "n") }),
     };
     expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "n" }]);
+  });
+});
+
+/** A merged node: a reference with what the node held before the merge. */
+const merged = (categoryId: string, nodeId: string, description: string, labels: string[]) => ({
+  ...reference(categoryId, nodeId),
+  kept: { description, labels: Object.fromEntries(labels.map((id) => [id, true as const])) },
+});
+
+describe("keptContent", () => {
+  it("gives the original what a reference kept when the reference reaches it through another", () => {
+    const line = {
+      c1: category({ a: merged("c2", "b", "About A", ["la"]) }),
+      c2: category({ b: merged("c3", "c", "About B\n\nAbout A", ["lb", "la"]) }),
+      c3: category({ c: { ...named("C", "About C\n\nAbout B"), labels: { lc: true, lb: true } } }),
+    };
+    expect(keptContent(line)).toEqual({
+      shortened: [
+        { at: { categoryId: "c1", nodeId: "a" }, original: { categoryId: "c3", nodeId: "c" } },
+      ],
+      gained: [
+        {
+          categoryId: "c3",
+          nodeId: "c",
+          description: "About C\n\nAbout B\n\nAbout A",
+          labels: ["la"],
+        },
+      ],
+    });
+  });
+
+  it("adds each paragraph and each label once when two references reach one original", () => {
+    const line = {
+      c1: category({
+        a: merged("c2", "b", "One\n\nTwo\n\nOne", ["l1", "l2"]),
+        again: merged("c2", "b", "Two\n\nThree\n\nHeld", ["l2", "l3", "held"]),
+      }),
+      c2: category({ b: reference("c3", "c") }),
+      c3: category({ c: { ...named("C", "Held"), labels: { held: true } } }),
+    };
+    expect(keptContent(line).gained).toEqual([
+      {
+        categoryId: "c3",
+        nodeId: "c",
+        description: "Held\n\nOne\n\nTwo\n\nThree",
+        labels: ["l1", "l2", "l3"],
+      },
+    ]);
+  });
+
+  it("gives an original without a description the kept paragraphs alone, and no empty one", () => {
+    const line = {
+      c1: category({ a: merged("c2", "b", "One", []), bare: merged("c2", "b", "", ["l1"]) }),
+      c2: category({ b: reference("c3", "c") }),
+      c3: category({ c: node() }),
+    };
+    expect(keptContent(line).gained).toEqual([
+      { categoryId: "c3", nodeId: "c", description: "One", labels: ["l1"] },
+    ]);
+  });
+
+  it("leaves a reference that names its original, and one that kept nothing", () => {
+    const direct = {
+      c1: category({ a: merged("c3", "c", "About A", ["la"]), bare: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "c") }),
+      c3: category({ c: node() }),
+    };
+    expect(keptContent(direct)).toEqual({ shortened: [], gained: [] });
+  });
+
+  it("leaves a ring, a lost original and a chain into its own category to the other repairs", () => {
+    const broken = {
+      c1: category({
+        ring: merged("c2", "ring", "One", []),
+        lost: merged("c2", "lost", "One", []),
+        back: merged("c2", "back", "One", []),
+        d: node(),
+      }),
+      c2: category({
+        ring: reference("c1", "ring"),
+        lost: reference("c3", "gone"),
+        back: reference("c1", "d"),
+      }),
+    };
+    expect(keptContent(broken)).toEqual({ shortened: [], gained: [] });
+  });
+
+  it("takes a chain that comes back to its own start for a ring", () => {
+    const own = {
+      c1: category({ a: merged("c2", "b", "One", []) }),
+      c2: category({ b: reference("c1", "a") }),
+    };
+    expect(keptContent(own)).toEqual({ shortened: [], gained: [] });
   });
 });
 

@@ -345,6 +345,56 @@ export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO
   return rings;
 }
 
+/** What an original gains from the merged nodes that reached it through another reference. */
+export type GainedContent = NodeRefDTO & { description: string; labels: Id[] };
+
+/**
+ * The content that merges on two peers left out of an original. The first
+ * peer merges a node into a second node while another peer merges the second
+ * node into a third, so the third never gets the description and the labels
+ * of the first. A merged node keeps them under its reference. For each
+ * reference that keeps content and reaches its original through another
+ * reference, `gained` gives the original the kept labels and each kept
+ * paragraph that its description lacks, and `shortened` names the original for
+ * the reference itself. The chain is gone after that, so a paragraph that a
+ * person removes later stays removed. One person alone makes no chain. A
+ * ring, a lost original and a chain into its own category give nothing: other
+ * repairs decide where those lead.
+ */
+export function keptContent(categories: LibraryDTO["categories"]): {
+  shortened: Array<{ at: NodeRefDTO; original: NodeRefDTO }>;
+  gained: GainedContent[];
+} {
+  const shortened: Array<{ at: NodeRefDTO; original: NodeRefDTO }> = [];
+  const gained = new Map<string, GainedContent>();
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      if (!("ref" in node) || !node.kept) continue;
+      const found = chain(categories, categoryId, nodeId);
+      if (!found || leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) continue;
+      if (found.last.categoryId === categoryId && found.last.nodeId === nodeId) continue;
+      const { end } = found;
+      const original = { categoryId: end.categoryId, nodeId: end.nodeId };
+      shortened.push({ at: { categoryId, nodeId }, original });
+      const key = nodeKey(end.categoryId, end.nodeId);
+      const gain = gained.get(key) ?? {
+        ...original,
+        description: end.node.description,
+        labels: [],
+      };
+      const held = new Set(gain.description.split("\n\n"));
+      const paragraphs = node.kept.description.split("\n\n").filter((part) => !held.has(part));
+      gain.description = [gain.description, ...new Set(paragraphs)].filter(Boolean).join("\n\n");
+      const labels = Object.keys(node.kept.labels).filter(
+        (id) => !Object.hasOwn(end.node.labels, id) && !gain.labels.includes(id),
+      );
+      gain.labels.push(...labels);
+      gained.set(key, gain);
+    }
+  }
+  return { shortened, gained: [...gained.values()] };
+}
+
 /** A reference carries the labels of its original. */
 const carries = (library: LibraryDTO, categoryId: Id, nodeId: Id, labelId: Id) =>
   origin(library, categoryId, nodeId)?.node.labels[labelId] === true;

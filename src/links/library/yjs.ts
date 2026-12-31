@@ -71,11 +71,19 @@ const snapshotSchema = z.object({
       pinned: z.boolean().catch(false),
       nodes: entries(
         z.union([
-          z.object({
-            x: position,
-            y: position,
-            ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
-          }),
+          z
+            .object({
+              x: position,
+              y: position,
+              ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+              description: text,
+              labels: entries(z.literal(true)),
+            })
+            .transform(({ description, labels, ...reference }) =>
+              description === "" && Object.keys(labels).length === 0
+                ? reference
+                : { ...reference, kept: { description, labels } },
+            ),
           z.object({
             name: text,
             description: text,

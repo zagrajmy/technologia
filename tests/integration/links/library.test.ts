@@ -391,10 +391,21 @@ it("keeps a reference with its original and leaves out one that names no node", 
     w.put(["categories", "c2"], { name: "", pinned: false, nodes: { r: reference }, edges: {} });
     putRaw(w, ["categories", "c2", "nodes", "old"], { ...node, ...reference, name: "" });
     putRaw(w, ["categories", "c2", "nodes", "bad"], { ...node, ref: { categoryId: "c1" } });
+    putRaw(w, ["categories", "c2", "nodes", "told"], { ...node, ...reference, description: "d" });
+    putRaw(w, ["categories", "c2", "nodes", "marked"], {
+      ...node,
+      ...reference,
+      labels: { l: true },
+    });
   });
 
-  // A reference stored with a name, a description and labels reads without them.
-  expect(store.read().categories.c2?.nodes).toEqual({ r: reference, old: reference });
+  // A merged node keeps its data under its reference. Only a description or a label reads as kept.
+  expect(store.read().categories.c2?.nodes).toEqual({
+    r: reference,
+    old: reference,
+    told: { ...reference, kept: { description: "d", labels: {} } },
+    marked: { ...reference, kept: { description: "", labels: { l: true } } },
+  });
   store.close();
 });
 
