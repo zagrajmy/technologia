@@ -1,4 +1,4 @@
-import type { ChosenFileDTO, FilePortProtocol, LibraryFileDTO } from "../../pacts";
+import type { ChosenFileDTO, FilePortProtocol, LibraryFileDTO } from "../../pacts/library";
 
 import { ZodFileParser } from "./zod";
 

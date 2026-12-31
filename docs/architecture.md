@@ -14,7 +14,7 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 
 | Path                            | Holds                                              | May import                                 |
 | ------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `src/pacts.ts`                  | DTOs, write shapes, protocols, errors              | Nothing                                    |
+| `src/pacts/{noun}.ts`           | DTOs, write shapes, protocols, errors              | Other `pacts` files                        |
 | `src/specs.ts`                  | Business constants                                 | Nothing                                    |
 | `src/mills/{noun}.ts`           | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
@@ -28,7 +28,8 @@ The interface reaches the services through `useServices()` and reads state
 through `useWorkspace()` and `useLogin()`. It reads the library that a page
 shows through `useCanvas()`: the open library, or the library of a view link.
 `useCanvas()` gives the write operations only on a page that may change its
-library. A part that changes the library takes them from `useEditor()`, which
+library. Any other page gets the operations that move a node or a text and
+that change the theme. A part that changes the library takes them from `useEditor()`, which
 raises on any other page. `useServices()` does not give the service of the open
 library.
 
@@ -88,10 +89,14 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 - A view link shows a saved library to anyone, with no login. The owner turns
   it on and off. The service keeps a random token for a link that is on, and
   the address `#view/<token>` names it. The page of the link holds the
-  library itself, in a store that raises on every change, and the open
-  library stays as it was. The interface reads the library from the page
-  through `useCanvas()`, and shows no control that changes it. The page gets
-  only the read operations, so a write from it does not compile. The service
+  library itself, in a store in memory, and the open
+  library stays as it was. That store takes a new place for a node or a text
+  and a change of the theme, and raises on every other change. Nothing keeps
+  these changes, and they end with the page. The interface reads the library from the page
+  through `useCanvas()`, and shows no other control that changes it. The page gets
+  only the read operations, the moves and the theme operations, so any other
+  write from it does not compile. **Copy to my libraries** copies the library
+  as the page shows it. The service
   counts the view requests of each network address in memory, for one minute.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
   logs its owner in once, with no passkey. No username exists, so a code is
@@ -110,6 +115,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 | `src/links/index/localstorage.ts`     | Keeps the list of libraries and the open one           |
 | `src/links/file/zod.ts`               | Checks an imported file                                |
 | `src/links/file/browser.ts`           | Asks for a file, checks it, writes an export           |
+| `src/links/example/bundled.ts`        | Gives the example library that comes with the app      |
 | `src/links/service/http.ts`           | Sends requests to the save service                     |
 | `src/links/login/http.ts`             | Asks the save service and shows the passkey prompts    |
 | `src/links/online/http.ts`            | Asks the save service for the saved libraries          |

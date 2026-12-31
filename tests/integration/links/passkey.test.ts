@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { SimpleWebAuthnPasskeys } from "../../../src/links/passkey/simplewebauthn";
-import { PasskeyError } from "../../../src/pacts";
+import { PasskeyError } from "../../../src/pacts/owners";
 import { Device, HOST, ORIGIN } from "../passkeys";
 
 const OWNER = "0d4b5d0e-6b6c-4a39-9d5e-0a3f0a1b2c3d";

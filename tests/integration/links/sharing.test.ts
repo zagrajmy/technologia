@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import * as z from "zod";
 
-import type { StoreWriterProtocol } from "../../../src/pacts";
+import type { StoreWriterProtocol } from "../../../src/pacts/library";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 

@@ -6,7 +6,7 @@ import {
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
-} from "../../../src/pacts";
+} from "../../../src/pacts/owners";
 import { Device } from "../passkeys";
 import { startService } from "../service";
 

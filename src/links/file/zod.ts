@@ -10,7 +10,7 @@ import {
   THEME_PRESETS,
   type FilePortProtocol,
   type LibraryFileDTO,
-} from "../../pacts";
+} from "../../pacts/library";
 
 const colour = z.string().regex(HEX_COLOUR);
 

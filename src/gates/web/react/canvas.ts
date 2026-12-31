@@ -1,6 +1,10 @@
 import { createContext, use } from "react";
 
-import type { LibraryDTO, LibraryReaderProtocol, LibraryServiceProtocol } from "../../../pacts";
+import type {
+  LibraryDTO,
+  LibraryServiceProtocol,
+  ViewedLibraryServiceProtocol,
+} from "../../../pacts/library";
 
 /** The library of a page that may change it. */
 export interface EditorState {
@@ -10,17 +14,20 @@ export interface EditorState {
   editable: true;
 }
 
-/** The library of a page that may not change it, such as the page of a view link. */
-export interface ReaderState {
+/**
+ * The library of a page that may not change it, such as the page of a view link.
+ * The page may move the nodes and the texts and change the theme, and nothing keeps these changes.
+ */
+export interface ViewedState {
   library: LibraryDTO;
-  /** Reads `library`. */
-  service: LibraryReaderProtocol;
-  /** The page shows no control that changes the library. */
+  /** Reads `library`, moves its nodes and its texts, and changes its theme. */
+  service: ViewedLibraryServiceProtocol;
+  /** The page shows no control that changes the library, but the controls that move a node or a text. */
   editable: false;
 }
 
 /** The library a page shows. The page gives it to its canvas and to the panels around it. */
-export type CanvasState = EditorState | ReaderState;
+export type CanvasState = EditorState | ViewedState;
 
 export const CanvasContext = createContext<CanvasState | null>(null);
 

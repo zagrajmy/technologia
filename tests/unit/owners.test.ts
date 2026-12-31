@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerService } from "../../src/mills/owners";
+import { type Id } from "../../src/pacts/common";
 import {
   LastPasskeyError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
-  type Id,
   type OwnerStoreProtocol,
   type PasskeyDTO,
   type PasskeyPortProtocol,
-} from "../../src/pacts";
+} from "../../src/pacts/owners";
 import { RECOVERY_CODE_ALPHABET } from "../../src/specs";
 
 const NOON = new Date("2026-12-22T12:00:00Z");

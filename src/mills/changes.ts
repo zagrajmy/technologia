@@ -1,4 +1,6 @@
-import type { CategoryDTO, ChangeDTO, ChangeKind, Id, LibraryCopyDTO } from "../pacts";
+import type { Id } from "../pacts/common";
+import type { CategoryDTO } from "../pacts/library";
+import type { ChangeDTO, ChangeKind, LibraryCopyDTO } from "../pacts/saved";
 
 import { origin } from "./nodes";
 

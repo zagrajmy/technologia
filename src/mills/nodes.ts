@@ -1,10 +1,10 @@
+import type { Id } from "../pacts/common";
 import type {
   CategoryDTO,
   CategoryHitDTO,
   EdgeDTO,
   HighlightDTO,
   HighlightsDTO,
-  Id,
   LibraryDTO,
   NeighboursDTO,
   NodeDTO,
@@ -15,7 +15,7 @@ import type {
   SearchResultDTO,
   StoreWriterProtocol,
   TextDTO,
-} from "../pacts";
+} from "../pacts/library";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
 

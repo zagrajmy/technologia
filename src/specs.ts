@@ -16,6 +16,7 @@ export const LINK_OFFER_GAP = 20;
 
 export const DEFAULT_LIBRARY_NAME = "My library";
 export const JOINED_LIBRARY_NAME = "Shared library";
+export const EXAMPLE_LIBRARY_NAME = "Example library";
 
 /** Arranged nodes stand one step apart when they fit the view, and keep at least the gap when they do not. */
 export const ARRANGE_MIN_GAP_X = 24;

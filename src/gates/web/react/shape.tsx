@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { NODE_SHAPES, type HighlightDTO, type NodeShape } from "../../../pacts";
+import { NODE_SHAPES, type HighlightDTO, type NodeShape } from "../../../pacts/library";
 
 /** The corners of the shapes that a border radius cannot draw, in hundredths of the node box. Null: the box draws it. */
 const OUTLINES: Record<NodeShape, string | null> = {

@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from "react";
 
-import type { CategoryDTO, Id } from "../../../pacts";
+import type { Id } from "../../../pacts/common";
+import type { CategoryDTO } from "../../../pacts/library";
 
 import { About } from "./About";
 import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
+import { clearLink } from "./address";
 import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
@@ -95,7 +97,19 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
     <SidebarShell>
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
         <SidebarHeader className="gap-2 p-3">
-          <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
+          <a
+            className="px-2 text-2xl font-semibold tracking-tight"
+            href={location.pathname + location.search}
+            onClick={(event) => {
+              // The browser opens a new tab or window, or saves the link.
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              // A load of the address would end a share and the undo history, so the page only drops the hash.
+              event.preventDefault();
+              clearLink();
+            }}
+          >
+            Technologia
+          </a>
           {header}
         </SidebarHeader>
 

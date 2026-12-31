@@ -1,4 +1,5 @@
-import type { AreaDTO, BoardCategoryDTO, CategoryDTO, Id, TextDTO } from "../pacts";
+import type { Id } from "../pacts/common";
+import type { AreaDTO, BoardCategoryDTO, CategoryDTO, TextDTO } from "../pacts/library";
 
 import {
   ARRANGE_MAX_SCALE,

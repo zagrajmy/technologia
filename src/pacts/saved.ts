@@ -1,0 +1,185 @@
+import { type Id, RefusalError } from "./common";
+import { type LibraryDTO, type LibraryFileDTO, type ViewedLibraryServiceProtocol } from "./library";
+
+// The save service and the app share these shapes.
+
+/** A library the save service keeps for an owner, without its content. */
+export interface SavedLibraryRefDTO {
+  id: Id;
+  name: string;
+  /** Names one stored copy. Every save makes a new one. */
+  revision: string;
+}
+
+/** A saved library in the list of its owner. */
+export interface ListedLibraryDTO extends SavedLibraryRefDTO {
+  /** The token of the view link. Null while the link is off. */
+  view: string | null;
+}
+
+export interface SavedLibraryDTO extends SavedLibraryRefDTO {
+  file: LibraryFileDTO;
+}
+
+/** A saved library as the save service keeps it. `content` is the export file as JSON text. */
+export interface StoredLibraryDTO extends SavedLibraryRefDTO {
+  content: string;
+}
+
+/** The most that one owner may keep: libraries, and bytes of their content together. */
+export interface SaveLimitsDTO {
+  libraries: number;
+  bytes: number;
+}
+
+export type SaveOutcome = "saved" | "stale" | "too-many" | "too-large";
+
+/** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
+export type LoadMode = "replace" | "copy";
+
+/** A library as a save or a load moves it: the name and the export file. */
+export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
+
+export type ChangeKind = "added" | "changed" | "removed";
+
+interface ChangeBase {
+  /** Tells the change from every other change of one review. */
+  id: string;
+  kind: ChangeKind;
+}
+
+/**
+ * One difference between two copies of a library. Each kind of change holds
+ * the fields that it fills in. A node name is null when the node is missing.
+ */
+export type ChangeDTO =
+  | (ChangeBase & { what: "theme" })
+  | (ChangeBase & { what: "name" | "category" | "label"; name: string })
+  | (ChangeBase & {
+      what: "node" | "reference" | "text";
+      /** The name of a node, or what a text says. */
+      name: string | null;
+      /** The name of the category that holds the item. */
+      category: string;
+    })
+  | (ChangeBase & {
+      what: "edge";
+      /** The name of the node that the link starts from. */
+      name: string | null;
+      /** The name of the node that the link leads to. */
+      target: string | null;
+      /** The name of the category that holds the link. */
+      category: string;
+    });
+
+/** What a save or a load would replace, for the owner to confirm. */
+export interface ReviewDTO {
+  /** The stored copy that was compared. Null when the save service holds none. */
+  revision: string | null;
+  /**
+   * The stored copy is not the one that this device last saved, loaded or
+   * found equal to its own in a review.
+   */
+  unseen: boolean;
+  /** What the replace changes in the copy that it replaces. */
+  changes: ChangeDTO[];
+}
+
+/** The save service holds a copy of the library that this device did not see. */
+export class StaleCopyError extends RefusalError {}
+
+/** The save service holds no saved library with that id. */
+export class NotSavedError extends RefusalError {}
+
+/** The library is too large, or the owner keeps as much as one owner may. */
+export class SaveLimitError extends RefusalError {}
+
+/** The network address asked for as many view links as one address may in a minute. */
+export class TooManyViewsError extends RefusalError {}
+
+/** What the save service keeps of saved libraries. */
+export interface SavedLibraryStoreProtocol {
+  /** In name order. */
+  list(ownerId: Id): Promise<ListedLibraryDTO[]>;
+  /**
+   * Stores the copy when the owner stays within `limits` and the store holds
+   * none of the library or the copy that `seen` names. The limits count the
+   * other libraries of the owner and the bytes of all of them with this copy.
+   * Saves of one owner run one after the other. `stale` means the store holds
+   * another copy, which stays.
+   */
+  save(
+    ownerId: Id,
+    library: StoredLibraryDTO,
+    seen: string | null,
+    limits: SaveLimitsDTO,
+  ): Promise<SaveOutcome>;
+  load(ownerId: Id, id: Id): Promise<StoredLibraryDTO | null>;
+  delete(ownerId: Id, id: Id): Promise<void>;
+  /** Sets the token of the view link, or turns the link off with null. False when the store holds no such library. */
+  setView(ownerId: Id, id: Id, token: string | null): Promise<boolean>;
+  /** The library whose view link has `token`, whoever owns it. */
+  viewed(token: string): Promise<StoredLibraryDTO | null>;
+}
+
+/** The saved libraries of the logged-in owner, as the app reaches them. Every method but `view` rejects with `NotLoggedInError`. */
+export interface SavedLibrariesGatewayProtocol {
+  list(): Promise<ListedLibraryDTO[]>;
+  /**
+   * The revision of the new stored copy. `seen` is the stored copy this device
+   * last saw. Rejects with `StaleCopyError` or `SaveLimitError`.
+   */
+  save(id: Id, name: string, seen: string | null, file: LibraryFileDTO): Promise<string>;
+  /** Null when the service holds no such library. */
+  load(id: Id): Promise<SavedLibraryDTO | null>;
+  delete(id: Id): Promise<void>;
+  /** Turns the view link on and gives its token. Rejects with `NotSavedError`. */
+  openView(id: Id): Promise<string>;
+  /** Turns the view link off. Rejects with `NotSavedError`. */
+  closeView(id: Id): Promise<void>;
+  /**
+   * The library a view link shows. Needs no login. Null when no link has
+   * `token`. Rejects with `TooManyViewsError`.
+   */
+  view(token: string): Promise<LibraryCopyDTO | null>;
+}
+
+/** The saved libraries of the save service. */
+export interface SavedLibraryServiceProtocol {
+  list(ownerId: Id): Promise<ListedLibraryDTO[]>;
+  /**
+   * Stores `text`, an export file, in place of the stored copy that `seen`
+   * names, and gives the revision of the new copy. Raises `InvalidFileError`,
+   * `SaveLimitError`, or `StaleCopyError` when the service holds another copy.
+   */
+  save(ownerId: Id, id: Id, name: string, seen: string | null, text: string): Promise<string>;
+  load(ownerId: Id, id: Id): Promise<SavedLibraryDTO | null>;
+  delete(ownerId: Id, id: Id): Promise<void>;
+  /**
+   * Turns the view link of a saved library on and gives its token. A link
+   * that is turned on again has a new token. Raises `NotSavedError`.
+   */
+  openView(ownerId: Id, id: Id): Promise<string>;
+  /** Turns the view link of a saved library off. Raises `NotSavedError`. */
+  closeView(ownerId: Id, id: Id): Promise<void>;
+  /**
+   * The library a view link shows. Null when no link has `token`. Raises
+   * `TooManyViewsError` when `address` asked too often.
+   */
+  view(address: string, token: string): Promise<LibraryCopyDTO | null>;
+}
+
+/**
+ * A library whose content takes no change, such as the one of a view link.
+ * Its nodes and its texts move and its theme changes in memory, and nothing
+ * keeps these changes.
+ */
+export interface ViewedLibraryProtocol {
+  /** The same object until a node or a text moves, or the theme changes. */
+  read(): LibraryDTO;
+  /** The listener runs after every move and every change of the theme. */
+  subscribe(listener: () => void): () => void;
+  /** The library as it now stands, with the moves and the theme. */
+  copy(): LibraryCopyDTO;
+  service: ViewedLibraryServiceProtocol;
+}

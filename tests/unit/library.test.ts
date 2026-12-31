@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
-import { ConflictError, type LibraryDTO } from "../../src/pacts";
+import { ConflictError, type LibraryDTO } from "../../src/pacts/library";
 import {
   ARRANGE_MAX_STEP_X,
   ARRANGE_MAX_STEP_Y,
@@ -463,6 +463,17 @@ describe("LibraryService", () => {
     );
   });
 
+  it("moves a node and writes nothing but its place", () => {
+    const { store, writer } = fakeStore(withReference());
+    const at = { x: 7, y: 0, name: "Mine" };
+    new LibraryService(() => store).moveNode("magic", "spell", at);
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.put.mock.calls).toEqual([
+      [["categories", "magic", "nodes", "spell", "x"], 7],
+      [["categories", "magic", "nodes", "spell", "y"], 0],
+    ]);
+  });
+
   it("refuses a name, a description and a label on a reference", () => {
     const { store, writer } = fakeStore(withReference());
     const service = new LibraryService(() => store);
@@ -638,6 +649,17 @@ describe("LibraryService", () => {
       [["texts", "t1", "y"], 9],
     ]);
     expect(writer.remove).toHaveBeenCalledExactlyOnceWith(["texts", "t1"]);
+  });
+
+  it("moves a text and writes nothing but its place", () => {
+    const { store, writer } = fakeStore(library({ texts: { t1: text("c1") } }));
+    const at = { x: 0, y: 9, text: "Mine" };
+    new LibraryService(() => store).moveText("t1", at);
+    expect(store.batch).toHaveBeenCalledOnce();
+    expect(writer.put.mock.calls).toEqual([
+      [["texts", "t1", "x"], 0],
+      [["texts", "t1", "y"], 9],
+    ]);
   });
 
   it("counts the texts of a category in its area on the board, and no text of another category", () => {

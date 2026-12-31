@@ -9,11 +9,20 @@
   "ignorePatterns": ["dist", "site"],
   "overrides": [
     {
-      "files": ["src/pacts.ts", "src/specs.ts"],
+      "files": ["src/specs.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
-          { "patterns": [{ "group": ["*"], "message": "pacts and specs import nothing." }] }
+          { "patterns": [{ "group": ["*"], "message": "specs import nothing." }] }
+        ]
+      }
+    },
+    {
+      "files": ["src/pacts/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": [{ "regex": "^([^.]|\\.[^/])", "message": "pacts import pacts only." }] }
         ]
       }
     },

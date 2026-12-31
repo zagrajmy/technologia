@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 
-import type { Id, NodeRefDTO } from "../../../pacts";
+import type { Id } from "../../../pacts/common";
+import type { NodeRefDTO } from "../../../pacts/library";
 
 import { useNewCategory } from "./actions";
 import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
-import { CategoryEditor, CategoryReader } from "./CategoryEditor";
+import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
@@ -83,7 +84,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
                 ) : editable ? (
                   <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
                 ) : (
-                  <CategoryReader key={view.categoryId} categoryId={view.categoryId} />
+                  <ViewedCategory key={view.categoryId} categoryId={view.categoryId} />
                 )
               ) : (
                 <main className="blank">

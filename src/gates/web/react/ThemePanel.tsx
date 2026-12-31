@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { THEME_COLOURS, THEME_PRESETS, type ThemeColour, type ThemePreset } from "../../../pacts";
+import {
+  THEME_COLOURS,
+  THEME_PRESETS,
+  type ThemeColour,
+  type ThemeDTO,
+  type ThemePreset,
+  type LibraryThemeProtocol,
+} from "../../../pacts/library";
+import { type ViewedLibraryProtocol } from "../../../pacts/saved";
 import { useOpenLibrary } from "./services";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
@@ -22,10 +30,40 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
   unlocks: "Unlocked nodes",
 };
 
-/** The theme of the open library: a pre-made or saved theme, its replaced colours and the grid. */
+/** The theme of the open library. */
 export function ThemePanel() {
   const { library, service } = useOpenLibrary();
-  const { theme } = library;
+  return (
+    <ThemeForm
+      theme={library.theme}
+      service={service}
+      note="Everyone who shares the library sees the same canvas."
+    />
+  );
+}
+
+/** The theme of the library of a view link. The page keeps no change. */
+export function ViewedThemePanel({ viewed }: { viewed: ViewedLibraryProtocol }) {
+  const { theme } = useSyncExternalStore(viewed.subscribe, viewed.read);
+  return (
+    <ThemeForm
+      theme={theme}
+      service={viewed.service}
+      note="Only you see these changes. Nothing saves them: they end when you leave or reload this page."
+    />
+  );
+}
+
+/** A pre-made or saved theme, its replaced colours and the grid. */
+function ThemeForm({
+  theme,
+  service,
+  note,
+}: {
+  theme: ThemeDTO;
+  service: LibraryThemeProtocol;
+  note: string;
+}) {
   const { colours, lowContrast } = service.palette();
   const choices = service.themeChoices();
   const currentSaved = choices.saved.find((saved) => saved.current);
@@ -34,7 +72,7 @@ export function ThemePanel() {
   return (
     <div className="panel">
       <h2>Theme of this library</h2>
-      <p>Everyone who shares the library sees the same canvas.</p>
+      <p>{note}</p>
       <fieldset className="chips">
         <legend className="visually-hidden">Theme</legend>
         {THEME_PRESETS.map((preset) => (

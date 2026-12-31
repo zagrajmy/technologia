@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { OwnerAccessDTO } from "../../../pacts";
+import type { OwnerAccessDTO } from "../../../pacts/owners";
 
 import { useOverlays } from "./overlays";
 import { useSaveService, type Act } from "./Saved";

@@ -7,14 +7,14 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import * as z from "zod";
 
+import { type Id } from "../../pacts/common";
 import {
   PasskeyError,
-  type Id,
   type PasskeyClaimDTO,
   type PasskeyDTO,
   type PasskeyPortProtocol,
   type PasskeyPromptDTO,
-} from "../../pacts";
+} from "../../pacts/owners";
 
 const credential = { id: z.string(), rawId: z.string(), type: z.literal("public-key") };
 const creationSchema = z.object({

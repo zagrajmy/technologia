@@ -1,0 +1,1727 @@
+{
+  "version": 1,
+  "theme": {
+    "preset": "paper",
+    "background": "#edf5ed",
+    "text": "#12301a",
+    "link": "#5f7f64",
+    "ink": "#12301a",
+    "selected": "#008000",
+    "grid": true
+  },
+  "themes": {
+    "meadow": {
+      "name": "Meadow",
+      "preset": "paper",
+      "background": "#edf5ed",
+      "text": "#12301a",
+      "link": "#5f7f64",
+      "ink": "#12301a",
+      "selected": "#008000"
+    },
+    "deep-space": {
+      "name": "Deep space",
+      "preset": "night",
+      "background": "#0b1026",
+      "node": "#1b2350",
+      "selected": "#f59f00"
+    }
+  },
+  "labels": {
+    "have": {
+      "name": "Have it",
+      "sign": "★",
+      "colour": "#2f9e44"
+    },
+    "next": {
+      "name": "Want next",
+      "sign": "→",
+      "colour": "#1971c2"
+    },
+    "risky": {
+      "name": "Dangerous",
+      "sign": "!",
+      "colour": "#c92a2a"
+    }
+  },
+  "texts": {
+    "fire-heading": {
+      "categoryId": "fire",
+      "text": "Fire",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "fire-welcome": {
+      "categoryId": "fire",
+      "text": "Welcome to Technologia, a tech tree manager. This library is an example: change anything, or delete it and start your own.",
+      "x": 1008,
+      "y": 0,
+      "size": "note"
+    },
+    "fire-select": {
+      "categoryId": "fire",
+      "text": "Click a node. The canvas colours what it requires and what it unlocks, and the right bar shows its details.",
+      "x": 1008,
+      "y": 140,
+      "size": "note"
+    },
+    "fire-shapes": {
+      "categoryId": "fire",
+      "text": "A shape marks a kind of node. Here a pill is a first spell, a hexagon is an attack and a diamond is a defence.",
+      "x": 1008,
+      "y": 280,
+      "size": "note"
+    },
+    "fire-reference": {
+      "categoryId": "fire",
+      "text": "The node with the dashed border is a reference: Whirlwind lives in Magic: Air. Click the category name on it to go there.",
+      "x": 1008,
+      "y": 420,
+      "size": "note"
+    },
+    "fire-edit": {
+      "categoryId": "fire",
+      "text": "Double-click the canvas to add a node. Drag from the bottom dot of a node to the top dot of another to link them.",
+      "x": 1008,
+      "y": 560,
+      "size": "note"
+    },
+    "water-heading": {
+      "categoryId": "water",
+      "text": "Water",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "water-labels": {
+      "categoryId": "water",
+      "text": "A label marks nodes. ★ is on the spells this mage knows, → on the ones planned next. Right-click a node to set its labels.",
+      "x": 1128,
+      "y": 0,
+      "size": "note"
+    },
+    "water-next": {
+      "categoryId": "water",
+      "text": "Click the label ★ in the right bar. The canvas highlights every spell that the known spells unlock: the next steps.",
+      "x": 1128,
+      "y": 140,
+      "size": "note"
+    },
+    "water-reference": {
+      "categoryId": "water",
+      "text": "Heat Water requires Create Fire of Magic: Fire. To add such a reference, right-click a node and choose \"Require a node of another category…\".",
+      "x": 1128,
+      "y": 280,
+      "size": "note"
+    },
+    "air-heading": {
+      "categoryId": "air",
+      "text": "Air",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "air-search": {
+      "categoryId": "air",
+      "text": "Press Ctrl+K to search. Type \"storm\" to find the node, or the name of an action to run it.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "air-arrange": {
+      "categoryId": "air",
+      "text": "Drag the nodes out of place, then click \"Arrange to fit\" in the top left corner. Ctrl+Z takes a change back.",
+      "x": 768,
+      "y": 140,
+      "size": "note"
+    },
+    "earth-heading": {
+      "categoryId": "earth",
+      "text": "Earth",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "earth-empty": {
+      "categoryId": "earth",
+      "text": "This mage knows no Earth spell, so no node here carries ★. Select Sense Earth and set \"Marked as\" in the right bar.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "earth-text": {
+      "categoryId": "earth",
+      "text": "This line is a note, and \"Earth\" is a heading. Right-click the canvas to add one. Double-click a text to change it.",
+      "x": 768,
+      "y": 140,
+      "size": "note"
+    },
+    "steam-heading": {
+      "categoryId": "mixed",
+      "text": "Steam",
+      "x": 120,
+      "y": -80,
+      "size": "heading"
+    },
+    "mud-heading": {
+      "categoryId": "mixed",
+      "text": "Mud",
+      "x": 1000,
+      "y": -80,
+      "size": "heading"
+    },
+    "lava-heading": {
+      "categoryId": "mixed",
+      "text": "Lava",
+      "x": 1880,
+      "y": -80,
+      "size": "heading"
+    },
+    "lightning-heading": {
+      "categoryId": "mixed",
+      "text": "Lightning",
+      "x": 120,
+      "y": 540,
+      "size": "heading"
+    },
+    "sand-heading": {
+      "categoryId": "mixed",
+      "text": "Sand",
+      "x": 1000,
+      "y": 540,
+      "size": "heading"
+    },
+    "mixed-trees": {
+      "categoryId": "mixed",
+      "text": "One category can hold several trees. Each tree here mixes two elements, so each one starts from two references.",
+      "x": 1760,
+      "y": 620,
+      "size": "note"
+    },
+    "mixed-original": {
+      "categoryId": "mixed",
+      "text": "A reference shows the name, the labels and the shape of its original. Mark Create Fire in Magic: Fire and the mark shows here too.",
+      "x": 1760,
+      "y": 760,
+      "size": "note"
+    },
+    "colony-heading": {
+      "categoryId": "colony",
+      "text": "Colony",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "colony-other": {
+      "categoryId": "colony",
+      "text": "A tree fits anything where one thing unlocks the next. This one plans the technology of a people who settle a new planet.",
+      "x": 1056,
+      "y": 0,
+      "size": "note"
+    },
+    "colony-board": {
+      "categoryId": "colony",
+      "text": "This category is pinned. Click \"Pinned board\" in the sidebar to see every pinned category on one canvas.",
+      "x": 1056,
+      "y": 140,
+      "size": "note"
+    },
+    "colony-milestone": {
+      "categoryId": "colony",
+      "text": "A diamond is a milestone in the Tech categories. Select City to see all that it requires.",
+      "x": 1056,
+      "y": 560,
+      "size": "note"
+    },
+    "science-heading": {
+      "categoryId": "science",
+      "text": "Science",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "science-both-ways": {
+      "categoryId": "science",
+      "text": "References go both ways. Science starts from Outpost of Tech: Colony, and the colony needs Automation and Fusion from here.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "science-share": {
+      "categoryId": "science",
+      "text": "To plan with other people, click \"Share\" in the sidebar. Everyone with the link sees each change at once.",
+      "x": 768,
+      "y": 280,
+      "size": "note"
+    },
+    "travel-heading": {
+      "categoryId": "travel",
+      "text": "Travel",
+      "x": 120,
+      "y": -80,
+      "size": "heading"
+    },
+    "travel-risky": {
+      "categoryId": "travel",
+      "text": "The label ! marks what can go badly wrong. A label is yours to define: click \"+ Label\" in the right bar.",
+      "x": 936,
+      "y": 560,
+      "size": "note"
+    },
+    "travel-file": {
+      "categoryId": "travel",
+      "text": "The library menu exports the library to a JSON file. The file format page is written so that a language model can write a tree for you.",
+      "x": 936,
+      "y": 140,
+      "size": "note"
+    },
+    "planet-heading": {
+      "categoryId": "planet",
+      "text": "Planet shaping",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "planet-goal": {
+      "categoryId": "planet",
+      "text": "The last tree draws on all the others: each node of the top row is a reference to another Tech category.",
+      "x": 1008,
+      "y": 0,
+      "size": "note"
+    },
+    "planet-path": {
+      "categoryId": "planet",
+      "text": "Select New home, then follow \"Requires\" in the right bar, step by step, back to the Outpost.",
+      "x": 1008,
+      "y": 840,
+      "size": "note"
+    }
+  },
+  "categories": {
+    "fire": {
+      "name": "Magic: Fire",
+      "pinned": true,
+      "nodes": {
+        "spark": {
+          "name": "Spark",
+          "description": "A flame as small as a candle. The first spell of the element.",
+          "x": 360,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "create-fire": {
+          "name": "Create Fire",
+          "description": "Makes a fire that burns with no fuel.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "shape-fire": {
+          "name": "Shape Fire",
+          "description": "Moves a fire and changes its form.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "heat": {
+          "name": "Heat",
+          "description": "Makes an object warm, then hot.",
+          "x": 480,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "quench-fire": {
+          "name": "Quench Fire",
+          "description": "Puts a fire out.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "fire-bolt": {
+          "name": "Fire Bolt",
+          "description": "Throws a dart of flame at one target.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          },
+          "shape": "hexagon"
+        },
+        "wall-of-fire": {
+          "name": "Wall of Fire",
+          "description": "A line of flame that stays where you put it.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "fire-ward": {
+          "name": "Fire Ward",
+          "description": "Fire and heat do not hurt the warded person.",
+          "x": 720,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "fireball": {
+          "name": "Fireball",
+          "description": "A ball of fire that bursts where it lands.",
+          "x": 0,
+          "y": 420,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "flame-cloak": {
+          "name": "Flame Cloak",
+          "description": "Flames cover you and burn whoever touches you.",
+          "x": 480,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "whirlwind-ref": {
+          "x": 240,
+          "y": 420,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "whirlwind"
+          }
+        },
+        "flame-tornado": {
+          "name": "Flame Tornado",
+          "description": "A column of turning fire that moves where you send it.",
+          "x": 120,
+          "y": 560,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "spark>create-fire": {
+          "source": "spark",
+          "target": "create-fire"
+        },
+        "spark>shape-fire": {
+          "source": "spark",
+          "target": "shape-fire"
+        },
+        "spark>heat": {
+          "source": "spark",
+          "target": "heat"
+        },
+        "spark>quench-fire": {
+          "source": "spark",
+          "target": "quench-fire"
+        },
+        "create-fire>fire-bolt": {
+          "source": "create-fire",
+          "target": "fire-bolt"
+        },
+        "shape-fire>fire-bolt": {
+          "source": "shape-fire",
+          "target": "fire-bolt"
+        },
+        "shape-fire>wall-of-fire": {
+          "source": "shape-fire",
+          "target": "wall-of-fire"
+        },
+        "heat>fire-ward": {
+          "source": "heat",
+          "target": "fire-ward"
+        },
+        "quench-fire>fire-ward": {
+          "source": "quench-fire",
+          "target": "fire-ward"
+        },
+        "fire-bolt>fireball": {
+          "source": "fire-bolt",
+          "target": "fireball"
+        },
+        "wall-of-fire>flame-cloak": {
+          "source": "wall-of-fire",
+          "target": "flame-cloak"
+        },
+        "fire-ward>flame-cloak": {
+          "source": "fire-ward",
+          "target": "flame-cloak"
+        },
+        "fireball>flame-tornado": {
+          "source": "fireball",
+          "target": "flame-tornado"
+        },
+        "whirlwind-ref>flame-tornado": {
+          "source": "whirlwind-ref",
+          "target": "flame-tornado"
+        }
+      }
+    },
+    "water": {
+      "name": "Magic: Water",
+      "pinned": false,
+      "nodes": {
+        "find-water": {
+          "name": "Find Water",
+          "description": "Tells you where the nearest water is.",
+          "x": 360,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "create-fire-ref": {
+          "x": 0,
+          "y": 140,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "create-fire"
+          }
+        },
+        "create-water": {
+          "name": "Create Water",
+          "description": "Fills a vessel with clean water.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "shape-water": {
+          "name": "Shape Water",
+          "description": "Moves water and holds it in a form.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "purify-water": {
+          "name": "Purify Water",
+          "description": "Makes dirty or salt water safe to drink.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "heat-water": {
+          "name": "Heat Water",
+          "description": "Warms water up to the boil.",
+          "x": 120,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "water-jet": {
+          "name": "Water Jet",
+          "description": "A hard stream of water that knocks a target down.",
+          "x": 360,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "chill-water": {
+          "name": "Chill Water",
+          "description": "Cools water until it freezes.",
+          "x": 600,
+          "y": 280,
+          "labels": {}
+        },
+        "breathe-water": {
+          "name": "Breathe Water",
+          "description": "Lets a person breathe under water.",
+          "x": 840,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "tidal-wave": {
+          "name": "Tidal Wave",
+          "description": "A wave that sweeps a whole field.",
+          "x": 240,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "ice-shard": {
+          "name": "Ice Shard",
+          "description": "Throws a blade of ice.",
+          "x": 480,
+          "y": 420,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "wall-of-ice": {
+          "name": "Wall of Ice",
+          "description": "A thick wall of ice that stops blows and arrows.",
+          "x": 720,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "find-water>create-water": {
+          "source": "find-water",
+          "target": "create-water"
+        },
+        "find-water>shape-water": {
+          "source": "find-water",
+          "target": "shape-water"
+        },
+        "find-water>purify-water": {
+          "source": "find-water",
+          "target": "purify-water"
+        },
+        "create-fire-ref>heat-water": {
+          "source": "create-fire-ref",
+          "target": "heat-water"
+        },
+        "create-water>heat-water": {
+          "source": "create-water",
+          "target": "heat-water"
+        },
+        "shape-water>water-jet": {
+          "source": "shape-water",
+          "target": "water-jet"
+        },
+        "shape-water>chill-water": {
+          "source": "shape-water",
+          "target": "chill-water"
+        },
+        "purify-water>breathe-water": {
+          "source": "purify-water",
+          "target": "breathe-water"
+        },
+        "create-water>tidal-wave": {
+          "source": "create-water",
+          "target": "tidal-wave"
+        },
+        "water-jet>tidal-wave": {
+          "source": "water-jet",
+          "target": "tidal-wave"
+        },
+        "water-jet>ice-shard": {
+          "source": "water-jet",
+          "target": "ice-shard"
+        },
+        "chill-water>ice-shard": {
+          "source": "chill-water",
+          "target": "ice-shard"
+        },
+        "chill-water>wall-of-ice": {
+          "source": "chill-water",
+          "target": "wall-of-ice"
+        }
+      }
+    },
+    "air": {
+      "name": "Magic: Air",
+      "pinned": false,
+      "nodes": {
+        "breeze": {
+          "name": "Breeze",
+          "description": "A light wind from your hand.",
+          "x": 240,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "shape-air": {
+          "name": "Shape Air",
+          "description": "Turns and pushes the air around you.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "create-air": {
+          "name": "Create Air",
+          "description": "Fills a closed place with fresh air.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "still-air": {
+          "name": "Still Air",
+          "description": "Stops the wind and takes the sound out of the air.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "gust": {
+          "name": "Gust",
+          "description": "A blow of wind that throws a target back.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          },
+          "shape": "hexagon"
+        },
+        "whirlwind": {
+          "name": "Whirlwind",
+          "description": "A turning column of air.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "air-shield": {
+          "name": "Air Shield",
+          "description": "Hard air that turns arrows away.",
+          "x": 480,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "storm": {
+          "name": "Storm",
+          "description": "Wind and rain over a wide area.",
+          "x": 120,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "flight": {
+          "name": "Flight",
+          "description": "Lifts you and carries you through the air.",
+          "x": 360,
+          "y": 420,
+          "labels": {}
+        }
+      },
+      "edges": {
+        "breeze>shape-air": {
+          "source": "breeze",
+          "target": "shape-air"
+        },
+        "breeze>create-air": {
+          "source": "breeze",
+          "target": "create-air"
+        },
+        "breeze>still-air": {
+          "source": "breeze",
+          "target": "still-air"
+        },
+        "shape-air>gust": {
+          "source": "shape-air",
+          "target": "gust"
+        },
+        "shape-air>whirlwind": {
+          "source": "shape-air",
+          "target": "whirlwind"
+        },
+        "create-air>whirlwind": {
+          "source": "create-air",
+          "target": "whirlwind"
+        },
+        "shape-air>air-shield": {
+          "source": "shape-air",
+          "target": "air-shield"
+        },
+        "still-air>air-shield": {
+          "source": "still-air",
+          "target": "air-shield"
+        },
+        "gust>storm": {
+          "source": "gust",
+          "target": "storm"
+        },
+        "whirlwind>storm": {
+          "source": "whirlwind",
+          "target": "storm"
+        },
+        "whirlwind>flight": {
+          "source": "whirlwind",
+          "target": "flight"
+        },
+        "air-shield>flight": {
+          "source": "air-shield",
+          "target": "flight"
+        }
+      }
+    },
+    "earth": {
+      "name": "Magic: Earth",
+      "pinned": false,
+      "nodes": {
+        "sense-earth": {
+          "name": "Sense Earth",
+          "description": "Tells you what lies under your feet.",
+          "x": 240,
+          "y": 0,
+          "labels": {},
+          "shape": "pill"
+        },
+        "shape-earth": {
+          "name": "Shape Earth",
+          "description": "Moves soil and loose stone.",
+          "x": 0,
+          "y": 140,
+          "labels": {}
+        },
+        "create-earth": {
+          "name": "Create Earth",
+          "description": "Makes good soil out of nothing.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "crumble": {
+          "name": "Crumble",
+          "description": "Breaks stone into sand.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "stone-fist": {
+          "name": "Stone Fist",
+          "description": "A fist of rock that comes out of the ground.",
+          "x": 0,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "wall-of-stone": {
+          "name": "Wall of Stone",
+          "description": "Raises a wall of rock.",
+          "x": 240,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "tunnel": {
+          "name": "Tunnel",
+          "description": "Opens a passage through earth or rock.",
+          "x": 480,
+          "y": 280,
+          "labels": {}
+        },
+        "stone-skin": {
+          "name": "Stone Skin",
+          "description": "Your skin becomes as hard as rock.",
+          "x": 240,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "earthquake": {
+          "name": "Earthquake",
+          "description": "Shakes the ground and throws down walls.",
+          "x": 480,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "sense-earth>shape-earth": {
+          "source": "sense-earth",
+          "target": "shape-earth"
+        },
+        "sense-earth>create-earth": {
+          "source": "sense-earth",
+          "target": "create-earth"
+        },
+        "sense-earth>crumble": {
+          "source": "sense-earth",
+          "target": "crumble"
+        },
+        "shape-earth>stone-fist": {
+          "source": "shape-earth",
+          "target": "stone-fist"
+        },
+        "shape-earth>wall-of-stone": {
+          "source": "shape-earth",
+          "target": "wall-of-stone"
+        },
+        "create-earth>wall-of-stone": {
+          "source": "create-earth",
+          "target": "wall-of-stone"
+        },
+        "shape-earth>tunnel": {
+          "source": "shape-earth",
+          "target": "tunnel"
+        },
+        "crumble>tunnel": {
+          "source": "crumble",
+          "target": "tunnel"
+        },
+        "wall-of-stone>stone-skin": {
+          "source": "wall-of-stone",
+          "target": "stone-skin"
+        },
+        "stone-fist>earthquake": {
+          "source": "stone-fist",
+          "target": "earthquake"
+        },
+        "tunnel>earthquake": {
+          "source": "tunnel",
+          "target": "earthquake"
+        }
+      }
+    },
+    "mixed": {
+      "name": "Magic: Mixed elements",
+      "pinned": false,
+      "nodes": {
+        "steam-a": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "create-fire"
+          }
+        },
+        "steam-b": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "water",
+            "nodeId": "create-water"
+          }
+        },
+        "steam-cloud": {
+          "name": "Steam Cloud",
+          "description": "Hot fog that hides you and burns bare skin.",
+          "x": 120,
+          "y": 140,
+          "labels": {}
+        },
+        "scalding-jet": {
+          "name": "Scalding Jet",
+          "description": "A stream of steam under pressure.",
+          "x": 120,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "mud-a": {
+          "x": 880,
+          "y": 0,
+          "ref": {
+            "categoryId": "water",
+            "nodeId": "shape-water"
+          }
+        },
+        "mud-b": {
+          "x": 1120,
+          "y": 0,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "shape-earth"
+          }
+        },
+        "mud": {
+          "name": "Mud",
+          "description": "Turns firm ground into deep mud.",
+          "x": 1000,
+          "y": 140,
+          "labels": {}
+        },
+        "quicksand": {
+          "name": "Quicksand",
+          "description": "The ground pulls down whoever stands on it.",
+          "x": 1000,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "lava-a": {
+          "x": 1760,
+          "y": 0,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "heat"
+          }
+        },
+        "lava-b": {
+          "x": 2000,
+          "y": 0,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "create-earth"
+          }
+        },
+        "molten-rock": {
+          "name": "Molten Rock",
+          "description": "Melts a stone until it flows.",
+          "x": 1880,
+          "y": 140,
+          "labels": {}
+        },
+        "lava-flow": {
+          "name": "Lava Flow",
+          "description": "A river of molten rock.",
+          "x": 1880,
+          "y": 280,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "lightning-a": {
+          "x": 0,
+          "y": 620,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "fire-bolt"
+          }
+        },
+        "lightning-b": {
+          "x": 240,
+          "y": 620,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "storm"
+          }
+        },
+        "lightning": {
+          "name": "Lightning",
+          "description": "A bolt from the sky to one target.",
+          "x": 120,
+          "y": 760,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "chain-lightning": {
+          "name": "Chain Lightning",
+          "description": "The bolt jumps from target to target.",
+          "x": 120,
+          "y": 900,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "sand-a": {
+          "x": 880,
+          "y": 620,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "gust"
+          }
+        },
+        "sand-b": {
+          "x": 1120,
+          "y": 620,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "crumble"
+          }
+        },
+        "dust-cloud": {
+          "name": "Dust Cloud",
+          "description": "Dust that blinds everyone inside it.",
+          "x": 1000,
+          "y": 760,
+          "labels": {}
+        },
+        "sandstorm": {
+          "name": "Sandstorm",
+          "description": "Wind and sand that strip paint from wood.",
+          "x": 1000,
+          "y": 900,
+          "labels": {},
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "steam-a>steam-cloud": {
+          "source": "steam-a",
+          "target": "steam-cloud"
+        },
+        "steam-b>steam-cloud": {
+          "source": "steam-b",
+          "target": "steam-cloud"
+        },
+        "steam-cloud>scalding-jet": {
+          "source": "steam-cloud",
+          "target": "scalding-jet"
+        },
+        "mud-a>mud": {
+          "source": "mud-a",
+          "target": "mud"
+        },
+        "mud-b>mud": {
+          "source": "mud-b",
+          "target": "mud"
+        },
+        "mud>quicksand": {
+          "source": "mud",
+          "target": "quicksand"
+        },
+        "lava-a>molten-rock": {
+          "source": "lava-a",
+          "target": "molten-rock"
+        },
+        "lava-b>molten-rock": {
+          "source": "lava-b",
+          "target": "molten-rock"
+        },
+        "molten-rock>lava-flow": {
+          "source": "molten-rock",
+          "target": "lava-flow"
+        },
+        "lightning-a>lightning": {
+          "source": "lightning-a",
+          "target": "lightning"
+        },
+        "lightning-b>lightning": {
+          "source": "lightning-b",
+          "target": "lightning"
+        },
+        "lightning>chain-lightning": {
+          "source": "lightning",
+          "target": "chain-lightning"
+        },
+        "sand-a>dust-cloud": {
+          "source": "sand-a",
+          "target": "dust-cloud"
+        },
+        "sand-b>dust-cloud": {
+          "source": "sand-b",
+          "target": "dust-cloud"
+        },
+        "dust-cloud>sandstorm": {
+          "source": "dust-cloud",
+          "target": "sandstorm"
+        }
+      }
+    },
+    "colony": {
+      "name": "Tech: Colony",
+      "pinned": true,
+      "nodes": {
+        "outpost": {
+          "name": "Outpost",
+          "description": "Land the seed pod and raise the first shelter.",
+          "x": 240,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "ore-mine": {
+          "name": "Ore mine",
+          "description": "Dig metal out of the crust.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "spore-farm": {
+          "name": "Spore farm",
+          "description": "Grow food in sealed vats.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "sun-membrane": {
+          "name": "Sun membrane",
+          "description": "A wide film that drinks sunlight and gives power.",
+          "x": 480,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "automation-ref": {
+          "x": -240,
+          "y": 280,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "automation"
+          }
+        },
+        "smelter": {
+          "name": "Smelter",
+          "description": "Turn ore into metal.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "habitat-dome": {
+          "name": "Habitat dome",
+          "description": "A sealed dome where a thousand colonists live.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "fusion-ref": {
+          "x": 720,
+          "y": 280,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "fusion"
+          }
+        },
+        "assembler": {
+          "name": "Assembler",
+          "description": "A factory that builds machines with no hands.",
+          "x": -120,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion-plant": {
+          "name": "Fusion plant",
+          "description": "Power for a whole city.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "city": {
+          "name": "City",
+          "description": "Domes joined into one settlement.",
+          "x": 240,
+          "y": 560,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "outpost>ore-mine": {
+          "source": "outpost",
+          "target": "ore-mine"
+        },
+        "outpost>spore-farm": {
+          "source": "outpost",
+          "target": "spore-farm"
+        },
+        "outpost>sun-membrane": {
+          "source": "outpost",
+          "target": "sun-membrane"
+        },
+        "ore-mine>smelter": {
+          "source": "ore-mine",
+          "target": "smelter"
+        },
+        "sun-membrane>smelter": {
+          "source": "sun-membrane",
+          "target": "smelter"
+        },
+        "spore-farm>habitat-dome": {
+          "source": "spore-farm",
+          "target": "habitat-dome"
+        },
+        "sun-membrane>habitat-dome": {
+          "source": "sun-membrane",
+          "target": "habitat-dome"
+        },
+        "automation-ref>assembler": {
+          "source": "automation-ref",
+          "target": "assembler"
+        },
+        "smelter>assembler": {
+          "source": "smelter",
+          "target": "assembler"
+        },
+        "fusion-ref>fusion-plant": {
+          "source": "fusion-ref",
+          "target": "fusion-plant"
+        },
+        "sun-membrane>fusion-plant": {
+          "source": "sun-membrane",
+          "target": "fusion-plant"
+        },
+        "assembler>city": {
+          "source": "assembler",
+          "target": "city"
+        },
+        "habitat-dome>city": {
+          "source": "habitat-dome",
+          "target": "city"
+        },
+        "fusion-plant>city": {
+          "source": "fusion-plant",
+          "target": "city"
+        }
+      }
+    },
+    "science": {
+      "name": "Tech: Science",
+      "pinned": false,
+      "nodes": {
+        "outpost-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "outpost"
+          }
+        },
+        "field-lab": {
+          "name": "Field lab",
+          "description": "A tent with instruments. Every study starts here.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "materials": {
+          "name": "Materials",
+          "description": "Alloys and glass for hard places.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "have": true
+          }
+        },
+        "xenobiology": {
+          "name": "Xenobiology",
+          "description": "How the life of this planet works.",
+          "x": 240,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "field-physics": {
+          "name": "Field physics",
+          "description": "Gravity and magnetism as tools.",
+          "x": 480,
+          "y": 280,
+          "labels": {}
+        },
+        "automation": {
+          "name": "Automation",
+          "description": "Machines that do a task with no operator.",
+          "x": 0,
+          "y": 420,
+          "labels": {}
+        },
+        "gene-weaving": {
+          "name": "Gene weaving",
+          "description": "Design a living thing for one purpose.",
+          "x": 240,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion": {
+          "name": "Fusion",
+          "description": "The power of a star in a bottle.",
+          "x": 480,
+          "y": 420,
+          "labels": {}
+        },
+        "thinking-machines": {
+          "name": "Thinking machines",
+          "description": "Machines that plan their own work.",
+          "x": 0,
+          "y": 560,
+          "labels": {}
+        },
+        "climate-models": {
+          "name": "Climate models",
+          "description": "Tell what the air of a planet does in a century.",
+          "x": 120,
+          "y": 700,
+          "labels": {}
+        },
+        "antimatter": {
+          "name": "Antimatter",
+          "description": "The most energy that a gram can hold.",
+          "x": 480,
+          "y": 560,
+          "labels": {
+            "risky": true
+          }
+        }
+      },
+      "edges": {
+        "outpost-ref>field-lab": {
+          "source": "outpost-ref",
+          "target": "field-lab"
+        },
+        "field-lab>materials": {
+          "source": "field-lab",
+          "target": "materials"
+        },
+        "field-lab>xenobiology": {
+          "source": "field-lab",
+          "target": "xenobiology"
+        },
+        "field-lab>field-physics": {
+          "source": "field-lab",
+          "target": "field-physics"
+        },
+        "materials>automation": {
+          "source": "materials",
+          "target": "automation"
+        },
+        "xenobiology>gene-weaving": {
+          "source": "xenobiology",
+          "target": "gene-weaving"
+        },
+        "materials>fusion": {
+          "source": "materials",
+          "target": "fusion"
+        },
+        "field-physics>fusion": {
+          "source": "field-physics",
+          "target": "fusion"
+        },
+        "automation>thinking-machines": {
+          "source": "automation",
+          "target": "thinking-machines"
+        },
+        "gene-weaving>climate-models": {
+          "source": "gene-weaving",
+          "target": "climate-models"
+        },
+        "thinking-machines>climate-models": {
+          "source": "thinking-machines",
+          "target": "climate-models"
+        },
+        "fusion>antimatter": {
+          "source": "fusion",
+          "target": "antimatter"
+        }
+      }
+    },
+    "travel": {
+      "name": "Tech: Travel",
+      "pinned": false,
+      "nodes": {
+        "smelter-ref": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "smelter"
+          }
+        },
+        "field-physics-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "field-physics"
+          }
+        },
+        "rover": {
+          "name": "Rover",
+          "description": "Six wheels and a sealed cabin.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "next": true
+          }
+        },
+        "rocket": {
+          "name": "Rocket",
+          "description": "Reach orbit and come back.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "survey-probe": {
+          "name": "Survey probe",
+          "description": "Map the other planets of the system.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "orbital-station": {
+          "name": "Orbital station",
+          "description": "A harbour above the sky.",
+          "x": 240,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "fusion-plant-ref": {
+          "x": 0,
+          "y": 280,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "fusion-plant"
+          }
+        },
+        "sky-cable": {
+          "name": "Sky cable",
+          "description": "A cable from the ground to the station. Cargo rides up for almost nothing.",
+          "x": 360,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion-drive": {
+          "name": "Fusion drive",
+          "description": "An engine that burns for months.",
+          "x": 120,
+          "y": 420,
+          "labels": {}
+        },
+        "system-ship": {
+          "name": "System ship",
+          "description": "Carry a crew to any planet of this sun.",
+          "x": 360,
+          "y": 560,
+          "labels": {}
+        },
+        "antimatter-ref": {
+          "x": 120,
+          "y": 560,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "antimatter"
+          }
+        },
+        "fold-gate": {
+          "name": "Fold gate",
+          "description": "Step from this sun to the next one.",
+          "x": 240,
+          "y": 700,
+          "labels": {
+            "risky": true
+          },
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "smelter-ref>rover": {
+          "source": "smelter-ref",
+          "target": "rover"
+        },
+        "smelter-ref>rocket": {
+          "source": "smelter-ref",
+          "target": "rocket"
+        },
+        "field-physics-ref>rocket": {
+          "source": "field-physics-ref",
+          "target": "rocket"
+        },
+        "rocket>survey-probe": {
+          "source": "rocket",
+          "target": "survey-probe"
+        },
+        "rocket>orbital-station": {
+          "source": "rocket",
+          "target": "orbital-station"
+        },
+        "orbital-station>sky-cable": {
+          "source": "orbital-station",
+          "target": "sky-cable"
+        },
+        "orbital-station>fusion-drive": {
+          "source": "orbital-station",
+          "target": "fusion-drive"
+        },
+        "fusion-plant-ref>fusion-drive": {
+          "source": "fusion-plant-ref",
+          "target": "fusion-drive"
+        },
+        "survey-probe>system-ship": {
+          "source": "survey-probe",
+          "target": "system-ship"
+        },
+        "fusion-drive>system-ship": {
+          "source": "fusion-drive",
+          "target": "system-ship"
+        },
+        "system-ship>fold-gate": {
+          "source": "system-ship",
+          "target": "fold-gate"
+        },
+        "antimatter-ref>fold-gate": {
+          "source": "antimatter-ref",
+          "target": "fold-gate"
+        }
+      }
+    },
+    "planet": {
+      "name": "Tech: Planet shaping",
+      "pinned": false,
+      "nodes": {
+        "assembler-ref": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "assembler"
+          }
+        },
+        "climate-models-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "climate-models"
+          }
+        },
+        "orbital-station-ref": {
+          "x": 480,
+          "y": 0,
+          "ref": {
+            "categoryId": "travel",
+            "nodeId": "orbital-station"
+          }
+        },
+        "gene-weaving-ref": {
+          "x": 720,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "gene-weaving"
+          }
+        },
+        "air-factory": {
+          "name": "Air factory",
+          "description": "Breaks rock into gas, a mountain each year.",
+          "x": 120,
+          "y": 140,
+          "labels": {}
+        },
+        "orbital-mirror": {
+          "name": "Orbital mirror",
+          "description": "Sends more sunlight to the cold side.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "hardy-lichen": {
+          "name": "Hardy lichen",
+          "description": "Grows on bare rock and makes the first soil.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "system-ship-ref": {
+          "x": 0,
+          "y": 280,
+          "ref": {
+            "categoryId": "travel",
+            "nodeId": "system-ship"
+          }
+        },
+        "warm-planet": {
+          "name": "Warm planet",
+          "description": "The ice melts at noon on the equator.",
+          "x": 360,
+          "y": 280,
+          "labels": {}
+        },
+        "comet-catch": {
+          "name": "Comet catch",
+          "description": "Bring ice comets down for their water.",
+          "x": 0,
+          "y": 420,
+          "labels": {
+            "risky": true
+          }
+        },
+        "living-soil": {
+          "name": "Living soil",
+          "description": "Soil that feeds plants from other worlds.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "open-seas": {
+          "name": "Open seas",
+          "description": "Water stays liquid all year.",
+          "x": 240,
+          "y": 560,
+          "labels": {}
+        },
+        "free-air": {
+          "name": "Free air",
+          "description": "Walk outside with no mask.",
+          "x": 420,
+          "y": 700,
+          "labels": {}
+        },
+        "new-home": {
+          "name": "New home",
+          "description": "The planet keeps itself alive.",
+          "x": 420,
+          "y": 840,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "assembler-ref>air-factory": {
+          "source": "assembler-ref",
+          "target": "air-factory"
+        },
+        "climate-models-ref>air-factory": {
+          "source": "climate-models-ref",
+          "target": "air-factory"
+        },
+        "orbital-station-ref>orbital-mirror": {
+          "source": "orbital-station-ref",
+          "target": "orbital-mirror"
+        },
+        "gene-weaving-ref>hardy-lichen": {
+          "source": "gene-weaving-ref",
+          "target": "hardy-lichen"
+        },
+        "air-factory>warm-planet": {
+          "source": "air-factory",
+          "target": "warm-planet"
+        },
+        "orbital-mirror>warm-planet": {
+          "source": "orbital-mirror",
+          "target": "warm-planet"
+        },
+        "system-ship-ref>comet-catch": {
+          "source": "system-ship-ref",
+          "target": "comet-catch"
+        },
+        "warm-planet>living-soil": {
+          "source": "warm-planet",
+          "target": "living-soil"
+        },
+        "hardy-lichen>living-soil": {
+          "source": "hardy-lichen",
+          "target": "living-soil"
+        },
+        "comet-catch>open-seas": {
+          "source": "comet-catch",
+          "target": "open-seas"
+        },
+        "warm-planet>open-seas": {
+          "source": "warm-planet",
+          "target": "open-seas"
+        },
+        "open-seas>free-air": {
+          "source": "open-seas",
+          "target": "free-air"
+        },
+        "living-soil>free-air": {
+          "source": "living-soil",
+          "target": "free-air"
+        },
+        "free-air>new-home": {
+          "source": "free-air",
+          "target": "new-home"
+        }
+      }
+    }
+  }
+}

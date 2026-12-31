@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
-import type { PasskeyDTO } from "../../../src/pacts";
+import type { PasskeyDTO } from "../../../src/pacts/owners";
 
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
 

@@ -16,14 +16,14 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
+import { type Id } from "../../../pacts/common";
 import {
   type BoardCategoryDTO,
   type HighlightDTO,
-  type Id,
   type NodeDTO,
   type NodeRefDTO,
   type PaletteDTO,
-} from "../../../pacts";
+} from "../../../pacts/library";
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";

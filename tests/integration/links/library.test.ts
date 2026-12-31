@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { StoreWriterProtocol } from "../../../src/pacts";
+import type { StoreWriterProtocol } from "../../../src/pacts/library";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 

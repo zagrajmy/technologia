@@ -1,3 +1,4 @@
+import { type Id } from "../pacts/common";
 import {
   ConflictError,
   type AreaDTO,
@@ -5,9 +6,7 @@ import {
   type CategoryDTO,
   type EdgeDTO,
   type HighlightsDTO,
-  type Id,
   type LabelDTO,
-  type LibraryServiceProtocol,
   type LibraryStoreProtocol,
   type NeighboursDTO,
   type NodeDTO,
@@ -24,7 +23,8 @@ import {
   type UpdateLabelDict,
   type UpdateNodeDict,
   type UpdateTextDict,
-} from "../pacts";
+  type LibraryServiceProtocol,
+} from "../pacts/library";
 import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
@@ -200,6 +200,10 @@ export class LibraryService implements LibraryServiceProtocol {
     });
   }
 
+  moveNode(categoryId: Id, nodeId: Id, { x, y }: { x: number; y: number }): void {
+    this.updateNode(categoryId, nodeId, { x, y });
+  }
+
   deleteNode(categoryId: Id, nodeId: Id): void {
     const store = this.#store();
     const edges = Object.entries(store.read().categories[categoryId]?.edges ?? {});
@@ -307,6 +311,10 @@ export class LibraryService implements LibraryServiceProtocol {
         if (value !== undefined) w.put(["texts", id, field], value);
       }
     });
+  }
+
+  moveText(id: Id, { x, y }: { x: number; y: number }): void {
+    this.updateText(id, { x, y });
   }
 
   deleteText(id: Id): void {

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
-import type { LibraryCopyDTO, LibraryFileDTO } from "../../src/pacts";
+import type { LibraryFileDTO } from "../../src/pacts/library";
+import type { LibraryCopyDTO } from "../../src/pacts/saved";
 
 import { changes } from "../../src/mills/changes";
 import { category, named, node, reference, text } from "./helpers";

@@ -1,4 +1,5 @@
-import type { Id, LabelDTO, NodeDTO } from "../../../pacts";
+import type { Id } from "../../../pacts/common";
+import type { LabelDTO, NodeDTO } from "../../../pacts/library";
 
 import { useCanvas, useEditor } from "./canvas";
 import { originName } from "./origin";

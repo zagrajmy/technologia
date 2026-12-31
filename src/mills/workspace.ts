@@ -1,30 +1,35 @@
+import { type Id } from "../pacts/common";
 import {
-  FILE_VERSION,
-  NotSavedError,
-  StaleCopyError,
+  type ExampleLibraryProtocol,
   type FilePortProtocol,
-  type Id,
   type LibraryDTO,
   type LibraryFileDTO,
-  type LibraryIndexProtocol,
-  type LibraryRefDTO,
   type LibraryStoreProtocol,
-  type LibraryCopyDTO,
   type LibraryStoresProtocol,
+  type StorePath,
+  type StoreWriterProtocol,
+} from "../pacts/library";
+import {
+  NotSavedError,
+  StaleCopyError,
+  type LibraryCopyDTO,
   type ListedLibraryDTO,
   type LoadMode,
   type ReviewDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
+} from "../pacts/saved";
+import {
+  type WorkspaceServiceProtocol,
+  type LibraryIndexProtocol,
+  type LibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
-  type StorePath,
-  type StoreWriterProtocol,
   type WorkspaceDTO,
-  type WorkspaceServiceProtocol,
-} from "../pacts";
-import { DEFAULT_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
+} from "../pacts/workspace";
+import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
+import { copyOf, fileOf } from "./files";
 import {
   linksIntoReferences,
   loopingEdges,
@@ -48,11 +53,6 @@ function writeContent(w: StoreWriterProtocol, file: LibraryFileDTO): void {
   for (const [id, text] of Object.entries(file.texts ?? {})) w.put(["texts", id], text);
 }
 
-/** The export file of library content. Every file the app writes starts here. */
-function fileOf(content: Omit<LibraryFileDTO, "version">): LibraryFileDTO {
-  return { version: FILE_VERSION, ...content };
-}
-
 /** Removes each theme, category, label and text of `kept` that the file does not hold. */
 function removeMissing(w: StoreWriterProtocol, kept: LibraryDTO, file: LibraryFileDTO): void {
   for (const key of ["themes", "categories", "labels", "texts"] as const) {
@@ -68,6 +68,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #stores: LibraryStoresProtocol;
   readonly #files: FilePortProtocol;
   readonly #saved: SavedLibrariesGatewayProtocol;
+  readonly #example: ExampleLibraryProtocol;
   readonly #listeners = new Set<() => void>();
   #libraries: LibraryRefDTO[];
   #currentId: Id;
@@ -85,11 +86,13 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     stores: LibraryStoresProtocol,
     files: FilePortProtocol,
     saved: SavedLibrariesGatewayProtocol,
+    example: ExampleLibraryProtocol,
   ) {
     this.#index = index;
     this.#stores = stores;
     this.#files = files;
     this.#saved = saved;
+    this.#example = example;
     this.#libraries = index.libraries() ?? [];
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
@@ -249,7 +252,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     if (reviewed !== null && saved.revision !== reviewed) {
       throw new StaleCopyError("The saved copy changed on another device. Load it again.");
     }
-    await (mode === "copy" ? this.#loadCopy(saved) : this.#loadReplace(saved, reviewed !== null));
+    if (mode === "copy") this.#loadCopy(saved);
+    else await this.#loadReplace(saved, reviewed !== null);
   }
 
   /**
@@ -275,8 +279,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** The open library as a save sends it. */
   #copy(): LibraryCopyDTO {
-    const { meta, ...content } = this.state().library;
-    return { name: meta.name, file: fileOf(content) };
+    return copyOf(this.state().library);
   }
 
   #review(id: Id, saved: SavedLibraryDTO | null, found: ReviewDTO["changes"]): ReviewDTO {
@@ -304,8 +307,12 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#saved.view(token);
   }
 
-  addCopy(copy: LibraryCopyDTO): Promise<void> {
-    return this.#loadCopy(copy);
+  async addCopy(copy: LibraryCopyDTO): Promise<void> {
+    this.#loadCopy(copy);
+  }
+
+  async addExample(): Promise<void> {
+    this.#loadNew(EXAMPLE_LIBRARY_NAME, await this.#example.load());
   }
 
   /** Keeps the stored copy that this device last saw of a library, then notifies. */
@@ -314,11 +321,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#notify();
   }
 
-  async #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
-    this.#switch(this.#create(`${name} (saved copy)`));
-    const store = await this.#loadedStore();
-    // The content belongs to the creation of the library, which undo does not take back.
-    store?.batchUnrecorded((w) => writeContent(w, file));
+  #loadCopy({ name, file }: LibraryCopyDTO): void {
+    this.#loadNew(`${name} (saved copy)`, file);
+  }
+
+  /** Opens a new library that holds `file`. */
+  #loadNew(name: string, file: LibraryFileDTO): void {
+    const created = this.#create(name);
+    this.#switch(created);
+    // A new library has no device copy to wait for. The content belongs to its creation, which undo does not take back.
+    created[1].batchUnrecorded((w) => writeContent(w, file));
   }
 
   async #loadReplace(

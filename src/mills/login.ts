@@ -1,10 +1,10 @@
 import type {
-  LoginServiceProtocol,
   LoginStateDTO,
   OwnerAccessDTO,
   OwnerDTO,
   OwnerGatewayProtocol,
-} from "../pacts";
+  LoginServiceProtocol,
+} from "../pacts/owners";
 
 export class LoginService implements LoginServiceProtocol {
   readonly #gateway: OwnerGatewayProtocol;

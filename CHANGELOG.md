@@ -13,11 +13,24 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+## [0.4.0] - 2026-12-31
+
+### Added
+
+- `#demo` in the address of the app adds an example library to the device
+  and opens it, with notes on the canvas that explain the app.
+- **Technologia** in the sidebar leads to the open library, and leaves the
+  page of a view link.
+- The page of a view link lets a visitor drag the nodes and the texts, use
+  **Arrange to fit** and change the theme, and saves none of it.
+
 ### Changed
 
+- **Copy to my libraries** on the page of a view link copies the library as
+  the page shows it, with the moves and the theme of the visitor.
 - The "Deploy to Coolify" workflow writes `DATABASE_URL` and `APP_ORIGIN` to
-  the Coolify application before each deploy. It reads `DATABASE_URL` from a
-  secret of the GitHub Environment, and fails when the secret is missing.
+  the Coolify application before each deploy, and fails when the
+  `DATABASE_URL` secret of the GitHub Environment is missing.
 
 ## [0.3.0] - 2026-12-31
 
@@ -164,7 +177,8 @@ and this project adheres to [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.3.0...HEAD
+[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/zagrajmy/technologia/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zagrajmy/technologia/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zagrajmy/technologia/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zagrajmy/technologia/releases/tag/v0.1.0

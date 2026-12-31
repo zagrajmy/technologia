@@ -8,7 +8,7 @@ import type {
   ReferenceDTO,
   StoreWriterProtocol,
   TextDTO,
-} from "../../src/pacts";
+} from "../../src/pacts/library";
 
 export const node = (x = 0, y = 0, labels: string[] = []): NodeDTO => ({
   name: "n",

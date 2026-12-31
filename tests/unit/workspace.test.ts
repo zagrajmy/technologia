@@ -1,17 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkspaceService } from "../../src/mills/workspace";
+import { type Id } from "../../src/pacts/common";
+import {
+  type FilePortProtocol,
+  type ExampleLibraryProtocol,
+  type LibraryDTO,
+  type LibraryStoresProtocol,
+} from "../../src/pacts/library";
 import {
   NotSavedError,
   StaleCopyError,
-  type FilePortProtocol,
-  type Id,
-  type LibraryDTO,
-  type LibraryIndexProtocol,
-  type LibraryRefDTO,
-  type LibraryStoresProtocol,
   type SavedLibrariesGatewayProtocol,
-} from "../../src/pacts";
+} from "../../src/pacts/saved";
+import { type LibraryIndexProtocol, type LibraryRefDTO } from "../../src/pacts/workspace";
 import { category, fakeStore, library, node, reference, text } from "./helpers";
 
 const TWO_LIBRARIES = {
@@ -100,9 +102,17 @@ function setupWorkspace(
     closeView: vi.fn<SavedLibrariesGatewayProtocol["closeView"]>(async () => {}),
     view: vi.fn<SavedLibrariesGatewayProtocol["view"]>(async () => null),
   };
-  const service = new WorkspaceService(index, stores, files, saved);
+  const example = {
+    load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
+      version: 1,
+      categories: {},
+      labels: {},
+    })),
+  };
+  const service = new WorkspaceService(index, stores, files, saved, example);
   return {
     service,
+    example,
     index,
     stores,
     files,
@@ -1485,14 +1495,46 @@ describe("WorkspaceService", () => {
     );
   });
 
-  it("writes no copy when the person opens another library before the new one is loaded", async () => {
-    const { service, stores } = setupWorkspace(TWO_LIBRARIES);
+  it("adds the example library as a new library with the name of the example", async () => {
+    const { service, example, opened, stored } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockResolvedValue(VIEWED.file);
+    await service.addExample();
+
+    const { currentId } = service.state();
+    expect(stored().libraries).toEqual([
+      ...TWO_LIBRARIES.libraries,
+      { id: currentId, name: "Example library" },
+    ]);
+    expect(opened.get(currentId)?.writer.put.mock.calls).toEqual(
+      expect.arrayContaining([
+        [["categories", "c1"], VIEWED.file.categories.c1],
+        [["labels", "l1"], VIEWED.file.labels.l1],
+      ]),
+    );
+  });
+
+  it("adds no library when the example does not load", async () => {
+    const { service, example, stored } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockRejectedValue(new Error("offline"));
+
+    await expect(service.addExample()).rejects.toThrow("offline");
+    expect(stored().libraries).toEqual(TWO_LIBRARIES.libraries);
+    expect(service.state().currentId).toBe("lib1");
+  });
+
+  it.each<[what: string, add: (service: WorkspaceService) => Promise<void>]>([
+    ["a copy", (service) => service.addCopy(VIEWED)],
+    ["the example", (service) => service.addExample()],
+  ])("fills the new library of %s with no wait to open another one in", async (_, add) => {
+    const { service, stores, example, opened } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockResolvedValue(VIEWED.file);
     const fake = fakeStore(library({}));
     fake.store.loaded.mockImplementation(async () => service.openLibrary("lib1"));
     stores.open.mockImplementationOnce(() => fake.store);
-    await expect(service.addCopy(VIEWED)).resolves.toBeUndefined();
-    expect(service.state().currentId).toBe("lib1");
-    expect(fake.store.batchUnrecorded).not.toHaveBeenCalled();
+
+    await add(service);
+    expect(fake.writer.put).toHaveBeenCalledWith(["categories", "c1"], VIEWED.file.categories.c1);
+    expect(opened.get("lib1")?.writer.put).not.toHaveBeenCalled();
   });
 
   it("shows the history that the store of the open library holds", () => {

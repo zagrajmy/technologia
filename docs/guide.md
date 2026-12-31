@@ -250,6 +250,11 @@ is at the top of the sidebar.
 - To rename the open library, choose **Rename**.
 - To delete the open library, choose **Delete from this device**. People you
   shared it with keep their copies.
+- To add the example library, add `#demo` to the address of the app. The app
+  adds a library named "Example library" and opens it. Each visit adds one
+  more.
+- To go back to the open library from the page of a view link, click
+  **Technologia** at the top of the sidebar.
 
 The same menu exports and imports files. Read
 [Sharing and files](sharing.md) for those commands.
@@ -316,10 +321,18 @@ link** beside a library. Use it for a library that is not open.
 
 The page of the link shows the library as the app shows it: the sidebar with
 the pinned board and every category, the labels, the details of a node, and
-the search. It shows no login, no **Share** and no way to change the diagram.
+the search. It shows no login and no **Share**. A visitor cannot add, change
+or delete a node, a link, a text, a label or a category.
+
+A visitor can move things on that page. They drag a node or a text, and
+**Arrange to fit** arranges a category. **Theme…** in the sidebar changes the
+theme. Only the visitor sees these changes, and the page saves none of them:
+they end when the visitor leaves or reloads the page.
 
 **Copy to my libraries** in the sidebar of that page puts a copy of the
-library on the device of the visitor, where they can change it.
+library on the device of the visitor, where they can change it. The copy
+holds the library as the page shows it, with the moves and the theme of the
+visitor.
 
 To end the link, click **Turn off the view link**. The address then shows
 that nothing is there. A link that you turn on later has a new address. The

@@ -1,4 +1,5 @@
-import type { LibraryRefDTO, LibraryStoresProtocol } from "../../src/pacts";
+import type { LibraryStoresProtocol } from "../../src/pacts/library";
+import type { LibraryRefDTO } from "../../src/pacts/workspace";
 
 import { WorkspaceService } from "../../src/mills/workspace";
 
@@ -30,6 +31,11 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       openView: async () => "",
       closeView: async () => {},
       view: async () => null,
+    },
+    {
+      load: () => {
+        throw new Error("The test must not use the example library.");
+      },
     },
   );
 }

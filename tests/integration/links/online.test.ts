@@ -2,14 +2,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { HttpOwnerGateway } from "../../../src/links/login/http";
 import { HttpSavedLibraries } from "../../../src/links/online/http";
-import {
-  InvalidFileError,
-  NotLoggedInError,
-  NotSavedError,
-  SaveLimitError,
-  StaleCopyError,
-  type LibraryFileDTO,
-} from "../../../src/pacts";
+import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts/library";
+import { NotLoggedInError } from "../../../src/pacts/owners";
+import { NotSavedError, SaveLimitError, StaleCopyError } from "../../../src/pacts/saved";
 import { Device } from "../passkeys";
 import { startService } from "../service";
 

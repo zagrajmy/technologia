@@ -1,6 +1,7 @@
 import { createContext, use } from "react";
 
-import type { CategoryDTO, Id, NodeDTO, NodeRefDTO, ReferenceDTO } from "../../../pacts";
+import type { Id } from "../../../pacts/common";
+import type { CategoryDTO, NodeDTO, NodeRefDTO, ReferenceDTO } from "../../../pacts/library";
 
 import { useCanvas } from "./canvas";
 

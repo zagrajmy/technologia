@@ -1,11 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { ServicesProtocol } from "./pacts";
+import type { ServicesProtocol } from "./pacts/services";
 
 import { version } from "../package.json";
 import { App } from "./gates/web/react/App";
 import { ServicesContext, VersionContext } from "./gates/web/react/services";
+import { BundledExampleLibrary } from "./links/example/bundled";
 import { BrowserFilePort } from "./links/file/browser";
 import { LocalStorageLibraryIndex } from "./links/index/localstorage";
 import { YjsLibraryStores } from "./links/library/yjs";
@@ -13,7 +14,7 @@ import { HttpOwnerGateway } from "./links/login/http";
 import { HttpSavedLibraries } from "./links/online/http";
 import { LibraryService } from "./mills/library";
 import { LoginService } from "./mills/login";
-import { readOnlyLibrary } from "./mills/readonly";
+import { viewedLibrary } from "./mills/viewed";
 import { WorkspaceService } from "./mills/workspace";
 import { HISTORY_PAUSE_MS, HISTORY_STEPS } from "./specs";
 
@@ -26,12 +27,13 @@ const workspace = new WorkspaceService(
   new YjsLibraryStores([signaling], { steps: HISTORY_STEPS, pauseMs: HISTORY_PAUSE_MS }),
   new BrowserFilePort(),
   new HttpSavedLibraries(),
+  new BundledExampleLibrary(),
 );
 const services: ServicesProtocol = {
   workspace,
   library: new LibraryService(() => workspace.store()),
   login: new LoginService(new HttpOwnerGateway()),
-  readOnly: readOnlyLibrary,
+  viewed: viewedLibrary,
 };
 
 const root = document.getElementById("root");

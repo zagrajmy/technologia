@@ -1,13 +1,13 @@
 import * as z from "zod";
 
+import type { Id } from "../../pacts/common";
 import type {
-  Id,
   SaveLimitsDTO,
   SaveOutcome,
   ListedLibraryDTO,
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
-} from "../../pacts";
+} from "../../pacts/saved";
 import type { SqlProtocol } from "../sql/postgres";
 
 /**

@@ -6,7 +6,7 @@ import {
   type ThemeChoicesDTO,
   type ThemeColour,
   type ThemeDTO,
-} from "../pacts";
+} from "../pacts/library";
 import { MIN_LINE_CONTRAST, MIN_TEXT_CONTRAST, THEMES, UNSAVED_THEME_ID } from "../specs";
 
 /** The WCAG relative luminance of a `#rrggbb` colour. */

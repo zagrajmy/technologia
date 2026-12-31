@@ -1,20 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import "@fontsource/barlow-semi-condensed/400.css";
 import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
 
+import type { ShareTicketDTO } from "../../../pacts/workspace";
+import type { AppLink } from "./sharelink";
+
 import "./ui.css";
+import { clearLink, currentLink, useLink } from "./address";
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useOpenLibrary, useServices, useWorkspace } from "./services";
-import { parseShareHash, parseViewHash } from "./sharelink";
 import { EDITOR_SIDEBAR } from "./Sidebar";
 import { Viewed } from "./Viewed";
 
 export function App() {
   return (
     <OverlaysProvider>
-      <JoinFromLink />
       <Shown />
     </OverlaysProvider>
   );
@@ -22,39 +24,28 @@ export function App() {
 
 /** The library of a view link while the address names one, and the open library otherwise. */
 function Shown() {
-  const [token, setToken] = useState(() => parseViewHash(location.hash));
-
-  useEffect(() => {
-    const onHashChange = () => setToken(parseViewHash(location.hash));
-    addEventListener("hashchange", onHashChange);
-    return () => removeEventListener("hashchange", onHashChange);
-  }, []);
-
-  if (token === null) return <Library />;
+  const link = useLink();
   return (
-    <Viewed
-      // A new key asks again for the library of another link.
-      key={token}
-      token={token}
-      leave={() => {
-        history.replaceState(null, "", location.pathname + location.search);
-        setToken(null);
-      }}
-    />
+    <>
+      <FollowLink link={link} />
+      {link?.kind === "view" ? (
+        // A new key asks again for the library of another link.
+        <Viewed key={link.token} token={link.token} />
+      ) : (
+        <Library />
+      )}
+    </>
   );
 }
 
-/** Asks before it joins: a link must not connect a library to strangers by itself. */
-function JoinFromLink() {
+/** Does what a link asks for once: joins a share, or adds the example library. */
+function FollowLink({ link }: { link: AppLink | null }) {
   const { workspace } = useServices();
-  const { confirm } = useOverlays();
+  const { confirm, toast } = useOverlays();
 
   useEffect(() => {
-    const joinFromHash = async () => {
-      const ticket = parseShareHash(location.hash);
-      if (!ticket) return;
-      // The key leaves the address bar before anything can copy or log the URL.
-      history.replaceState(null, "", location.pathname + location.search);
+    /** Asks before it joins: a link must not connect a library to strangers by itself. */
+    const join = async (ticket: ShareTicketDTO) => {
       const known = workspace.state().libraries.find((ref) => ref.id === ticket.lib);
       const agreed = await confirm(
         known
@@ -71,11 +62,27 @@ function JoinFromLink() {
       );
       if (agreed) workspace.join(ticket);
     };
-    void joinFromHash();
-    const onHashChange = () => void joinFromHash();
-    addEventListener("hashchange", onHashChange);
-    return () => removeEventListener("hashchange", onHashChange);
-  }, [workspace, confirm]);
+
+    /** The example joins no share, so each visitor changes only their own copy. */
+    const addExample = () => {
+      workspace.addExample().catch((error: unknown) => {
+        console.error(error);
+        toast("The example library did not load.");
+      });
+    };
+
+    // In development React runs this effect twice. The first run clears the address, so the second finds no link.
+    const pending = link && currentLink();
+    if (pending?.kind === "join") {
+      // The key leaves the address bar before anything can copy or log the URL.
+      clearLink();
+      void join(pending.ticket);
+    } else if (pending?.kind === "demo") {
+      // The address must not add the library again when the person reloads the page.
+      clearLink();
+      addExample();
+    }
+  }, [link, workspace, confirm, toast]);
 
   return null;
 }

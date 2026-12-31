@@ -1,7 +1,7 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import type { LibraryDTO, MatchDTO, NodeHitDTO } from "../../../pacts";
+import type { LibraryDTO, MatchDTO, NodeHitDTO } from "../../../pacts/library";
 
 export interface Row {
   key: string;
