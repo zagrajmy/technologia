@@ -202,6 +202,19 @@ it("answers 429 to an address that created too many owners", async () => {
   expect(answer.status).toBe(429);
 });
 
+it("creates no owner past the limit when one address finishes six sign-ups at the same moment", async () => {
+  const bodies = await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      const options = await service.request("/api/owners/options", { method: "POST" });
+      return JSON.stringify(new Device().create(await options.json()));
+    }),
+  );
+  const answers = await Promise.all(
+    bodies.map((body) => service.request("/api/owners", { method: "POST", body })),
+  );
+  expect(answers.map((answer) => answer.status).toSorted()).toEqual([201, 201, 201, 201, 201, 429]);
+});
+
 it.each([
   ["another site", { Origin: "https://evil.example" }],
   ["a sender that names no site", undefined],

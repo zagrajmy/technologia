@@ -1,0 +1,27 @@
+name: Bug
+description: Something does not behave as expected.
+labels: [bug]
+type: Bug
+body:
+  - type: textarea
+    id: status
+    attributes:
+      label: Status (the situation now)
+      description: The steps that show the bug, and what happens. Quote an error text as it appeared.
+      placeholder: |
+        1. Open the example library at https://tech.radekmg.pl#demo
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: Target (what should happen instead)
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Browser and site
+      description: The browser with its version, and the address of the app if it is not tech.radekmg.pl.
+      placeholder: Firefox 146, tech.radekmg.pl

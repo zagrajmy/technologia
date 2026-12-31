@@ -2,6 +2,7 @@ import type { Id } from "../../../pacts/common";
 import type { LabelDTO, NodeDTO } from "../../../pacts/library";
 
 import { useCanvas, useEditor } from "./canvas";
+import { useFieldHistory } from "./history";
 import { originName } from "./origin";
 import { SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
@@ -89,9 +90,11 @@ interface NodeParts {
 function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
   const { library, service } = useEditor();
   const labels = Object.entries(library.labels);
+  const fieldHistory = useFieldHistory();
   return (
     <>
       <textarea
+        {...fieldHistory}
         aria-label="Description"
         placeholder="Add a description"
         rows={4}

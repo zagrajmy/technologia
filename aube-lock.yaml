@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  y-webrtc@10.3.0: e26c29cef920a4cb1a0af0dd6570a44ab9bc01ce32d6d9a0ce76148fe3b2d89b
+
 importers:
   .:
     dependencies:
@@ -53,8 +56,8 @@ importers:
         specifier: ^9.0.12
         version: 9.0.12(yjs@13.6.33)
       y-webrtc:
-        specifier: ^10.3.0
-        version: 10.3.0(yjs@13.6.33)
+        specifier: 10.3.0
+        version: 10.3.0(patch_hash=e26c29cef920a4cb1a0af0dd6570a44ab9bc01ce32d6d9a0ce76148fe3b2d89b)(yjs@13.6.33)
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
@@ -4572,10 +4575,10 @@ packages:
     engines: { node: ">=20.11" }
     hasBin: true
 
-  ws@8.23.1:
+  ws@8.23.4:
     resolution:
       {
-        integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==,
+        integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==,
       }
     engines: { node: ">=10.0.0" }
     peerDependencies:
@@ -7211,7 +7214,7 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  ws@8.23.1:
+  ws@8.23.4:
     optional: true
 
   wsl-utils@1.0.1:
@@ -7231,14 +7234,14 @@ snapshots:
       lib0: 0.2.120
       yjs: 13.6.33
 
-  y-webrtc@10.3.0(yjs@13.6.33):
+  y-webrtc@10.3.0(patch_hash=e26c29cef920a4cb1a0af0dd6570a44ab9bc01ce32d6d9a0ce76148fe3b2d89b)(yjs@13.6.33):
     dependencies:
       lib0: 0.2.120
       simple-peer: 9.11.1
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
     optionalDependencies:
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color

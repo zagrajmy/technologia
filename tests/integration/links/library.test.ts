@@ -363,7 +363,8 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
       edges: { "a>b": { source: "a", target: "b" }, broken: { source: "a" } },
     });
     putRaw(w, ["categories", "bad"], 7);
-    putRaw(w, ["labels", "l1"], { name: "owned", sign: "★", colour: "#fff" });
+    putRaw(w, ["labels", "l1"], { name: "owned", sign: "★", colour: "#d9480f" });
+    putRaw(w, ["labels", "url"], { name: "", sign: "", colour: "url(https://other.example/a)" });
     putRaw(w, ["labels", "bad"], "owned");
   });
 
@@ -381,7 +382,11 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
         edges: { "a>b": { source: "a", target: "b" } },
       },
     },
-    labels: { l1: { name: "owned", sign: "★", colour: "#fff" } },
+    // A label colour becomes a CSS value, so one that is not a hex colour reads as the default.
+    labels: {
+      l1: { name: "owned", sign: "★", colour: "#d9480f" },
+      url: { name: "", sign: "", colour: "#495057" },
+    },
     texts: {},
   });
   store.close();
@@ -689,6 +694,59 @@ it("makes one step of the batches that follow one another within the pause", asy
   store.undo();
   expect(store.read().categories).toEqual({});
   expect(store.history().undo).toBe(false);
+  store.close();
+});
+
+it("numbers each step, and names the step that undo would take back", () => {
+  const store = stores.open(crypto.randomUUID());
+  expect(store.endStep()).toBe(0);
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.endStep();
+  expect(first).toBeGreaterThan(0);
+  store.batchUnrecorded((w) => w.put(["categories", "c0"], fire));
+  expect(store.endStep()).toBe(first);
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  const second = store.endStep();
+  expect(second).toBeGreaterThan(first);
+
+  store.undo();
+  expect(store.endStep()).toBe(first);
+  store.redo();
+  expect(store.endStep()).toBeGreaterThan(second);
+  store.undo();
+  store.undo();
+  expect(store.endStep()).toBe(0);
+  store.close();
+});
+
+it("starts a new step after the end of one, within the pause too", () => {
+  const store = tab(60_000).open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.endStep();
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  store.batch((w) => w.put(["categories", "c3"], fire));
+  expect(store.endStep()).toBeGreaterThan(first);
+  store.undo();
+  expect(Object.keys(store.read().categories)).toEqual(["c1"]);
+  store.close();
+});
+
+it("takes back no step up to the given one, and keeps them all", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.endStep();
+  expect(store.undo(first)).toBe(false);
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  // The step above the bound has no effect left, and the listeners still see the steps below it.
+  store.batchUnrecorded((w) => w.remove(["categories", "c2"]));
+  const seen: boolean[] = [];
+  store.subscribe(() => seen.push(store.history().undo));
+
+  expect(store.undo(first)).toBe(false);
+  expect(seen).toEqual([true]);
+  expect(store.endStep()).toBe(first);
+  expect(store.undo()).toBe(true);
+  expect(store.read().categories).toEqual({});
   store.close();
 });
 

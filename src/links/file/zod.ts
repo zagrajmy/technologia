@@ -1,6 +1,7 @@
 import * as z from "zod";
 
 import {
+  DEFAULT_LABEL_COLOUR,
   FILE_VERSION,
   HEX_COLOUR,
   NODE_SHAPES,
@@ -11,6 +12,9 @@ import {
   type FilePortProtocol,
   type LibraryFileDTO,
 } from "../../pacts/library";
+
+// The content policy forbids eval, and the browser reports even the probe that zod catches.
+z.config({ jitless: true });
 
 const colour = z.string().regex(HEX_COLOUR);
 
@@ -52,7 +56,12 @@ export const fileSchema = z.object({
   ),
   labels: z.record(
     z.string(),
-    z.object({ name: z.string(), sign: z.string(), colour: z.string() }),
+    z.object({
+      name: z.string(),
+      sign: z.string(),
+      // A label colour becomes a CSS value. A copy saved before this check must still open, so the file is not refused.
+      colour: z.string().pipe(colour.catch(DEFAULT_LABEL_COLOUR)),
+    }),
   ),
   texts: z
     .record(

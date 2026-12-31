@@ -3,6 +3,7 @@ FROM ghcr.io/jdx/mise:2026.10.11-debian AS tools
 WORKDIR /app
 
 COPY mise.toml package.json aube-lock.yaml ./
+COPY patches ./patches
 
 # The other tools in mise.toml measure debt and build the docs site; the build needs these two.
 RUN mise trust && mise install aube node
@@ -39,6 +40,11 @@ COPY --from=build /app/dist /srv
 COPY --from=build /app/dist-service ./dist-service
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY docker/start.sh ./start.sh
+
+# The content policy of the Caddyfile lets the page contact the signaling
+# server that the bundle points at.
+ARG VITE_SIGNALING_URL
+ENV VITE_SIGNALING_URL=$VITE_SIGNALING_URL
 
 # The save service finds the address of the browser behind two proxies: the
 # platform's proxy and Caddy.

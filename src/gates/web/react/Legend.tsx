@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import type { Id } from "../../../pacts/common";
 
+import { DEFAULT_LABEL_COLOUR } from "../../../pacts/library";
 import { useCanvas, useEditor } from "./canvas";
+import { useFieldHistory } from "./history";
 import { below, useOverlays, type Point } from "./overlays";
 import { useOpenLibrary } from "./services";
 import { Sign } from "./Sign";
@@ -16,7 +18,7 @@ const COLOURS = [
   "#1971c2",
   "#7048e8",
   "#c2255c",
-  "#495057",
+  DEFAULT_LABEL_COLOUR,
 ];
 
 /** The labels of the library. A click on one highlights what comes next for it. */
@@ -58,7 +60,9 @@ function EditableLabels() {
             const labelId = service.addLabel({
               name: "New label",
               sign: "★",
-              colour: COLOURS[Object.keys(library.labels).length % COLOURS.length] ?? "#495057",
+              colour:
+                COLOURS[Object.keys(library.labels).length % COLOURS.length] ??
+                DEFAULT_LABEL_COLOUR,
             });
             edit(below(event.currentTarget), labelId);
           }}
@@ -123,6 +127,7 @@ function LabelList({
 function LabelEditor({ labelId }: { labelId: Id }) {
   const { library, service } = useOpenLibrary();
   const { close } = useOverlays();
+  const fieldHistory = useFieldHistory();
   const label = library.labels[labelId];
   if (!label) return null;
 
@@ -130,6 +135,7 @@ function LabelEditor({ labelId }: { labelId: Id }) {
     <div className="panel label-editor">
       <div className="label-editor-row">
         <input
+          {...fieldHistory}
           className="sign-input"
           aria-label="Sign"
           value={label.sign}
@@ -138,6 +144,7 @@ function LabelEditor({ labelId }: { labelId: Id }) {
           onChange={(event) => service.updateLabel(labelId, { sign: event.target.value })}
         />
         <input
+          {...fieldHistory}
           aria-label="Label name"
           value={label.name}
           onChange={(event) => service.updateLabel(labelId, { name: event.target.value })}

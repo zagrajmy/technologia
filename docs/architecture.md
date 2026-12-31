@@ -6,6 +6,17 @@ description: "Technologia code layout for contributors: the GLIMPSE layers under
 
 --8<-- "README.md:develop"
 
+CI runs the mutation tests only after a merge to `main`, and they take about 40
+minutes. Run `mise run mutation` before you ask for a review.
+
+The documentation site is MkDocs Material, built from `docs/`. The build is
+strict: a broken link between pages or a broken anchor fails it. The build
+does not check web addresses.
+
+[exemplar](https://exemplar.fancysnake.dev) checks the repository's setup
+against shared standards. [tingle](https://tingle.fancysnake.dev) counts
+suppressed lint rules, type escapes and similar debt.
+
 ## Layers
 
 The code follows the [GLIMPSE](https://glimpse.fancysnake.dev/) layers. Each
@@ -149,5 +160,7 @@ the test process, and against a passkey made in software. The test of
 The React components have no automated tests. Unit tests cover two helpers of
 the interface: the canvas ids and the share links. One integration test imports the
 example on the [file format](file-format.md) page, so the page and the import
-stay in step. `tests/integration/card.test.ts` keeps the preview metadata of
-the app page and the docs site in step with the card drawing and `mkdocs.yml`.
+stay in step. `tests/integration/signaling.test.ts` checks that the patched
+signaling server listens on `127.0.0.1` when `HOST` is not set.
+`tests/integration/card.test.ts` keeps the preview metadata of the app page and
+the docs site in step with the card drawing and `mkdocs.yml`.

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/zagrajmy/technologia/discussions
+    about: Ask how to do something, or show what you made.
+  - name: Security problem
+    url: https://github.com/zagrajmy/technologia/security/advisories/new
+    about: Report a vulnerability in private.

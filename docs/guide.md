@@ -8,7 +8,7 @@ The window has three parts. The sidebar on the left holds the library menu,
 the pinned board and the categories. The canvas in the middle shows one
 category. The right bar holds the labels and the details of the selected node.
 
---8<-- "README.md:menus"
+--8<-- "docs/index.md:menus"
 Press Enter to keep the new name, or Escape to keep the old one.
 
 ## Categories
@@ -29,7 +29,7 @@ A category is one canvas. Click a category in the sidebar to open it.
 - To delete a node, right-click it and choose **Delete node**. You can also
   select it and press Delete or Backspace.
 
---8<-- "README.md:trees"
+--8<-- "docs/index.md:trees"
 
 ## Links
 
@@ -44,7 +44,7 @@ A link says that one node is a prerequisite of another.
   also select it and press Delete or Backspace.
 
 A node may have several prerequisites and may unlock several nodes.
---8<-- "README.md:loops"
+--8<-- "docs/index.md:loops"
 The app hides a link while one of its nodes is missing. When you share a
 library, a link can arrive before its node. The link shows once the node arrives.
 
@@ -123,7 +123,7 @@ beside its node. The command appears in the
 top left corner of the canvas when the category has two or more nodes. The
 canvas menu has the same command: **Arrange nodes to fit the view**.
 
---8<-- "README.md:arrange"
+--8<-- "docs/index.md:arrange"
 
 ## The selected node
 
@@ -143,7 +143,7 @@ The right bar shows the details of the selected node:
 
 ## Labels
 
---8<-- "README.md:labels"
+--8<-- "docs/index.md:labels"
 Labels belong to the library, so every category uses the same labels.
 
 - To add a label, click **+ Label** in the right bar. Then type its sign and
