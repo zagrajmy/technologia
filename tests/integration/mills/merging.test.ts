@@ -83,6 +83,28 @@ it("keeps the first text of each of two peers in a category made before texts", 
   }
 });
 
+it("keeps the first label of each of two devices on a reference that became a node again", () => {
+  const [first, second] = [peer(), peer()];
+  first.store.batch((w) => {
+    w.put(["categories", "c1"], empty);
+    w.put(["categories", "c1", "nodes", "n1"], {
+      x: 1,
+      y: 2,
+      ref: { categoryId: "c2", nodeId: "o" },
+    });
+    w.remove(["categories", "c1", "nodes", "n1", "ref"]);
+  });
+  sync([first, second]);
+
+  first.library.setNodeLabel("c1", "n1", "A", true);
+  second.library.setNodeLabel("c1", "n1", "B", true);
+  sync([first, second]);
+
+  for (const { store } of [first, second]) {
+    expect(store.read().categories.c1?.nodes["n1"]).toMatchObject({ labels: { A: true, B: true } });
+  }
+});
+
 it("hides a text that one peer adds to a category that another peer deletes", () => {
   const [first, second] = [peer(), peer()];
   first.store.batch((w) => w.put(["categories", "c1"], empty));

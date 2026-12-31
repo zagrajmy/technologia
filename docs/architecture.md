@@ -54,8 +54,11 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   and edges.
 - A tree has no record. It is a group of linked nodes.
 - A reference names a node of another category, its original. It sits among
-  the nodes but holds only a position and the original. It has links of its
-  own. The name and the labels come from the original when they are read.
+  the nodes, and its only content is a position and the original. It has links
+  of its own. The name and the labels come from the original when they are read.
+  The app also writes an empty list of labels with each new reference: if two
+  devices each made a missing list later, one list would stay and the label in
+  the other would be lost.
   A node that a merge turns into a reference keeps its name, its description
   and its labels in the store, under the reference, with a record of what the merge
   copied to the original. No file holds them. When two people merge at the same

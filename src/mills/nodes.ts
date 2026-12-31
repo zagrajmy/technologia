@@ -142,8 +142,9 @@ export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
 }
 
 /** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
+// Index signatures, not `Record`: through `Record`, TypeScript 7 with several checkers can infer `Node` as `unknown`.
 export function nodeAt<Node>(
-  categories: Record<Id, { nodes: Record<Id, Node> }>,
+  categories: { [id: Id]: { nodes: { [id: Id]: Node } } },
   categoryId: Id,
   nodeId: Id,
 ): Node | undefined {

@@ -29,7 +29,15 @@ ARG VITE_SIGNALING_URL
 RUN mise run build && mise run service:build
 
 # Keep this version in sync with `node` in mise.toml.
-FROM node:26.15.1-alpine AS prod
+FROM node:26.15.1-alpine AS runtime
+
+# Nothing in the image runs npm, and its bundled packages carry advisories.
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
+# A copy of the whole file system leaves the removed files out of every layer.
+FROM scratch AS prod
+
+COPY --from=runtime / /
 
 COPY --from=caddy:2.11.9-alpine /usr/bin/caddy /usr/bin/caddy
 

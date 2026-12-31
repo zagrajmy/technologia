@@ -6,19 +6,28 @@ node = "26.15.1"
 uv = "0.14.0"
 resvg = "0.51.0"
 
+[vars]
+# Seven days in minutes, the release age of renovate.json.
+release_age = "10080"
+
 [tasks.install]
 description = "Install dependencies"
 run = "aube install"
+
+[tasks."update:packages"]
+description = "Upgrade the dependencies to their latest releases"
+run = "aube update --latest"
+env = { AUBE_MINIMUM_RELEASE_AGE = "{{vars.release_age}}" }
 
 [tasks.update]
 description = "Upgrade the mise tools, the Node version of the Dockerfile and the dependencies, then list what stays outdated"
 run = [
   "mise upgrade --bump --minimum-release-age=7d",
   'sed -i "s/^FROM node:[0-9.]*-/FROM node:$(mise current node)-/" docker/Dockerfile',
-  "aube update --latest",
+  { task = "update:packages" },
   "aube outdated",
 ]
-env = { AUBE_MINIMUM_RELEASE_AGE = "10080" }
+env = { AUBE_MINIMUM_RELEASE_AGE = "{{vars.release_age}}" }
 
 [tasks.dev]
 description = "Start the app and the save service"
