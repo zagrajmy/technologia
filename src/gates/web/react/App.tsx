@@ -106,7 +106,7 @@ const TEXT_FIELD = `input:not(${NON_TEXT_INPUTS.map((type) => `[type=${type}]`).
 /** Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, on the page of the open library. */
 function HistoryKeys() {
   const { workspace } = useServices();
-  const { closeMenu } = useOverlays();
+  const { closeMenu, isModalOpen } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -118,7 +118,7 @@ function HistoryKeys() {
       // A text field undoes its own typing, and a question that waits must not see the library change under it.
       const { target } = event;
       if (target instanceof Element && target.closest(TEXT_FIELD)) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (isModalOpen()) return;
       event.preventDefault();
       // An open menu holds the items as they were when it opened, so Redo would stay greyed out.
       closeMenu();
@@ -127,7 +127,7 @@ function HistoryKeys() {
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [workspace, closeMenu]);
+  }, [workspace, closeMenu, isModalOpen]);
 
   return null;
 }

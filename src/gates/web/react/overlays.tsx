@@ -9,6 +9,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 export interface MenuItem {
@@ -62,8 +63,10 @@ interface Overlays {
   /** Closes the open layer only when it is a menu, not a panel that keeps what the user typed. */
   closeMenu(): void;
   confirm(question: Question): Promise<boolean>;
-  /** True while a question waits for its answer. Reading it does not redraw the reader. */
-  isAsking(): boolean;
+  /** Counts a modal window as open until the result is called. */
+  holdModal(): () => void;
+  /** True while a question waits for its answer or a modal window is held. Reading it does not redraw the reader. */
+  isModalOpen(): boolean;
   toast(message: string): void;
   /** The text that is being renamed in place. */
   renaming: RenameKey | null;
@@ -76,6 +79,25 @@ export function useOverlays(): Overlays {
   const overlays = use(OverlaysContext);
   if (!overlays) throw new Error("OverlaysProvider is missing.");
   return overlays;
+}
+
+/** Shows a dialog as a modal window, and counts it as open while it is on the page. */
+export function useModalDialog(ref: RefObject<HTMLDialogElement | null>) {
+  const { holdModal } = useOverlays();
+  // Closing before React removes the dialog lets the browser give focus back to the opener.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.showModal();
+    // An open sheet makes the page inert. This keeps the dialog usable above it.
+    const release = bindPersistentLayer(element);
+    const letGo = holdModal();
+    return () => {
+      letGo();
+      release();
+      element.close();
+    };
+  }, [ref, holdModal]);
 }
 
 /** The point just under an element, for a menu that drops from a button. */
@@ -92,6 +114,9 @@ export function besideSidebar(): Point {
 
 const TOAST_MS = 6000;
 
+/** Stands for the question in the set of open modal windows. */
+const QUESTION = Symbol("question");
+
 export function OverlaysProvider({ children }: { children: ReactNode }) {
   const [layer, setLayer] = useState<{
     id: number;
@@ -103,7 +128,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RenameKey | null>(null);
   const answer = useRef<(confirmed: boolean) => void>(() => {});
-  const asking = useRef(false);
+  const modals = useRef(new Set<symbol>());
   const nextId = useRef(0);
 
   useEffect(() => {
@@ -124,9 +149,17 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
       menu: (at: Point, items: MenuItem[]) =>
         show(at, <MenuList items={items} onDone={close} />, true),
-      isAsking: () => asking.current,
+      holdModal: () => {
+        const held = Symbol("modal");
+        modals.current.add(held);
+        return () => {
+          modals.current.delete(held);
+        };
+      },
+      isModalOpen: () => modals.current.size > 0,
       confirm: (asked: Question) => {
-        asking.current = true;
+        // Added here, because the dialog holds its own entry only after it is drawn.
+        modals.current.add(QUESTION);
         setQuestion(asked);
         return new Promise<boolean>((resolve) => {
           answer.current = resolve;
@@ -139,7 +172,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const overlays = useMemo(() => ({ ...actions, renaming }), [actions, renaming]);
 
   const settle = (confirmed: boolean) => {
-    asking.current = false;
+    modals.current.delete(QUESTION);
     setQuestion(null);
     answer.current(confirmed);
   };
@@ -262,13 +295,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
 function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolean) => void }) {
   const { question, onSettle } = props;
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    dialog.showModal();
-    // An open sheet makes the page inert. This keeps the question usable above it.
-    return bindPersistentLayer(dialog);
-  }, []);
+  useModalDialog(ref);
 
   return (
     <dialog ref={ref} className="confirm" onCancel={() => onSettle(false)}>

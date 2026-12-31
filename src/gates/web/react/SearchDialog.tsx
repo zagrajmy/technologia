@@ -1,7 +1,8 @@
-import { bindPersistentLayer } from "@ui-sdk/core";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LibraryDTO, MatchDTO, NodeHitDTO } from "../../../pacts/library";
+
+import { useModalDialog } from "./overlays";
 
 export interface Row {
   key: string;
@@ -87,18 +88,7 @@ export function SearchDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  // Closing before React removes the dialog lets the browser give focus back to the opener.
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    element.showModal();
-    // An open sheet makes the page inert. This keeps the dialog usable above it.
-    const release = bindPersistentLayer(element);
-    return () => {
-      release();
-      element.close();
-    };
-  }, []);
+  useModalDialog(dialog);
 
   // The rows of all the sections in one list, for the keyboard. `start` places a section in it.
   const rows: Row[] = [];

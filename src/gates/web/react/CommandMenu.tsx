@@ -57,18 +57,19 @@ export function useScreenCommands(groups: Groups) {
 export function CommandsProvider({ children }: { children: ReactNode }) {
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [screen, setScreen] = useState<Groups | null>(null);
-  const { isAsking } = useOverlays();
+  const { isModalOpen } = useOverlays();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
       // The menu must not cover a question, or a search window such as the node picker.
-      setCommandsOpen((open) => !open && !isAsking() && !document.querySelector("dialog[open]"));
+      const blocked = isModalOpen();
+      setCommandsOpen((open) => !open && !blocked);
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [isAsking]);
+  }, [isModalOpen]);
 
   const handOver = useCallback<HandOver>((groups) => {
     setScreen(() => groups);
