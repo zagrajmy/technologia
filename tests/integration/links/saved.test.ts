@@ -116,6 +116,10 @@ it("finds a library by the token of its view link, until the link is turned off"
   expect(await store.viewed("token")).toBeNull();
 });
 
+it("gives null for a token with a NUL character", async () => {
+  expect(await store.viewed("a\0b")).toBeNull();
+});
+
 it("shows the last saved copy through a view link", async () => {
   await put(OWNER, copy("lib", "r1"), null);
   await store.setViewToken(OWNER, "lib", "token");

@@ -131,6 +131,8 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
   }
 
   async viewed(token: string): Promise<StoredLibraryDTO | null> {
+    // PostgreSQL keeps no NUL character in a text, so no link has such a token.
+    if (token.includes("\0")) return null;
     const { rows } = await this.#sql.query(
       "select id, name, revision, content from saved_libraries where view_token = $1",
       [token],

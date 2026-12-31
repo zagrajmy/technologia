@@ -15,6 +15,7 @@ import {
   SAVED_BYTES_PER_OWNER,
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
+  SAVED_LIBRARY_ID_LETTERS,
   VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
 
@@ -53,6 +54,9 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     seen: string | null,
     text: string,
   ): Promise<string> {
+    if (id.length > SAVED_LIBRARY_ID_LETTERS) {
+      throw new SaveLimitError("The id of this library is too long for the save service.");
+    }
     // The checked file, so the service keeps nothing that the format does not name.
     const content = JSON.stringify(this.#files.parse(text));
     // The text can come out longer than the request, which is the only thing the request limit measured.

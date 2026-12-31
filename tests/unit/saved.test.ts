@@ -215,3 +215,12 @@ it("counts the views of an address again when the minute ends", async () => {
     TooManyViewLinkRequestsError,
   );
 });
+
+it("refuses to save a library whose id is longer than 200 letters", async () => {
+  const { service, store } = setupSaved();
+  await service.save("owner", "x".repeat(200), "Mine", null, "text");
+  await expect(service.save("owner", "x".repeat(201), "Mine", null, "text")).rejects.toThrow(
+    new SaveLimitError("The id of this library is too long for the save service."),
+  );
+  expect(store.save).toHaveBeenCalledOnce();
+});
