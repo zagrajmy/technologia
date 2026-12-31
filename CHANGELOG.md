@@ -38,6 +38,15 @@ and this project adheres to [Semantic Versioning].
 - The signaling server now uses `ws` 8.23.4, which fixes four
   denial-of-service advisories. If you host the app yourself, rebuild your
   image from the new version to get the fix.
+- The signaling server and the save service listened on every network
+  interface, so other machines on the network reached them. They now listen
+  on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the
+  address of the interface to listen on. `HOST=::` listens on every interface
+  over IPv4 and IPv6, as before; `HOST=0.0.0.0` covers IPv4 only. The Docker
+  image needs no change.
+- The development server of the app gave the local database of the save
+  service and the local tool settings to any program on the same machine. It
+  now refuses them.
 
 ## [0.4.0] - 2026-12-31
 
