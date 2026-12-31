@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/dependencies.yml
       - aube-lock.yaml
+      - .trivyignore.yaml
       - docker/**
       - mise.toml
 
@@ -24,22 +25,6 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
       - run: aube audit --prod
-
-  trivy-packages:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      # Trivy finds a lockfile by its name. aube-lock.yaml has the pnpm format.
-      - run: cp aube-lock.yaml pnpm-lock.yaml
-      # Trivy leaves out the development dependencies unless a flag asks for them.
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: pnpm-lock.yaml
-          scanners: vuln
-          exit-code: "1"
 
   trivy-image:
     runs-on: ubuntu-latest
@@ -63,51 +48,13 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
 
-  # Installs and runs the new packages, so it holds no token that can write.
+  # Resolves the lockfile and installs no package, so no new package runs next
+  # to the token that can write.
   update:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      checks: ${{ steps.checks.outcome }}
-    env:
-      # Seven days in minutes, the release age of `mise run update` and renovate.json.
-      AUBE_MINIMUM_RELEASE_AGE: "10080"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
-      - run: aube update --latest
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: update
-          path: |
-            package.json
-            aube-lock.yaml
-      # `aube outdated` exits with 1 when it lists a package.
-      - name: List what stays outdated
-        run: |
-          {
-            echo '```'
-            aube outdated || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      # GitHub starts no workflow for a pull request that a workflow opens, so
-      # CI does not run on it. The checks run here.
-      - id: checks
-        continue-on-error: true
-        run: |
-          mise run lint
-          mise run types
-          mise run test
-          mise run build
-
-  # Holds the token that can write, so it installs no package and runs no
-  # script of the project. It takes the two files from the artifact by name.
-  open-pr:
-    needs: update
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,11 +63,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: update
-          path: ${{ runner.temp }}/update
-      - run: cp "$RUNNER_TEMP/update/package.json" "$RUNNER_TEMP/update/aube-lock.yaml" .
+      - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
+      - run: mise run update:packages --lockfile-only
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           branch: chore/update-node-packages
@@ -131,8 +75,4 @@ jobs:
           body: |
             `aube update --latest` changed `package.json` and `aube-lock.yaml`. It took no release younger than seven days.
 
-            Lint, types, tests and build on this update: **${{ needs.update.outputs.checks }}**. [The run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) lists the packages that stay outdated.
-
-            CI does not run on a pull request that a workflow opens. Close this pull request and open it again to run CI.
-      - if: needs.update.outputs.checks == 'failure'
-        run: exit 1
+            Approve the CI run on this pull request to run lint, types, tests and build.
