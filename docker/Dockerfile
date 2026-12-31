@@ -39,7 +39,7 @@ FROM scratch AS prod
 
 COPY --from=runtime / /
 
-COPY --from=caddy:2.10-alpine /usr/bin/caddy /usr/bin/caddy
+COPY --from=caddy:2.11.9-alpine /usr/bin/caddy /usr/bin/caddy
 
 WORKDIR /app
 
