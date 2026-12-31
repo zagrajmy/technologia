@@ -8,7 +8,7 @@ const DEMO_HASH = "#demo";
 /** What the hash of the address asks the app to do. */
 export type AppLink =
   | { kind: "join"; ticket: ShareTicketDTO }
-  | { kind: "view"; token: string }
+  | { kind: "viewLink"; token: string }
   | { kind: "demo" };
 
 export function buildShareLink(base: string, ticket: ShareTicketDTO): string {
@@ -42,5 +42,5 @@ export function parseLink(hash: string): AppLink | null {
   const ticket = parseShareHash(hash);
   if (ticket) return { kind: "join", ticket };
   const token = parseViewHash(hash);
-  return token === null ? null : { kind: "view", token };
+  return token === null ? null : { kind: "viewLink", token };
 }
