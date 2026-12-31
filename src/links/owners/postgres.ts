@@ -1,14 +1,17 @@
 import * as z from "zod";
 
 import type { Id } from "../../pacts/common";
-import type {
-  CreationLimitDTO,
-  OwnerPasskeyDTO,
-  OwnerStoreProtocol,
-  PasskeyDTO,
-  PasskeyRemoval,
-} from "../../pacts/owners";
 import type { SqlProtocol } from "../sql/postgres";
+
+import {
+  type CreationLimitDTO,
+  type OwnerCreation,
+  type OwnerPasskeyDTO,
+  type OwnerStoreProtocol,
+  type PasskeyAddition,
+  type PasskeyDTO,
+  type PasskeyRemoval,
+} from "../../pacts/owners";
 
 /**
  * One statement, so the driver accepts it without parameters. Every start runs it.
@@ -121,6 +124,8 @@ const passkeyRows = z.array(
     })),
 );
 
+const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
+
 export class PostgresOwnerStore implements OwnerStoreProtocol {
   readonly #sql: SqlProtocol;
 
@@ -170,30 +175,37 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     now: Date,
     codeHashes: string[],
     limit: CreationLimitDTO,
-  ): Promise<boolean> {
-    // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
-    const { rows } = await this.#sql.query(
-      "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-      [
-        passkey.ownerId,
-        now,
-        address,
-        passkey.credentialId,
-        passkey.publicKey,
-        passkey.counter,
-        JSON.stringify(codeHashes),
-        passkey.label,
-        limit.since,
-        limit.owners,
-      ],
-    );
-    return createdRows.parse(rows)[0].create_owner;
+  ): Promise<OwnerCreation> {
+    try {
+      // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
+      const { rows } = await this.#sql.query(
+        "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        [
+          passkey.ownerId,
+          now,
+          address,
+          passkey.credentialId,
+          passkey.publicKey,
+          passkey.counter,
+          JSON.stringify(codeHashes),
+          passkey.label,
+          limit.since,
+          limit.owners,
+        ],
+      );
+      return createdRows.parse(rows)[0].create_owner ? "created" : "too-many";
+    } catch (error) {
+      // The failed insert undoes the whole call, so a taken passkey leaves nothing behind.
+      if (takenPasskey.safeParse(error).success) return "taken";
+      throw error;
+    }
   }
 
-  async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
-    await this.#sql.query(
+  async addPasskey(passkey: PasskeyDTO, now: Date): Promise<PasskeyAddition> {
+    const { rows } = await this.#sql.query(
       `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
-        values ($1, $2, $3, $4, $5, $6)`,
+      values ($1, $2, $3, $4, $5, $6)
+      on conflict (credential_id) do nothing returning credential_id`,
       [
         passkey.credentialId,
         passkey.ownerId,
@@ -203,6 +215,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         passkey.label,
       ],
     );
+    return rows.length > 0 ? "added" : "taken";
   }
 
   async passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]> {

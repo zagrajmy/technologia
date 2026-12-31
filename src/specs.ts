@@ -105,9 +105,11 @@ export const SAVED_LIBRARY_BYTES = 1024 * 1024;
 /** The most bytes the saved libraries of one owner may take together. */
 export const SAVED_BYTES_PER_OWNER = 10 * SAVED_LIBRARY_BYTES;
 export const SAVED_LIBRARIES_PER_OWNER = 100;
+/** The most letters of the id of a saved library. The index of PostgreSQL holds no value above about 2700 bytes. */
+export const SAVED_LIBRARY_ID_LETTERS = 200;
 
 /** How many times one network address may ask for the library of a view link in a minute. */
-export const VIEW_REQUESTS_PER_MINUTE = 60;
+export const VIEW_LINK_REQUESTS_PER_MINUTE = 60;
 
 /** How many steps the history of a library keeps for undo. */
 export const HISTORY_STEPS = 100;

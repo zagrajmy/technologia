@@ -58,6 +58,7 @@ export const library = (content: Partial<LibraryDTO>): LibraryDTO => ({
   categories: {},
   labels: {},
   texts: {},
+  merged: {},
   ...content,
 });
 

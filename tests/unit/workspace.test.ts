@@ -98,9 +98,9 @@ function setupWorkspace(
     save: vi.fn<SavedLibrariesGatewayProtocol["save"]>(async () => "rev-new"),
     load: vi.fn<SavedLibrariesGatewayProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibrariesGatewayProtocol["delete"]>(async () => {}),
-    openView: vi.fn<SavedLibrariesGatewayProtocol["openView"]>(async () => "token"),
-    closeView: vi.fn<SavedLibrariesGatewayProtocol["closeView"]>(async () => {}),
-    view: vi.fn<SavedLibrariesGatewayProtocol["view"]>(async () => null),
+    openViewLink: vi.fn<SavedLibrariesGatewayProtocol["openViewLink"]>(async () => "token"),
+    closeViewLink: vi.fn<SavedLibrariesGatewayProtocol["closeViewLink"]>(async () => {}),
+    loadViewed: vi.fn<SavedLibrariesGatewayProtocol["loadViewed"]>(async () => null),
   };
   const example = {
     load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
@@ -262,6 +262,19 @@ describe("WorkspaceService", () => {
       labels: {},
       texts: {},
     });
+  });
+
+  it("exports what a merged node adds to its original, and not what it holds", () => {
+    const { service, files, opened } = setupWorkspace();
+    const categories = { c1: category({ a: reference("c2", "b") }), c2: category({ b: node() }) };
+    const held = { description: "About A", labels: {}, carried: { description: "", labels: {} } };
+    opened
+      .get("lib1")
+      ?.store.read.mockReturnValue(library({ categories, merged: { c1: { a: held } } }));
+    service.exportLibrary();
+    const file = files.download.mock.lastCall?.[1];
+    expect(file).not.toHaveProperty("merged");
+    expect(file?.categories.c2).toEqual(category({ b: { ...node(), description: "About A" } }));
   });
 
   it("exports one category with every label and with its own texts", () => {
@@ -934,7 +947,7 @@ describe("WorkspaceService", () => {
 
   it("lists the libraries that the save service keeps", async () => {
     const { service, saved } = setupWorkspace();
-    const listed = [{ id: "lib9", name: "Online", revision: "r1", view: null }];
+    const listed = [{ id: "lib9", name: "Online", revision: "r1", viewToken: null }];
     saved.list.mockResolvedValue(listed);
     expect(await service.savedLibraries()).toBe(listed);
   });
@@ -1450,9 +1463,9 @@ describe("WorkspaceService", () => {
   it("turns the view link of a saved library on and off", async () => {
     const { service, saved } = setupWorkspace();
     expect(await service.openViewLink("lib1")).toBe("token");
-    expect(saved.openView).toHaveBeenCalledExactlyOnceWith("lib1");
+    expect(saved.openViewLink).toHaveBeenCalledExactlyOnceWith("lib1");
     await service.closeViewLink("lib1");
-    expect(saved.closeView).toHaveBeenCalledExactlyOnceWith("lib1");
+    expect(saved.closeViewLink).toHaveBeenCalledExactlyOnceWith("lib1");
   });
 
   const VIEWED = {
@@ -1466,11 +1479,11 @@ describe("WorkspaceService", () => {
 
   it("gives the library of a view link and leaves the open library as it was", async () => {
     const { service, saved, opened } = setupWorkspace();
-    saved.view.mockResolvedValue(VIEWED);
+    saved.loadViewed.mockResolvedValue(VIEWED);
     const listener = vi.fn<() => void>();
     service.subscribe(listener);
-    expect(await service.view("token")).toBe(VIEWED);
-    expect(saved.view).toHaveBeenCalledExactlyOnceWith("token");
+    expect(await service.loadViewed("token")).toBe(VIEWED);
+    expect(saved.loadViewed).toHaveBeenCalledExactlyOnceWith("token");
     expect(listener).not.toHaveBeenCalled();
     expect(service.state().library.meta.name).toBe("Mine");
     expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();

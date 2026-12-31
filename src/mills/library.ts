@@ -28,6 +28,7 @@ import {
 import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
+  detachReferences,
   edgeId,
   highlights,
   nearLink,
@@ -36,8 +37,10 @@ import {
   origin,
   replaceWithOriginals,
   search,
+  settleMerges,
   textsByCategory,
   textsOf,
+  withMerges,
   withoutLooseLinks,
   wouldCreateCycle,
 } from "./nodes";
@@ -68,8 +71,10 @@ export class LibraryService implements LibraryServiceProtocol {
 
   deleteCategory(id: Id): void {
     const store = this.#store();
-    const texts = textsOf(store.read().texts, id);
+    const library = store.read();
+    const texts = textsOf(library.texts, id);
     store.batch((w) => {
+      detachReferences(w, library, (at) => at.categoryId === id);
       w.remove(["categories", id]);
       for (const textId of Object.keys(texts)) w.remove(["texts", textId]);
     });
@@ -124,7 +129,8 @@ export class LibraryService implements LibraryServiceProtocol {
 
   mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void {
     const store = this.#store();
-    const { categories } = store.read();
+    const library = store.read();
+    const { categories } = withMerges(library);
     const kept = nodeAt(categories, original.categoryId, original.nodeId);
     const merged = nodeAt(categories, duplicate.categoryId, duplicate.nodeId);
     const home = kept && categories[original.categoryId];
@@ -152,6 +158,8 @@ export class LibraryService implements LibraryServiceProtocol {
     const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
     const duplicatePath = ["categories", duplicate.categoryId, "nodes", duplicate.nodeId] as const;
     store.batch((w) => {
+      settleMerges(w, library, original);
+      settleMerges(w, library, duplicate);
       if (merged.description !== "" && merged.description !== kept.description) {
         const both = [kept.description, merged.description].filter(Boolean).join("\n\n");
         w.put([...path, "description"], both);
@@ -159,6 +167,11 @@ export class LibraryService implements LibraryServiceProtocol {
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
       w.put([...duplicatePath, "ref"], ref);
+      // Content that another peer adds to the duplicate at the same time is absent from this record.
+      w.put([...duplicatePath, "carried"], {
+        description: merged.description,
+        labels: merged.labels,
+      });
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
@@ -188,7 +201,10 @@ export class LibraryService implements LibraryServiceProtocol {
         "A reference has no name or description of its own. Change the original.",
       );
     }
-    this.#store().batch((w) => {
+    const store = this.#store();
+    const library = store.read();
+    store.batch((w) => {
+      if (data.description !== undefined) settleMerges(w, library, { categoryId, nodeId });
       for (const field of ["name", "description"] as const) {
         const value = data[field];
         if (value !== undefined) w.put([...path, field], value);
@@ -206,8 +222,10 @@ export class LibraryService implements LibraryServiceProtocol {
 
   deleteNode(categoryId: Id, nodeId: Id): void {
     const store = this.#store();
-    const edges = Object.entries(store.read().categories[categoryId]?.edges ?? {});
+    const library = store.read();
+    const edges = Object.entries(library.categories[categoryId]?.edges ?? {});
     store.batch((w) => {
+      detachReferences(w, library, (at) => at.categoryId === categoryId && at.nodeId === nodeId);
       w.remove(["categories", categoryId, "nodes", nodeId]);
       for (const [id, edge] of edges) {
         if (edge.source === nodeId || edge.target === nodeId) {
@@ -274,9 +292,15 @@ export class LibraryService implements LibraryServiceProtocol {
 
   deleteLabel(id: Id): void {
     const store = this.#store();
-    const categories = Object.entries(store.read().categories);
+    const { categories: all, merged } = store.read();
+    const categories = Object.entries(all);
     store.batch((w) => {
       w.remove(["labels", id]);
+      for (const [categoryId, nodes] of Object.entries(merged)) {
+        for (const [nodeId, { labels }] of Object.entries(nodes)) {
+          if (labels[id]) w.remove(["categories", categoryId, "nodes", nodeId, "labels", id]);
+        }
+      }
       for (const [categoryId, category] of categories) {
         for (const [nodeId, node] of Object.entries(category.nodes)) {
           if (!("ref" in node) && node.labels[id]) {
@@ -292,7 +316,13 @@ export class LibraryService implements LibraryServiceProtocol {
       throw new ConflictError("A reference has no labels of its own. Change the original.");
     }
     const path = ["categories", categoryId, "nodes", nodeId, "labels", labelId] as const;
-    this.#store().batch((w) => (on ? w.put(path, true) : w.remove(path)));
+    const store = this.#store();
+    const library = store.read();
+    store.batch((w) => {
+      settleMerges(w, library, { categoryId, nodeId });
+      if (on) w.put(path, true);
+      else w.remove(path);
+    });
   }
 
   addText(categoryId: Id, size: TextSize, at: { x: number; y: number }): Id {
@@ -330,11 +360,11 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   origin(categoryId: Id, nodeId: Id): OriginDTO | null {
-    return origin(this.#store().read(), categoryId, nodeId);
+    return origin(withMerges(this.#store().read()), categoryId, nodeId);
   }
 
   highlights(categoryId: Id, labelId: Id | null, selectedNodeId: Id | null): HighlightsDTO {
-    return highlights(this.#store().read(), categoryId, labelId, selectedNodeId);
+    return highlights(withMerges(this.#store().read()), categoryId, labelId, selectedNodeId);
   }
 
   neighbours(categoryId: Id, nodeId: Id): NeighboursDTO {
@@ -343,7 +373,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   search(query: string): SearchResultDTO {
-    return search(this.#store().read(), query);
+    return search(withMerges(this.#store().read()), query);
   }
 
   setThemePreset(preset: ThemePreset): void {

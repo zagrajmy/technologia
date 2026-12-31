@@ -59,7 +59,7 @@ const ref = { id: z.string(), name: z.string(), revision: z.string() };
 const listedRows = z.array(
   z
     .object({ ...ref, view_token: z.string().nullable() })
-    .transform(({ view_token, ...listed }) => ({ ...listed, view: view_token })),
+    .transform(({ view_token, ...listed }) => ({ ...listed, viewToken: view_token })),
 );
 const storedRows = z.array(z.object({ ...ref, content: z.string() }));
 const outcomeRows = z.tuple([z.object({ save_saved_library: z.enum(OUTCOMES) })]);
@@ -122,7 +122,7 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
     ]);
   }
 
-  async setView(ownerId: Id, id: Id, token: string | null): Promise<boolean> {
+  async setViewToken(ownerId: Id, id: Id, token: string | null): Promise<boolean> {
     const { rows } = await this.#sql.query(
       "update saved_libraries set view_token = $3 where owner_id = $1 and id = $2 returning id",
       [ownerId, id, token],
@@ -131,6 +131,8 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
   }
 
   async viewed(token: string): Promise<StoredLibraryDTO | null> {
+    // PostgreSQL keeps no NUL character in a text, so no link has such a token.
+    if (token.includes("\0")) return null;
     const { rows } = await this.#sql.query(
       "select id, name, revision, content from saved_libraries where view_token = $1",
       [token],

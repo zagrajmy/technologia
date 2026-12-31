@@ -2,10 +2,12 @@ import type { Id } from "../pacts/common";
 import type {
   CategoryDTO,
   CategoryHitDTO,
+  ContentDTO,
   EdgeDTO,
   HighlightDTO,
   HighlightsDTO,
   LibraryDTO,
+  MergedDTO,
   NeighboursDTO,
   NodeDTO,
   NodeHitDTO,
@@ -343,6 +345,111 @@ export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO
     }
   }
   return rings;
+}
+
+const NOTHING: ContentDTO = { description: "", labels: {} };
+
+/** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */
+function withLate(content: ContentDTO, { description, labels, carried }: MergedDTO): ContentDTO {
+  if (!carried) return content;
+  const known = new Set([carried, content].flatMap((held) => held.description.split("\n\n")));
+  const late = new Set(description.split("\n\n").filter((part) => !known.has(part)));
+  const added = Object.entries(labels).filter(([id]) => !Object.hasOwn(carried.labels, id));
+  return {
+    description: [content.description, ...late].filter(Boolean).join("\n\n"),
+    labels: { ...content.labels, ...Object.fromEntries(added) },
+  };
+}
+
+const mergedViews = new WeakMap<LibraryDTO, LibraryDTO>();
+
+/**
+ * The view that readers take. Merges on two peers can point a reference at a
+ * reference: the view points it at the node at the end, and shows on that node
+ * what no merge carried. Derived, never written: a repair would overwrite the
+ * keys that the merge wrote, and undo could not take the merge back.
+ * A ring, a lost original and a chain into its own category stay as stored.
+ */
+export function withMerges(library: LibraryDTO): LibraryDTO {
+  const held = mergedViews.get(library);
+  if (held) return held;
+  const categories = Object.fromEntries(
+    Object.entries(library.categories).map(([id, category]) => [
+      id,
+      { ...category, nodes: { ...category.nodes } },
+    ]),
+  );
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      if (!("ref" in node)) continue;
+      const end = chain(library.categories, categoryId, nodeId)?.end;
+      if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
+      const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
+      category.nodes[nodeId] = { ...node, ref };
+      const merged = Object.hasOwn(library.merged, categoryId) ? library.merged[categoryId] : null;
+      const missed = merged && Object.hasOwn(merged, nodeId) ? merged[nodeId] : null;
+      const target = categories[end.categoryId];
+      const original = target?.nodes[end.nodeId];
+      if (!missed || !target || !original || "ref" in original) continue;
+      target.nodes[end.nodeId] = { ...original, ...withLate(original, missed) };
+    }
+  }
+  const view = { ...library, categories };
+  mergedViews.set(library, view);
+  return view;
+}
+
+/**
+ * Stores on the node `at` what the view adds to it, and marks it carried.
+ * Without this, content that a person removes would come back from the view.
+ */
+export function settleMerges(w: StoreWriterProtocol, library: LibraryDTO, at: NodeRefDTO): void {
+  const { categories } = withMerges(library);
+  const original = nodeAt(categories, at.categoryId, at.nodeId);
+  if (!original || "ref" in original) return;
+  let owed = false;
+  for (const [categoryId, nodes] of Object.entries(library.merged)) {
+    for (const [nodeId, { description, labels, carried }] of Object.entries(nodes)) {
+      const node = nodeAt(categories, categoryId, nodeId);
+      if (!node || !("ref" in node)) continue;
+      if (node.ref.categoryId !== at.categoryId || node.ref.nodeId !== at.nodeId) continue;
+      const late = withLate(NOTHING, { description, labels, carried });
+      if (late.description === "" && Object.keys(late.labels).length === 0) continue;
+      owed = true;
+      w.put(["categories", categoryId, "nodes", nodeId, "carried"], { description, labels });
+    }
+  }
+  if (!owed) return;
+  const path = ["categories", at.categoryId, "nodes", at.nodeId] as const;
+  w.put([...path, "description"], original.description);
+  for (const labelId of Object.keys(original.labels)) w.put([...path, "labels", labelId], true);
+}
+
+/**
+ * Call before removing the nodes that are `gone`. Settles each original that a
+ * going reference reaches, and repoints every reference that names a going one.
+ */
+export function detachReferences(
+  w: StoreWriterProtocol,
+  library: LibraryDTO,
+  gone: (at: NodeRefDTO) => boolean,
+): void {
+  const view = withMerges(library);
+  for (const [categoryId, category] of Object.entries(library.categories)) {
+    for (const [nodeId, node] of Object.entries(category.nodes)) {
+      const seen = nodeAt(view.categories, categoryId, nodeId);
+      if (!("ref" in node) || !seen || !("ref" in seen)) continue;
+      const { ref } = seen;
+      if (gone({ categoryId, nodeId })) {
+        settleMerges(w, library, ref);
+        continue;
+      }
+      const next = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);
+      if (next && "ref" in next && gone(node.ref)) {
+        w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
+      }
+    }
+  }
 }
 
 /** A reference carries the labels of its original. */

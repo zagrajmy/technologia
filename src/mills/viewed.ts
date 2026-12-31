@@ -87,6 +87,7 @@ export function viewedLibrary({ name, file }: LibraryCopyDTO): ViewedLibraryProt
       categories: file.categories,
       labels: file.labels,
       texts: file.texts ?? {},
+      merged: {},
     }),
   );
   return {

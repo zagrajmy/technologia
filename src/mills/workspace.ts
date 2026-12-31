@@ -40,6 +40,7 @@ import {
   textsOf,
   withoutLooseLinks,
   withoutLooseItems,
+  withMerges,
 } from "./nodes";
 import { writeTheme } from "./themes";
 
@@ -113,7 +114,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   state(): WorkspaceDTO {
     if (!this.#state) {
-      const library = withoutLooseItems(this.#store.read());
+      const library = withoutLooseItems(withMerges(this.#store.read()));
       // The list holds a name another tab gave, which this tab's content may not hold yet.
       const listed = this.#libraries.find((ref) => ref.id === this.#currentId);
       this.#state = {
@@ -208,7 +209,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   exportLibrary(): void {
-    const { meta, ...content } = this.state().library;
+    const { meta, merged: _, ...content } = this.state().library;
     this.#download(meta.name, content);
   }
 
@@ -315,15 +316,15 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   openViewLink(id: Id): Promise<string> {
-    return this.#saved.openView(id);
+    return this.#saved.openViewLink(id);
   }
 
   closeViewLink(id: Id): Promise<void> {
-    return this.#saved.closeView(id);
+    return this.#saved.closeViewLink(id);
   }
 
-  view(token: string): Promise<LibraryCopyDTO | null> {
-    return this.#saved.view(token);
+  loadViewed(token: string): Promise<LibraryCopyDTO | null> {
+    return this.#saved.loadViewed(token);
   }
 
   async addCopy(copy: LibraryCopyDTO): Promise<void> {
