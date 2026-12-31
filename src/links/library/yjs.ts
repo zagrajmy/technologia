@@ -121,16 +121,18 @@ const LABELS_KEY = "labels";
 /** Where the labels key of a node sits in `keys` of `categories/{category}/nodes/{node}/labels/{label}`. */
 const NODE_LABELS_DEPTH = 3;
 
-/** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
+/** Makes `map` hold `value` under `key`, and touches only what differs: what a peer put there since stays when undo takes this write back. */
+function assign(map: Y.Map<unknown>, key: string, value: unknown): void {
+  const held = map.get(key);
+  if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
+  else if (held !== value) map.set(key, toShared(value));
+}
+
 function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const key of map.keys()) {
     if (!Object.hasOwn(value, key)) map.delete(key);
   }
-  for (const [key, child] of Object.entries(value)) {
-    const held = map.get(key);
-    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
-    else if (held !== child || typeof child === "object") map.set(key, toShared(child));
-  }
+  for (const [key, child] of Object.entries(value)) assign(map, key, child);
 }
 
 function lastKey([, first, ...rest]: readonly [string, string, ...string[]]): string {
@@ -147,10 +149,7 @@ class YjsWriter implements StoreWriterProtocol {
   put(...[path, value]: StoreWrite): void {
     const parent = this.#parent(path, true);
     if (!parent) return;
-    const key = lastKey(path);
-    const held = parent.get(key);
-    if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
-    else parent.set(key, toShared(value));
+    assign(parent, lastKey(path), value);
   }
 
   remove(path: StorePath): void {

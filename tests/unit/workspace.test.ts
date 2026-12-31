@@ -641,6 +641,41 @@ describe("WorkspaceService", () => {
     ]);
   });
 
+  it("moves a link of a displaced reference against the links that are left when a loop goes", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    // "c>a" closes a loop and goes, so "a>c" closes no loop.
+    const nodes = { a: node(), b: node(), c: node() };
+    const back = {
+      c1: category({ ...nodes, r: reference("c1", "a") }, [
+        ["a", "b"],
+        ["b", "c"],
+        ["c", "a"],
+        ["r", "c"],
+      ]),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const kept = {
+        c1: category(nodes, [
+          ["a", "b"],
+          ["b", "c"],
+          ["a", "c"],
+        ]),
+      };
+      fake.store.read.mockReturnValue(library({ categories: kept }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "c>a"]],
+      [["categories", "c1", "nodes", "r"]],
+      [["categories", "c1", "edges", "r>c"]],
+    ]);
+    expect(fake?.writer.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>c"], { source: "a", target: "c" }],
+    ]);
+  });
+
   it("hides a link that arrived before its node, and shows it once the node arrives", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
@@ -1175,6 +1210,14 @@ describe("WorkspaceService", () => {
     labels: SAVED.file.labels,
   });
 
+  it("reviews a save of an open library that another tab took off the list", async () => {
+    const { service, saved, changeInOtherTab } = setupWorkspace(undefined, { lib1: LOCAL });
+    changeInOtherTab({ libraries: [{ id: "lib2", name: "Other" }], currentId: "lib2" });
+    service.openLibrary("gone");
+    saved.load.mockResolvedValue(SAVED);
+    expect(await service.reviewSave()).toMatchObject({ revision: SAVED.revision, unseen: true });
+  });
+
   it("keeps a stored copy as seen when a review of a save finds it equal to the open library", async () => {
     const { service, saved, stored } = setupWorkspace(
       { libraries: [{ id: "lib2", name: "Online", revision: "r1" }], currentId: "lib2" },
@@ -1440,6 +1483,16 @@ describe("WorkspaceService", () => {
         [["labels", "l1"], VIEWED.file.labels.l1],
       ]),
     );
+  });
+
+  it("writes no copy when the person opens another library before the new one is loaded", async () => {
+    const { service, stores } = setupWorkspace(TWO_LIBRARIES);
+    const fake = fakeStore(library({}));
+    fake.store.loaded.mockImplementation(async () => service.openLibrary("lib1"));
+    stores.open.mockImplementationOnce(() => fake.store);
+    await expect(service.addCopy(VIEWED)).resolves.toBeUndefined();
+    expect(service.state().currentId).toBe("lib1");
+    expect(fake.store.batchUnrecorded).not.toHaveBeenCalled();
   });
 
   it("shows the history that the store of the open library holds", () => {
