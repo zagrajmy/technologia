@@ -32,6 +32,8 @@ function setupOwners() {
   const creations: Array<{ address: string; at: Date }> = [];
   const ownPasskeys = (ownerId: Id) =>
     [...stored.values()].filter((passkey) => passkey.ownerId === ownerId);
+  const createdSince = (address: string, since: Date) =>
+    creations.filter((made) => made.address === address && made.at >= since).length;
 
   const store = {
     prune: vi.fn<OwnerStoreProtocol["prune"]>(async () => {}),
@@ -45,16 +47,17 @@ function setupOwners() {
       challenges.delete(challenge);
       return taken && taken.expires > at ? { ownerId: taken.ownerId } : null;
     }),
-    creationsSince: vi.fn<OwnerStoreProtocol["creationsSince"]>(
-      async (address, since) =>
-        creations.filter((made) => made.address === address && made.at >= since).length,
+    creationsSince: vi.fn<OwnerStoreProtocol["creationsSince"]>(async (address, since) =>
+      createdSince(address, since),
     ),
     createOwner: vi.fn<OwnerStoreProtocol["createOwner"]>(
-      async (passkey, address, at, codeHashes) => {
+      async (passkey, address, at, codeHashes, limit) => {
+        if (createdSince(address, limit.since) >= limit.owners) return false;
         stored.set(passkey.credentialId, passkey);
         madeAt.set(passkey.credentialId, at);
         creations.push({ address, at });
         for (const hash of codeHashes) codes.set(hash, passkey.ownerId);
+        return true;
       },
     ),
     addPasskey: vi.fn<OwnerStoreProtocol["addPasskey"]>(async (passkey, at) => {
@@ -216,6 +219,7 @@ describe("OwnerService", () => {
       ADDRESS,
       NOON,
       expect.any(Array),
+      { since: new Date(NOON.getTime() - 60 * 60_000), owners: 5 },
     );
     expect(login).toEqual({
       owner: { id: ownerId },
@@ -560,14 +564,15 @@ describe("OwnerService", () => {
     await expect(service.beginCreation("203.0.113.2")).resolves.toEqual({ prompt: 2 });
   });
 
-  it("refuses a creation that ends after the address reached the limit", async () => {
+  it("refuses a creation that ends after the address reached the limit, and logs nobody in", async () => {
     const { service, store, creations } = setup;
     await service.beginCreation(ADDRESS);
     creations.push(...Array.from({ length: 5 }, () => ({ address: ADDRESS, at: NOON })));
     const response = { challenge: "challenge-1", credentialId: "passkey-f" };
-    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(TooManyOwnersError);
-    expect(store.createOwner).not.toHaveBeenCalled();
-    expect(store.takeChallenge).not.toHaveBeenCalled();
+    await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(
+      new TooManyOwnersError("Too many people signed up from this network. Try again in an hour."),
+    );
+    expect(store.saveLogin).not.toHaveBeenCalled();
   });
 
   it("counts the creations of the last hour only", async () => {

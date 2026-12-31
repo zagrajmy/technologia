@@ -13,6 +13,9 @@ import {
   type LibraryFileDTO,
 } from "../../pacts/library";
 
+// The content policy forbids eval, and the browser reports even the probe that zod catches.
+z.config({ jitless: true });
+
 const colour = z.string().regex(HEX_COLOUR);
 
 const look = {

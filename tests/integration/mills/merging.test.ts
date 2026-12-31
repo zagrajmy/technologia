@@ -24,8 +24,8 @@ vi.mock("y-webrtc", () => ({
 }));
 
 /** One device: its own stores, its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
-function peer() {
-  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs: 0 }));
+function peer(pauseMs = 0) {
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }));
   workspace.share();
   const doc = documents.at(-1);
   if (!doc) throw new Error("The store made no provider.");
@@ -45,7 +45,8 @@ function sync(peers: Array<{ doc: Y.Doc }>): void {
     before = vectors();
     for (const from of peers) {
       for (const to of peers) {
-        if (from !== to) Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc));
+        // The history records a write with no origin as a step of the device itself.
+        if (from !== to) Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc), "peer");
       }
     }
   } while (vectors() !== before);
@@ -289,4 +290,37 @@ it("leaves every node readable when four peers merge four nodes of two categorie
     expect(categories.c2?.nodes).toEqual({ b: full("B", "A"), e: full("E", "D") });
     expect(origin({ categories }, "c1", "d")).toMatchObject({ ...E, node: { name: "E" } });
   }
+});
+
+it("takes back no change from outside a field when a peer overwrote the typed text", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, Peer] = [first, second];
+  seed(all);
+  const description = ["categories", "c1", "nodes", "a", "description"] as const;
+
+  first.store.batch((w) => w.put(["categories", "c1", "nodes", "a", "x"], 99));
+  const field = first.workspace.fieldHistory();
+  first.store.batch((w) => w.put(description, "mine"));
+  sync(all);
+  second.store.batch((w) => w.put(description, "theirs"));
+  sync(all);
+  field.undo();
+
+  expect(first.store.read().categories.c1?.nodes.a).toMatchObject({
+    description: "theirs",
+    x: 99,
+  });
+});
+
+it("takes back the typing in a field that follows another change at once", () => {
+  const { store, workspace } = peer(60_000);
+  store.batch((w) => w.put(["labels", "l"], { name: "", sign: "", colour: "#495057" }));
+  store.batch((w) => w.put(["labels", "l", "sign"], "S"));
+  const field = workspace.fieldHistory();
+  store.batch((w) => w.put(["labels", "l", "name"], "Typed"));
+
+  field.undo();
+  expect(store.read().labels.l).toMatchObject({ name: "", sign: "S" });
+  field.redo();
+  expect(store.read().labels.l).toMatchObject({ name: "Typed", sign: "S" });
 });

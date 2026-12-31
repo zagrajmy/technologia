@@ -27,6 +27,8 @@ const databaseName = (id: Id) => `technologia:${id}`;
 const PARTS = ["meta", "theme", "themes", "categories", "labels", "texts"] as const;
 /** The history records every part but the library name, which is in `meta`. */
 const RECORDED = PARTS.filter((part) => part !== "meta");
+/** The key under which a step of the history holds its number. */
+const NUMBER = "number";
 /** The origin of a write that is no step of the history. */
 const UNRECORDED = "unrecorded";
 /** The maps that a category and a node always hold. A write to a missing one goes nowhere. */
@@ -211,7 +213,10 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   #peerHolders: Set<unknown> | null = null;
   /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
   #moving: Y.UndoManager["undoStack"][number] | undefined;
+  /** The listeners wait for the end of a move: until then the history can hold only a part of its steps. */
+  #travelling = false;
   #updates = 0;
+  #steps = 0;
   readonly #hooks: Hooks;
   #loaded: Promise<void>;
 
@@ -233,7 +238,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
         deleteFilter: (item) => !this.#survives(item),
       },
     );
-    this.#history.on("stack-item-added", () => {
+    this.#history.on("stack-item-added", ({ stackItem, type }) => {
+      if (type === "undo") stackItem.meta.set(NUMBER, (this.#steps += 1));
       // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
       if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
     });
@@ -241,7 +247,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       this.#updates += 1;
       this.#snapshot = null;
       this.#peerHolders = null;
-      this.#notify();
+      if (!this.#travelling) this.#notify();
     });
   }
 
@@ -306,19 +312,27 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     for (const listener of this.#listeners) listener();
   }
 
-  /** Runs a move through the history, and tells the listeners that the history changed even when the content did not. */
-  #travel(stack: Y.UndoManager["undoStack"], move: () => void): void {
+  /**
+   * Runs a move through the history, then tells the listeners, because the
+   * history can change when the content does not. Tells whether the content
+   * changed.
+   */
+  #travel(stack: Y.UndoManager["undoStack"], move: () => void): boolean {
     const before = this.#updates;
     this.#moving = stack.at(-1);
     this.#peerHolders = null;
+    this.#travelling = true;
     try {
       move();
     } finally {
+      this.#travelling = false;
       this.#moving = undefined;
       this.#peerHolders = null;
     }
-    // A move that finds only steps that a peer emptied writes nothing.
-    if (this.#updates === before) this.#notify();
+    // A listener can write, so the answer is read before the listeners run.
+    const changed = this.#updates !== before;
+    this.#notify();
+    return changed;
   }
 
   read(): LibraryDTO {
@@ -350,8 +364,29 @@ class YjsLibraryStore implements LibraryStoreProtocol {
     };
   }
 
-  undo(): void {
-    this.#travel(this.#history.undoStack, () => this.#history.undo());
+  endStep(): number {
+    this.#history.stopCapturing();
+    const top = this.#history.undoStack.at(-1);
+    return top ? this.#numberOf(top) : 0;
+  }
+
+  #numberOf(step: Y.UndoManager["undoStack"][number]): number {
+    return Number(step.meta.get(NUMBER));
+  }
+
+  undo(after = 0): boolean {
+    const stack = this.#history.undoStack;
+    const first = stack.findIndex((step) => this.#numberOf(step) > after);
+    if (first === -1) return false;
+    return this.#travel(stack, () => {
+      // Yjs drops a step with no effect and goes on to the one below, so the steps up to `after` stay out of its reach.
+      const below = stack.splice(0, first);
+      try {
+        this.#history.undo();
+      } finally {
+        stack.unshift(...below);
+      }
+    });
   }
 
   redo(): void {

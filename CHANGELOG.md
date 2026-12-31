@@ -21,13 +21,23 @@ and this project adheres to [Semantic Versioning].
   longer than 200 letters. A view link whose token holds a NUL character
   reads as a link that does not exist. A passkey label loses its control
   characters.
+- Ctrl+Z in the description of a node, or in the name or the sign of a label,
+  takes back a burst of typing, not one letter. It adds no step to the
+  history, so a later undo on the canvas no longer puts the letters back.
 
 ### Security
 
+- The Docker image sends security headers with every answer. Another site
+  cannot show the app in a frame, the browser stays on HTTPS, and the page
+  loads and contacts only its own address and the signaling server of the
+  build.
 - A label colour in a file, in a saved library or from a peer could name an
   address on another server, and the browser then asked that server for it.
   A label colour that is not a hex colour of six digits now reads as
   `#495057`, and the app page forbids pictures and fonts from other servers.
+- The signaling server now uses `ws` 8.23.4, which fixes four
+  denial-of-service advisories. If you host the app yourself, rebuild your
+  image from the new version to get the fix.
 
 ## [0.4.0] - 2026-12-31
 
