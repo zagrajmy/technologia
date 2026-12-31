@@ -654,12 +654,8 @@ describe("WorkspaceService", () => {
       fake.store.read.mockReturnValue(library({}));
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
-    // The reference goes last, so the write that renames its original does not bring it back.
-    expect(calls).toEqual([
-      "remove categories/c1/nodes/c",
-      "put categories/c2/nodes/b/ref",
-      "remove categories/c2/nodes/b/ref",
-    ]);
+    // `b` stops being a reference, so no write gives it the original of `c` to name.
+    expect(calls).toEqual(["remove categories/c2/nodes/b/ref", "remove categories/c1/nodes/c"]);
   });
 
   it("puts the original in the place of a reference that names a node of its own category", () => {

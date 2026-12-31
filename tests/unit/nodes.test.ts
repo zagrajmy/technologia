@@ -424,8 +424,8 @@ describe("referenceRepairs", () => {
       c1: category({ r: reference("c1", "s"), again: reference("c1", "s"), s: node() }),
     };
     expect(referenceRepairs(twice).replaced).toEqual([
-      { ...place("c1", "again"), originalId: "s" },
       { ...place("c1", "r"), originalId: "s" },
+      { ...place("c1", "again"), originalId: "s" },
     ]);
   });
 

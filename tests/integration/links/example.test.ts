@@ -24,7 +24,7 @@ it("loads the example library and finds the rules of the file format kept", asyn
     const misnamed = Object.entries(edges)
       .filter(([id, { source, target }]) => id !== `${source}>${target}`)
       .map(([id]) => id);
-    return [...misnamed, ...loopingEdges(edges), ...linksIntoReferences(category, new Set())].map(
+    return [...misnamed, ...loopingEdges(edges), ...linksIntoReferences(category)].map(
       (id) => `${categoryId}/${id}`,
     );
   });
