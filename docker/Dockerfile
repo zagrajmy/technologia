@@ -3,6 +3,7 @@ FROM ghcr.io/jdx/mise:2026.10.11-debian AS tools
 WORKDIR /app
 
 COPY mise.toml package.json aube-lock.yaml ./
+COPY patches ./patches
 
 # The other tools in mise.toml measure debt and build the docs site; the build needs these two.
 RUN mise trust && mise install aube node

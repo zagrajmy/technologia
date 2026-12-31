@@ -42,6 +42,9 @@ const saved = new SavedLibraryService(
 );
 const api = createApi(owners, saved, { origin, hops, libraryBytes: SAVED_LIBRARY_BYTES });
 
-serve({ fetch: api.fetch, port: Number(env.PORT || 4445) }, ({ port }) => {
-  console.log(`The save service listens on port ${port} for the app at ${origin}.`);
+// Only the same machine reaches the service unless HOST names another interface.
+const hostname = env.HOST || "127.0.0.1";
+
+serve({ fetch: api.fetch, port: Number(env.PORT || 4445), hostname }, ({ port }) => {
+  console.log(`The save service listens on ${hostname}, port ${port}, for the app at ${origin}.`);
 });
