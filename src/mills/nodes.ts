@@ -393,9 +393,9 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
 
 const NOTHING: ContentDTO = { description: "", labels: {} };
 
-/** `description` plus each paragraph of `added` that neither it nor `taken` holds, once. */
-export function joinParagraphs(description: string, added: string, taken = ""): string {
-  const known = new Set([taken, description].flatMap((held) => held.split("\n\n")));
+/** `description` plus each paragraph of `added` that neither it nor a text of `taken` holds, once. */
+export function joinParagraphs(description: string, added: string, ...taken: string[]): string {
+  const known = new Set([...taken, description].flatMap((held) => held.split("\n\n")));
   const late = new Set(added.split("\n\n").filter((part) => !known.has(part)));
   return [description, ...late].filter(Boolean).join("\n\n");
 }
