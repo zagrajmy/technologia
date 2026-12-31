@@ -305,6 +305,18 @@ describe("LibraryService", () => {
       "Turn a blade.",
       ["Turn a blade."],
     ],
+    [
+      "each paragraph of the duplicate that the original lacks",
+      "Block a blow.\n\nShared.",
+      "Shared.\n\nTurn a blade.",
+      ["Block a blow.\n\nShared.\n\nTurn a blade."],
+    ],
+    [
+      "no description when the original holds each paragraph of the duplicate",
+      "Block a blow.\n\nShared.",
+      "Shared.",
+      [],
+    ],
   ])("writes %s", (_case, original, duplicate, written) => {
     const { store, writer } = fakeStore(
       library({

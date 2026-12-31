@@ -215,6 +215,33 @@ it("leaves out a paragraph that a person removes from the original after the cle
   }
 });
 
+/** What each of two peers shows on C after A, B and C, which share a paragraph, merge in a line. */
+function descriptions(atOnce: boolean) {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seed(all);
+  for (const { categoryId, nodeId } of [A, B, C]) {
+    const description = `Shared\n\nAbout ${nodeId.toUpperCase()}`;
+    first.library.updateNode(categoryId, nodeId, { description });
+  }
+  sync(all);
+
+  first.library.mergeNodes(B, A);
+  (atOnce ? second : first).library.mergeNodes(C, B);
+  sync(all);
+
+  return all.map(({ workspace }) => {
+    const { categories } = workspace.state().library;
+    return origin({ categories }, "c3", "c")?.node.description;
+  });
+}
+
+it("gives one description when one person merges a line of nodes and when two peers merge it at once", () => {
+  const joined = "Shared\n\nAbout C\n\nAbout B\n\nAbout A";
+  expect(descriptions(false)).toEqual([joined, joined]);
+  expect(descriptions(true)).toEqual([joined, joined]);
+});
+
 it("shows one original on each node when three peers merge three nodes in a ring", () => {
   const [first, second, third] = [peer(), peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second, third];

@@ -393,14 +393,19 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
 
 const NOTHING: ContentDTO = { description: "", labels: {} };
 
+/** `description` plus each paragraph of `added` that neither it nor `taken` holds, once. */
+export function joinParagraphs(description: string, added: string, taken = ""): string {
+  const known = new Set([taken, description].flatMap((held) => held.split("\n\n")));
+  const late = new Set(added.split("\n\n").filter((part) => !known.has(part)));
+  return [description, ...late].filter(Boolean).join("\n\n");
+}
+
 /** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */
 function withLate(content: ContentDTO, { description, labels, carried }: MergedDTO): ContentDTO {
   if (!carried) return content;
-  const known = new Set([carried, content].flatMap((held) => held.description.split("\n\n")));
-  const late = new Set(description.split("\n\n").filter((part) => !known.has(part)));
   const added = Object.entries(labels).filter(([id]) => !Object.hasOwn(carried.labels, id));
   return {
-    description: [content.description, ...late].filter(Boolean).join("\n\n"),
+    description: joinParagraphs(content.description, description, carried.description),
     labels: { ...content.labels, ...Object.fromEntries(added) },
   };
 }
