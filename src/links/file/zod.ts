@@ -1,6 +1,7 @@
 import * as z from "zod";
 
 import {
+  DEFAULT_LABEL_COLOUR,
   FILE_VERSION,
   HEX_COLOUR,
   NODE_SHAPES,
@@ -52,7 +53,14 @@ export const fileSchema = z.object({
   ),
   labels: z.record(
     z.string(),
-    z.object({ name: z.string(), sign: z.string(), colour: z.string() }),
+    z.object({
+      name: z.string(),
+      sign: z.string(),
+      // A label colour becomes a CSS value. A copy saved before this check must still open, so the file is not refused.
+      colour: z
+        .string()
+        .transform((value) => (HEX_COLOUR.test(value) ? value : DEFAULT_LABEL_COLOUR)),
+    }),
   ),
   texts: z
     .record(

@@ -2,7 +2,11 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import page from "../../../docs/file-format.md?raw";
 import { BrowserFilePort } from "../../../src/links/file/browser";
-import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts/library";
+import {
+  DEFAULT_LABEL_COLOUR,
+  InvalidFileError,
+  type LibraryFileDTO,
+} from "../../../src/pacts/library";
 
 const file: LibraryFileDTO = {
   version: 1,
@@ -125,6 +129,16 @@ it("parses a file it would export", () => {
   expect(new BrowserFilePort().parse(JSON.stringify(file))).toEqual(file);
 });
 
+it.each(["url(https://other.example/a.png)", "red", "#fff", ""])(
+  "reads the label colour %j as the default colour",
+  (colour) => {
+    const painted = { ...file, labels: { l1: { ...file.labels.l1, colour } } };
+    expect(new BrowserFilePort().parse(JSON.stringify(painted)).labels.l1?.colour).toBe(
+      DEFAULT_LABEL_COLOUR,
+    );
+  },
+);
+
 it("parses a file with a theme", () => {
   const themed = {
     ...file,
@@ -182,6 +196,10 @@ it.each([
   [
     "a theme colour that is not a hex colour",
     JSON.stringify({ ...file, theme: { preset: "night", grid: true, node: "red;x:url(a)" } }),
+  ],
+  [
+    "a label colour that is not text",
+    JSON.stringify({ ...file, labels: { l1: { ...file.labels.l1, colour: 7 } } }),
   ],
   [
     "a node without a position",

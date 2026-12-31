@@ -112,6 +112,8 @@ A label marks nodes: "owned", "memorized by Habib", "planned".
 | `sign`   | string | One emoji or one character. Drawn on each node that carries the label. |
 | `colour` | string | Background of the sign, as a hex colour: `"#2f9e44"`.                  |
 
+A `colour` that is not a hex colour of six digits reads as `"#495057"`.
+
 ### Category
 
 | Field    | Type    | Rule                                          |
