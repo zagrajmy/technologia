@@ -129,7 +129,7 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const [key, child] of Object.entries(value)) {
     const held = map.get(key);
     if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(child)) mergeInto(held, child);
-    else if (held !== child || typeof child === "object") map.set(key, toShared(child));
+    else if (held !== child) map.set(key, toShared(child));
   }
 }
 

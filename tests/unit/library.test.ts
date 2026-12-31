@@ -575,7 +575,10 @@ describe("LibraryService", () => {
     const { store } = fakeStore(
       library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
     );
-    expect(new LibraryService(() => store).board().map((item) => item.categoryId)).toEqual(["c1"]);
+    // A category with no node and no text takes the room of one node.
+    expect(new LibraryService(() => store).board()).toEqual([
+      { categoryId: "c1", x: 0, y: 0, dx: 0, dy: NODE_HEIGHT },
+    ]);
   });
 
   it("adds a category, renames it, pins it and deletes it", () => {
