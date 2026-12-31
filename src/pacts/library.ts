@@ -101,8 +101,11 @@ export const THEME_COLOURS = [
 
 export type ThemeColour = (typeof THEME_COLOURS)[number];
 
-/** A colour of a theme: `#rrggbb`. */
+/** A colour of a theme or of a label: `#rrggbb`. */
 export const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/** The colour that a label reads with when its own is not `#rrggbb`. */
+export const DEFAULT_LABEL_COLOUR = "#495057";
 
 /**
  * How the canvas of a library looks. A colour given here, as `#rrggbb`,

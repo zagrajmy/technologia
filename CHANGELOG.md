@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning].
   takes back a burst of typing, not one letter. It adds no step to the
   history, so a later undo on the canvas no longer puts the letters back.
 
+### Security
+
+- A label colour in a file, in a saved library or from a peer could name an
+  address on another server, and the browser then asked that server for it.
+  A label colour that is not a hex colour of six digits now reads as
+  `#495057`, and the app page forbids pictures and fonts from other servers.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
