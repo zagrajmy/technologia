@@ -70,6 +70,10 @@ export type LoginStateDTO = { owner: OwnerDTO | null } | null;
 
 export type PasskeyRemoval = "removed" | "last" | "absent";
 
+export type OwnerCreation = "created" | "too-many" | "taken";
+
+export type PasskeyAddition = "added" | "taken";
+
 /** The network address created as many owners as one address may in an hour. */
 export class TooManyOwnersError extends RefusalError {}
 
@@ -104,8 +108,8 @@ export interface OwnerStoreProtocol {
   /**
    * Saves the owner of `passkey` with that one passkey and the recovery codes with these hashes,
    * and counts the creation for `address`. It saves all of them or none. It saves none and
-   * gives false when `address` is at `limit`, and it checks one address at a time.
-   * Raises `PasskeyError` when an owner holds the passkey id.
+   * gives `too-many` when `address` is at `limit`, and `taken` when an owner holds the passkey
+   * id. It checks one address at a time.
    */
   createOwner(
     passkey: PasskeyDTO,
@@ -113,9 +117,9 @@ export interface OwnerStoreProtocol {
     now: Date,
     codeHashes: string[],
     limit: CreationLimitDTO,
-  ): Promise<boolean>;
-  /** Saves one more passkey of an owner that exists. Raises `PasskeyError` when an owner holds the passkey id. */
-  addPasskey(passkey: PasskeyDTO, now: Date): Promise<void>;
+  ): Promise<OwnerCreation>;
+  /** Saves one more passkey of an owner that exists. Gives `taken` when an owner holds the passkey id. */
+  addPasskey(passkey: PasskeyDTO, now: Date): Promise<PasskeyAddition>;
   passkey(credentialId: string): Promise<PasskeyDTO | null>;
   /** The passkeys of the owner, the oldest first. */
   passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]>;

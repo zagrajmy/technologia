@@ -5,10 +5,11 @@ import type { SqlProtocol } from "../sql/postgres";
 
 import {
   type CreationLimitDTO,
+  type OwnerCreation,
   type OwnerPasskeyDTO,
   type OwnerStoreProtocol,
+  type PasskeyAddition,
   type PasskeyDTO,
-  PasskeyError,
   type PasskeyRemoval,
 } from "../../pacts/owners";
 
@@ -125,12 +126,6 @@ const passkeyRows = z.array(
 
 const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
 
-/** Names the failure of an insert a `PasskeyError` when an owner holds the passkey id already. */
-function refuseTaken(error: unknown): never {
-  if (!takenPasskey.safeParse(error).success) throw error;
-  throw new PasskeyError("This passkey is in use already. Make a new one.", { cause: error });
-}
-
 export class PostgresOwnerStore implements OwnerStoreProtocol {
   readonly #sql: SqlProtocol;
 
@@ -180,40 +175,47 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     now: Date,
     codeHashes: string[],
     limit: CreationLimitDTO,
-  ): Promise<boolean> {
-    // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
-    const { rows } = await this.#sql
-      .query("select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)", [
-        passkey.ownerId,
-        now,
-        address,
-        passkey.credentialId,
-        passkey.publicKey,
-        passkey.counter,
-        JSON.stringify(codeHashes),
-        passkey.label,
-        limit.since,
-        limit.owners,
-      ])
-      .catch(refuseTaken);
-    return createdRows.parse(rows)[0].create_owner;
-  }
-
-  async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
-    await this.#sql
-      .query(
-        `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
-        values ($1, $2, $3, $4, $5, $6)`,
+  ): Promise<OwnerCreation> {
+    try {
+      // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
+      const { rows } = await this.#sql.query(
+        "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         [
-          passkey.credentialId,
           passkey.ownerId,
+          now,
+          address,
+          passkey.credentialId,
           passkey.publicKey,
           passkey.counter,
-          now,
+          JSON.stringify(codeHashes),
           passkey.label,
+          limit.since,
+          limit.owners,
         ],
-      )
-      .catch(refuseTaken);
+      );
+      return createdRows.parse(rows)[0].create_owner ? "created" : "too-many";
+    } catch (error) {
+      // The failed insert undoes the whole call, so a taken passkey leaves nothing behind.
+      if (takenPasskey.safeParse(error).success) return "taken";
+      throw error;
+    }
+  }
+
+  async addPasskey(passkey: PasskeyDTO, now: Date): Promise<PasskeyAddition> {
+    const { rows } = await this.#sql.query(
+      `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
+      values ($1, $2, $3, $4, $5, $6)
+      on conflict (credential_id) do nothing returning credential_id`,
+      [
+        passkey.credentialId,
+        passkey.ownerId,
+        passkey.publicKey,
+        passkey.counter,
+        now,
+        passkey.label,
+      ],
+    );
+    return rows.length > 0 ? "added" : "taken";
   }
 
   async passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]> {

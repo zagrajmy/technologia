@@ -25,6 +25,10 @@ async function refusal(check: () => unknown): Promise<unknown> {
   return null;
 }
 
+/** The answer of the port to a new passkey with an id of `idBytes` bytes. */
+const verifyIdOf = (idBytes: number) =>
+  passkeys.verifyCreation(new Device(idBytes).create({ challenge: "abc" }), "abc");
+
 const isRefusal = (error: unknown) =>
   error instanceof PasskeyError &&
   error.message === "The passkey response is not valid." &&
@@ -103,6 +107,11 @@ it("accepts a new passkey that answers the challenge", async () => {
     counter: 0,
     label: "",
   });
+});
+
+it("accepts a new passkey whose id is 1023 bytes, and refuses one of 1024", async () => {
+  expect((await verifyIdOf(1023)).credentialId).toHaveLength(1364);
+  expect(await refusal(() => verifyIdOf(1024))).toSatisfy(isRefusal);
 });
 
 it("refuses a new passkey that answers another challenge", async () => {

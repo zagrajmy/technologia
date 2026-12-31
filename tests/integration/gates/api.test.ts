@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HttpOwnerGateway } from "../../../src/links/login/http";
 import { Device, ORIGIN } from "../passkeys";
@@ -397,112 +397,136 @@ it.each([
   expect(answer.status).toBe(403);
 });
 
-/** The answers to bad input are refusals, so the service writes no error for them. */
-const silent = () => vi.spyOn(console, "error").mockImplementation(() => {});
+function expectNoErrorLog() {
+  expect(console.error).not.toHaveBeenCalled();
+}
 
-it.each([
-  { method: "GET", path: "/api/libraries/a%00b" },
-  { method: "PUT", path: "/api/libraries/a%00b" },
-  { method: "DELETE", path: "/api/libraries/a%00b" },
-  { method: "PUT", path: "/api/libraries/a%00b/view" },
-  { method: "DELETE", path: "/api/libraries/a%00b/view" },
-  { method: "PUT", path: "/api/libraries/lib?name=a%00b" },
-  { method: "PUT", path: "/api/libraries/lib?seen=a%00b" },
-  { method: "PUT", path: "/api/owner/passkeys/a%00b" },
-  { method: "DELETE", path: "/api/owner/passkeys/a%00b" },
-  { method: "PUT", path: "/api/owner/passkeys/passkey?label=a%00b" },
-])("answers 400 to a NUL character in $method $path", async ({ method, path }) => {
-  const log = silent();
-  await loginCookie(service);
-  const answer = await service.request(path, { method, body: method === "PUT" ? FILE : null });
-  expect(answer.status).toBe(400);
-  expect(await answer.json()).toEqual({ error: "The address holds a NUL character." });
-  expect(log).not.toHaveBeenCalled();
-});
-
-it("answers 401, not 400, to a NUL character from nobody", async () => {
-  const answer = await service.request("/api/libraries/a%00b");
-  expect(answer.status).toBe(401);
-});
-
-it("shows nothing for a view token with a NUL character, and counts the request", async () => {
-  const log = silent();
-  const answer = await service.request("/api/views/a%00b");
-  expect(answer.status).toBe(200);
-  expect(await answer.json()).toBeNull();
-  await Promise.all(Array.from({ length: 59 }, () => service.request("/api/views/a%00b")));
-  expect((await service.request("/api/views/a%00b")).status).toBe(429);
-  expect(log).not.toHaveBeenCalled();
-});
-
-it("answers 413 to a library id that is too long", async () => {
-  const log = silent();
-  await loginCookie(service);
-  const save = (id: string) =>
-    service.request(`/api/libraries/${id}`, { method: "PUT", body: FILE });
-  expect((await save("x".repeat(200))).status).toBe(200);
-  const answer = await save("x".repeat(201));
-  expect(answer.status).toBe(413);
-  expect(await answer.json()).toEqual({
-    error: "The id of this library is too long for the save service.",
+// The answers to bad input are refusals, so the service writes no error for them.
+describe("bad input", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
   });
-  expect(log).not.toHaveBeenCalled();
-});
 
-it.each(["/api/owners", "/api/session"])(
-  "answers 401 to a passkey response with a NUL character at %s",
-  async (path) => {
-    const log = silent();
-    const device = new Device();
-    const options = await (await service.request(`${path}/options`, { method: "POST" })).json();
-    const refused = async (response: object) => {
-      const answer = await service.request(path, {
-        method: "POST",
-        body: JSON.stringify(response),
-      });
-      expect(answer.status).toBe(401);
-      expect(await answer.json()).toEqual({ error: "The passkey response is not valid." });
+  afterEach(expectNoErrorLog);
+
+  it.each([
+    { method: "GET", path: "/api/libraries/a%00b" },
+    { method: "PUT", path: "/api/libraries/a%00b" },
+    { method: "DELETE", path: "/api/libraries/a%00b" },
+    { method: "PUT", path: "/api/libraries/a%00b/view" },
+    { method: "DELETE", path: "/api/libraries/a%00b/view" },
+    { method: "PUT", path: "/api/libraries/lib?name=a%00b" },
+    { method: "PUT", path: "/api/libraries/lib?seen=a%00b" },
+    { method: "PUT", path: "/api/owner/passkeys/a%00b" },
+    { method: "DELETE", path: "/api/owner/passkeys/a%00b" },
+  ])("answers 400 to a NUL character in $method $path", async ({ method, path }) => {
+    await loginCookie(service);
+    const answer = await service.request(path, { method, body: method === "PUT" ? FILE : null });
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual({ error: "The address holds a NUL character." });
+  });
+
+  it("answers 401, not 400, to a NUL character from nobody", async () => {
+    const answer = await service.request("/api/libraries/a%00b");
+    expect(answer.status).toBe(401);
+  });
+
+  it("shows nothing for a view token with a NUL character, and counts the request", async () => {
+    const answer = await service.request("/api/views/a%00b");
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toBeNull();
+    await Promise.all(Array.from({ length: 59 }, () => service.request("/api/views/a%00b")));
+    expect((await service.request("/api/views/a%00b")).status).toBe(429);
+  });
+
+  it("answers 413 to a library id that is too long", async () => {
+    await loginCookie(service);
+    const save = (id: string) =>
+      service.request(`/api/libraries/${id}`, { method: "PUT", body: FILE });
+    expect((await save("x".repeat(200))).status).toBe(200);
+    const answer = await save("x".repeat(201));
+    expect(answer.status).toBe(413);
+    expect(await answer.json()).toEqual({
+      error: "The id of this library is too long for the save service.",
+    });
+  });
+
+  it.each(["/api/owners", "/api/session"])(
+    "answers 401 to a passkey response with a NUL character at %s",
+    async (path) => {
+      const device = new Device();
+      const options = await (await service.request(`${path}/options`, { method: "POST" })).json();
+      const refused = async (response: object) => {
+        const answer = await service.request(path, {
+          method: "POST",
+          body: JSON.stringify(response),
+        });
+        expect(answer.status).toBe(401);
+        expect(await answer.json()).toEqual({ error: "The passkey response is not valid." });
+      };
+      await refused(device.login({ challenge: "a\0b" }));
+      await refused({ ...device.login(options), id: "a\0b" });
+    },
+  );
+
+  it("keeps a label without its control characters, at sign-up, for a new passkey and at a rename", async () => {
+    const added = new Device();
+    const labels = async () => {
+      const { passkeys } = await (await service.request("/api/owner")).json();
+      return passkeys.map(({ label }: { label: string }) => label).toSorted();
     };
-    await refused(device.login({ challenge: "a\0b" }));
-    await refused({ ...device.login(options), id: "a\0b" });
-    expect(log).not.toHaveBeenCalled();
-  },
-);
+    const options = await service.request("/api/owners/options", { method: "POST" });
+    const signUp = await service.request("/api/owners?label=My%00%20phone%0A", {
+      method: "POST",
+      body: JSON.stringify(new Device().create(await options.json())),
+    });
+    expect(signUp.status).toBe(201);
+    const more = await service.request("/api/owner/passkeys/options", { method: "POST" });
+    const addition = await service.request("/api/owner/passkeys?label=Lap%00top", {
+      method: "POST",
+      body: JSON.stringify(added.create(await more.json())),
+    });
+    expect(addition.status).toBe(204);
+    expect(await labels()).toEqual(["Laptop", "My phone"]);
 
-it("keeps a label without its control characters", async () => {
-  const log = silent();
-  const options = await service.request("/api/owners/options", { method: "POST" });
-  const answer = await service.request("/api/owners?label=My%00%20phone%0A", {
-    method: "POST",
-    body: JSON.stringify(new Device().create(await options.json())),
+    const rename = await service.request(
+      `/api/owner/passkeys/${added.credentialId}?label=Old%00%20laptop`,
+      { method: "PUT" },
+    );
+    expect(rename.status).toBe(204);
+    expect(await labels()).toEqual(["My phone", "Old laptop"]);
   });
-  expect(answer.status).toBe(201);
-  const access = await (await service.request("/api/owner")).json();
-  expect(access.passkeys[0].label).toBe("My phone");
-  expect(log).not.toHaveBeenCalled();
-});
 
-it("answers 401 to a new owner and to a new passkey whose passkey has an owner already", async () => {
-  const log = silent();
-  const taken = new Device();
-  await created(service, taken);
-  const refusal = { error: "This passkey is in use already. Make a new one." };
-
-  const options = await service.request("/api/owners/options", { method: "POST" });
-  const signUp = await service.request("/api/owners", {
-    method: "POST",
-    body: JSON.stringify(taken.create(await options.json())),
+  it("answers 401 to a new passkey whose id is longer than 1023 bytes", async () => {
+    const options = await service.request("/api/owners/options", { method: "POST" });
+    const answer = await service.request("/api/owners", {
+      method: "POST",
+      body: JSON.stringify(new Device(1024).create(await options.json())),
+    });
+    expect(answer.status).toBe(401);
+    expect(await answer.json()).toEqual({ error: "The passkey response is not valid." });
   });
-  expect(signUp.status).toBe(401);
-  expect(await signUp.json()).toEqual(refusal);
 
-  await created(service);
-  const more = await service.request("/api/owner/passkeys/options", { method: "POST" });
-  const added = await service.request("/api/owner/passkeys", {
-    method: "POST",
-    body: JSON.stringify(taken.create(await more.json())),
+  it("answers 401 to a new owner and to a new passkey whose passkey has an owner already", async () => {
+    const taken = new Device();
+    await created(service, taken);
+    const refusal = { error: "This passkey is in use already. Make a new one." };
+
+    const options = await service.request("/api/owners/options", { method: "POST" });
+    const signUp = await service.request("/api/owners", {
+      method: "POST",
+      body: JSON.stringify(taken.create(await options.json())),
+    });
+    expect(signUp.status).toBe(401);
+    expect(await signUp.json()).toEqual(refusal);
+
+    await created(service);
+    const more = await service.request("/api/owner/passkeys/options", { method: "POST" });
+    const added = await service.request("/api/owner/passkeys", {
+      method: "POST",
+      body: JSON.stringify(taken.create(await more.json())),
+    });
+    expect(added.status).toBe(401);
+    expect(await added.json()).toEqual(refusal);
   });
-  expect(added.status).toBe(401);
-  expect(await added.json()).toEqual(refusal);
-  expect(log).not.toHaveBeenCalled();
 });

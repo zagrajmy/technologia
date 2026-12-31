@@ -109,8 +109,6 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
 
   async view(address: string, token: string): Promise<LibraryCopyDTO | null> {
     this.#countView(address);
-    // PostgreSQL keeps no NUL character in a text, so no link has such a token.
-    if (token.includes("\0")) return null;
     const stored = await this.#store.viewed(token);
     return stored && { name: stored.name, file: this.#files.parse(stored.content) };
   }

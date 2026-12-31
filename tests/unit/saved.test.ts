@@ -211,14 +211,6 @@ it("counts the views of an address again when the minute ends", async () => {
   await expect(service.view("203.0.113.1", "token")).rejects.toThrow(TooManyViewsError);
 });
 
-it("shows nothing for a token with a NUL character, and counts the request", async () => {
-  const { service, store } = setupSaved();
-  expect(await service.view("203.0.113.1", "a\0b")).toBeNull();
-  expect(store.viewed).not.toHaveBeenCalled();
-  await Promise.all(Array.from({ length: 59 }, () => service.view("203.0.113.1", "a\0b")));
-  await expect(service.view("203.0.113.1", "a\0b")).rejects.toThrow(TooManyViewsError);
-});
-
 it("refuses to save a library whose id is longer than 200 letters", async () => {
   const { service, store } = setupSaved();
   await service.save("owner", "x".repeat(200), "Mine", null, "text");

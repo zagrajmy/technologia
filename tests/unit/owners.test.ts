@@ -52,17 +52,18 @@ function setupOwners() {
     ),
     createOwner: vi.fn<OwnerStoreProtocol["createOwner"]>(
       async (passkey, address, at, codeHashes, limit) => {
-        if (createdSince(address, limit.since) >= limit.owners) return false;
+        if (createdSince(address, limit.since) >= limit.owners) return "too-many";
         stored.set(passkey.credentialId, passkey);
         madeAt.set(passkey.credentialId, at);
         creations.push({ address, at });
         for (const hash of codeHashes) codes.set(hash, passkey.ownerId);
-        return true;
+        return "created";
       },
     ),
     addPasskey: vi.fn<OwnerStoreProtocol["addPasskey"]>(async (passkey, at) => {
       stored.set(passkey.credentialId, passkey);
       madeAt.set(passkey.credentialId, at);
+      return "added";
     }),
     passkeys: vi.fn<OwnerStoreProtocol["passkeys"]>(async (ownerId) =>
       ownPasskeys(ownerId).map(({ credentialId, label }) => ({
@@ -252,6 +253,15 @@ describe("OwnerService", () => {
     expect(store.saveLogin).not.toHaveBeenCalled();
   });
 
+  it("refuses a new owner whose passkey has an owner already, and gives no login", async () => {
+    const { store, create } = setup;
+    store.createOwner.mockResolvedValueOnce("taken");
+    await expect(create("passkey-a")).rejects.toThrow(
+      new PasskeyError("This passkey is in use already. Make a new one."),
+    );
+    expect(store.saveLogin).not.toHaveBeenCalled();
+  });
+
   it("draws recovery code letters evenly, because the alphabet length divides 256", () => {
     expect(256 % RECOVERY_CODE_ALPHABET.length).toBe(0);
   });
@@ -430,6 +440,15 @@ describe("OwnerService", () => {
       credentialId: "passkey-b",
     });
     expect(login.owner).toEqual(owner);
+  });
+
+  it("refuses a new passkey that has an owner already", async () => {
+    const { store, create, attach } = setup;
+    const { owner } = await create("passkey-a");
+    store.addPasskey.mockResolvedValueOnce("taken");
+    await expect(attach(owner.id, "passkey-b")).rejects.toThrow(
+      new PasskeyError("This passkey is in use already. Make a new one."),
+    );
   });
 
   it("attaches no passkey for the challenge of another owner, of a login or of nobody", async () => {

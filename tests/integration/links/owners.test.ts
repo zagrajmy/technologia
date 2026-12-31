@@ -2,13 +2,12 @@ import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
-import { type CreationLimitDTO, type PasskeyDTO, PasskeyError } from "../../../src/pacts/owners";
+import { type CreationLimitDTO, type PasskeyDTO } from "../../../src/pacts/owners";
 
 const OWNER = "0d4b5d0e-6b6c-4a39-9d5e-0a3f0a1b2c3d";
 const OTHER_OWNER = "7a0c2f8e-1f52-4a64-8f0b-5e6d7c8b9a10";
 const NOON = new Date("2026-12-22T12:00:00Z");
 const SECOND = 1000;
-const IN_USE = new PasskeyError("This passkey is in use already. Make a new one.");
 const later = (ms: number) => new Date(NOON.getTime() + ms);
 
 const passkey = (credentialId: string, ownerId = OWNER): PasskeyDTO => ({
@@ -100,7 +99,7 @@ it("saves no owner for an address at its limit, and counts from the given time o
 
   expect(
     await store.createOwner(third, "203.0.113.1", NOON, ["one"], { since: later(-1), owners: 2 }),
-  ).toBe(false);
+  ).toBe("too-many");
   expect(await store.passkey("c")).toBeNull();
   expect(await store.countCodes(third.ownerId)).toBe(0);
   expect(await store.creationsSince("203.0.113.1", later(-1))).toBe(2);
@@ -108,12 +107,12 @@ it("saves no owner for an address at its limit, and counts from the given time o
 
   // An older creation does not count, and neither does another address.
   expect(await store.createOwner(third, "203.0.113.1", NOON, [], { since: NOON, owners: 2 })).toBe(
-    true,
+    "created",
   );
   const fourth = passkey("d", crypto.randomUUID());
   expect(
     await store.createOwner(fourth, "203.0.113.2", NOON, [], { since: later(-1), owners: 2 }),
-  ).toBe(true);
+  ).toBe("created");
 });
 
 it("saves an owner with the passkey", async () => {
@@ -132,13 +131,16 @@ it("saves the recovery codes of a new owner with the owner", async () => {
 
 it("saves no owner and counts no creation when the passkey has an owner already", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
-  await expect(create(passkey("a", OTHER_OWNER), "203.0.113.1", NOON, ["two"])).rejects.toThrow(
-    IN_USE,
-  );
+  expect(await create(passkey("a", OTHER_OWNER), "203.0.113.1", NOON, ["two"])).toBe("taken");
   expect(await store.spendCode("two", "login-two", later(SECOND))).toBeNull();
   expect(await store.passkey("a")).toEqual(passkey("a"));
   expect(await store.creationsSince("203.0.113.1", NOON)).toBe(1);
   expect((await database.query("select id from owners")).rows).toEqual([{ id: OWNER }]);
+});
+
+it("raises on a creation that fails for another reason than a taken passkey", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await expect(create(passkey("b"), "203.0.113.1", NOON, [])).rejects.toThrow(/owners_pkey/);
 });
 
 it("saves the counter of one passkey", async () => {
@@ -189,7 +191,7 @@ it("keeps the day a passkey was made, and lists the passkeys of one owner from t
 
 it("adds no passkey that an owner has already, and none for an owner it does not hold", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
-  await expect(store.addPasskey(passkey("a"), NOON)).rejects.toThrow(IN_USE);
+  expect(await store.addPasskey(passkey("a"), NOON)).toBe("taken");
   await expect(store.addPasskey(passkey("b", OTHER_OWNER), NOON)).rejects.toThrow(/foreign key/);
 });
 

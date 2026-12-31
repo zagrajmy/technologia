@@ -16,11 +16,12 @@ and this project adheres to [Semantic Versioning].
 ### Fixed
 
 - The save service answered some bad requests with status 500 and wrote the
-  error to its log. It now refuses a NUL character in an address or in a
-  passkey response, a passkey that an owner holds already, and a library id
-  longer than 200 letters. A view link whose token holds a NUL character
-  reads as a link that does not exist. A passkey label loses its control
-  characters.
+  error to its log. It now refuses a NUL character in the id or the name of a
+  library, in a revision, in a passkey id or in a passkey response, a passkey
+  that an owner holds already, a new passkey whose id is longer than 1023
+  bytes, and a library id longer than 200 letters. A view link whose token
+  holds a NUL character reads as a link that does not exist. A passkey label
+  loses its control characters.
 - Ctrl+Z in the description of a node, or in the name or the sign of a label,
   takes back a burst of typing, not one letter. It adds no step to the
   history, so a later undo on the canvas no longer puts the letters back.
