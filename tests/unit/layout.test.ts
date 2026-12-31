@@ -517,6 +517,12 @@ describe("arrange", () => {
       ["r0n1>r1n0", "r1n0>r2n0", "r1n0>r2n1", "r0n0>r2n1"],
       "r0n0 r0n1 / r1n0 / r2n0 r2n1",
     ],
+    [
+      "keeps the current order when a later order has as many crossings",
+      { r0n0: [0, 0], r0n1: [1, 0], r1n0: [0, 1], r1n1: [1, 1], r2n0: [0, 2], r2n1: [1, 2] },
+      ["r0n0>r1n0", "r0n0>r1n1", "r0n1>r1n0", "r0n1>r2n1", "r1n0>r2n0", "r1n1>r2n1"],
+      "r0n0 r0n1 / r1n0 r1n1 / r2n0 r2n1",
+    ],
   ])("%s", (_case, spots, links, expected) => {
     const c = category(
       Object.fromEntries(Object.entries(spots).map(([id, [x, y]]) => [id, node(x, y)])),
@@ -600,6 +606,15 @@ describe("follow", () => {
     // 80 right and 80 below `a` is 113 away. `b` is 100 to the right.
     const at = { x: NODE_WIDTH + 80, y: NODE_HEIGHT + 80 };
     expect(follow({ t: at }, nodes, moved)).toEqual({ t: { x: at.x, y: at.y + 900 } });
+  });
+
+  it("counts no height for a text that is level with a node", () => {
+    // `a` is 100 to the left, level with its top edge. `b` is 101 to the right, level with its middle.
+    const nodes = { a: { x: 0, y: 0 }, b: { x: NODE_WIDTH + 201, y: -NODE_HEIGHT / 2 } };
+    const moved = { a: { x: 0, y: 1000 }, b: { x: NODE_WIDTH + 201, y: 5000 } };
+    expect(follow({ t: { x: NODE_WIDTH + 100, y: 0 } }, nodes, moved)).toEqual({
+      t: { x: NODE_WIDTH + 100, y: 1000 },
+    });
   });
 
   it("follows the first of two nodes at the same distance", () => {

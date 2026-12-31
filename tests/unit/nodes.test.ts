@@ -406,6 +406,23 @@ describe("replaceWithOriginals", () => {
     ]);
   });
 
+  it("takes the moved links in the order of their ids, not in the order of the store", () => {
+    const c1 = category(
+      { r1: reference("c2", "m1"), r2: reference("c2", "m2"), o1: node(), o2: node() },
+      [
+        ["r2", "o1"],
+        ["r1", "o2"],
+      ],
+    );
+    const w = runReplace({ c1, c2: category({}) }, [
+      ["c1", "r1", "o1"],
+      ["c1", "r2", "o2"],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o1>o2"], { source: "o1", target: "o2" }],
+    ]);
+  });
+
   it("keeps a link to a node that has not arrived, and ignores it in the loop check", () => {
     const c1 = category({ r: reference("c2", "m"), o: node() }, [
       ["r", "late"],
@@ -672,6 +689,16 @@ describe("nearLink", () => {
     const c = category({ a: node(5000, 5000), b: node() });
     expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
     expect(nearLink(category({ a: node(0, below), b: node() }), "a", { x: 5000, y: 0 })).toBeNull();
+  });
+
+  it("measures sideways from the node, wherever the category sits", () => {
+    const c = category({ a: node(), b: node(5000, 0) });
+    expect(nearLink(c, "a", { x: 5000, y: below })).toEqual({ source: "b", target: "a" });
+  });
+
+  it("offers no link from the held node to its saved place", () => {
+    const c = category({ b: node(), a: node(0, below) });
+    expect(nearLink(c, "a", { x: 0, y: below })).toEqual({ source: "b", target: "a" });
   });
 
   it("offers nothing past the gap", () => {

@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import * as z from "zod";
 
+import type { StoreWriterProtocol } from "../../../src/pacts";
+
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 
 interface Peers {
@@ -83,6 +85,20 @@ it("keeps the document of a library that closes, and destroys it with the librar
   expect(doc?.isDestroyed).toBe(true);
 });
 
+it("destroys the document of the closed library that makes room for a ninth one", () => {
+  const tab = new YjsLibraryStores([], { steps: 3, pauseMs: 0 });
+  const docs = Array.from({ length: 9 }, () => {
+    const store = tab.open(crypto.randomUUID());
+    store.share("room", "key", () => {});
+    store.close();
+    return providers.made.at(-1)?.doc;
+  });
+  expect(docs.map((doc) => doc?.isDestroyed)).toEqual([
+    true,
+    ...Array.from({ length: 8 }, () => false),
+  ]);
+});
+
 it("destroys the document of a closed library that another tab destroys", async () => {
   const id = crypto.randomUUID();
   const store = stores.open(id);
@@ -153,10 +169,17 @@ function meetPeer() {
 }
 
 const newCategory = { name: "New", pinned: false, nodes: {}, edges: {} };
+const mine = { name: "Mine", description: "", x: 0, y: 0, labels: {} };
+
+/** The nodes of the category `c1` as a peer holds them. */
+function nodesOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
+  const nodes = doc.getMap<Y.Map<unknown>>("categories").get("c1")?.get("nodes");
+  if (!(nodes instanceof Y.Map)) throw new Error("The peer did not receive the category.");
+  return nodes as Y.Map<Y.Map<unknown>>;
+}
 
 function peerAddsNode(peer: Y.Doc): void {
-  const nodes = peer.getMap<Y.Map<unknown>>("categories").get("c1")?.get("nodes");
-  if (!(nodes instanceof Y.Map)) throw new Error("The peer did not receive the category.");
+  const nodes = nodesOf(peer);
   const node = new Y.Map<unknown>();
   node.set("name", "Theirs");
   node.set("description", "");
@@ -186,17 +209,55 @@ it("keeps the lists of a category that a peer renamed, so a node added later is 
   peer.getMap<Y.Map<unknown>>("categories").get("c1")?.set("name", "Renamed");
 
   store.undo();
-  store.batch((w) =>
-    w.put(["categories", "c1", "nodes", "n2"], {
-      name: "Mine",
-      description: "",
-      x: 0,
-      y: 0,
-      labels: {},
-    }),
-  );
+  store.batch((w) => w.put(["categories", "c1", "nodes", "n2"], mine));
+
+  store.batch((w) => w.put(["categories", "c1", "edges", "e"], { source: "n2", target: "n2" }));
 
   expect(Object.keys(store.read().categories["c1"]?.nodes ?? {})).toEqual(["n2"]);
+  expect(Object.keys(store.read().categories["c1"]?.edges ?? {})).toEqual(["e"]);
+  store.close();
+});
+
+/** The node `n1` of the category `c1` as a peer holds it. */
+const nodeOf = (doc: Y.Doc) => {
+  const found = nodesOf(doc).get("n1");
+  if (!found) throw new Error("The peer did not receive the node.");
+  return found;
+};
+
+it("keeps the labels list of a node that a peer renamed, so a label that a peer adds meanwhile is stored", () => {
+  const { store, peer } = meetPeer();
+  store.batchUnrecorded((w) => w.put(["categories", "c1"], newCategory));
+  store.batch((w) => w.put(["categories", "c1", "nodes", "n1"], mine));
+  nodeOf(peer).set("name", "Renamed");
+  // A second peer adds a label before it hears of the undo.
+  const away = new Y.Doc();
+  Y.applyUpdate(away, Y.encodeStateAsUpdate(peer));
+  const labels = nodeOf(away).get("labels");
+  if (!(labels instanceof Y.Map)) throw new Error("The peer did not receive the labels list.");
+  labels.set("L", true);
+
+  store.undo();
+  Y.applyUpdate(peer, Y.encodeStateAsUpdate(away));
+
+  expect(store.read().categories["c1"]?.nodes["n1"]).toMatchObject({
+    name: "Renamed",
+    labels: { L: true },
+  });
+  store.close();
+});
+
+it("takes back a category whose node a peer removed after an undo restored it", () => {
+  const { store, peer } = meetPeer();
+  store.batch((w) => w.put(["categories", "c1"], newCategory));
+  peerAddsNode(peer);
+  store.batch((w) => w.remove(["categories", "c1", "nodes", "n1"]));
+  store.undo();
+  nodesOf(peer).delete("n1");
+
+  store.undo();
+
+  expect(store.read().categories).toEqual({});
   store.close();
 });
 
@@ -232,35 +293,43 @@ it("leaves a category that a peer made and removed out of what undo keeps", () =
 
 const target = (json: unknown) => z.object({ ref: z.unknown() }).parse(json).ref;
 
-it("takes back the target of a reference as a whole when a peer changed a part of it", () => {
-  const { store, peer } = meetPeer();
-  const path = ["categories", "c1", "nodes", "r"] as const;
-  store.batchUnrecorded((w) =>
-    w.put(["categories", "c1"], {
-      name: "C",
-      pinned: false,
-      nodes: { r: { x: 0, y: 0, ref: { categoryId: "old", nodeId: "a" } } },
-      edges: {},
-    }),
-  );
-  store.batch((w) => w.put([...path, "ref"], { categoryId: "new", nodeId: "b" }));
-  const ref = peer
-    .getMap<Y.Map<Y.Map<Y.Map<Y.Map<unknown>>>>>("categories")
-    .get("c1")
-    ?.get("nodes")
-    ?.get("r")
-    ?.get("ref");
-  ref?.set("nodeId", "c");
+const refPath = ["categories", "c1", "nodes", "r"] as const;
+const refRetarget = { categoryId: "new", nodeId: "b" };
 
-  store.undo();
+it.each<[string, (w: StoreWriterProtocol) => void]>([
+  ["the target alone", (w) => w.put([...refPath, "ref"], refRetarget)],
+  ["the whole reference", (w) => w.put(refPath, { x: 0, y: 0, ref: refRetarget })],
+])(
+  "takes back the target of a reference as a whole when a peer changed a part of it, after a write of %s",
+  (_, write) => {
+    const { store, peer } = meetPeer();
+    store.batchUnrecorded((w) =>
+      w.put(["categories", "c1"], {
+        name: "C",
+        pinned: false,
+        nodes: { r: { x: 0, y: 0, ref: { categoryId: "old", nodeId: "a" } } },
+        edges: {},
+      }),
+    );
+    store.batch(write);
+    const ref = peer
+      .getMap<Y.Map<Y.Map<Y.Map<Y.Map<unknown>>>>>("categories")
+      .get("c1")
+      ?.get("nodes")
+      ?.get("r")
+      ?.get("ref");
+    ref?.set("nodeId", "c");
 
-  const expected = { categoryId: "old", nodeId: "a" };
-  expect(target(store.read().categories["c1"]?.nodes["r"])).toEqual(expected);
-  expect(target(peer.getMap<Y.Map<unknown>>("categories").toJSON()["c1"].nodes.r)).toEqual(
-    expected,
-  );
-  store.close();
-});
+    store.undo();
+
+    const expected = { categoryId: "old", nodeId: "a" };
+    expect(target(store.read().categories["c1"]?.nodes["r"])).toEqual(expected);
+    expect(target(peer.getMap<Y.Map<unknown>>("categories").toJSON()["c1"].nodes.r)).toEqual(
+      expected,
+    );
+    store.close();
+  },
+);
 
 const kept = (json: unknown) => {
   const c1 = z.object({ name: z.string(), nodes: z.record(z.string(), z.unknown()) }).parse(json);

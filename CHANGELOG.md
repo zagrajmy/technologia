@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 
 - Text on the canvas: **New heading** and **New note** in the canvas menu put
@@ -14,16 +16,19 @@ and this project adheres to [Semantic Versioning].
   size and deletes it. A text syncs to everyone who shares the library,
   shows on the pinned board and on the page of a view link, and travels in
   exported files. The list of changes before a save or a load names each
-  text that the replace adds, changes or removes. The file format gains the
-  optional `texts` field. The version of the format stays 1, so a file
-  without the field stays valid. An earlier version of the app imports a
+  text that the replace adds, changes or removes. **Arrange to fit** moves
+  each text with the node nearest to it. The file format gains the optional
+  `texts` field and stays version 1. An earlier version of the app imports a
   file with texts, and drops them without a message.
-  **Arrange to fit** moves each text with the node nearest to it. The theme
-  colour of the texts is now named **Headings, notes and next steps**.
 - **Require a node of another category…** in the menu of a node puts a
   reference above that node, with a link between the two. The search box of
-  a reference says what a reference is. The canvas command is now **New
-  reference to another category…**.
+  a reference says what a reference is.
+- Node shapes: the right bar gives a node the outline of a pill, a diamond or
+  a hexagon in place of the rectangle. The shape syncs with the library,
+  shows on the pinned board and on a reference to the node, and travels in
+  exported files. The file format gains the optional `shape` field of a node
+  and stays version 1. An earlier version of the app imports a file with
+  shapes, and drops them without a message.
 - Save service: an optional server next to the app, started with
   `mise run service`. A person creates an owner with one passkey and logs in
   again with it through **Log in** in the sidebar. The service keeps no name,
@@ -46,9 +51,10 @@ and this project adheres to [Semantic Versioning].
 - View links: an owner turns on a view link for a saved library under
   **Saved libraries…**. The address `#view/<token>` shows the last saved copy
   on a read-only board to anyone, with no login and nothing else of the app.
-  **Copy to my libraries** puts a copy on the device of the visitor. The owner turns the link off again, and the address then
-  shows that nothing is there. The service answers 60 view requests from one
-  network address in a minute.
+  **Copy to my libraries** puts a copy on the device of the visitor. The
+  owner turns the link off again, and the address then shows that nothing is
+  there. The service answers 60 view requests from one network address in a
+  minute.
 - Undo and redo: Ctrl+Z takes back the last change to the open library, and
   Ctrl+Shift+Z or Ctrl+Y makes it again. The sidebar has **Undo** and
   **Redo**. Undo leaves the changes of peers and the library name in place.
@@ -62,6 +68,22 @@ and this project adheres to [Semantic Versioning].
   secret of the GitHub Environment, and fails when the secret is missing.
 - The sidebar shows the version, the author, the license, and links to the
   documentation and the source.
+
+### Changed
+
+- The canvas command **New reference…** is named **New reference to another
+  category…**.
+- The theme colour **Next steps and board headings** is named **Headings,
+  notes and next steps**.
+- A rectangle node centres its name.
+
+### Fixed
+
+- A tab keeps its libraries when the browser storage is cleared from outside
+  the app.
+- Merges of duplicates that two peers make before they sync no longer leave a
+  reference that shows **Missing node**.
+- The name field of a new node takes the focus.
 
 ## [0.2.0] - 2026-12-21
 
@@ -83,11 +105,6 @@ and this project adheres to [Semantic Versioning].
 - Saved themes: the theme panel saves the colours in use under a name. Saved
   themes sync with the library and travel in an export of the whole library,
   in the optional `themes` field.
-- Node shapes: the right bar gives a node the outline of a pill, a diamond or
-  a hexagon in place of the rectangle. The shape syncs
-  with the library, shows on the pinned board and on a reference to the node,
-  and travels in exported files. The file format gains the optional `shape`
-  field of a node and stays version 1.
 - Command menu: `Ctrl+K`, or **Search and actions** in the sidebar, lists the
   actions and finds categories and nodes by name or description.
 - Documentation site at <https://technologia.fancysnake.dev>, built from
@@ -138,6 +155,7 @@ and this project adheres to [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/zagrajmy/technologia/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zagrajmy/technologia/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zagrajmy/technologia/releases/tag/v0.1.0
