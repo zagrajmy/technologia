@@ -347,6 +347,26 @@ export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO
   return rings;
 }
 
+/**
+ * The merged nodes whose reference names a node that is gone. A merge on
+ * another peer can remove the original, and so can a person. A merged node
+ * keeps its own data, so it stops being a reference and its data shows again.
+ * A reference that a person added holds no data and stays as it is.
+ */
+export function referencesToLostOriginals({
+  categories,
+  merged,
+}: Pick<LibraryDTO, "categories" | "merged">): NodeRefDTO[] {
+  return Object.entries(merged).flatMap(([categoryId, nodes]) =>
+    Object.keys(nodes)
+      .filter((nodeId) => {
+        const node = nodeAt(categories, categoryId, nodeId);
+        return node && "ref" in node && !nodeAt(categories, node.ref.categoryId, node.ref.nodeId);
+      })
+      .map((nodeId) => ({ categoryId, nodeId })),
+  );
+}
+
 const NOTHING: ContentDTO = { description: "", labels: {} };
 
 /** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */

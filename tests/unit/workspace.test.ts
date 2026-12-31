@@ -586,6 +586,21 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
   });
 
+  it("turns a merged node whose original is gone back into a node", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const merged = { c1: { a: { description: "", labels: {} } } };
+    // "x>a" ends on a reference that becomes a node again, so it stays.
+    const lost = { c1: category({ a: reference("c2", "gone"), x: node() }, [["x", "a"]]) };
+    fake?.store.read.mockReturnValue(library({ categories: lost, merged }));
+    fake?.writer.remove.mockImplementation(() => {
+      const open = { c1: category({ a: node(), x: node() }, [["x", "a"]]) };
+      fake.store.read.mockReturnValue(library({ categories: open }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
   it("leaves a chain of references that does not close", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");

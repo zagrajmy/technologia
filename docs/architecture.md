@@ -64,7 +64,10 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   Instead, readers take the node at the end as the original and see on it each
   missed paragraph and label. An edit of its description or labels stores what
   it shows, and so does a merge or the removal of a reference on the way. After
-  that, a paragraph or label that a person removes stays removed.
+  that, a paragraph or label that a person removes stays removed. A merge by
+  another person, or a deletion, can remove the original of a merged node. The
+  merged node then becomes a node again and shows its own content. A reference
+  that a person added holds no content and shows "Missing node".
 - A text is a heading or a note on the canvas of a category. The library
   holds the texts of every category in one group, and each text names its
   category. A text whose category is gone stays in the store, and every

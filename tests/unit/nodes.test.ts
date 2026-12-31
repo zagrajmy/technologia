@@ -10,6 +10,7 @@ import {
   neighbours,
   origin,
   referenceRings,
+  referencesToLostOriginals,
   referencesToOwnCategory,
   replaceWithOriginals,
   search,
@@ -252,6 +253,49 @@ describe("referenceRings", () => {
       c1: category({ n: reference("c2", "n") }),
     };
     expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "n" }]);
+  });
+});
+
+describe("referencesToLostOriginals", () => {
+  const held = { description: "", labels: {} };
+
+  it("gives the merged node whose original is gone", () => {
+    const categories = { c1: category({ a: reference("c2", "gone") }), c2: category({}) };
+    expect(referencesToLostOriginals({ categories, merged: { c1: { a: held } } })).toEqual([
+      { categoryId: "c1", nodeId: "a" },
+    ]);
+  });
+
+  it("gives the merged node whose original was in a category that is gone", () => {
+    const categories = { c1: category({ a: reference("c2", "b") }) };
+    expect(referencesToLostOriginals({ categories, merged: { c1: { a: held } } })).toEqual([
+      { categoryId: "c1", nodeId: "a" },
+    ]);
+  });
+
+  it("leaves a reference that holds no data of a merge", () => {
+    const categories = { c1: category({ a: reference("c2", "gone") }) };
+    expect(referencesToLostOriginals({ categories, merged: {} })).toEqual([]);
+  });
+
+  it("gives only the reference next to the gap in a chain", () => {
+    const categories = {
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "gone") }),
+    };
+    const merged = { c1: { a: held }, c2: { b: held } };
+    expect(referencesToLostOriginals({ categories, merged })).toEqual([
+      { categoryId: "c2", nodeId: "b" },
+    ]);
+  });
+
+  it("leaves a merged node that has its original, and one that is a node again", () => {
+    const categories = {
+      c1: category({ a: reference("c2", "b"), back: node() }),
+      c2: category({ b: node() }),
+    };
+    const merged = { c1: { a: held, back: held, absent: held } };
+    expect(referencesToLostOriginals({ categories, merged })).toEqual([]);
   });
 });
 

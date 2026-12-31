@@ -410,6 +410,10 @@ it("keeps a reference with its original and leaves out one that names no node", 
       description: "d",
       carried: { description: "c", labels: { l: true } },
     });
+    putRaw(w, ["categories", "c2", "nodes", "bare"], {
+      ...reference,
+      carried: { description: "", labels: {} },
+    });
   });
 
   // A merged node keeps its data under its reference, and the snapshot holds it apart from the node.
@@ -419,12 +423,15 @@ it("keeps a reference with its original and leaves out one that names no node", 
     told: reference,
     marked: reference,
     full: reference,
+    bare: reference,
   });
   expect(store.read().merged).toEqual({
     c2: {
       told: { description: "d", labels: {} },
       marked: { description: "", labels: { l: true } },
       full: { description: "d", labels: {}, carried: { description: "c", labels: { l: true } } },
+      // Only a merge writes what it carried, so a merged node with no content is listed too.
+      bare: { description: "", labels: {}, carried: { description: "", labels: {} } },
     },
   });
   store.close();

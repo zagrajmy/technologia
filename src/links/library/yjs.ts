@@ -125,7 +125,8 @@ function separateMerged({ categories, ...library }: z.output<typeof documentSche
     const nodes = Object.entries(category.nodes).map(([nodeId, node]) => {
       if (!node.ref) return [nodeId, node] as const;
       const { description, labels, carried, ...reference } = node;
-      if (description !== "" || Object.keys(labels).length > 0) {
+      // Only a merge writes `carried`, so a merged node with no content is listed too.
+      if (carried || description !== "" || Object.keys(labels).length > 0) {
         held.push([nodeId, { description, labels, ...(carried && { carried }) }]);
       }
       return [nodeId, reference] as const;
