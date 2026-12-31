@@ -13,12 +13,25 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Fixed
+
+- Ctrl+Z in the description of a node, or in the name or the sign of a label,
+  takes back a burst of typing, not one letter. It adds no step to the
+  history, so a later undo on the canvas no longer puts the letters back.
+
 ### Security
 
+- The Docker image sends security headers with every answer. Another site
+  cannot show the app in a frame, the browser stays on HTTPS, and the page
+  loads and contacts only its own address and the signaling server of the
+  build.
 - A label colour in a file, in a saved library or from a peer could name an
   address on another server, and the browser then asked that server for it.
   A label colour that is not a hex colour of six digits now reads as
   `#495057`, and the app page forbids pictures and fonts from other servers.
+- The signaling server now uses `ws` 8.23.4, which fixes four
+  denial-of-service advisories. If you host the app yourself, rebuild your
+  image from the new version to get the fix.
 - The signaling server and the save service listened on every network
   interface, so other machines on the network reached them. They now listen
   on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the

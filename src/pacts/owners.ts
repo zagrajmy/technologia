@@ -85,6 +85,12 @@ export class LastPasskeyError extends RefusalError {}
 /** The request needs a login, and the browser holds none that works. */
 export class NotLoggedInError extends RefusalError {}
 
+/** The most owners that one network address may create from `since` on. */
+export interface CreationLimitDTO {
+  since: Date;
+  owners: number;
+}
+
 /** What the save service keeps about owners. Each method takes the time, so the store reads no clock. */
 export interface OwnerStoreProtocol {
   /** Forgets the challenges and the logins that ended by `now`, and the creations before `creationsFrom`. */
@@ -97,9 +103,16 @@ export interface OwnerStoreProtocol {
   creationsSince(address: string, since: Date): Promise<number>;
   /**
    * Saves the owner of `passkey` with that one passkey and the recovery codes with these hashes,
-   * and counts the creation for `address`. It saves all of them or none.
+   * and counts the creation for `address`. It saves all of them or none. It saves none and
+   * gives false when `address` is at `limit`, and it checks one address at a time.
    */
-  createOwner(passkey: PasskeyDTO, address: string, now: Date, codeHashes: string[]): Promise<void>;
+  createOwner(
+    passkey: PasskeyDTO,
+    address: string,
+    now: Date,
+    codeHashes: string[],
+    limit: CreationLimitDTO,
+  ): Promise<boolean>;
   /** Saves one more passkey of an owner that exists. */
   addPasskey(passkey: PasskeyDTO, now: Date): Promise<void>;
   passkey(credentialId: string): Promise<PasskeyDTO | null>;

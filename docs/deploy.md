@@ -72,6 +72,17 @@ proxies stand in front of the image. Each proxy must trust the one before it,
 or it drops the forwarded address, and then all browsers share one sign-up
 limit.
 
+Caddy sends four security headers with every answer. They forbid a frame on
+another site, keep the browser on HTTPS, forbid a guessed content type, and
+let the page load and contact only its own address. To use a signaling server
+on another host, pass its address when you build the image, and the page may
+contact that server too:
+
+```bash
+docker build -f docker/Dockerfile -t technologia \
+  --build-arg VITE_SIGNALING_URL=wss://signal.example.org .
+```
+
 ## Coolify
 
 The "Deploy to Coolify" workflow builds the image for `tech.radekmg.pl`,

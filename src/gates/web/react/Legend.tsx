@@ -4,6 +4,7 @@ import type { Id } from "../../../pacts/common";
 
 import { DEFAULT_LABEL_COLOUR } from "../../../pacts/library";
 import { useCanvas, useEditor } from "./canvas";
+import { useFieldHistory } from "./history";
 import { below, useOverlays, type Point } from "./overlays";
 import { useOpenLibrary } from "./services";
 import { Sign } from "./Sign";
@@ -126,6 +127,7 @@ function LabelList({
 function LabelEditor({ labelId }: { labelId: Id }) {
   const { library, service } = useOpenLibrary();
   const { close } = useOverlays();
+  const fieldHistory = useFieldHistory();
   const label = library.labels[labelId];
   if (!label) return null;
 
@@ -133,6 +135,7 @@ function LabelEditor({ labelId }: { labelId: Id }) {
     <div className="panel label-editor">
       <div className="label-editor-row">
         <input
+          {...fieldHistory}
           className="sign-input"
           aria-label="Sign"
           value={label.sign}
@@ -141,6 +144,7 @@ function LabelEditor({ labelId }: { labelId: Id }) {
           onChange={(event) => service.updateLabel(labelId, { sign: event.target.value })}
         />
         <input
+          {...fieldHistory}
           aria-label="Label name"
           value={label.name}
           onChange={(event) => service.updateLabel(labelId, { name: event.target.value })}

@@ -325,8 +325,18 @@ export interface LibraryStoreProtocol {
   /** A batch that is no step of the history, and that leaves the steps to redo in place. */
   batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void;
   history(): HistoryDTO;
-  /** Takes back the last step. Leaves the changes of peers in place. Does nothing with no step. */
-  undo(): void;
+  /**
+   * Ends the step in progress, so that the next batch is a step of its own.
+   * Returns the number of the step that undo would take back, and 0 with no
+   * step. A new step gets a higher number than every step before it.
+   */
+  endStep(): number;
+  /**
+   * Takes back the last step that changes the content, among the steps with a
+   * number above `after`. Leaves the changes of peers in place. Tells whether
+   * the content changed.
+   */
+  undo(after?: number): boolean;
   /** Makes the change of the last undo again. Does nothing with no step. */
   redo(): void;
   /** Ends the sharing session before it, when there is one. */
