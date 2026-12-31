@@ -16,8 +16,9 @@ Otherwise set `VITE_SIGNALING_URL` to that address when you build.
 
 The signaling server and the save service listen on `127.0.0.1`, so only a
 proxy on the same machine reaches them. If the proxy runs on another machine,
-set `HOST` to the address of the interface to listen on. `HOST=0.0.0.0` means
-every interface.
+set `HOST` to the address of the interface to listen on. `HOST=::` means every
+interface over IPv4 and IPv6. `HOST=0.0.0.0` means every interface over IPv4
+only, and also works on a machine with IPv6 turned off.
 
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
