@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Fixed
+
+- Ctrl+Z in the description of a node, or in the name or the sign of a label,
+  takes back a burst of typing, not one letter. It adds no step to the
+  history, so a later undo on the canvas no longer puts the letters back.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

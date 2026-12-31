@@ -154,6 +154,16 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.redo();
   }
 
+  step(): number {
+    return this.#store.step();
+  }
+
+  undoSince(step: number): boolean {
+    if (this.#store.step() <= step) return false;
+    this.#store.undo();
+    return true;
+  }
+
   async deleteLibrary(id: Id): Promise<void> {
     // Another tab can delete it while the person is still being asked.
     this.#refresh();

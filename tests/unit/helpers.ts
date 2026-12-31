@@ -93,6 +93,7 @@ export function fakeStore(content: LibraryDTO) {
     batch: vi.fn<LibraryStoreProtocol["batch"]>(run),
     batchUnrecorded: vi.fn<LibraryStoreProtocol["batchUnrecorded"]>(run),
     history: vi.fn<LibraryStoreProtocol["history"]>(() => ({ undo: false, redo: false })),
+    step: vi.fn<LibraryStoreProtocol["step"]>(() => 0),
     undo: vi.fn<LibraryStoreProtocol["undo"]>(),
     redo: vi.fn<LibraryStoreProtocol["redo"]>(),
     share: vi.fn<LibraryStoreProtocol["share"]>(),

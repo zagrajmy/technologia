@@ -665,6 +665,37 @@ it("makes one step of the batches that follow one another within the pause", asy
   store.close();
 });
 
+it("numbers each step, and names the step that undo would take back", () => {
+  const store = stores.open(crypto.randomUUID());
+  expect(store.step()).toBe(0);
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.step();
+  expect(first).toBeGreaterThan(0);
+  store.batchUnrecorded((w) => w.put(["categories", "c0"], fire));
+  expect(store.step()).toBe(first);
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  const second = store.step();
+  expect(second).toBeGreaterThan(first);
+
+  store.undo();
+  expect(store.step()).toBe(first);
+  store.redo();
+  expect(store.step()).toBeGreaterThan(second);
+  store.undo();
+  store.undo();
+  expect(store.step()).toBe(0);
+  store.close();
+});
+
+it("gives one number to the batches that follow one another within the pause", () => {
+  const store = tab(60_000).open(crypto.randomUUID());
+  store.batch((w) => w.put(["categories", "c1"], fire));
+  const first = store.step();
+  store.batch((w) => w.put(["categories", "c2"], fire));
+  expect(store.step()).toBe(first);
+  store.close();
+});
+
 it("records no step for what the device kept", async () => {
   const id = crypto.randomUUID();
   const first = stores.open(id);

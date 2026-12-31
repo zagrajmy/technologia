@@ -51,6 +51,10 @@ export interface WorkspaceServiceProtocol {
   undo(): void;
   /** Makes the change of the last undo again, when there is one. */
   redo(): void;
+  /** The number of the step that `undo` would take back in the open library, and 0 with no step. */
+  step(): number;
+  /** Takes back the last step when it is newer than the step that has the number `step`. Tells whether it did. */
+  undoSince(step: number): boolean;
   /**
    * Deletes a library from this device, and opens another one when it was the
    * open one. Does nothing when the list no longer holds `id`.

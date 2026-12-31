@@ -322,6 +322,8 @@ export interface LibraryStoreProtocol {
   /** A batch that is no step of the history, and that leaves the steps to redo in place. */
   batchUnrecorded(write: (writer: StoreWriterProtocol) => void): void;
   history(): HistoryDTO;
+  /** The number of the step that undo would take back, and 0 with no step. A new step gets a higher number than every step before it. */
+  step(): number;
   /** Takes back the last step. Leaves the changes of peers in place. Does nothing with no step. */
   undo(): void;
   /** Makes the change of the last undo again. Does nothing with no step. */

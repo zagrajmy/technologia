@@ -1556,6 +1556,25 @@ describe("WorkspaceService", () => {
     expect(fake?.store.undo).toHaveBeenCalledOnce();
   });
 
+  it("names the step that the store of the open library would take back", () => {
+    const { service, opened } = setupWorkspace();
+    opened.get("lib1")?.store.step.mockReturnValue(7);
+    expect(service.step()).toBe(7);
+  });
+
+  it("undoes a step that is newer than the given one, and no other", () => {
+    const { service, opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    fake?.store.step.mockReturnValue(7);
+
+    expect(service.undoSince(7)).toBe(false);
+    expect(service.undoSince(8)).toBe(false);
+    expect(fake?.store.undo).not.toHaveBeenCalled();
+
+    expect(service.undoSince(6)).toBe(true);
+    expect(fake?.store.undo).toHaveBeenCalledOnce();
+  });
+
   it("keeps the repair of a loop out of the history", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");

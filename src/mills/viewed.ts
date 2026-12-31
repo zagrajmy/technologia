@@ -64,6 +64,7 @@ export function viewedStore(content: LibraryDTO): LibraryStoreProtocol {
     },
     batchUnrecorded: refuse,
     history: refuse,
+    step: refuse,
     undo: refuse,
     redo: refuse,
     share: refuse,

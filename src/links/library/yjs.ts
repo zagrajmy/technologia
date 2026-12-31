@@ -26,6 +26,8 @@ const databaseName = (id: Id) => `technologia:${id}`;
 const PARTS = ["meta", "theme", "themes", "categories", "labels", "texts"] as const;
 /** The history records every part but the library name, which is in `meta`. */
 const RECORDED = PARTS.filter((part) => part !== "meta");
+/** The key under which a step of the history holds its number. */
+const NUMBER = "number";
 /** The origin of a write that is no step of the history. */
 const UNRECORDED = "unrecorded";
 /** The maps that a category and a node always hold. A write to a missing one goes nowhere. */
@@ -203,6 +205,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
   #moving: Y.UndoManager["undoStack"][number] | undefined;
   #updates = 0;
+  #steps = 0;
   readonly #hooks: Hooks;
   #loaded: Promise<void>;
 
@@ -224,7 +227,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
         deleteFilter: (item) => !this.#survives(item),
       },
     );
-    this.#history.on("stack-item-added", () => {
+    this.#history.on("stack-item-added", ({ stackItem, type }) => {
+      if (type === "undo") stackItem.meta.set(NUMBER, (this.#steps += 1));
       // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
       if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
     });
@@ -339,6 +343,10 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       undo: this.#history.undoStack.length > 0,
       redo: this.#history.redoStack.length > 0,
     };
+  }
+
+  step(): number {
+    return (this.#history.undoStack.at(-1)?.meta.get(NUMBER) as number | undefined) ?? 0;
   }
 
   undo(): void {
