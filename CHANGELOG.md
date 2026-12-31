@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Security
+
+- The Docker image sends security headers with every answer. Another site
+  cannot show the app in a frame, the browser stays on HTTPS, and the page
+  loads and contacts only its own address and the signaling server of the
+  build.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

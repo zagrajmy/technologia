@@ -12,6 +12,18 @@
 :8080 {
 	encode zstd gzip
 
+	# A browser reads Strict-Transport-Security only over HTTPS, so plain HTTP
+	# on a developer's machine still works.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		# The app sets styles through the DOM, which needs no exception. The
+		# policy does not cover peer connections. SIGNALING_URL is the
+		# signaling server of the build when it stands on another host.
+		Content-Security-Policy "default-src 'self'; connect-src 'self' {$SIGNALING_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+
 	# The y-webrtc signaling server, which listens on its default port.
 	reverse_proxy /signaling 127.0.0.1:4444
 
