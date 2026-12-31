@@ -290,7 +290,7 @@ function LibraryButton() {
   const items = useLibraryItems();
 
   return (
-    <div className="library">
+    <div>
       <EditableText
         editKey={LIBRARY_KEY}
         value={library.meta.name}
