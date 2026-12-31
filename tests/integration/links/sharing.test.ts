@@ -169,10 +169,17 @@ function meetPeer() {
 }
 
 const newCategory = { name: "New", pinned: false, nodes: {}, edges: {} };
+const mine = { name: "Mine", description: "", x: 0, y: 0, labels: {} };
+
+/** The nodes of the category `c1` as a peer holds them. */
+function nodesOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
+  const nodes = doc.getMap<Y.Map<unknown>>("categories").get("c1")?.get("nodes");
+  if (!(nodes instanceof Y.Map)) throw new Error("The peer did not receive the category.");
+  return nodes as Y.Map<Y.Map<unknown>>;
+}
 
 function peerAddsNode(peer: Y.Doc): void {
-  const nodes = peer.getMap<Y.Map<unknown>>("categories").get("c1")?.get("nodes");
-  if (!(nodes instanceof Y.Map)) throw new Error("The peer did not receive the category.");
+  const nodes = nodesOf(peer);
   const node = new Y.Map<unknown>();
   node.set("name", "Theirs");
   node.set("description", "");
@@ -202,15 +209,7 @@ it("keeps the lists of a category that a peer renamed, so a node added later is 
   peer.getMap<Y.Map<unknown>>("categories").get("c1")?.set("name", "Renamed");
 
   store.undo();
-  store.batch((w) =>
-    w.put(["categories", "c1", "nodes", "n2"], {
-      name: "Mine",
-      description: "",
-      x: 0,
-      y: 0,
-      labels: {},
-    }),
-  );
+  store.batch((w) => w.put(["categories", "c1", "nodes", "n2"], mine));
 
   store.batch((w) => w.put(["categories", "c1", "edges", "e"], { source: "n2", target: "n2" }));
 
@@ -221,8 +220,7 @@ it("keeps the lists of a category that a peer renamed, so a node added later is 
 
 /** The node `n1` of the category `c1` as a peer holds it. */
 const nodeOf = (doc: Y.Doc) => {
-  const nodes = doc.getMap<Y.Map<Y.Map<Y.Map<unknown>>>>("categories").get("c1")?.get("nodes");
-  const found = nodes?.get("n1");
+  const found = nodesOf(doc).get("n1");
   if (!found) throw new Error("The peer did not receive the node.");
   return found;
 };
@@ -230,15 +228,7 @@ const nodeOf = (doc: Y.Doc) => {
 it("keeps the labels list of a node that a peer renamed, so a label that a peer adds meanwhile is stored", () => {
   const { store, peer } = meetPeer();
   store.batchUnrecorded((w) => w.put(["categories", "c1"], newCategory));
-  store.batch((w) =>
-    w.put(["categories", "c1", "nodes", "n1"], {
-      name: "Mine",
-      description: "",
-      x: 0,
-      y: 0,
-      labels: {},
-    }),
-  );
+  store.batch((w) => w.put(["categories", "c1", "nodes", "n1"], mine));
   nodeOf(peer).set("name", "Renamed");
   // A second peer adds a label before it hears of the undo.
   const away = new Y.Doc();
@@ -263,7 +253,7 @@ it("takes back a category whose node a peer removed after an undo restored it", 
   peerAddsNode(peer);
   store.batch((w) => w.remove(["categories", "c1", "nodes", "n1"]));
   store.undo();
-  peer.getMap<Y.Map<Y.Map<unknown>>>("categories").get("c1")?.get("nodes")?.delete("n1");
+  nodesOf(peer).delete("n1");
 
   store.undo();
 
@@ -303,12 +293,12 @@ it("leaves a category that a peer made and removed out of what undo keeps", () =
 
 const target = (json: unknown) => z.object({ ref: z.unknown() }).parse(json).ref;
 
-const path = ["categories", "c1", "nodes", "r"] as const;
-const retarget = { categoryId: "new", nodeId: "b" };
+const refPath = ["categories", "c1", "nodes", "r"] as const;
+const refRetarget = { categoryId: "new", nodeId: "b" };
 
 it.each<[string, (w: StoreWriterProtocol) => void]>([
-  ["the target alone", (w) => w.put([...path, "ref"], retarget)],
-  ["the whole reference", (w) => w.put(path, { x: 0, y: 0, ref: retarget })],
+  ["the target alone", (w) => w.put([...refPath, "ref"], refRetarget)],
+  ["the whole reference", (w) => w.put(refPath, { x: 0, y: 0, ref: refRetarget })],
 ])(
   "takes back the target of a reference as a whole when a peer changed a part of it, after a write of %s",
   (_, write) => {

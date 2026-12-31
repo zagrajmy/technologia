@@ -615,6 +615,19 @@ it("tells its listeners once about an undo that changes the content", () => {
   store.close();
 });
 
+it("changes nothing when a write of one field holds the value that the field already has", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batchUnrecorded((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => w.put(["categories", "c1", "name"], fire.name));
+
+  expect(listener).not.toHaveBeenCalled();
+  expect(store.history()).toEqual({ undo: false, redo: false });
+  store.close();
+});
+
 it("drops the steps to redo when a new step follows an undo", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => w.put(["categories", "c1"], fire));
