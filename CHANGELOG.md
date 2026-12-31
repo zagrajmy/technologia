@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning].
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the
   build.
+- The Docker image holds Caddy 2.11.9. Caddy 2.10 had high and critical
+  security advisories that only a later version fixes. If you host the app
+  yourself, rebuild your image from the new version to get the fix.
 - A label colour in a file, in a saved library or from a peer could name an
   address on another server, and the browser then asked that server for it.
   A label colour that is not a hex colour of six digits now reads as
