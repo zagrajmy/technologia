@@ -361,7 +361,8 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
       edges: { "a>b": { source: "a", target: "b" }, broken: { source: "a" } },
     });
     putRaw(w, ["categories", "bad"], 7);
-    putRaw(w, ["labels", "l1"], { name: "owned", sign: "★", colour: "#fff" });
+    putRaw(w, ["labels", "l1"], { name: "owned", sign: "★", colour: "#d9480f" });
+    putRaw(w, ["labels", "url"], { name: "", sign: "", colour: "url(https://other.example/a)" });
     putRaw(w, ["labels", "bad"], "owned");
   });
 
@@ -378,7 +379,11 @@ it("leaves out a malformed entry and keeps the valid ones beside it", () => {
         edges: { "a>b": { source: "a", target: "b" } },
       },
     },
-    labels: { l1: { name: "owned", sign: "★", colour: "#fff" } },
+    // A label colour becomes a CSS value, so one that is not a hex colour reads as the default.
+    labels: {
+      l1: { name: "owned", sign: "★", colour: "#d9480f" },
+      url: { name: "", sign: "", colour: "#495057" },
+    },
     texts: {},
   });
   store.close();

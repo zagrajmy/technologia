@@ -6,6 +6,7 @@ import * as z from "zod";
 import { type Id } from "../../pacts/common";
 import {
   DEFAULT_THEME,
+  DEFAULT_LABEL_COLOUR,
   HEX_COLOUR,
   NODE_SHAPES,
   TEXT_SIZES,
@@ -55,11 +56,12 @@ const entries = <T extends z.ZodType>(entry: T) =>
       }
       return kept;
     });
-// A theme colour becomes a CSS value, so a value that is not a hex colour is left out.
-const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
+// A colour becomes a CSS value, so only a hex colour is read.
+const colour = z.string().regex(HEX_COLOUR);
 const look = {
   preset: z.enum(THEME_PRESETS).catch(DEFAULT_THEME.preset),
-  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
+  // A theme colour that is not a hex colour is left out.
+  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional().catch(undefined)])),
 };
 const snapshotSchema = z.object({
   meta: z.object({ name: text }),
@@ -91,7 +93,14 @@ const snapshotSchema = z.object({
       edges: entries(z.object({ source: z.string(), target: z.string() })),
     }),
   ),
-  labels: entries(z.object({ name: text, sign: text, colour: z.string().catch("#495057") })),
+  labels: entries(
+    z.object({
+      name: text,
+      sign: text,
+      // A label colour that is not a hex colour takes the default.
+      colour: colour.catch(DEFAULT_LABEL_COLOUR),
+    }),
+  ),
   texts: entries(
     z.object({
       categoryId: z.string(),

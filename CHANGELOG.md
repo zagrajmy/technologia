@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Security
+
+- A label colour in a file, in a saved library or from a peer could name an
+  address on another server, and the browser then asked that server for it.
+  A label colour that is not a hex colour of six digits now reads as
+  `#495057`, and the app page forbids pictures and fonts from other servers.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
