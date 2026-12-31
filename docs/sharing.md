@@ -6,7 +6,25 @@ description: "Share a Technologia library through a link over WebRTC, export a l
 
 ## Where the data lives
 
---8<-- "README.md:data"
+<!-- --8<-- [start:data] -->
+
+A library lives in the browser's IndexedDB, and in the files you export. A
+site that runs the save service can also keep a copy. Shared changes travel between browsers over WebRTC.
+
+WebRTC needs a signaling server so that two browsers can find each other. The
+server passes connection messages and stores nothing. A share link works while
+at least one person has the library open and shared.
+
+A site can also run the save service, which is optional. The app then shows a
+**Log in** button. The service knows an owner by a passkey and keeps no name,
+no email and no password. It keeps the public key of each passkey in a
+PostgreSQL database, with the label that the owner gives it. A new owner gets recovery codes, and one code logs the
+owner in when the passkey is lost. The service keeps only the hash of a code.
+A logged-in owner saves a library to the service and
+loads it on another device. The owner can turn on a view link, which shows the
+saved library to everyone who has the link. The service keeps a saved library
+as its export file, not encrypted. Without the service the app shows no login, and everything else works.
+<!-- --8<-- [end:data] -->
 
 ## Share a library
 

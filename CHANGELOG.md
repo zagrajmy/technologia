@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning].
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the
   build.
+- A label colour in a file, in a saved library or from a peer could name an
+  address on another server, and the browser then asked that server for it.
+  A label colour that is not a hex colour of six digits now reads as
+  `#495057`, and the app page forbids pictures and fonts from other servers.
 
 ## [0.4.0] - 2026-12-31
 

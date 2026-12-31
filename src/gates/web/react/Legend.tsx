@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Id } from "../../../pacts/common";
 
+import { DEFAULT_LABEL_COLOUR } from "../../../pacts/library";
 import { useCanvas, useEditor } from "./canvas";
 import { below, useOverlays, type Point } from "./overlays";
 import { useOpenLibrary } from "./services";
@@ -16,7 +17,7 @@ const COLOURS = [
   "#1971c2",
   "#7048e8",
   "#c2255c",
-  "#495057",
+  DEFAULT_LABEL_COLOUR,
 ];
 
 /** The labels of the library. A click on one highlights what comes next for it. */
@@ -58,7 +59,9 @@ function EditableLabels() {
             const labelId = service.addLabel({
               name: "New label",
               sign: "★",
-              colour: COLOURS[Object.keys(library.labels).length % COLOURS.length] ?? "#495057",
+              colour:
+                COLOURS[Object.keys(library.labels).length % COLOURS.length] ??
+                DEFAULT_LABEL_COLOUR,
             });
             edit(below(event.currentTarget), labelId);
           }}

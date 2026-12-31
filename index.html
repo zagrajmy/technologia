@@ -5,12 +5,17 @@
     <!-- Keep this empty tag: without it the content policy of docker/Caddyfile blocks the CSS of @ui-sdk. -->
     <meta property="csp-nonce" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Content of a library must not make the browser ask another server for a picture or a font. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="img-src 'self' data:; font-src 'self' data:"
+    />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Technologia</title>
     <meta
       name="description"
       property="og:description"
-      content="Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, or anything else where one thing unlocks the next."
+      content="Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, a family tree, or anything else where one thing leads to the next."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Technologia" />
