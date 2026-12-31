@@ -72,14 +72,52 @@ it("ends a sharing session before it starts the next one, and when the library c
   expect(second?.destroy).toHaveBeenCalledOnce();
 });
 
-it("destroys the document when the library closes", () => {
-  const store = stores.open(crypto.randomUUID());
+it("keeps the document of a library that closes, and destroys it with the library", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
   store.share("room", "key", () => {});
   const doc = providers.made.at(-1)?.doc;
-  expect(doc?.isDestroyed).toBe(false);
   store.close();
+  expect(doc?.isDestroyed).toBe(false);
+  await stores.destroy(id);
   expect(doc?.isDestroyed).toBe(true);
 });
+
+it("destroys the document of a closed library that another tab destroys", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  store.share("room", "key", () => {});
+  const doc = providers.made.at(-1)?.doc;
+  await store.loaded();
+  store.close();
+
+  await new YjsLibraryStores([], { steps: 3, pauseMs: 0 }).destroy(id);
+  expect(doc?.isDestroyed).toBe(true);
+});
+
+it.each([
+  ["an open library", false],
+  ["a library that opened again", true],
+])(
+  "keeps the document of %s that another tab destroys, until the library closes",
+  async (_, again) => {
+    const id = crypto.randomUUID();
+    const store = stores.open(id);
+    store.share("room", "key", () => {});
+    const doc = providers.made.at(-1)?.doc;
+    await store.loaded();
+    if (again) {
+      store.close();
+      stores.open(id);
+      await store.loaded();
+    }
+
+    await new YjsLibraryStores([], { steps: 3, pauseMs: 0 }).destroy(id);
+    expect(doc?.isDestroyed).toBe(false);
+    store.close();
+    expect(doc?.isDestroyed).toBe(true);
+  },
+);
 
 it("leaves the change of a peer in place when it undoes its own step", () => {
   const store = stores.open(crypto.randomUUID());

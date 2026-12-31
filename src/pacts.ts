@@ -544,12 +544,14 @@ export interface LibraryStoreProtocol {
   stopSharing(): void;
   /** Resolves when the store holds what the device kept of the library. */
   loaded(): Promise<void>;
+  /** Ends the sharing session and tells no listener after it. The history stays for the next open, for the last eight libraries that closed. */
   close(): void;
 }
 
 export interface LibraryStoresProtocol {
+  /** A library that was closed opens with the history it had, and holds what the device kept since. */
   open(id: Id): LibraryStoreProtocol;
-  /** Deletes the copy of the library on this device. */
+  /** Deletes the copy of the library on this device, and its history. */
   destroy(id: Id): Promise<void>;
 }
 

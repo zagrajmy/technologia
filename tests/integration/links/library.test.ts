@@ -10,7 +10,9 @@ const putRaw = (w: StoreWriterProtocol, path: string[], value: unknown): void =>
   Reflect.apply(w.put, w, [path, value]);
 };
 
-const stores = new YjsLibraryStores([], { steps: 3, pauseMs: 0 });
+/** One tab: it keeps in memory the libraries that it closed. */
+const tab = (pauseMs = 0) => new YjsLibraryStores([], { steps: 3, pauseMs });
+const stores = tab();
 const node = { name: "Spark", description: "", x: 1, y: 2, labels: {} };
 
 it("reads an empty library before anything is written", () => {
@@ -128,7 +130,7 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   await first.loaded();
   first.close();
 
-  const second = stores.open(id);
+  const second = tab().open(id);
   await vi.waitFor(() => expect(second.read().meta.name).toBe("Mine"));
   second.close();
 
@@ -138,10 +140,160 @@ it("keeps a library on the device between sessions and forgets a destroyed one",
   other.close();
 
   await stores.destroy(id);
-  const third = stores.open(id);
+  const third = tab().open(id);
   await third.loaded();
   expect(third.read().meta.name).toBe("");
   third.close();
+});
+
+const label = { name: "Mine", sign: "", colour: "#112233" };
+
+it("keeps the history of a library that closes, and makes the first change after the return a step of its own", () => {
+  const paused = tab(60_000);
+  const id = crypto.randomUUID();
+  const store = paused.open(id);
+  store.batch((w) => w.put(["labels", "before"], label));
+  store.close();
+
+  const back = paused.open(id);
+  expect(back.history()).toEqual({ undo: true, redo: false });
+  back.batch((w) => w.put(["labels", "after"], label));
+  back.undo();
+  expect(Object.keys(back.read().labels)).toEqual(["before"]);
+  back.undo();
+  expect(back.read().labels).toEqual({});
+  expect(back.history()).toEqual({ undo: false, redo: true });
+  back.close();
+});
+
+it("keeps the history of the last eight closed libraries and ends that of the older ones", () => {
+  const paused = tab(60_000);
+  const ids = Array.from({ length: 9 }, () => crypto.randomUUID());
+  for (const id of ids) {
+    const store = paused.open(id);
+    store.batch((w) => w.put(["labels", "l1"], label));
+    store.close();
+  }
+
+  const histories = ids.toReversed().map((id) => {
+    const back = paused.open(id);
+    const { undo } = back.history();
+    back.close();
+    return undo;
+  });
+  expect(histories).toEqual([...Array.from({ length: 8 }, () => true), false]);
+});
+
+it("tells the listeners of a library that opened again, and not those from before", () => {
+  const id = crypto.randomUUID();
+  const before = vi.fn<() => void>();
+  const store = stores.open(id);
+  store.subscribe(before);
+  store.close();
+
+  const after = vi.fn<() => void>();
+  const back = stores.open(id);
+  back.subscribe(after);
+  back.batch((w) => w.put(["labels", "l1"], label));
+  expect(before).not.toHaveBeenCalled();
+  expect(after).toHaveBeenCalledOnce();
+  back.close();
+});
+
+it("gives a library that opens again what another tab wrote, and undo leaves it in place", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  store.batch((w) => w.put(["labels", "mine"], label));
+  await store.loaded();
+  store.close();
+
+  const other = tab().open(id);
+  await other.loaded();
+  other.batch((w) => w.put(["labels", "theirs"], label));
+
+  // The write of the other tab reaches the device a moment later.
+  await vi.waitFor(async () => {
+    const third = tab().open(id);
+    await third.loaded();
+    const kept = Object.keys(third.read().labels);
+    third.close();
+    expect(kept).toContain("theirs");
+  });
+  const back = stores.open(id);
+  expect(back.read().labels.theirs).toBeUndefined();
+  await back.loaded();
+  expect(back.read().labels.theirs).toEqual(label);
+  back.undo();
+  expect(Object.keys(back.read().labels)).toEqual(["theirs"]);
+  expect(back.history()).toEqual({ undo: false, redo: true });
+  back.close();
+  other.close();
+});
+
+it("ends the history of a library that it destroys", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  store.batch((w) => w.put(["labels", "l1"], label));
+  await store.loaded();
+  store.close();
+
+  await stores.destroy(id);
+  const back = stores.open(id);
+  await back.loaded();
+  expect(back).not.toBe(store);
+  expect(back.read().labels).toEqual({});
+  expect(back.history()).toEqual({ undo: false, redo: false });
+  back.close();
+});
+
+it("ends a closed library that another tab destroys", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  store.batch((w) => w.put(["labels", "l1"], label));
+  await store.loaded();
+  store.close();
+
+  await tab().destroy(id);
+  const back = stores.open(id);
+  await back.loaded();
+  expect(back.read().labels).toEqual({});
+  expect(back.history()).toEqual({ undo: false, redo: false });
+  back.close();
+});
+
+it("ends an open library that another tab destroys once it closes", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  store.batch((w) => w.put(["labels", "l1"], label));
+  await store.loaded();
+  await tab().destroy(id);
+
+  store.close();
+  const back = stores.open(id);
+  await back.loaded();
+  expect(back).not.toBe(store);
+  expect(back.read().labels).toEqual({});
+  expect(back.history()).toEqual({ undo: false, redo: false });
+  back.close();
+});
+
+it("opens a library again after one read of the device copy failed", async () => {
+  const id = crypto.randomUUID();
+  const store = stores.open(id);
+  await store.loaded();
+  store.close();
+
+  const refuse = vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementationOnce(() => {
+    throw new Error("The device refused the read.");
+  });
+  const failed = stores.open(id);
+  await expect(failed.loaded()).rejects.toThrow("The device refused the read.");
+  refuse.mockRestore();
+  failed.close();
+
+  const back = stores.open(id);
+  await expect(back.loaded()).resolves.toBeUndefined();
+  back.close();
 });
 
 it("reads a copy with missing or wrong fields as a complete library", () => {
@@ -271,7 +423,7 @@ it("holds what the device kept once it is loaded", async () => {
   await first.loaded();
   // The write reaches the device a moment after the document.
   await vi.waitFor(async () => {
-    const again = stores.open(id);
+    const again = tab().open(id);
     await again.loaded();
     const { name } = again.read().meta;
     again.close();
@@ -479,7 +631,7 @@ it("records no step for what the device kept", async () => {
   first.batch((w) => w.put(["categories", "c1"], fire));
   await first.loaded();
   await vi.waitFor(async () => {
-    const again = stores.open(id);
+    const again = tab().open(id);
     await again.loaded();
     const kept = Object.keys(again.read().categories);
     const history = again.history();
@@ -496,7 +648,7 @@ it("redoes the removal of a node after a reload, and leaves no empty node", asyn
   first.batch((w) => w.put(["categories", "c1"], fire));
   await first.loaded();
   const again = await vi.waitFor(async () => {
-    const reopened = stores.open(id);
+    const reopened = tab().open(id);
     await reopened.loaded();
     if (!reopened.read().categories.c1) {
       reopened.close();
