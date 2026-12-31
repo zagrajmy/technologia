@@ -1,0 +1,22 @@
+name: Feature
+description: Something new that a user of the app can see.
+labels: [feature]
+body:
+  - type: textarea
+    id: status
+    attributes:
+      label: Status (the situation now)
+      description: What you try to do, what happens now, and why it hurts.
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: Target (the outcome, once done)
+      description: What is true once this exists. Describe the result, not the way to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: guards
+    attributes:
+      label: Guards (what this will not do)

@@ -1,7 +1,14 @@
 # Technologia
 
+[![CI](https://github.com/zagrajmy/technologia/actions/workflows/ci.yml/badge.svg)](https://github.com/zagrajmy/technologia/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zagrajmy/technologia)](https://github.com/zagrajmy/technologia/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/zagrajmy/technologia)](LICENSE)
+
 A tech tree manager that runs in the browser. Use it for spells, skills,
 technologies, or anything else where one thing unlocks the next.
+
+Try it at [tech.radekmg.pl](https://tech.radekmg.pl/), or open the
+[example library](https://tech.radekmg.pl#demo). The app needs no account.
 
 The name comes from the "Technologia!" meme.
 
@@ -64,7 +71,8 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   removes the nodes added since. A theme in the file replaces the theme of the
   library. [The file format](https://technologia.fancysnake.dev/file-format/) is written so
   that you can paste it into a language model and ask for a whole tree.
-- **Example library.** Add `#demo` to the address of the app. The app adds an
+- **Example library.** Add `#demo` to the address of the app, as in
+  [tech.radekmg.pl#demo](https://tech.radekmg.pl#demo). The app adds an
   example library to your device and opens it: spells of four elements and
   the technology of a space colony, with notes that explain the app. The
   library is yours, and nobody else sees your changes.
