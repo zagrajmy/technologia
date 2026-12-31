@@ -93,7 +93,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       <p>
         {access.nickname === null
           ? "You have no nickname, so your view links name no curator."
-          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees it as the curator.`}
+          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees this curator name.`}
       </p>
       <button
         type="button"

@@ -137,7 +137,7 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
     if (token.includes("\0")) return null;
     const { rows } = await this.#sql.query(
       `select library.id, library.name, library.revision, library.content,
-        owners.nickname as curator
+        owners.nickname curator
       from saved_libraries library join owners on owners.id = library.owner_id
       where library.view_token = $1`,
       [token],

@@ -130,7 +130,7 @@ export function useAskNickname() {
   return (current: string, refusal?: string) =>
     askText({
       title: "Choose a nickname",
-      body: "Everyone who sees one of your view links sees this name as the curator. Use a nickname, not your real name. Leave it empty to have none.",
+      body: "Everyone who sees one of your view links sees this curator name. Use a nickname, not your real name. Leave it empty to have none.",
       action: "Save",
       current,
       field: {
