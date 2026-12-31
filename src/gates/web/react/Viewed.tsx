@@ -36,7 +36,7 @@ export function Viewed({ token }: { token: string }) {
     // A panel that another page opened must not stay above this one, nor a panel of this page above the next.
     close();
     let current = true;
-    services.workspace.viewLink(token).then(
+    services.workspace.loadViewed(token).then(
       (copy) => {
         if (!current) return;
         setStep(copy ? { kind: "loaded", viewed: services.viewed(copy) } : { kind: "missing" });

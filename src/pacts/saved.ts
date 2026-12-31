@@ -94,8 +94,8 @@ export class NotSavedError extends RefusalError {}
 /** The library is too large, or the owner keeps as much as one owner may. */
 export class SaveLimitError extends RefusalError {}
 
-/** The network address asked for as many view links as one address may in a minute. */
-export class TooManyViewLinksError extends RefusalError {}
+/** The address made as many view-link requests as one address may in a minute. */
+export class TooManyViewLinkRequestsError extends RefusalError {}
 
 /** What the save service keeps of saved libraries. */
 export interface SavedLibraryStoreProtocol {
@@ -122,7 +122,7 @@ export interface SavedLibraryStoreProtocol {
   viewed(token: string): Promise<StoredLibraryDTO | null>;
 }
 
-/** The saved libraries of the logged-in owner, as the app reaches them. Every method but `viewLink` rejects with `NotLoggedInError`. */
+/** The saved libraries of the logged-in owner, as the app reaches them. Every method but `loadViewed` rejects with `NotLoggedInError`. */
 export interface SavedLibrariesGatewayProtocol {
   list(): Promise<ListedLibraryDTO[]>;
   /**
@@ -139,9 +139,9 @@ export interface SavedLibrariesGatewayProtocol {
   closeViewLink(id: Id): Promise<void>;
   /**
    * The library a view link shows. Needs no login. Null when no link has
-   * `token`. Rejects with `TooManyViewLinksError`.
+   * `token`. Rejects with `TooManyViewLinkRequestsError`.
    */
-  viewLink(token: string): Promise<LibraryCopyDTO | null>;
+  loadViewed(token: string): Promise<LibraryCopyDTO | null>;
 }
 
 /** The saved libraries of the save service. */
@@ -164,9 +164,9 @@ export interface SavedLibraryServiceProtocol {
   closeViewLink(ownerId: Id, id: Id): Promise<void>;
   /**
    * The library a view link shows. Null when no link has `token`. Raises
-   * `TooManyViewLinksError` when `address` asked too often.
+   * `TooManyViewLinkRequestsError` when `address` asked too often.
    */
-  viewLink(address: string, token: string): Promise<LibraryCopyDTO | null>;
+  loadViewed(address: string, token: string): Promise<LibraryCopyDTO | null>;
 }
 
 /**

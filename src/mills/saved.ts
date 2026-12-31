@@ -4,7 +4,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinksError,
+  TooManyViewLinkRequestsError,
   type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
@@ -15,7 +15,7 @@ import {
   SAVED_BYTES_PER_OWNER,
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
-  VIEW_REQUESTS_PER_MINUTE,
+  VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
 
 const MEGABYTE = 1024 * 1024;
@@ -103,8 +103,8 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#setViewToken(ownerId, id, null);
   }
 
-  async viewLink(address: string, token: string): Promise<LibraryCopyDTO | null> {
-    this.#countViewLink(address);
+  async loadViewed(address: string, token: string): Promise<LibraryCopyDTO | null> {
+    this.#countViewLinkRequest(address);
     const stored = await this.#store.viewed(token);
     return stored && { name: stored.name, file: this.#files.parse(stored.content) };
   }
@@ -115,8 +115,8 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     }
   }
 
-  /** Refuses the address that asked for more views than one address may in the minute that runs. */
-  #countViewLink(address: string): void {
+  /** Refuses the address that made more view-link requests than one address may in the minute that runs. */
+  #countViewLinkRequest(address: string): void {
     const now = this.#now().getTime();
     if (now >= this.#viewLinkRequestsEnd) {
       this.#viewLinkRequests.clear();
@@ -124,8 +124,8 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     }
     const asked = (this.#viewLinkRequests.get(address) ?? 0) + 1;
     this.#viewLinkRequests.set(address, asked);
-    if (asked > VIEW_REQUESTS_PER_MINUTE) {
-      throw new TooManyViewLinksError(
+    if (asked > VIEW_LINK_REQUESTS_PER_MINUTE) {
+      throw new TooManyViewLinkRequestsError(
         "Too many requests from your network. Try again in a minute.",
       );
     }

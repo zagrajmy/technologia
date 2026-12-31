@@ -129,9 +129,9 @@ it("shows a saved library through its view link to a browser that is not logged 
   expect(await saved.list()).toEqual([expect.objectContaining({ viewToken: token })]);
 
   await service.request("/api/session", { method: "DELETE" });
-  expect(await saved.viewLink(token)).toEqual({ name: "Mine", file: FILE });
+  expect(await saved.loadViewed(token)).toEqual({ name: "Mine", file: FILE });
   expect(request).toHaveBeenLastCalledWith(`/api/views/${token}`, { method: "GET" });
-  expect(await saved.viewLink("a/b")).toBeNull();
+  expect(await saved.loadViewed("a/b")).toBeNull();
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });
 });
 
@@ -140,7 +140,7 @@ it("shows nothing through a view link that the owner turned off", async () => {
   const token = await saved.openViewLink("lib");
   await saved.closeViewLink("lib");
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view", { method: "DELETE" });
-  expect(await saved.viewLink(token)).toBeNull();
+  expect(await saved.loadViewed(token)).toBeNull();
   expect(await saved.list()).toEqual([expect.objectContaining({ viewToken: null })]);
 });
 
@@ -184,7 +184,7 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(odd.save("lib", "Mine", null, FILE)).rejects.toThrow(/expected string/);
   await expect(odd.load("lib")).rejects.toThrow(/expected string/);
   await expect(odd.openViewLink("lib")).rejects.toThrow(/expected string/);
-  await expect(odd.viewLink("token")).rejects.toThrow(/expected string/);
+  await expect(odd.loadViewed("token")).rejects.toThrow(/expected string/);
 });
 
 it("asks the browser when it is given no other way to send", async () => {

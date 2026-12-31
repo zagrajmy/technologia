@@ -10,7 +10,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinksError,
+  TooManyViewLinkRequestsError,
   type SaveOutcome,
   type SavedLibraryStoreProtocol,
 } from "../../src/pacts/saved";
@@ -154,7 +154,7 @@ it("deletes a saved library of the owner", async () => {
 
 /** As many views from one address as it may ask for in a minute. */
 const fill = (service: SavedLibraryService) =>
-  Promise.all(Array.from({ length: 60 }, () => service.viewLink("203.0.113.1", "token")));
+  Promise.all(Array.from({ length: 60 }, () => service.loadViewed("203.0.113.1", "token")));
 
 it("turns the view link on with a new token each time, and off with none", async () => {
   const { service, store } = setupSaved();
@@ -183,14 +183,14 @@ it.each([
 it("shows the library of a view link as a checked file, without its id or revision", async () => {
   const { service, store, files } = setupSaved();
   store.viewed.mockResolvedValue({ id: "lib1", name: "Mine", revision: "r1", content: "stored" });
-  expect(await service.viewLink("203.0.113.1", "token")).toEqual({ name: "Mine", file: FILE });
+  expect(await service.loadViewed("203.0.113.1", "token")).toEqual({ name: "Mine", file: FILE });
   expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
   expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
 });
 
 it("shows nothing for a token that no view link has", async () => {
   const { service, files } = setupSaved();
-  expect(await service.viewLink("203.0.113.1", "token")).toBeNull();
+  expect(await service.loadViewed("203.0.113.1", "token")).toBeNull();
   expect(files.parse).not.toHaveBeenCalled();
 });
 
@@ -199,11 +199,11 @@ it("answers 60 views of one address in a minute and refuses the next", async () 
   await fill(service);
   // One millisecond before the minute ends.
   clock.now = new Date("2026-12-27T12:00:59.999Z");
-  await expect(service.viewLink("203.0.113.1", "token")).rejects.toThrow(
-    new TooManyViewLinksError("Too many requests from your network. Try again in a minute."),
+  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
+    new TooManyViewLinkRequestsError("Too many requests from your network. Try again in a minute."),
   );
   expect(store.viewed).toHaveBeenCalledTimes(60);
-  expect(await service.viewLink("203.0.113.2", "token")).toBeNull();
+  expect(await service.loadViewed("203.0.113.2", "token")).toBeNull();
 });
 
 it("counts the views of an address again when the minute ends", async () => {
@@ -211,5 +211,7 @@ it("counts the views of an address again when the minute ends", async () => {
   await fill(service);
   clock.now = new Date("2026-12-27T12:01:00Z");
   await fill(service);
-  await expect(service.viewLink("203.0.113.1", "token")).rejects.toThrow(TooManyViewLinksError);
+  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
+    TooManyViewLinkRequestsError,
+  );
 });

@@ -7,7 +7,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinksError,
+  TooManyViewLinkRequestsError,
   type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
@@ -31,7 +31,7 @@ const REFUSALS: Refusals = {
   404: NotSavedError,
   409: StaleCopyError,
   413: SaveLimitError,
-  429: TooManyViewLinksError,
+  429: TooManyViewLinkRequestsError,
 };
 
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;
@@ -68,7 +68,7 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
     await this.#call("DELETE", `${libraryPath(id)}/view`);
   }
 
-  async viewLink(token: string): Promise<LibraryCopyDTO | null> {
+  async loadViewed(token: string): Promise<LibraryCopyDTO | null> {
     return viewedSchema.parse(await this.#call("GET", `/api/views/${encodeURIComponent(token)}`));
   }
 }

@@ -100,7 +100,7 @@ function setupWorkspace(
     delete: vi.fn<SavedLibrariesGatewayProtocol["delete"]>(async () => {}),
     openViewLink: vi.fn<SavedLibrariesGatewayProtocol["openViewLink"]>(async () => "token"),
     closeViewLink: vi.fn<SavedLibrariesGatewayProtocol["closeViewLink"]>(async () => {}),
-    viewLink: vi.fn<SavedLibrariesGatewayProtocol["viewLink"]>(async () => null),
+    loadViewed: vi.fn<SavedLibrariesGatewayProtocol["loadViewed"]>(async () => null),
   };
   const example = {
     load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
@@ -1466,11 +1466,11 @@ describe("WorkspaceService", () => {
 
   it("gives the library of a view link and leaves the open library as it was", async () => {
     const { service, saved, opened } = setupWorkspace();
-    saved.viewLink.mockResolvedValue(VIEWED);
+    saved.loadViewed.mockResolvedValue(VIEWED);
     const listener = vi.fn<() => void>();
     service.subscribe(listener);
-    expect(await service.viewLink("token")).toBe(VIEWED);
-    expect(saved.viewLink).toHaveBeenCalledExactlyOnceWith("token");
+    expect(await service.loadViewed("token")).toBe(VIEWED);
+    expect(saved.loadViewed).toHaveBeenCalledExactlyOnceWith("token");
     expect(listener).not.toHaveBeenCalled();
     expect(service.state().library.meta.name).toBe("Mine");
     expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();

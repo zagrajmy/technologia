@@ -260,11 +260,7 @@ function ViewLinkOfLibrary() {
       body = (
         <>
           <ViewLinkStep
-            viewLink={
-              state.viewToken === null
-                ? null
-                : buildViewLink(location.origin + location.pathname, state.viewToken)
-            }
+            viewToken={state.viewToken}
             busy={busy}
             openViewLink={() => change(() => workspace.openViewLink(currentId))}
             closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
@@ -338,11 +334,7 @@ export function SavedPanel() {
             key={id}
             title={name || "Untitled library"}
             onDevice={libraries.some((ref) => ref.id === id)}
-            viewLink={
-              viewToken === null
-                ? null
-                : buildViewLink(location.origin + location.pathname, viewToken)
-            }
+            viewToken={viewToken}
             openViewLink={() => change(() => workspace.openViewLink(id))}
             closeViewLink={() => change(() => workspace.closeViewLink(id))}
             busy={busy}
@@ -370,7 +362,7 @@ const IDLE: RowStep = { kind: "idle" };
 function SavedRow({
   title,
   onDevice,
-  viewLink,
+  viewToken,
   openViewLink,
   closeViewLink,
   busy,
@@ -381,8 +373,8 @@ function SavedRow({
   title: string;
   /** This device holds a copy of the library. */
   onDevice: boolean;
-  /** The address that shows the saved copy to anyone. Null while the view link is off. */
-  viewLink: string | null;
+  /** The token of the view link that shows the saved copy to anyone. Null while the link is off. */
+  viewToken: string | null;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
   busy: boolean;
@@ -428,7 +420,7 @@ function SavedRow({
             aria-label={`View link of ${title}`}
             onClick={() => setStep({ kind: "viewLink" })}
           >
-            {viewLink === null ? "View link" : "View link: on"}
+            {viewToken === null ? "View link" : "View link: on"}
           </button>
           <button
             type="button"
@@ -455,7 +447,7 @@ function SavedRow({
       )}
       {step.kind === "viewLink" && (
         <ViewLinkStep
-          viewLink={viewLink}
+          viewToken={viewToken}
           busy={busy}
           openViewLink={openViewLink}
           closeViewLink={closeViewLink}
@@ -503,14 +495,14 @@ function SavedRow({
 
 /** The view link of a saved library: turns it on, shows and copies it, and turns it off. */
 function ViewLinkStep({
-  viewLink,
+  viewToken,
   busy,
   openViewLink,
   closeViewLink,
   close,
 }: {
   /** Null while the view link is off. */
-  viewLink: string | null;
+  viewToken: string | null;
   busy: boolean;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
@@ -523,7 +515,7 @@ function ViewLinkStep({
     </button>
   );
 
-  if (viewLink === null) {
+  if (viewToken === null) {
     return (
       <>
         <p>
@@ -540,7 +532,10 @@ function ViewLinkStep({
 
   return (
     <>
-      <CopyLink link={viewLink} label="View link" />
+      <CopyLink
+        link={buildViewLink(location.origin + location.pathname, viewToken)}
+        label="View link"
+      />
       <p>The link shows the copy of the last save. Turn it off, and it stops working for good.</p>
       <button type="button" className="danger" disabled={busy} onClick={closeViewLink}>
         Turn off the view link

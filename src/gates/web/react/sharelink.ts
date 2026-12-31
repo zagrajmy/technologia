@@ -1,7 +1,7 @@
 import type { ShareTicketDTO } from "../../../pacts/workspace";
 
 const PREFIX = "#join?";
-const VIEW_PREFIX = "#view/";
+const VIEW_LINK_PREFIX = "#view/";
 /** Adds the example library to the device. */
 const DEMO_HASH = "#demo";
 
@@ -23,14 +23,14 @@ function parseShareHash(hash: string): ShareTicketDTO | null {
 }
 
 export function buildViewLink(base: string, token: string): string {
-  return `${base}${VIEW_PREFIX}${encodeURIComponent(token)}`;
+  return `${base}${VIEW_LINK_PREFIX}${encodeURIComponent(token)}`;
 }
 
 /** The token of a view link. Null when the hash is not one, or holds a token that does not decode. */
-function parseViewHash(hash: string): string | null {
-  if (!hash.startsWith(VIEW_PREFIX)) return null;
+function parseViewLinkHash(hash: string): string | null {
+  if (!hash.startsWith(VIEW_LINK_PREFIX)) return null;
   try {
-    return decodeURIComponent(hash.slice(VIEW_PREFIX.length)) || null;
+    return decodeURIComponent(hash.slice(VIEW_LINK_PREFIX.length)) || null;
   } catch {
     return null;
   }
@@ -41,6 +41,6 @@ export function parseLink(hash: string): AppLink | null {
   if (hash === DEMO_HASH) return { kind: "demo" };
   const ticket = parseShareHash(hash);
   if (ticket) return { kind: "join", ticket };
-  const token = parseViewHash(hash);
+  const token = parseViewLinkHash(hash);
   return token === null ? null : { kind: "viewLink", token };
 }

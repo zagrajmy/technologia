@@ -20,7 +20,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinksError,
+  TooManyViewLinkRequestsError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
 import { clientAddress } from "./address";
@@ -52,7 +52,7 @@ const REFUSALS = [
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [TooManyOwnersError, 429],
-  [TooManyViewLinksError, 429],
+  [TooManyViewLinkRequestsError, 429],
 ] as const;
 
 /** The route that saves one library. Only it takes a library in its body. */
@@ -239,7 +239,7 @@ export function createApi(
 
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
-    context.json(await saved.viewLink(address(context, site.hops), context.req.param("token"))),
+    context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
   );
 
   return api;

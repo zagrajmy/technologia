@@ -30,7 +30,7 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       delete: async () => {},
       openViewLink: async () => "",
       closeViewLink: async () => {},
-      viewLink: async () => null,
+      loadViewed: async () => null,
     },
     {
       load: () => {
