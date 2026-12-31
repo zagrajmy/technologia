@@ -83,6 +83,28 @@ it("keeps the first text of each of two peers in a category made before texts", 
   }
 });
 
+it("keeps the first label of each of two devices on a reference that became a node again", () => {
+  const [first, second] = [peer(), peer()];
+  first.store.batch((w) => {
+    w.put(["categories", "c1"], empty);
+    w.put(["categories", "c1", "nodes", "n1"], {
+      x: 1,
+      y: 2,
+      ref: { categoryId: "c2", nodeId: "o" },
+    });
+    w.remove(["categories", "c1", "nodes", "n1", "ref"]);
+  });
+  sync([first, second]);
+
+  first.library.setNodeLabel("c1", "n1", "A", true);
+  second.library.setNodeLabel("c1", "n1", "B", true);
+  sync([first, second]);
+
+  for (const { store } of [first, second]) {
+    expect(store.read().categories.c1?.nodes["n1"]).toMatchObject({ labels: { A: true, B: true } });
+  }
+});
+
 it("hides a text that one peer adds to a category that another peer deletes", () => {
   const [first, second] = [peer(), peer()];
   first.store.batch((w) => w.put(["categories", "c1"], empty));
@@ -459,4 +481,53 @@ it("takes back the typing in a field that follows another change at once", () =>
   expect(store.read().labels.l).toMatchObject({ name: "", sign: "S" });
   field.redo();
   expect(store.read().labels.l).toMatchObject({ name: "Typed", sign: "S" });
+});
+
+/** A node that a merge turned into a reference: its own data stays under the `ref`. */
+const merged = (name: string, categoryId: string, nodeId: string) => ({
+  ...node(name, `l${name.toLowerCase()}`),
+  ref: { categoryId, nodeId },
+});
+
+it("keeps the link into a node that a chain of references gives back", () => {
+  const { store } = peer();
+
+  store.batch((w) => {
+    w.put(["categories", "c1"], {
+      ...empty,
+      nodes: { a: merged("A", "c2", "b"), c: merged("C", "c2", "d") },
+    });
+    w.put(["categories", "c2"], {
+      ...empty,
+      nodes: { b: merged("B", "c1", "c"), d: node("D", "ld"), x: node("X", "lx") },
+      edges: { "x>b": { source: "x", target: "b" } },
+    });
+  });
+
+  const { categories } = store.read();
+  expect(categories.c1?.nodes).toEqual({
+    a: { x: 0, y: 0, ref: B },
+    c: node("C", "lc"),
+  });
+  expect(categories.c2?.nodes.b).toEqual(node("B", "lb"));
+  expect(categories.c2?.edges).toEqual({ "x>b": { source: "x", target: "b" } });
+});
+
+it("gives back one node of a chain and replaces the next one, which it named", () => {
+  const { store } = peer();
+
+  store.batch((w) => {
+    w.put(["categories", "c1"], {
+      ...empty,
+      nodes: { a: merged("A", "c2", "b"), c: merged("C", "c1", "d"), d: node("D", "ld") },
+    });
+    w.put(["categories", "c2"], { ...empty, nodes: { b: merged("B", "c1", "c") } });
+  });
+
+  const { categories } = store.read();
+  expect(categories.c1?.nodes).toEqual({
+    a: { x: 0, y: 0, ref: B },
+    d: node("D", "ld"),
+  });
+  expect(categories.c2?.nodes).toEqual({ b: node("B", "lb") });
 });

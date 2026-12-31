@@ -1,5 +1,5 @@
 {
-  "ignorePatterns": ["site", "overrides/", ".github/workflows/exemplar.yml"],
+  "ignorePatterns": ["site", "overrides/", "aube-lock.yaml", ".github/workflows/exemplar.yml"],
   "sortImports": {
     "groups": [
       "type-import",
