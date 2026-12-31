@@ -1631,9 +1631,11 @@ describe("WorkspaceService", () => {
 
     fake?.store.undo.mockReturnValue(true);
     field.undo();
+    field.undo();
     field.redo();
     field.redo();
-    expect(fake?.store.redo).toHaveBeenCalledOnce();
+    field.redo();
+    expect(fake?.store.redo).toHaveBeenCalledTimes(2);
   });
 
   it("forgets what a field took back once a new step leaves nothing to redo", () => {

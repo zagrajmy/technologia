@@ -4,6 +4,7 @@ import type { CategoryDTO, StoreWriterProtocol } from "../../src/pacts/library";
 
 import { arrange } from "../../src/mills/layout";
 import {
+  detachReferences,
   highlights,
   loopingEdges,
   nearLink,
@@ -12,9 +13,11 @@ import {
   referenceRepairs,
   replaceWithOriginals,
   search,
+  settleMerges,
   textsByCategory,
   textsOf,
   withMerges,
+  withRestored,
   wouldCreateCycle,
 } from "../../src/mills/nodes";
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
@@ -302,6 +305,19 @@ describe("withMerges", () => {
     expect(shownAt(view)).toEqual(node());
   });
 
+  it("adds no label that the merge took and a person took off the original since", () => {
+    const view = withMerges(
+      library({
+        categories: {
+          c1: category({ a: reference("c3", "c") }),
+          c3: category({ c: node() }),
+        },
+        merged: { c1: { a: mergedNode("", ["taken", "late"], "", ["taken"]) } },
+      }),
+    );
+    expect(shownAt(view)).toEqual(node(0, 0, ["late"]));
+  });
+
   it("leaves a ring, a lost original and a chain into its own category to the other repairs", () => {
     const categories = {
       c1: category({
@@ -325,6 +341,95 @@ describe("withMerges", () => {
 });
 
 const place = (categoryId: string, nodeId: string) => ({ categoryId, nodeId });
+
+const writer = () => ({
+  put: vi.fn<StoreWriterProtocol["put"]>(),
+  remove: vi.fn<StoreWriterProtocol["remove"]>(),
+});
+
+describe("settleMerges", () => {
+  it("stores a paragraph with no label, and a label with no paragraph, that no merge took", () => {
+    const w = writer();
+    settleMerges(
+      w,
+      library({
+        categories: {
+          c1: category({ a: reference("c3", "c"), b: reference("c3", "c") }),
+          c3: category({ c: named("C", "About C") }),
+        },
+        merged: { c1: { a: mergedNode("About A", []), b: mergedNode("", ["lb"]) } },
+      }),
+      place("c3", "c"),
+    );
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a", "carried"], { description: "About A", labels: {} }],
+      [["categories", "c1", "nodes", "b", "carried"], { description: "", labels: { lb: true } }],
+      [["categories", "c3", "nodes", "c", "description"], "About C\n\nAbout A"],
+      [["categories", "c3", "nodes", "c", "labels", "lb"], true],
+    ]);
+  });
+
+  it("stores nothing for a reference to a node of another category with the same id", () => {
+    const w = writer();
+    settleMerges(
+      w,
+      library({
+        categories: {
+          c1: category({ x: reference("c4", "c") }),
+          c3: category({ c: node() }),
+          c4: category({ c: node() }),
+        },
+        merged: { c1: { x: mergedNode("About X", []) } },
+      }),
+      place("c3", "c"),
+    );
+    expect(w.put).not.toHaveBeenCalled();
+  });
+
+  it("stores nothing on a reference and on a place with no node", () => {
+    const lib = library({
+      categories: {
+        c1: category({ a: reference("c2", "b"), lost: reference("c2", "gone") }),
+        c2: category({ b: reference("c1", "a") }),
+      },
+      merged: { c1: { a: mergedNode("About A", []), lost: mergedNode("About L", []) } },
+    });
+    const w = writer();
+    settleMerges(w, lib, place("c2", "b"));
+    settleMerges(w, lib, place("c2", "gone"));
+    expect(w.put).not.toHaveBeenCalled();
+  });
+});
+
+describe("detachReferences", () => {
+  it("leaves a reference that names a node that goes, which is no reference", () => {
+    const w = writer();
+    detachReferences(
+      w,
+      library({
+        categories: {
+          c1: category({ r: reference("c2", "o") }),
+          c2: category({ o: node() }),
+        },
+      }),
+      ({ categoryId, nodeId }) => categoryId === "c2" && nodeId === "o",
+    );
+    expect(w.put).not.toHaveBeenCalled();
+  });
+});
+
+describe("withRestored", () => {
+  it("leaves only the place of a restored reference, and every other node as it is", () => {
+    const categories = {
+      c1: category({ r: { ...reference("c2", "n"), x: 3, y: 4 }, kept: reference("c2", "n") }),
+      c2: category({ n: node(), r: reference("c1", "r") }),
+    };
+    expect(withRestored(categories, [place("c1", "r")])).toEqual({
+      c1: { ...categories.c1, nodes: { r: { x: 3, y: 4 }, kept: reference("c2", "n") } },
+      c2: categories.c2,
+    });
+  });
+});
 
 describe("referenceRepairs", () => {
   it("restores the least reference of a ring, and puts it in the place of the others of its category", () => {
@@ -467,6 +572,16 @@ describe("referenceRepairs", () => {
       c2: category({ deep: reference("c3", "mid"), t: node() }),
     };
     expect(referenceRepairs(joined)).toEqual({ restored: [place("c1", "hub")], replaced: [] });
+  });
+
+  it("keeps the categories of a branch when a branch of the same length joins it", () => {
+    const joined = {
+      c3: category({ y: reference("c2", "p") }),
+      c4: category({ z: reference("c3", "y") }),
+      c2: category({ p: reference("c1", "t") }),
+      c1: category({ x: reference("c2", "p"), t: node() }),
+    };
+    expect(referenceRepairs(joined)).toEqual({ restored: [place("c2", "p")], replaced: [] });
   });
 
   it("leaves a node, a reference to another category, a lost original and what leads to it", () => {

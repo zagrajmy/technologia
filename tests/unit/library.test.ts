@@ -974,10 +974,50 @@ describe("LibraryService after two merges at once", () => {
     ]);
   });
 
-  it("leaves a chain that does not pass through the node that goes", () => {
-    const { store, writer } = fakeStore(line());
-    new LibraryService(() => store).deleteNode("c3", "other");
-    expect(writer.put).not.toHaveBeenCalled();
+  it.each([
+    ["c3", "other"],
+    ["c9", "b"],
+    ["c2", "other"],
+  ])(
+    "leaves a chain that does not pass through the node that goes: %s, %s",
+    (categoryId, nodeId) => {
+      const { store, writer } = fakeStore(line());
+      new LibraryService(() => store).deleteNode(categoryId, nodeId);
+      expect(writer.put).not.toHaveBeenCalled();
+    },
+  );
+
+  /** The line with X, a node that no merge names. */
+  const withX = () => {
+    const content = line();
+    content.categories.c4 = category({ x: named("X") });
+    return content;
+  };
+
+  it("stores what the original and the duplicate show before a merge", () => {
+    const x = { categoryId: "c4", nodeId: "x" };
+    const c = { categoryId: "c3", nodeId: "c" };
+    const into = fakeStore(withX());
+    new LibraryService(() => into.store).mergeNodes(c, x);
+    expect(into.writer.put.mock.calls).toEqual([
+      ...settled,
+      [["categories", "c4", "nodes", "x", "ref"], c],
+      [["categories", "c4", "nodes", "x", "carried"], { description: "", labels: {} }],
+    ]);
+
+    const shown = { description: "About C\n\nAbout B\n\nAbout A", labels: { lb: true, la: true } };
+    const out = fakeStore(withX());
+    new LibraryService(() => out.store).mergeNodes(x, c);
+    expect(out.writer.put.mock.calls).toEqual([
+      ...settled,
+      [["categories", "c4", "nodes", "x", "description"], shown.description],
+      [["categories", "c4", "nodes", "x", "labels", "lb"], true],
+      [["categories", "c4", "nodes", "x", "labels", "la"], true],
+      [[...original, "ref"], x],
+      [[...original, "carried"], shown],
+      [["categories", "c1", "nodes", "a", "ref"], x],
+      [["categories", "c2", "nodes", "b", "ref"], x],
+    ]);
   });
 
   it("keeps the labels of a merged node that another deletion does not name", () => {

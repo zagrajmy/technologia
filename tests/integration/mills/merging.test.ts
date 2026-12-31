@@ -170,6 +170,24 @@ it("keeps one original when two peers merge the same two nodes in opposite direc
   }
 });
 
+it("keeps the record of one peer whole when two peers write what a merge carried at once", () => {
+  const [first, second] = [peer(), peer()];
+  seed([first, second]);
+  first.library.mergeNodes(A, B);
+  sync([first, second]);
+
+  const path = ["categories", "c2", "nodes", "b", "carried"] as const;
+  const mine = { description: "Mine", labels: { l1: true as const } };
+  const theirs = { description: "Theirs", labels: { l2: true as const } };
+  first.store.batch((w) => w.put(path, mine));
+  second.store.batch((w) => w.put(path, theirs));
+  sync([first, second]);
+
+  const held = first.store.read().merged.c2?.b?.carried;
+  expect([mine, theirs]).toContainEqual(held);
+  expect(second.store.read().merged.c2?.b?.carried).toEqual(held);
+});
+
 it("shows the final original on each node when two peers merge three nodes in a line", () => {
   const [first, second] = [peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second];
