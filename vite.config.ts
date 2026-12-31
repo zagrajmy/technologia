@@ -16,6 +16,9 @@ export default defineConfig({
     fs: { allow: ["index.html", "src", "node_modules"] },
   },
   test: {
+    // Vitest clears its module cache on a lockfile change, but does not know the lockfile of aube.
+    // A cached module then loads a moved package from its old place, past the fake of a test.
+    fsModuleCache: false,
     // Stryker copies the tests into its working folder, and a stopped run leaves the copy behind.
     exclude: [...configDefaults.exclude, ".stryker-tmp/**"],
     coverage: {
