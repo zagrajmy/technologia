@@ -56,11 +56,12 @@ const entries = <T extends z.ZodType>(entry: T) =>
       }
       return kept;
     });
-// A colour becomes a CSS value, so a theme colour that is not a hex colour is left out and a label colour takes the default.
-const colour = z.string().regex(HEX_COLOUR).optional().catch(undefined);
+// A colour becomes a CSS value, so only a hex colour is read.
+const colour = z.string().regex(HEX_COLOUR);
 const look = {
   preset: z.enum(THEME_PRESETS).catch(DEFAULT_THEME.preset),
-  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour])),
+  // A theme colour that is not a hex colour is left out.
+  ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional().catch(undefined)])),
 };
 const snapshotSchema = z.object({
   meta: z.object({ name: text }),
@@ -96,7 +97,8 @@ const snapshotSchema = z.object({
     z.object({
       name: text,
       sign: text,
-      colour: z.string().regex(HEX_COLOUR).catch(DEFAULT_LABEL_COLOUR),
+      // A label colour that is not a hex colour takes the default.
+      colour: colour.catch(DEFAULT_LABEL_COLOUR),
     }),
   ),
   texts: entries(

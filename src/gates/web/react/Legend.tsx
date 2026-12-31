@@ -17,7 +17,7 @@ const COLOURS = [
   "#1971c2",
   "#7048e8",
   "#c2255c",
-  "#495057",
+  DEFAULT_LABEL_COLOUR,
 ];
 
 /** The labels of the library. A click on one highlights what comes next for it. */

@@ -57,9 +57,7 @@ export const fileSchema = z.object({
       name: z.string(),
       sign: z.string(),
       // A label colour becomes a CSS value. A copy saved before this check must still open, so the file is not refused.
-      colour: z
-        .string()
-        .transform((value) => (HEX_COLOUR.test(value) ? value : DEFAULT_LABEL_COLOUR)),
+      colour: z.string().pipe(colour.catch(DEFAULT_LABEL_COLOUR)),
     }),
   ),
   texts: z
