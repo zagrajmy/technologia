@@ -11,8 +11,14 @@ description = "Install dependencies"
 run = "aube install"
 
 [tasks.update]
-description = "Upgrade the mise tools and the dependencies, then list what stays outdated"
-run = ["mise upgrade --bump --minimum-release-age=7d", "aube update", "aube outdated"]
+description = "Upgrade the mise tools, the Node version of the Dockerfile and the dependencies, then list what stays outdated"
+run = [
+  "mise upgrade --bump --minimum-release-age=7d",
+  'sed -i "s/^FROM node:[0-9.]*-/FROM node:$(mise current node)-/" docker/Dockerfile',
+  "aube update --latest",
+  "aube outdated",
+]
+env = { AUBE_MINIMUM_RELEASE_AGE = "10080" }
 
 [tasks.dev]
 description = "Start the app and the save service"
