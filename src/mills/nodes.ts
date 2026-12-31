@@ -379,20 +379,19 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
       { ...category, nodes: { ...category.nodes } },
     ]),
   );
-  for (const [categoryId, category] of Object.entries(library.categories)) {
+  for (const [categoryId, category] of Object.entries(categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (!("ref" in node)) continue;
       const end = chain(library.categories, categoryId, nodeId)?.end;
       if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
       const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
-      categories[categoryId]!.nodes[nodeId] = { ...node, ref };
-      const merged = Object.hasOwn(library.merged, categoryId) && library.merged[categoryId]!;
-      if (!merged || !Object.hasOwn(merged, nodeId)) continue;
-      const original = categories[end.categoryId]!.nodes[end.nodeId] as NodeDTO;
-      categories[end.categoryId]!.nodes[end.nodeId] = {
-        ...original,
-        ...withLate(original, merged[nodeId]!),
-      };
+      category.nodes[nodeId] = { ...node, ref };
+      const merged = Object.hasOwn(library.merged, categoryId) ? library.merged[categoryId] : null;
+      const missed = merged && Object.hasOwn(merged, nodeId) ? merged[nodeId] : null;
+      const target = categories[end.categoryId];
+      const original = target?.nodes[end.nodeId];
+      if (!missed || !target || !original || "ref" in original) continue;
+      target.nodes[end.nodeId] = { ...original, ...withLate(original, missed) };
     }
   }
   const view = { ...library, categories };
@@ -438,8 +437,9 @@ export function detachReferences(
   const view = withMerges(library);
   for (const [categoryId, category] of Object.entries(library.categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
-      if (!("ref" in node)) continue;
-      const { ref } = view.categories[categoryId]!.nodes[nodeId] as ReferenceDTO;
+      const seen = nodeAt(view.categories, categoryId, nodeId);
+      if (!("ref" in node) || !seen || !("ref" in seen)) continue;
+      const { ref } = seen;
       if (gone({ categoryId, nodeId })) {
         settleMerges(w, library, ref);
         continue;
