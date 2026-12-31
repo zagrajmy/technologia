@@ -16,6 +16,7 @@ import {
   type LibraryDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
+  type MergedDTO,
   type StorePath,
   type StoreWrite,
   type StoreWriterProtocol,
@@ -65,7 +66,8 @@ const look = {
   // A theme colour that is not a hex colour is left out.
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional().catch(undefined)])),
 };
-const snapshotSchema = z.object({
+const content = { description: text, labels: entries(z.literal(true)) };
+const documentSchema = z.object({
   meta: z.object({ name: text }),
   theme: z.object({ ...look, grid: z.boolean().catch(DEFAULT_THEME.grid) }),
   themes: entries(z.object({ ...look, name: text })),
@@ -79,13 +81,14 @@ const snapshotSchema = z.object({
             x: position,
             y: position,
             ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+            ...content,
+            carried: z.object(content).optional().catch(undefined),
           }),
           z.object({
             name: text,
-            description: text,
+            ...content,
             x: position,
             y: position,
-            labels: entries(z.literal(true)),
             shape: z.enum(NODE_SHAPES).optional().catch(undefined),
             // A reference that names no original fails both shapes: it has nothing to show, so it is left out.
             ref: z.never().optional(),
@@ -114,6 +117,29 @@ const snapshotSchema = z.object({
   ),
 });
 
+/** Takes what each reference holds from a merge out of its node. */
+function separateMerged({ categories, ...library }: z.output<typeof documentSchema>): LibraryDTO {
+  const merged: Array<[Id, Record<Id, MergedDTO>]> = [];
+  const shown = Object.entries(categories).map(([categoryId, category]) => {
+    const held: Array<[Id, MergedDTO]> = [];
+    const nodes = Object.entries(category.nodes).map(([nodeId, node]) => {
+      if (!node.ref) return [nodeId, node] as const;
+      const { description, labels, carried, ...reference } = node;
+      if (description !== "" || Object.keys(labels).length > 0) {
+        held.push([nodeId, { description, labels, ...(carried && { carried }) }]);
+      }
+      return [nodeId, reference] as const;
+    });
+    if (held.length > 0) merged.push([categoryId, Object.fromEntries(held)]);
+    return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }] as const;
+  });
+  return {
+    ...library,
+    categories: Object.fromEntries(shown),
+    merged: Object.fromEntries(merged),
+  };
+}
+
 function toShared(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   const map = new Y.Map<unknown>();
@@ -125,8 +151,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The target of a reference names a category and a node together, so a write replaces it as one value. */
-const WHOLE_KEY = "ref";
+/**
+ * The target of a reference names a category and a node together, and what a
+ * merge carried is one record of one moment, so a write replaces each as one value.
+ */
+const WHOLE_KEYS = new Set(["ref", "carried"]);
 
 const LABELS_KEY = "labels";
 /** Where the labels key of a node sits in `keys` of `categories/{category}/nodes/{node}/labels/{label}`. */
@@ -135,7 +164,7 @@ const NODE_LABELS_DEPTH = 3;
 /** Makes `map` hold `value` under `key`, and touches only what differs: what a peer put there since stays when undo takes this write back. */
 function assign(map: Y.Map<unknown>, key: string, value: unknown): void {
   const held = map.get(key);
-  if (key !== WHOLE_KEY && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
+  if (!WHOLE_KEYS.has(key) && held instanceof Y.Map && isRecord(value)) mergeInto(held, value);
   else if (held !== value) map.set(key, toShared(value));
 }
 
@@ -338,8 +367,10 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   read(): LibraryDTO {
     // shortcut: serializes the whole library on each change; read per-category
     // once a library is large enough for typing to lag.
-    this.#snapshot ??= snapshotSchema.parse(
-      Object.fromEntries(PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
+    this.#snapshot ??= separateMerged(
+      documentSchema.parse(
+        Object.fromEntries(PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
+      ),
     );
     return this.#snapshot;
   }

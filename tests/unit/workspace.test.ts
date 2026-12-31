@@ -264,6 +264,19 @@ describe("WorkspaceService", () => {
     });
   });
 
+  it("exports what a merged node adds to its original, and not what it holds", () => {
+    const { service, files, opened } = setupWorkspace();
+    const categories = { c1: category({ a: reference("c2", "b") }), c2: category({ b: node() }) };
+    const held = { description: "About A", labels: {}, carried: { description: "", labels: {} } };
+    opened
+      .get("lib1")
+      ?.store.read.mockReturnValue(library({ categories, merged: { c1: { a: held } } }));
+    service.exportLibrary();
+    const file = files.download.mock.lastCall?.[1];
+    expect(file).not.toHaveProperty("merged");
+    expect(file?.categories.c2).toEqual(category({ b: { ...node(), description: "About A" } }));
+  });
+
   it("exports one category with every label and with its own texts", () => {
     const { service, files, opened } = setupWorkspace();
     const fire = { ...category({ a: node() }), name: "Fire magic" };

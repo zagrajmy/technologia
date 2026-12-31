@@ -7,6 +7,7 @@ export function fileOf(content: Omit<LibraryFileDTO, "version">): LibraryFileDTO
 }
 
 /** The library as an export file and its name. */
-export function copyOf({ meta, ...content }: LibraryDTO): LibraryCopyDTO {
+export function copyOf({ meta, ...library }: LibraryDTO): LibraryCopyDTO {
+  const { merged: _, ...content } = library;
   return { name: meta.name, file: fileOf(content) };
 }

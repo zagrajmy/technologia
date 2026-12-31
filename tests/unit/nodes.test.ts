@@ -15,6 +15,7 @@ import {
   search,
   textsByCategory,
   textsOf,
+  withMerges,
   wouldCreateCycle,
 } from "../../src/mills/nodes";
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
@@ -251,6 +252,111 @@ describe("referenceRings", () => {
       c1: category({ n: reference("c2", "n") }),
     };
     expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "n" }]);
+  });
+});
+
+const labelled = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true as const]));
+/** What a node held when it was merged, and what the merge took to the original. */
+const mergedNode = (description: string, labels: string[], carried = "", taken: string[] = []) => ({
+  description,
+  labels: labelled(labels),
+  carried: { description: carried, labels: labelled(taken) },
+});
+
+const shownAt = (view: ReturnType<typeof withMerges>) => view.categories.c3?.nodes.c;
+
+describe("withMerges", () => {
+  const original = { categoryId: "c3", nodeId: "c" };
+
+  it("names the original at the end of a chain and shows on it what no merge took", () => {
+    const line = library({
+      categories: {
+        c1: category({ a: reference("c2", "b") }),
+        c2: category({ b: reference("c3", "c") }),
+        c3: category({
+          c: { ...named("C", "About C\n\nAbout B"), labels: labelled(["lc", "lb"]) },
+        }),
+      },
+      merged: {
+        c2: { b: mergedNode("About B\n\nAbout A", ["lb", "la"], "About B", ["lb"]) },
+      },
+    });
+    const view = withMerges(line);
+    expect(view.categories.c1?.nodes.a).toEqual({ x: 0, y: 0, ref: original });
+    expect(shownAt(view)).toMatchObject({
+      description: "About C\n\nAbout B\n\nAbout A",
+      labels: labelled(["lc", "lb", "la"]),
+    });
+    expect(line.categories.c1?.nodes.a).toEqual(reference("c2", "b"));
+    expect(withMerges(line)).toBe(view);
+  });
+
+  it("adds each paragraph once, and none that the original holds or a merge took", () => {
+    const view = withMerges(
+      library({
+        categories: {
+          c1: category({ a: reference("c3", "c"), again: reference("c3", "c") }),
+          c3: category({ c: named("C", "Held") }),
+        },
+        merged: {
+          c1: {
+            a: mergedNode("One\n\nTaken\n\nOne", ["l1"], "Taken"),
+            again: mergedNode("One\n\nTwo\n\nHeld", []),
+          },
+        },
+      }),
+    );
+    expect(shownAt(view)).toMatchObject({
+      description: "Held\n\nOne\n\nTwo",
+      labels: labelled(["l1"]),
+    });
+  });
+
+  it("puts no empty paragraph before the first one", () => {
+    const view = withMerges(
+      library({
+        categories: {
+          c1: category({ a: reference("c3", "c") }),
+          c3: category({ c: node() }),
+        },
+        merged: { c1: { a: mergedNode("One", []) } },
+      }),
+    );
+    expect(shownAt(view)).toMatchObject({ description: "One" });
+  });
+
+  it("adds nothing for a node merged without a record of what the merge took", () => {
+    const view = withMerges(
+      library({
+        categories: {
+          c1: category({ a: reference("c3", "c") }),
+          c3: category({ c: node() }),
+        },
+        merged: { c1: { a: { description: "Old", labels: labelled(["l1"]) } } },
+      }),
+    );
+    expect(shownAt(view)).toEqual(node());
+  });
+
+  it("leaves a ring, a lost original and a chain into its own category to the other repairs", () => {
+    const categories = {
+      c1: category({
+        ring: reference("c2", "ring"),
+        lost: reference("c2", "lost"),
+        back: reference("c2", "back"),
+        d: node(),
+      }),
+      c2: category({
+        ring: reference("c1", "ring"),
+        lost: reference("c3", "gone"),
+        back: reference("c1", "d"),
+      }),
+    };
+    const late = mergedNode("One", []);
+    const view = withMerges(
+      library({ categories, merged: { c1: { ring: late, lost: late, back: late } } }),
+    );
+    expect(view.categories.c1).toEqual(categories.c1);
   });
 });
 
