@@ -315,15 +315,15 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   openViewLink(id: Id): Promise<string> {
-    return this.#saved.openView(id);
+    return this.#saved.openViewLink(id);
   }
 
   closeViewLink(id: Id): Promise<void> {
-    return this.#saved.closeView(id);
+    return this.#saved.closeViewLink(id);
   }
 
-  view(token: string): Promise<LibraryCopyDTO | null> {
-    return this.#saved.view(token);
+  viewLink(token: string): Promise<LibraryCopyDTO | null> {
+    return this.#saved.viewLink(token);
   }
 
   async addCopy(copy: LibraryCopyDTO): Promise<void> {

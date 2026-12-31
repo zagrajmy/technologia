@@ -28,9 +28,9 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       save: async () => "",
       load: async () => null,
       delete: async () => {},
-      openView: async () => "",
-      closeView: async () => {},
-      view: async () => null,
+      openViewLink: async () => "",
+      closeViewLink: async () => {},
+      viewLink: async () => null,
     },
     {
       load: () => {

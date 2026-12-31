@@ -159,7 +159,7 @@ type Found =
   | { kind: "asking" }
   | { kind: "failed" }
   | { kind: "unsaved" }
-  | { kind: "saved"; view: string | null };
+  | { kind: "saved"; viewToken: string | null };
 
 /**
  * The view link of the open library, for the share panel: logs in, saves the
@@ -185,7 +185,7 @@ function ViewLinkOfLibrary() {
     const listed = await run(() => workspace.savedLibraries());
     if (!listed) return { kind: "failed" };
     const saved = listed.value.find((library) => library.id === currentId);
-    return saved ? { kind: "saved", view: saved.view } : { kind: "unsaved" };
+    return saved ? { kind: "saved", viewToken: saved.viewToken } : { kind: "unsaved" };
   }, [run, workspace, currentId]);
 
   const refresh = async () => setFound(await ask());
@@ -261,15 +261,15 @@ function ViewLinkOfLibrary() {
         <>
           <ViewLinkStep
             viewLink={
-              state.view === null
+              state.viewToken === null
                 ? null
-                : buildViewLink(location.origin + location.pathname, state.view)
+                : buildViewLink(location.origin + location.pathname, state.viewToken)
             }
             busy={busy}
             openViewLink={() => change(() => workspace.openViewLink(currentId))}
             closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
           />
-          {state.view !== null && (
+          {state.viewToken !== null && (
             <button type="button" disabled={busy} onClick={() => act(save)}>
               Save again
             </button>
@@ -333,13 +333,15 @@ export function SavedPanel() {
         <p>Nothing is saved yet. Choose “Save online” in the library menu to save the open one.</p>
       )}
       <ul className="saved-list">
-        {saved.map(({ id, name, view }) => (
+        {saved.map(({ id, name, viewToken }) => (
           <SavedRow
             key={id}
             title={name || "Untitled library"}
             onDevice={libraries.some((ref) => ref.id === id)}
             viewLink={
-              view === null ? null : buildViewLink(location.origin + location.pathname, view)
+              viewToken === null
+                ? null
+                : buildViewLink(location.origin + location.pathname, viewToken)
             }
             openViewLink={() => change(() => workspace.openViewLink(id))}
             closeViewLink={() => change(() => workspace.closeViewLink(id))}
@@ -359,7 +361,7 @@ type RowStep =
   | { kind: "idle" }
   | { kind: "load" }
   | { kind: "delete" }
-  | { kind: "view" }
+  | { kind: "viewLink" }
   | { kind: "review"; found: ReviewDTO };
 
 const IDLE: RowStep = { kind: "idle" };
@@ -424,7 +426,7 @@ function SavedRow({
             type="button"
             disabled={busy}
             aria-label={`View link of ${title}`}
-            onClick={() => setStep({ kind: "view" })}
+            onClick={() => setStep({ kind: "viewLink" })}
           >
             {viewLink === null ? "View link" : "View link: on"}
           </button>
@@ -451,7 +453,7 @@ function SavedRow({
           {cancel}
         </>
       )}
-      {step.kind === "view" && (
+      {step.kind === "viewLink" && (
         <ViewLinkStep
           viewLink={viewLink}
           busy={busy}
