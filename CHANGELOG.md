@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Changed
+
+- The "Deploy to Coolify" workflow writes `DATABASE_URL` and `APP_ORIGIN` to
+  the Coolify application before each deploy. It reads `DATABASE_URL` from a
+  secret of the GitHub Environment, and fails when the secret is missing.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added
