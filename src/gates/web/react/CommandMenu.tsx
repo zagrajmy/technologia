@@ -64,7 +64,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       if (event.key !== "k" || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
       // The menu must not cover a question, or a search window such as the node picker.
-      setCommandsOpen((open) => !open && !isModalOpen());
+      const blocked = isModalOpen();
+      setCommandsOpen((open) => !open && !blocked);
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
