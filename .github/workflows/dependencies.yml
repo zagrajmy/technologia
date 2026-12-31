@@ -1,0 +1,115 @@
+name: Dependencies
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  # A pull request that changes what the scans read runs the scans, not the update.
+  pull_request:
+    paths:
+      - .github/workflows/dependencies.yml
+      - aube-lock.yaml
+      - docker/**
+      - mise.toml
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
+      - run: aube audit --prod
+
+  trivy-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Trivy finds a lockfile by its name. aube-lock.yaml has the pnpm format.
+      - run: cp aube-lock.yaml pnpm-lock.yaml
+      # Trivy leaves out the development dependencies unless a flag asks for them.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: pnpm-lock.yaml
+          scanners: vuln
+          exit-code: "1"
+
+  trivy-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: prod
+          load: true
+          tags: technologia:scan
+      # The base images carry low and medium advisories with no fixed version
+      # at all times, so the scan fails only on what an update can remove.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: technologia:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  update:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Seven days in minutes, the release age of `mise run update` and renovate.json.
+      AUBE_MINIMUM_RELEASE_AGE: "10080"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5
+      - run: aube update --latest
+      # `aube outdated` exits with 1 when it lists a package.
+      - name: List what stays outdated
+        run: |
+          {
+            echo '```'
+            aube outdated || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # GitHub starts no workflow for a pull request that a workflow opens, so
+      # CI does not run on it. The checks run here, before the next step puts
+      # the base branch back in the working tree.
+      - id: checks
+        continue-on-error: true
+        run: |
+          mise run lint
+          mise run types
+          mise run test
+          mise run build
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: chore/update-node-packages
+          delete-branch: true
+          commit-message: "chore: update the Node packages"
+          title: "chore: update the Node packages"
+          labels: chore
+          body: |
+            `aube update --latest` changed `package.json` and `aube-lock.yaml`. It took no release younger than seven days.
+
+            Lint, types, tests and build on this update: **${{ steps.checks.outcome }}**. [The run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) lists the packages that stay outdated.
+
+            CI does not run on a pull request that a workflow opens. Close this pull request and open it again to run CI.
+      - if: steps.checks.outcome == 'failure'
+        run: exit 1
