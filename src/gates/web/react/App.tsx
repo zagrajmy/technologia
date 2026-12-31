@@ -7,7 +7,7 @@ import "./ui.css";
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useOpenLibrary, useServices, useWorkspace } from "./services";
-import { parseShareHash, parseViewHash } from "./sharelink";
+import { DEMO_HASH, parseShareHash, parseViewHash } from "./sharelink";
 import { EDITOR_SIDEBAR } from "./Sidebar";
 import { Viewed } from "./Viewed";
 
@@ -15,6 +15,7 @@ export function App() {
   return (
     <OverlaysProvider>
       <JoinFromLink />
+      <DemoFromLink />
       <Shown />
     </OverlaysProvider>
   );
@@ -76,6 +77,29 @@ function JoinFromLink() {
     addEventListener("hashchange", onHashChange);
     return () => removeEventListener("hashchange", onHashChange);
   }, [workspace, confirm]);
+
+  return null;
+}
+
+/** Adds the example library as a new library of this device. It joins no share, so each visitor changes only their own copy. */
+function DemoFromLink() {
+  const { workspace } = useServices();
+  const { toast } = useOverlays();
+
+  useEffect(() => {
+    const addFromHash = () => {
+      if (location.hash !== DEMO_HASH) return;
+      // The address must not add the library again when the person reloads the page.
+      history.replaceState(null, "", location.pathname + location.search);
+      workspace.addExample().catch((error: unknown) => {
+        console.error(error);
+        toast("The example library did not load.");
+      });
+    };
+    addFromHash();
+    addEventListener("hashchange", addFromHash);
+    return () => removeEventListener("hashchange", addFromHash);
+  }, [workspace, toast]);
 
   return null;
 }

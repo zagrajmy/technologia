@@ -2,6 +2,7 @@ import {
   FILE_VERSION,
   NotSavedError,
   StaleCopyError,
+  type ExampleLibraryProtocol,
   type FilePortProtocol,
   type Id,
   type LibraryDTO,
@@ -23,7 +24,7 @@ import {
   type WorkspaceDTO,
   type WorkspaceServiceProtocol,
 } from "../pacts";
-import { DEFAULT_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
+import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
 import {
   linksIntoReferences,
@@ -68,6 +69,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   readonly #stores: LibraryStoresProtocol;
   readonly #files: FilePortProtocol;
   readonly #saved: SavedLibrariesGatewayProtocol;
+  readonly #example: ExampleLibraryProtocol;
   readonly #listeners = new Set<() => void>();
   #libraries: LibraryRefDTO[];
   #currentId: Id;
@@ -85,11 +87,13 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     stores: LibraryStoresProtocol,
     files: FilePortProtocol,
     saved: SavedLibrariesGatewayProtocol,
+    example: ExampleLibraryProtocol,
   ) {
     this.#index = index;
     this.#stores = stores;
     this.#files = files;
     this.#saved = saved;
+    this.#example = example;
     this.#libraries = index.libraries() ?? [];
     const savedId = index.currentId();
     const current = this.#libraries.find((ref) => ref.id === savedId) ?? this.#libraries[0];
@@ -308,14 +312,23 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#loadCopy(copy);
   }
 
+  async addExample(): Promise<void> {
+    await this.#loadNew(EXAMPLE_LIBRARY_NAME, await this.#example.load());
+  }
+
   /** Keeps the stored copy that this device last saw of a library, then notifies. */
   #see(id: Id, revision: string | undefined): void {
     this.#edit((libraries) => libraries.map((ref) => (ref.id === id ? { ...ref, revision } : ref)));
     this.#notify();
   }
 
-  async #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
-    this.#switch(this.#create(`${name} (saved copy)`));
+  #loadCopy({ name, file }: LibraryCopyDTO): Promise<void> {
+    return this.#loadNew(`${name} (saved copy)`, file);
+  }
+
+  /** Opens a new library that holds `file`. */
+  async #loadNew(name: string, file: LibraryFileDTO): Promise<void> {
+    this.#switch(this.#create(name));
     const store = await this.#loadedStore();
     // The content belongs to the creation of the library, which undo does not take back.
     store?.batchUnrecorded((w) => writeContent(w, file));

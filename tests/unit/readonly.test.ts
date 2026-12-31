@@ -1,9 +1,12 @@
-import { expect, expectTypeOf, it } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 
-import type { LibraryServiceProtocol } from "../../src/pacts";
+import type { LibraryServiceProtocol, LibraryViewerProtocol } from "../../src/pacts";
 
 import { readOnlyLibrary } from "../../src/mills/readonly";
 import { category, node, text } from "./helpers";
+
+/** The service with the operations that its type leaves out. */
+const unchecked = (service: LibraryViewerProtocol) => service as unknown as LibraryServiceProtocol;
 
 const COPY = {
   name: "Online",
@@ -15,8 +18,8 @@ const COPY = {
 };
 
 it("shows the content of a copy, without the links that miss a node", () => {
-  const { library, service } = readOnlyLibrary(COPY);
-  expect(library).toEqual({
+  const { read, service } = readOnlyLibrary(COPY);
+  expect(read()).toEqual({
     meta: { name: "Online" },
     theme: { preset: "device", grid: true },
     themes: {},
@@ -32,14 +35,14 @@ it("shows the content of a copy, without the links that miss a node", () => {
 it("shows the theme and the saved themes of the copy", () => {
   const theme = { preset: "night" as const, grid: false };
   const themes = { t1: { name: "Dusk", preset: "paper" as const } };
-  const { library } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, theme, themes } });
-  expect(library).toEqual(expect.objectContaining({ theme, themes }));
+  const { read } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, theme, themes } });
+  expect(read()).toEqual(expect.objectContaining({ theme, themes }));
 });
 
 it("shows the texts of the copy, without the texts that miss their category", () => {
   const texts = { t1: text("c1"), t2: text("gone") };
-  const { library } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
-  expect(library.texts).toEqual({ t1: text("c1") });
+  const { read } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  expect(read().texts).toEqual({ t1: text("c1") });
 });
 
 it("has no operation that changes the library", () => {
@@ -47,9 +50,103 @@ it("has no operation that changes the library", () => {
 });
 
 it("raises on a change that goes around the type", () => {
-  const { library, service } = readOnlyLibrary(COPY);
-  expect(() => (service as LibraryServiceProtocol).renameCategory("c1", "Mine")).toThrow(
+  const { read, service } = readOnlyLibrary(COPY);
+  expect(() => unchecked(service).renameCategory("c1", "Mine")).toThrow(
     new Error("A read-only library takes no change."),
   );
-  expect(library.categories.c1?.name).toBe(COPY.file.categories.c1.name);
+  expect(read().categories.c1?.name).toBe(COPY.file.categories.c1.name);
+});
+
+const REFUSAL = new Error("A read-only library takes no change.");
+
+it("moves a node and a text in memory and tells the listeners", () => {
+  const texts = { t1: text("c1") };
+  const { read, subscribe, service } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  const before = read();
+  const listener = vi.fn<() => void>();
+  const stop = subscribe(listener);
+
+  service.moveNode("c1", "a", { x: 30, y: 40 });
+  service.moveText("t1", { x: 5, y: 6 });
+
+  expect(read().categories.c1?.nodes.a).toEqual(node(30, 40));
+  expect(read().texts.t1).toEqual(text("c1", 5, 6));
+  expect(listener).toHaveBeenCalledTimes(2);
+  expect(before.categories.c1?.nodes.a).toEqual(node());
+  expect(COPY.file.categories.c1.nodes.a).toEqual(node());
+
+  stop();
+  service.moveNode("c1", "a", { x: 0, y: 0 });
+  expect(listener).toHaveBeenCalledTimes(2);
+});
+
+it("arranges the nodes of a category in memory", () => {
+  const file = {
+    ...COPY.file,
+    categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) },
+  };
+  const { read, service } = readOnlyLibrary({ ...COPY, file });
+  service.arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
+  const { a, b } = read().categories.c1?.nodes ?? {};
+  expect(b?.y).toBeGreaterThan(a?.y ?? Infinity);
+});
+
+it("moves nothing that the library does not hold", () => {
+  const { read, service } = readOnlyLibrary(COPY);
+  service.moveNode("c1", "gone", { x: 1, y: 2 });
+  service.moveNode("gone", "a", { x: 1, y: 2 });
+  service.moveText("constructor", { x: 1, y: 2 });
+  expect(read().categories).toEqual({ c1: category({ a: node() }, [], true), c2: category({}) });
+  expect(read().texts).toEqual({});
+  expect(Object).not.toHaveProperty("x");
+});
+
+it("raises on a change that comes with a move, and keeps the place", () => {
+  const { read, service } = readOnlyLibrary(COPY);
+  expect(() => unchecked(service).updateNode("c1", "a", { x: 9, name: "Mine" })).toThrow(REFUSAL);
+  expect(() => unchecked(service).deleteNode("c1", "a")).toThrow(REFUSAL);
+  expect(read().categories.c1?.nodes.a).toEqual(node());
+});
+
+it("changes the theme and the saved themes in memory", () => {
+  const { read, service } = readOnlyLibrary(COPY);
+  service.setThemePreset("night");
+  service.setThemeColour("node", "#112233");
+  service.setGrid(false);
+  expect(read().theme).toEqual({ preset: "night", grid: false, node: "#112233" });
+
+  service.saveTheme("Dusk");
+  expect(Object.values(read().themes)).toEqual([
+    { name: "Dusk", preset: "night", node: "#112233" },
+  ]);
+
+  service.setThemeColour("node", null);
+  expect(read().theme).toEqual({ preset: "night", grid: false });
+  service.deleteTheme(Object.keys(read().themes)[0] ?? "");
+  expect(read().themes).toEqual({});
+});
+
+it("raises on a removal outside the theme", () => {
+  const { read, service } = readOnlyLibrary(COPY);
+  expect(() => unchecked(service).deleteCategory("c2")).toThrow(REFUSAL);
+  expect(Object.keys(read().categories)).toEqual(["c1", "c2"]);
+});
+
+it("gives a copy of the library as it now stands", () => {
+  const texts = { t1: text("c1") };
+  const { copy, service } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  service.moveNode("c1", "a", { x: 30, y: 40 });
+  service.moveText("t1", { x: 5, y: 6 });
+  service.setThemePreset("paper");
+  expect(copy()).toEqual({
+    name: "Online",
+    file: {
+      version: 1,
+      theme: { preset: "paper", grid: true },
+      themes: {},
+      categories: { c1: category({ a: node(30, 40) }, [], true), c2: category({}) },
+      labels: COPY.file.labels,
+      texts: { t1: text("c1", 5, 6) },
+    },
+  });
 });

@@ -31,5 +31,10 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       closeView: async () => {},
       view: async () => null,
     },
+    {
+      load: () => {
+        throw new Error("The test must not use the example library.");
+      },
+    },
   );
 }

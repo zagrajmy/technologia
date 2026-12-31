@@ -5,6 +5,7 @@ import {
   NotSavedError,
   StaleCopyError,
   type FilePortProtocol,
+  type ExampleLibraryProtocol,
   type Id,
   type LibraryDTO,
   type LibraryIndexProtocol,
@@ -100,9 +101,17 @@ function setupWorkspace(
     closeView: vi.fn<SavedLibrariesGatewayProtocol["closeView"]>(async () => {}),
     view: vi.fn<SavedLibrariesGatewayProtocol["view"]>(async () => null),
   };
-  const service = new WorkspaceService(index, stores, files, saved);
+  const example = {
+    load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
+      version: 1,
+      categories: {},
+      labels: {},
+    })),
+  };
+  const service = new WorkspaceService(index, stores, files, saved, example);
   return {
     service,
+    example,
     index,
     stores,
     files,
@@ -1483,6 +1492,33 @@ describe("WorkspaceService", () => {
         [["labels", "l1"], VIEWED.file.labels.l1],
       ]),
     );
+  });
+
+  it("adds the example library as a new library with the name of the example", async () => {
+    const { service, example, opened, stored } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockResolvedValue(VIEWED.file);
+    await service.addExample();
+
+    const { currentId } = service.state();
+    expect(stored().libraries).toEqual([
+      ...TWO_LIBRARIES.libraries,
+      { id: currentId, name: "Example library" },
+    ]);
+    expect(opened.get(currentId)?.writer.put.mock.calls).toEqual(
+      expect.arrayContaining([
+        [["categories", "c1"], VIEWED.file.categories.c1],
+        [["labels", "l1"], VIEWED.file.labels.l1],
+      ]),
+    );
+  });
+
+  it("adds no library when the example does not load", async () => {
+    const { service, example, stored } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockRejectedValue(new Error("offline"));
+
+    await expect(service.addExample()).rejects.toThrow("offline");
+    expect(stored().libraries).toEqual(TWO_LIBRARIES.libraries);
+    expect(service.state().currentId).toBe("lib1");
   });
 
   it("writes no copy when the person opens another library before the new one is loaded", async () => {

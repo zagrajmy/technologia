@@ -2,6 +2,8 @@ import type { ShareTicketDTO } from "../../../pacts";
 
 const PREFIX = "#join?";
 const VIEW_PREFIX = "#view/";
+/** The address that adds the example library to the device. */
+export const DEMO_HASH = "#demo";
 
 export function buildShareLink(base: string, ticket: ShareTicketDTO): string {
   return `${base}${PREFIX}${new URLSearchParams({ ...ticket })}`;

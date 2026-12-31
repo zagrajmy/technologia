@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { CanvasState } from "./canvas";
 
-import { RefusalError, type LibraryCopyDTO } from "../../../pacts";
+import { RefusalError, type LibraryCopyDTO, type ReadOnlyLibraryProtocol } from "../../../pacts";
 import { LibraryView } from "./LibraryView";
-import { useOverlays } from "./overlays";
+import { besideSidebar, useOverlays } from "./overlays";
 import { useServices } from "./services";
 import { CategoryRow, CommandsButton } from "./Sidebar";
+import { ViewedThemePanel } from "./ThemePanel";
 import { Button } from "./ui/button";
 
 /** Where the answer of the save service stands. */
@@ -14,11 +15,13 @@ type Step =
   | { kind: "asking" }
   | { kind: "missing" }
   | { kind: "refused"; message: string }
-  | { kind: "loaded"; copy: LibraryCopyDTO; canvas: CanvasState };
+  | { kind: "loaded"; viewed: ReadOnlyLibraryProtocol };
 
 /**
  * The page of a view link: the saved library as the app shows a library, with
- * no control that changes it. The one action copies the library to this device.
+ * no control that changes its content. A person can move the nodes and the
+ * texts and change the theme, and the page keeps none of it. The one action
+ * that keeps something copies the library, as the page shows it, to this device.
  */
 export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   const services = useServices();
@@ -34,11 +37,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
     services.workspace.view(token).then(
       (copy) => {
         if (!current) return;
-        setStep(
-          copy
-            ? { kind: "loaded", copy, canvas: { ...services.readOnly(copy), editable: false } }
-            : { kind: "missing" },
-        );
+        setStep(copy ? { kind: "loaded", viewed: services.readOnly(copy) } : { kind: "missing" });
       },
       (error: unknown) => {
         if (!current) return;
@@ -102,26 +101,50 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
         </main>
       );
     case "loaded": {
-      const { copy, canvas } = step;
+      const { viewed } = step;
       return (
-        <LibraryView
-          canvas={canvas}
-          sidebar={{
-            header: (
-              <>
-                <p className="truncate px-2">{canvas.library.meta.name || "Untitled library"}</p>
-                <CommandsButton>Search</CommandsButton>
-              </>
-            ),
-            Row: CategoryRow,
-            footer: (
-              <Button disabled={copying} onClick={() => copyToDevice(copy)}>
-                Copy to my libraries
-              </Button>
-            ),
-          }}
+        <ViewedLibrary
+          viewed={viewed}
+          footer={
+            <Button disabled={copying} onClick={() => copyToDevice(viewed.copy())}>
+              Copy to my libraries
+            </Button>
+          }
         />
       );
     }
   }
+}
+
+/** The library of the link, shown again after each move and each change of the theme. */
+function ViewedLibrary({ viewed, footer }: { viewed: ReadOnlyLibraryProtocol; footer: ReactNode }) {
+  const { popover } = useOverlays();
+  const library = useSyncExternalStore(viewed.subscribe, viewed.read);
+  const canvas = useMemo<CanvasState>(
+    () => ({ library, service: viewed.service, editable: false }),
+    [library, viewed],
+  );
+  return (
+    <LibraryView
+      canvas={canvas}
+      sidebar={{
+        header: (
+          <>
+            <p className="truncate px-2">{library.meta.name || "Untitled library"}</p>
+            <CommandsButton>Search</CommandsButton>
+            <Button
+              variant="outline"
+              className="justify-start"
+              aria-haspopup="dialog"
+              onClick={() => popover(besideSidebar(), <ViewedThemePanel viewed={viewed} />)}
+            >
+              Theme…
+            </Button>
+          </>
+        ),
+        Row: CategoryRow,
+        footer,
+      }}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 
-import type { LibraryDTO, LibraryReaderProtocol, LibraryServiceProtocol } from "../../../pacts";
+import type { LibraryDTO, LibraryServiceProtocol, LibraryViewerProtocol } from "../../../pacts";
 
 /** The library of a page that may change it. */
 export interface EditorState {
@@ -10,12 +10,15 @@ export interface EditorState {
   editable: true;
 }
 
-/** The library of a page that may not change it, such as the page of a view link. */
+/**
+ * The library of a page that may not change it, such as the page of a view link.
+ * The page may move the nodes and the texts and change the theme, and nothing keeps these changes.
+ */
 export interface ReaderState {
   library: LibraryDTO;
-  /** Reads `library`. */
-  service: LibraryReaderProtocol;
-  /** The page shows no control that changes the library. */
+  /** Reads `library`, moves its nodes and its texts, and changes its theme. */
+  service: LibraryViewerProtocol;
+  /** The page shows no control that changes the library, but the controls that move a node or a text. */
   editable: false;
 }
 
@@ -34,5 +37,12 @@ export function useCanvas(): CanvasState {
 export function useEditor(): EditorState {
   const state = useCanvas();
   if (!state.editable) throw new Error("This page may not change its library.");
+  return state;
+}
+
+/** The library of the page, for a part that only moves its nodes and its texts. Raises on a page that may change its library. */
+export function useReader(): ReaderState {
+  const state = useCanvas();
+  if (state.editable) throw new Error("This page may change its library.");
   return state;
 }

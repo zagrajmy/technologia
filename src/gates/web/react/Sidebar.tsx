@@ -95,7 +95,18 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
     <SidebarShell>
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
         <SidebarHeader className="gap-2 p-3">
-          <p className="px-2 text-2xl font-semibold tracking-tight">Technologia</p>
+          <a
+            className="px-2 text-2xl font-semibold tracking-tight"
+            href={location.pathname + location.search}
+            onClick={(event) => {
+              // A load of the address would end a share and the undo history, so the page only drops the hash.
+              event.preventDefault();
+              history.replaceState(null, "", event.currentTarget.href);
+              dispatchEvent(new HashChangeEvent("hashchange"));
+            }}
+          >
+            Technologia
+          </a>
           {header}
         </SidebarHeader>
 

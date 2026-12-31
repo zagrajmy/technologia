@@ -63,6 +63,10 @@ Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.
   replaces the one with the same id, so importing an old export removes the
   nodes added since. [The file format](https://technologia.fancysnake.dev/file-format/) is written so
   that you can paste it into a language model and ask for a whole tree.
+- **Example library.** Add `#demo` to the address of the app. The app adds an
+  example library to your device and opens it: spells of four elements and
+  the technology of a space colony, with notes that explain the app. The
+  library is yours, and nobody else sees your changes.
 
 <!-- --8<-- [start:menus] -->
 

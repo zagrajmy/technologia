@@ -1,0 +1,1727 @@
+{
+  "version": 1,
+  "theme": {
+    "preset": "paper",
+    "background": "#edf5ed",
+    "text": "#12301a",
+    "link": "#5f7f64",
+    "ink": "#12301a",
+    "selected": "#008000",
+    "grid": true
+  },
+  "themes": {
+    "meadow": {
+      "name": "Łąka",
+      "preset": "paper",
+      "background": "#edf5ed",
+      "text": "#12301a",
+      "link": "#5f7f64",
+      "ink": "#12301a",
+      "selected": "#008000"
+    },
+    "deep-space": {
+      "name": "Głęboki kosmos",
+      "preset": "night",
+      "background": "#0b1026",
+      "node": "#1b2350",
+      "selected": "#f59f00"
+    }
+  },
+  "labels": {
+    "have": {
+      "name": "Mam",
+      "sign": "★",
+      "colour": "#2f9e44"
+    },
+    "next": {
+      "name": "Chcę następne",
+      "sign": "→",
+      "colour": "#1971c2"
+    },
+    "risky": {
+      "name": "Niebezpieczne",
+      "sign": "!",
+      "colour": "#c92a2a"
+    }
+  },
+  "texts": {
+    "fire-heading": {
+      "categoryId": "fire",
+      "text": "Ogień",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "fire-welcome": {
+      "categoryId": "fire",
+      "text": "Technologia to aplikacja do drzewek rozwoju. Ta biblioteka to przykład: zmień w niej wszystko albo usuń ją i zacznij własną.",
+      "x": 1008,
+      "y": 0,
+      "size": "note"
+    },
+    "fire-select": {
+      "categoryId": "fire",
+      "text": "Kliknij węzeł. Płótno pokoloruje to, czego on wymaga, i to, co odblokowuje. Prawy panel pokaże jego szczegóły.",
+      "x": 1008,
+      "y": 140,
+      "size": "note"
+    },
+    "fire-shapes": {
+      "categoryId": "fire",
+      "text": "Kształt oznacza rodzaj węzła. Tutaj pigułka to pierwsze zaklęcie, sześciokąt to atak, a romb to obrona.",
+      "x": 1008,
+      "y": 280,
+      "size": "note"
+    },
+    "fire-reference": {
+      "categoryId": "fire",
+      "text": "Węzeł z przerywaną ramką to referencja: Wir powietrzny należy do kategorii Magia: Powietrze. Kliknij na nim nazwę kategorii, aby tam przejść.",
+      "x": 1008,
+      "y": 420,
+      "size": "note"
+    },
+    "fire-edit": {
+      "categoryId": "fire",
+      "text": "Kliknij płótno dwa razy, aby dodać węzeł. Przeciągnij od dolnej kropki węzła do górnej kropki innego, aby je połączyć.",
+      "x": 1008,
+      "y": 560,
+      "size": "note"
+    },
+    "water-heading": {
+      "categoryId": "water",
+      "text": "Woda",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "water-labels": {
+      "categoryId": "water",
+      "text": "Etykieta oznacza węzły. ★ jest na zaklęciach, które ten mag zna, a → na tych, które planuje. Kliknij węzeł prawym przyciskiem, aby ustawić etykiety.",
+      "x": 1128,
+      "y": 0,
+      "size": "note"
+    },
+    "water-next": {
+      "categoryId": "water",
+      "text": "Kliknij etykietę ★ w prawym panelu. Płótno podświetli każde zaklęcie, które odblokowują znane zaklęcia: następne kroki.",
+      "x": 1128,
+      "y": 140,
+      "size": "note"
+    },
+    "water-reference": {
+      "categoryId": "water",
+      "text": "Podgrzanie wody wymaga Stworzenia ognia z kategorii Magia: Ogień. Aby dodać taką referencję, kliknij węzeł prawym przyciskiem i wybierz \"Require a node of another category…\".",
+      "x": 1128,
+      "y": 280,
+      "size": "note"
+    },
+    "air-heading": {
+      "categoryId": "air",
+      "text": "Powietrze",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "air-search": {
+      "categoryId": "air",
+      "text": "Naciśnij Ctrl+K, aby szukać. Wpisz \"burza\", aby znaleźć węzeł, albo nazwę akcji, aby ją wykonać.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "air-arrange": {
+      "categoryId": "air",
+      "text": "Poprzesuwaj węzły, a potem kliknij \"Arrange to fit\" w lewym górnym rogu. Ctrl+Z cofa zmianę.",
+      "x": 768,
+      "y": 140,
+      "size": "note"
+    },
+    "earth-heading": {
+      "categoryId": "earth",
+      "text": "Ziemia",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "earth-empty": {
+      "categoryId": "earth",
+      "text": "Ten mag nie zna zaklęć Ziemi, więc żaden węzeł nie ma tu znaku ★. Zaznacz Wyczucie ziemi i ustaw \"Marked as\" w prawym panelu.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "earth-text": {
+      "categoryId": "earth",
+      "text": "Ten wiersz to notatka, a \"Ziemia\" to nagłówek. Kliknij płótno prawym przyciskiem, aby dodać tekst. Kliknij tekst dwa razy, aby go zmienić.",
+      "x": 768,
+      "y": 140,
+      "size": "note"
+    },
+    "steam-heading": {
+      "categoryId": "mixed",
+      "text": "Para",
+      "x": 120,
+      "y": -80,
+      "size": "heading"
+    },
+    "mud-heading": {
+      "categoryId": "mixed",
+      "text": "Błoto",
+      "x": 1000,
+      "y": -80,
+      "size": "heading"
+    },
+    "lava-heading": {
+      "categoryId": "mixed",
+      "text": "Lawa",
+      "x": 1880,
+      "y": -80,
+      "size": "heading"
+    },
+    "lightning-heading": {
+      "categoryId": "mixed",
+      "text": "Błyskawica",
+      "x": 120,
+      "y": 540,
+      "size": "heading"
+    },
+    "sand-heading": {
+      "categoryId": "mixed",
+      "text": "Piasek",
+      "x": 1000,
+      "y": 540,
+      "size": "heading"
+    },
+    "mixed-trees": {
+      "categoryId": "mixed",
+      "text": "Jedna kategoria może zawierać kilka drzew. Każde drzewo łączy tu dwa żywioły, więc każde zaczyna się od dwóch referencji.",
+      "x": 1760,
+      "y": 620,
+      "size": "note"
+    },
+    "mixed-original": {
+      "categoryId": "mixed",
+      "text": "Referencja pokazuje nazwę, etykiety i kształt oryginału. Oznacz Stworzenie ognia w kategorii Magia: Ogień, a znak pojawi się także tutaj.",
+      "x": 1760,
+      "y": 760,
+      "size": "note"
+    },
+    "colony-heading": {
+      "categoryId": "colony",
+      "text": "Kolonia",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "colony-other": {
+      "categoryId": "colony",
+      "text": "Drzewo pasuje do wszystkiego, gdzie jedna rzecz odblokowuje następną. To drzewo planuje technikę ludu, który zasiedla nową planetę.",
+      "x": 1056,
+      "y": 0,
+      "size": "note"
+    },
+    "colony-board": {
+      "categoryId": "colony",
+      "text": "Ta kategoria jest przypięta. Kliknij \"Pinned board\" w panelu bocznym, aby zobaczyć wszystkie przypięte kategorie na jednym płótnie.",
+      "x": 1056,
+      "y": 140,
+      "size": "note"
+    },
+    "colony-milestone": {
+      "categoryId": "colony",
+      "text": "W kategoriach Technika romb to kamień milowy. Zaznacz Miasto, aby zobaczyć wszystko, czego ono wymaga.",
+      "x": 1056,
+      "y": 560,
+      "size": "note"
+    },
+    "science-heading": {
+      "categoryId": "science",
+      "text": "Nauka",
+      "x": 240,
+      "y": -80,
+      "size": "heading"
+    },
+    "science-both-ways": {
+      "categoryId": "science",
+      "text": "Referencje działają w obie strony. Nauka zaczyna się od Placówki z kategorii Technika: Kolonia, a kolonia potrzebuje stąd Automatyzacji i Fuzji.",
+      "x": 768,
+      "y": 0,
+      "size": "note"
+    },
+    "science-share": {
+      "categoryId": "science",
+      "text": "Aby planować z innymi, kliknij \"Share\" w panelu bocznym. Każdy, kto ma link, widzi każdą zmianę od razu.",
+      "x": 768,
+      "y": 280,
+      "size": "note"
+    },
+    "travel-heading": {
+      "categoryId": "travel",
+      "text": "Podróże",
+      "x": 120,
+      "y": -80,
+      "size": "heading"
+    },
+    "travel-risky": {
+      "categoryId": "travel",
+      "text": "Etykieta ! oznacza to, co może pójść bardzo źle. Etykiety określasz ty: kliknij \"+ Label\" w prawym panelu.",
+      "x": 936,
+      "y": 560,
+      "size": "note"
+    },
+    "travel-file": {
+      "categoryId": "travel",
+      "text": "Menu biblioteki eksportuje bibliotekę do pliku JSON. Strona o formacie pliku jest napisana tak, żeby model językowy mógł napisać drzewo dla ciebie.",
+      "x": 936,
+      "y": 140,
+      "size": "note"
+    },
+    "planet-heading": {
+      "categoryId": "planet",
+      "text": "Kształtowanie planety",
+      "x": 360,
+      "y": -80,
+      "size": "heading"
+    },
+    "planet-goal": {
+      "categoryId": "planet",
+      "text": "Ostatnie drzewo korzysta ze wszystkich pozostałych: każdy węzeł górnego rzędu to referencja do innej kategorii Technika.",
+      "x": 1008,
+      "y": 0,
+      "size": "note"
+    },
+    "planet-path": {
+      "categoryId": "planet",
+      "text": "Zaznacz Nowy dom, a potem idź po liście \"Requires\" w prawym panelu, krok po kroku, aż do Placówki.",
+      "x": 1008,
+      "y": 840,
+      "size": "note"
+    }
+  },
+  "categories": {
+    "fire": {
+      "name": "Magia: Ogień",
+      "pinned": true,
+      "nodes": {
+        "spark": {
+          "name": "Iskra",
+          "description": "Płomień mały jak płomień świecy. Pierwsze zaklęcie żywiołu.",
+          "x": 360,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "create-fire": {
+          "name": "Stworzenie ognia",
+          "description": "Tworzy ogień, który płonie bez paliwa.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "shape-fire": {
+          "name": "Kształtowanie ognia",
+          "description": "Przesuwa ogień i zmienia jego kształt.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "heat": {
+          "name": "Ciepło",
+          "description": "Ogrzewa przedmiot, aż stanie się gorący.",
+          "x": 480,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "quench-fire": {
+          "name": "Zgaszenie ognia",
+          "description": "Gasi ogień.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "fire-bolt": {
+          "name": "Ognisty pocisk",
+          "description": "Rzuca strzałę płomienia w jeden cel.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          },
+          "shape": "hexagon"
+        },
+        "wall-of-fire": {
+          "name": "Ściana ognia",
+          "description": "Linia płomieni, która zostaje tam, gdzie ją postawisz.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "fire-ward": {
+          "name": "Ochrona przed ogniem",
+          "description": "Ogień i żar nie ranią chronionej osoby.",
+          "x": 720,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "fireball": {
+          "name": "Kula ognia",
+          "description": "Kula ognia, która wybucha tam, gdzie upadnie.",
+          "x": 0,
+          "y": 420,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "flame-cloak": {
+          "name": "Płaszcz płomieni",
+          "description": "Płomienie okrywają cię i parzą każdego, kto cię dotknie.",
+          "x": 480,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "whirlwind-ref": {
+          "x": 240,
+          "y": 420,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "whirlwind"
+          }
+        },
+        "flame-tornado": {
+          "name": "Ogniste tornado",
+          "description": "Wirujący słup ognia, który idzie tam, gdzie go poślesz.",
+          "x": 120,
+          "y": 560,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "spark>create-fire": {
+          "source": "spark",
+          "target": "create-fire"
+        },
+        "spark>shape-fire": {
+          "source": "spark",
+          "target": "shape-fire"
+        },
+        "spark>heat": {
+          "source": "spark",
+          "target": "heat"
+        },
+        "spark>quench-fire": {
+          "source": "spark",
+          "target": "quench-fire"
+        },
+        "create-fire>fire-bolt": {
+          "source": "create-fire",
+          "target": "fire-bolt"
+        },
+        "shape-fire>fire-bolt": {
+          "source": "shape-fire",
+          "target": "fire-bolt"
+        },
+        "shape-fire>wall-of-fire": {
+          "source": "shape-fire",
+          "target": "wall-of-fire"
+        },
+        "heat>fire-ward": {
+          "source": "heat",
+          "target": "fire-ward"
+        },
+        "quench-fire>fire-ward": {
+          "source": "quench-fire",
+          "target": "fire-ward"
+        },
+        "fire-bolt>fireball": {
+          "source": "fire-bolt",
+          "target": "fireball"
+        },
+        "wall-of-fire>flame-cloak": {
+          "source": "wall-of-fire",
+          "target": "flame-cloak"
+        },
+        "fire-ward>flame-cloak": {
+          "source": "fire-ward",
+          "target": "flame-cloak"
+        },
+        "fireball>flame-tornado": {
+          "source": "fireball",
+          "target": "flame-tornado"
+        },
+        "whirlwind-ref>flame-tornado": {
+          "source": "whirlwind-ref",
+          "target": "flame-tornado"
+        }
+      }
+    },
+    "water": {
+      "name": "Magia: Woda",
+      "pinned": false,
+      "nodes": {
+        "find-water": {
+          "name": "Znalezienie wody",
+          "description": "Mówi ci, gdzie jest najbliższa woda.",
+          "x": 360,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "create-fire-ref": {
+          "x": 0,
+          "y": 140,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "create-fire"
+          }
+        },
+        "create-water": {
+          "name": "Stworzenie wody",
+          "description": "Napełnia naczynie czystą wodą.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "shape-water": {
+          "name": "Kształtowanie wody",
+          "description": "Przesuwa wodę i utrzymuje ją w kształcie.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "purify-water": {
+          "name": "Oczyszczenie wody",
+          "description": "Sprawia, że brudną albo słoną wodę można pić.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "heat-water": {
+          "name": "Podgrzanie wody",
+          "description": "Ogrzewa wodę aż do wrzenia.",
+          "x": 120,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "water-jet": {
+          "name": "Strumień wody",
+          "description": "Silny strumień wody, który przewraca cel.",
+          "x": 360,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "chill-water": {
+          "name": "Schłodzenie wody",
+          "description": "Chłodzi wodę, aż zamarznie.",
+          "x": 600,
+          "y": 280,
+          "labels": {}
+        },
+        "breathe-water": {
+          "name": "Oddychanie pod wodą",
+          "description": "Pozwala człowiekowi oddychać pod wodą.",
+          "x": 840,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "tidal-wave": {
+          "name": "Fala przypływu",
+          "description": "Fala, która zmiata całe pole.",
+          "x": 240,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "ice-shard": {
+          "name": "Lodowy odłamek",
+          "description": "Rzuca ostrzem z lodu.",
+          "x": 480,
+          "y": 420,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "wall-of-ice": {
+          "name": "Ściana lodu",
+          "description": "Gruba ściana lodu, która zatrzymuje ciosy i strzały.",
+          "x": 720,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "find-water>create-water": {
+          "source": "find-water",
+          "target": "create-water"
+        },
+        "find-water>shape-water": {
+          "source": "find-water",
+          "target": "shape-water"
+        },
+        "find-water>purify-water": {
+          "source": "find-water",
+          "target": "purify-water"
+        },
+        "create-fire-ref>heat-water": {
+          "source": "create-fire-ref",
+          "target": "heat-water"
+        },
+        "create-water>heat-water": {
+          "source": "create-water",
+          "target": "heat-water"
+        },
+        "shape-water>water-jet": {
+          "source": "shape-water",
+          "target": "water-jet"
+        },
+        "shape-water>chill-water": {
+          "source": "shape-water",
+          "target": "chill-water"
+        },
+        "purify-water>breathe-water": {
+          "source": "purify-water",
+          "target": "breathe-water"
+        },
+        "create-water>tidal-wave": {
+          "source": "create-water",
+          "target": "tidal-wave"
+        },
+        "water-jet>tidal-wave": {
+          "source": "water-jet",
+          "target": "tidal-wave"
+        },
+        "water-jet>ice-shard": {
+          "source": "water-jet",
+          "target": "ice-shard"
+        },
+        "chill-water>ice-shard": {
+          "source": "chill-water",
+          "target": "ice-shard"
+        },
+        "chill-water>wall-of-ice": {
+          "source": "chill-water",
+          "target": "wall-of-ice"
+        }
+      }
+    },
+    "air": {
+      "name": "Magia: Powietrze",
+      "pinned": false,
+      "nodes": {
+        "breeze": {
+          "name": "Powiew",
+          "description": "Lekki wiatr z twojej dłoni.",
+          "x": 240,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "shape-air": {
+          "name": "Kształtowanie powietrza",
+          "description": "Obraca i popycha powietrze wokół ciebie.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "create-air": {
+          "name": "Stworzenie powietrza",
+          "description": "Napełnia zamknięte miejsce świeżym powietrzem.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "still-air": {
+          "name": "Uciszenie powietrza",
+          "description": "Zatrzymuje wiatr i odbiera powietrzu dźwięk.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "gust": {
+          "name": "Podmuch",
+          "description": "Uderzenie wiatru, które odrzuca cel.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          },
+          "shape": "hexagon"
+        },
+        "whirlwind": {
+          "name": "Wir powietrzny",
+          "description": "Wirujący słup powietrza.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "air-shield": {
+          "name": "Tarcza powietrza",
+          "description": "Twarde powietrze, które odbija strzały.",
+          "x": 480,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "storm": {
+          "name": "Burza",
+          "description": "Wiatr i deszcz nad dużym obszarem.",
+          "x": 120,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "flight": {
+          "name": "Lot",
+          "description": "Podnosi cię i niesie przez powietrze.",
+          "x": 360,
+          "y": 420,
+          "labels": {}
+        }
+      },
+      "edges": {
+        "breeze>shape-air": {
+          "source": "breeze",
+          "target": "shape-air"
+        },
+        "breeze>create-air": {
+          "source": "breeze",
+          "target": "create-air"
+        },
+        "breeze>still-air": {
+          "source": "breeze",
+          "target": "still-air"
+        },
+        "shape-air>gust": {
+          "source": "shape-air",
+          "target": "gust"
+        },
+        "shape-air>whirlwind": {
+          "source": "shape-air",
+          "target": "whirlwind"
+        },
+        "create-air>whirlwind": {
+          "source": "create-air",
+          "target": "whirlwind"
+        },
+        "shape-air>air-shield": {
+          "source": "shape-air",
+          "target": "air-shield"
+        },
+        "still-air>air-shield": {
+          "source": "still-air",
+          "target": "air-shield"
+        },
+        "gust>storm": {
+          "source": "gust",
+          "target": "storm"
+        },
+        "whirlwind>storm": {
+          "source": "whirlwind",
+          "target": "storm"
+        },
+        "whirlwind>flight": {
+          "source": "whirlwind",
+          "target": "flight"
+        },
+        "air-shield>flight": {
+          "source": "air-shield",
+          "target": "flight"
+        }
+      }
+    },
+    "earth": {
+      "name": "Magia: Ziemia",
+      "pinned": false,
+      "nodes": {
+        "sense-earth": {
+          "name": "Wyczucie ziemi",
+          "description": "Mówi ci, co leży pod twoimi stopami.",
+          "x": 240,
+          "y": 0,
+          "labels": {},
+          "shape": "pill"
+        },
+        "shape-earth": {
+          "name": "Kształtowanie ziemi",
+          "description": "Przesuwa glebę i luźne kamienie.",
+          "x": 0,
+          "y": 140,
+          "labels": {}
+        },
+        "create-earth": {
+          "name": "Stworzenie ziemi",
+          "description": "Tworzy dobrą glebę z niczego.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "crumble": {
+          "name": "Skruszenie",
+          "description": "Kruszy kamień na piasek.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "stone-fist": {
+          "name": "Kamienna pięść",
+          "description": "Pięść ze skały, która wychodzi z ziemi.",
+          "x": 0,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "wall-of-stone": {
+          "name": "Ściana kamienia",
+          "description": "Wznosi ścianę ze skały.",
+          "x": 240,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "tunnel": {
+          "name": "Tunel",
+          "description": "Otwiera przejście przez ziemię albo skałę.",
+          "x": 480,
+          "y": 280,
+          "labels": {}
+        },
+        "stone-skin": {
+          "name": "Kamienna skóra",
+          "description": "Twoja skóra staje się twarda jak skała.",
+          "x": 240,
+          "y": 420,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "earthquake": {
+          "name": "Trzęsienie ziemi",
+          "description": "Trzęsie ziemią i przewraca mury.",
+          "x": 480,
+          "y": 420,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "sense-earth>shape-earth": {
+          "source": "sense-earth",
+          "target": "shape-earth"
+        },
+        "sense-earth>create-earth": {
+          "source": "sense-earth",
+          "target": "create-earth"
+        },
+        "sense-earth>crumble": {
+          "source": "sense-earth",
+          "target": "crumble"
+        },
+        "shape-earth>stone-fist": {
+          "source": "shape-earth",
+          "target": "stone-fist"
+        },
+        "shape-earth>wall-of-stone": {
+          "source": "shape-earth",
+          "target": "wall-of-stone"
+        },
+        "create-earth>wall-of-stone": {
+          "source": "create-earth",
+          "target": "wall-of-stone"
+        },
+        "shape-earth>tunnel": {
+          "source": "shape-earth",
+          "target": "tunnel"
+        },
+        "crumble>tunnel": {
+          "source": "crumble",
+          "target": "tunnel"
+        },
+        "wall-of-stone>stone-skin": {
+          "source": "wall-of-stone",
+          "target": "stone-skin"
+        },
+        "stone-fist>earthquake": {
+          "source": "stone-fist",
+          "target": "earthquake"
+        },
+        "tunnel>earthquake": {
+          "source": "tunnel",
+          "target": "earthquake"
+        }
+      }
+    },
+    "mixed": {
+      "name": "Magia: Mieszane żywioły",
+      "pinned": false,
+      "nodes": {
+        "steam-a": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "create-fire"
+          }
+        },
+        "steam-b": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "water",
+            "nodeId": "create-water"
+          }
+        },
+        "steam-cloud": {
+          "name": "Obłok pary",
+          "description": "Gorąca mgła, która cię ukrywa i parzy gołą skórę.",
+          "x": 120,
+          "y": 140,
+          "labels": {}
+        },
+        "scalding-jet": {
+          "name": "Parzący strumień",
+          "description": "Strumień pary pod ciśnieniem.",
+          "x": 120,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "mud-a": {
+          "x": 880,
+          "y": 0,
+          "ref": {
+            "categoryId": "water",
+            "nodeId": "shape-water"
+          }
+        },
+        "mud-b": {
+          "x": 1120,
+          "y": 0,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "shape-earth"
+          }
+        },
+        "mud": {
+          "name": "Błoto",
+          "description": "Zmienia twardy grunt w głębokie błoto.",
+          "x": 1000,
+          "y": 140,
+          "labels": {}
+        },
+        "quicksand": {
+          "name": "Ruchome piaski",
+          "description": "Grunt wciąga każdego, kto na nim stoi.",
+          "x": 1000,
+          "y": 280,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "lava-a": {
+          "x": 1760,
+          "y": 0,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "heat"
+          }
+        },
+        "lava-b": {
+          "x": 2000,
+          "y": 0,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "create-earth"
+          }
+        },
+        "molten-rock": {
+          "name": "Stopiona skała",
+          "description": "Topi kamień, aż zacznie płynąć.",
+          "x": 1880,
+          "y": 140,
+          "labels": {}
+        },
+        "lava-flow": {
+          "name": "Potok lawy",
+          "description": "Rzeka stopionej skały.",
+          "x": 1880,
+          "y": 280,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "lightning-a": {
+          "x": 0,
+          "y": 620,
+          "ref": {
+            "categoryId": "fire",
+            "nodeId": "fire-bolt"
+          }
+        },
+        "lightning-b": {
+          "x": 240,
+          "y": 620,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "storm"
+          }
+        },
+        "lightning": {
+          "name": "Błyskawica",
+          "description": "Piorun z nieba w jeden cel.",
+          "x": 120,
+          "y": 760,
+          "labels": {},
+          "shape": "hexagon"
+        },
+        "chain-lightning": {
+          "name": "Łańcuch błyskawic",
+          "description": "Piorun skacze od celu do celu.",
+          "x": 120,
+          "y": 900,
+          "labels": {
+            "risky": true
+          },
+          "shape": "hexagon"
+        },
+        "sand-a": {
+          "x": 880,
+          "y": 620,
+          "ref": {
+            "categoryId": "air",
+            "nodeId": "gust"
+          }
+        },
+        "sand-b": {
+          "x": 1120,
+          "y": 620,
+          "ref": {
+            "categoryId": "earth",
+            "nodeId": "crumble"
+          }
+        },
+        "dust-cloud": {
+          "name": "Chmura pyłu",
+          "description": "Pył, który oślepia każdego, kto jest w środku.",
+          "x": 1000,
+          "y": 760,
+          "labels": {}
+        },
+        "sandstorm": {
+          "name": "Burza piaskowa",
+          "description": "Wiatr i piasek, które zdzierają farbę z drewna.",
+          "x": 1000,
+          "y": 900,
+          "labels": {},
+          "shape": "hexagon"
+        }
+      },
+      "edges": {
+        "steam-a>steam-cloud": {
+          "source": "steam-a",
+          "target": "steam-cloud"
+        },
+        "steam-b>steam-cloud": {
+          "source": "steam-b",
+          "target": "steam-cloud"
+        },
+        "steam-cloud>scalding-jet": {
+          "source": "steam-cloud",
+          "target": "scalding-jet"
+        },
+        "mud-a>mud": {
+          "source": "mud-a",
+          "target": "mud"
+        },
+        "mud-b>mud": {
+          "source": "mud-b",
+          "target": "mud"
+        },
+        "mud>quicksand": {
+          "source": "mud",
+          "target": "quicksand"
+        },
+        "lava-a>molten-rock": {
+          "source": "lava-a",
+          "target": "molten-rock"
+        },
+        "lava-b>molten-rock": {
+          "source": "lava-b",
+          "target": "molten-rock"
+        },
+        "molten-rock>lava-flow": {
+          "source": "molten-rock",
+          "target": "lava-flow"
+        },
+        "lightning-a>lightning": {
+          "source": "lightning-a",
+          "target": "lightning"
+        },
+        "lightning-b>lightning": {
+          "source": "lightning-b",
+          "target": "lightning"
+        },
+        "lightning>chain-lightning": {
+          "source": "lightning",
+          "target": "chain-lightning"
+        },
+        "sand-a>dust-cloud": {
+          "source": "sand-a",
+          "target": "dust-cloud"
+        },
+        "sand-b>dust-cloud": {
+          "source": "sand-b",
+          "target": "dust-cloud"
+        },
+        "dust-cloud>sandstorm": {
+          "source": "dust-cloud",
+          "target": "sandstorm"
+        }
+      }
+    },
+    "colony": {
+      "name": "Technika: Kolonia",
+      "pinned": true,
+      "nodes": {
+        "outpost": {
+          "name": "Placówka",
+          "description": "Posadź kapsułę z zarodkiem kolonii i wznieś pierwsze schronienie.",
+          "x": 240,
+          "y": 0,
+          "labels": {
+            "have": true
+          },
+          "shape": "pill"
+        },
+        "ore-mine": {
+          "name": "Kopalnia rudy",
+          "description": "Wydobywaj metal ze skorupy planety.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "spore-farm": {
+          "name": "Farma zarodników",
+          "description": "Hoduj żywność w szczelnych kadziach.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "sun-membrane": {
+          "name": "Membrana słoneczna",
+          "description": "Szeroka błona, która pije światło słońca i daje energię.",
+          "x": 480,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "automation-ref": {
+          "x": -240,
+          "y": 280,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "automation"
+          }
+        },
+        "smelter": {
+          "name": "Huta",
+          "description": "Zmieniaj rudę w metal.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "habitat-dome": {
+          "name": "Kopuła mieszkalna",
+          "description": "Szczelna kopuła, w której mieszka tysiąc kolonistów.",
+          "x": 240,
+          "y": 280,
+          "labels": {}
+        },
+        "fusion-ref": {
+          "x": 720,
+          "y": 280,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "fusion"
+          }
+        },
+        "assembler": {
+          "name": "Montownia",
+          "description": "Fabryka, która buduje maszyny bez pomocy rąk.",
+          "x": -120,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion-plant": {
+          "name": "Elektrownia fuzyjna",
+          "description": "Energia dla całego miasta.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "city": {
+          "name": "Miasto",
+          "description": "Kopuły połączone w jedną osadę.",
+          "x": 240,
+          "y": 560,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "outpost>ore-mine": {
+          "source": "outpost",
+          "target": "ore-mine"
+        },
+        "outpost>spore-farm": {
+          "source": "outpost",
+          "target": "spore-farm"
+        },
+        "outpost>sun-membrane": {
+          "source": "outpost",
+          "target": "sun-membrane"
+        },
+        "ore-mine>smelter": {
+          "source": "ore-mine",
+          "target": "smelter"
+        },
+        "sun-membrane>smelter": {
+          "source": "sun-membrane",
+          "target": "smelter"
+        },
+        "spore-farm>habitat-dome": {
+          "source": "spore-farm",
+          "target": "habitat-dome"
+        },
+        "sun-membrane>habitat-dome": {
+          "source": "sun-membrane",
+          "target": "habitat-dome"
+        },
+        "automation-ref>assembler": {
+          "source": "automation-ref",
+          "target": "assembler"
+        },
+        "smelter>assembler": {
+          "source": "smelter",
+          "target": "assembler"
+        },
+        "fusion-ref>fusion-plant": {
+          "source": "fusion-ref",
+          "target": "fusion-plant"
+        },
+        "sun-membrane>fusion-plant": {
+          "source": "sun-membrane",
+          "target": "fusion-plant"
+        },
+        "assembler>city": {
+          "source": "assembler",
+          "target": "city"
+        },
+        "habitat-dome>city": {
+          "source": "habitat-dome",
+          "target": "city"
+        },
+        "fusion-plant>city": {
+          "source": "fusion-plant",
+          "target": "city"
+        }
+      }
+    },
+    "science": {
+      "name": "Technika: Nauka",
+      "pinned": false,
+      "nodes": {
+        "outpost-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "outpost"
+          }
+        },
+        "field-lab": {
+          "name": "Laboratorium polowe",
+          "description": "Namiot z przyrządami. Każde badanie zaczyna się tutaj.",
+          "x": 240,
+          "y": 140,
+          "labels": {
+            "have": true
+          }
+        },
+        "materials": {
+          "name": "Materiały",
+          "description": "Stopy i szkło do trudnych miejsc.",
+          "x": 0,
+          "y": 280,
+          "labels": {
+            "have": true
+          }
+        },
+        "xenobiology": {
+          "name": "Ksenobiologia",
+          "description": "Jak działa życie tej planety.",
+          "x": 240,
+          "y": 280,
+          "labels": {
+            "next": true
+          }
+        },
+        "field-physics": {
+          "name": "Fizyka pól",
+          "description": "Grawitacja i magnetyzm jako narzędzia.",
+          "x": 480,
+          "y": 280,
+          "labels": {}
+        },
+        "automation": {
+          "name": "Automatyzacja",
+          "description": "Maszyny, które wykonują zadanie bez operatora.",
+          "x": 0,
+          "y": 420,
+          "labels": {}
+        },
+        "gene-weaving": {
+          "name": "Tkanie genów",
+          "description": "Zaprojektuj żywą istotę do jednego celu.",
+          "x": 240,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion": {
+          "name": "Fuzja",
+          "description": "Moc gwiazdy w butelce.",
+          "x": 480,
+          "y": 420,
+          "labels": {}
+        },
+        "thinking-machines": {
+          "name": "Myślące maszyny",
+          "description": "Maszyny, które same planują swoją pracę.",
+          "x": 0,
+          "y": 560,
+          "labels": {}
+        },
+        "climate-models": {
+          "name": "Modele klimatu",
+          "description": "Mówią, co powietrze planety zrobi przez sto lat.",
+          "x": 120,
+          "y": 700,
+          "labels": {}
+        },
+        "antimatter": {
+          "name": "Antymateria",
+          "description": "Najwięcej energii, ile może pomieścić gram.",
+          "x": 480,
+          "y": 560,
+          "labels": {
+            "risky": true
+          }
+        }
+      },
+      "edges": {
+        "outpost-ref>field-lab": {
+          "source": "outpost-ref",
+          "target": "field-lab"
+        },
+        "field-lab>materials": {
+          "source": "field-lab",
+          "target": "materials"
+        },
+        "field-lab>xenobiology": {
+          "source": "field-lab",
+          "target": "xenobiology"
+        },
+        "field-lab>field-physics": {
+          "source": "field-lab",
+          "target": "field-physics"
+        },
+        "materials>automation": {
+          "source": "materials",
+          "target": "automation"
+        },
+        "xenobiology>gene-weaving": {
+          "source": "xenobiology",
+          "target": "gene-weaving"
+        },
+        "materials>fusion": {
+          "source": "materials",
+          "target": "fusion"
+        },
+        "field-physics>fusion": {
+          "source": "field-physics",
+          "target": "fusion"
+        },
+        "automation>thinking-machines": {
+          "source": "automation",
+          "target": "thinking-machines"
+        },
+        "gene-weaving>climate-models": {
+          "source": "gene-weaving",
+          "target": "climate-models"
+        },
+        "thinking-machines>climate-models": {
+          "source": "thinking-machines",
+          "target": "climate-models"
+        },
+        "fusion>antimatter": {
+          "source": "fusion",
+          "target": "antimatter"
+        }
+      }
+    },
+    "travel": {
+      "name": "Technika: Podróże",
+      "pinned": false,
+      "nodes": {
+        "smelter-ref": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "smelter"
+          }
+        },
+        "field-physics-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "field-physics"
+          }
+        },
+        "rover": {
+          "name": "Łazik",
+          "description": "Sześć kół i szczelna kabina.",
+          "x": 0,
+          "y": 140,
+          "labels": {
+            "next": true
+          }
+        },
+        "rocket": {
+          "name": "Rakieta",
+          "description": "Doleć na orbitę i wróć.",
+          "x": 240,
+          "y": 140,
+          "labels": {}
+        },
+        "survey-probe": {
+          "name": "Sonda badawcza",
+          "description": "Sporządź mapy innych planet układu.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "orbital-station": {
+          "name": "Stacja orbitalna",
+          "description": "Port ponad niebem.",
+          "x": 240,
+          "y": 280,
+          "labels": {},
+          "shape": "diamond"
+        },
+        "fusion-plant-ref": {
+          "x": 0,
+          "y": 280,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "fusion-plant"
+          }
+        },
+        "sky-cable": {
+          "name": "Lina do nieba",
+          "description": "Lina od gruntu do stacji. Ładunek jedzie w górę prawie za darmo.",
+          "x": 360,
+          "y": 420,
+          "labels": {}
+        },
+        "fusion-drive": {
+          "name": "Napęd fuzyjny",
+          "description": "Silnik, który pracuje przez miesiące.",
+          "x": 120,
+          "y": 420,
+          "labels": {}
+        },
+        "system-ship": {
+          "name": "Statek układowy",
+          "description": "Zabierz załogę na dowolną planetę tego słońca.",
+          "x": 360,
+          "y": 560,
+          "labels": {}
+        },
+        "antimatter-ref": {
+          "x": 120,
+          "y": 560,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "antimatter"
+          }
+        },
+        "fold-gate": {
+          "name": "Brama zagięcia",
+          "description": "Zrób krok od tego słońca do następnego.",
+          "x": 240,
+          "y": 700,
+          "labels": {
+            "risky": true
+          },
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "smelter-ref>rover": {
+          "source": "smelter-ref",
+          "target": "rover"
+        },
+        "smelter-ref>rocket": {
+          "source": "smelter-ref",
+          "target": "rocket"
+        },
+        "field-physics-ref>rocket": {
+          "source": "field-physics-ref",
+          "target": "rocket"
+        },
+        "rocket>survey-probe": {
+          "source": "rocket",
+          "target": "survey-probe"
+        },
+        "rocket>orbital-station": {
+          "source": "rocket",
+          "target": "orbital-station"
+        },
+        "orbital-station>sky-cable": {
+          "source": "orbital-station",
+          "target": "sky-cable"
+        },
+        "orbital-station>fusion-drive": {
+          "source": "orbital-station",
+          "target": "fusion-drive"
+        },
+        "fusion-plant-ref>fusion-drive": {
+          "source": "fusion-plant-ref",
+          "target": "fusion-drive"
+        },
+        "survey-probe>system-ship": {
+          "source": "survey-probe",
+          "target": "system-ship"
+        },
+        "fusion-drive>system-ship": {
+          "source": "fusion-drive",
+          "target": "system-ship"
+        },
+        "system-ship>fold-gate": {
+          "source": "system-ship",
+          "target": "fold-gate"
+        },
+        "antimatter-ref>fold-gate": {
+          "source": "antimatter-ref",
+          "target": "fold-gate"
+        }
+      }
+    },
+    "planet": {
+      "name": "Technika: Kształtowanie planety",
+      "pinned": false,
+      "nodes": {
+        "assembler-ref": {
+          "x": 0,
+          "y": 0,
+          "ref": {
+            "categoryId": "colony",
+            "nodeId": "assembler"
+          }
+        },
+        "climate-models-ref": {
+          "x": 240,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "climate-models"
+          }
+        },
+        "orbital-station-ref": {
+          "x": 480,
+          "y": 0,
+          "ref": {
+            "categoryId": "travel",
+            "nodeId": "orbital-station"
+          }
+        },
+        "gene-weaving-ref": {
+          "x": 720,
+          "y": 0,
+          "ref": {
+            "categoryId": "science",
+            "nodeId": "gene-weaving"
+          }
+        },
+        "air-factory": {
+          "name": "Fabryka powietrza",
+          "description": "Zmienia skałę w gaz, jedną górę na rok.",
+          "x": 120,
+          "y": 140,
+          "labels": {}
+        },
+        "orbital-mirror": {
+          "name": "Lustro orbitalne",
+          "description": "Wysyła więcej światła słońca na zimną stronę.",
+          "x": 480,
+          "y": 140,
+          "labels": {}
+        },
+        "hardy-lichen": {
+          "name": "Odporny porost",
+          "description": "Rośnie na gołej skale i tworzy pierwszą glebę.",
+          "x": 720,
+          "y": 140,
+          "labels": {}
+        },
+        "system-ship-ref": {
+          "x": 0,
+          "y": 280,
+          "ref": {
+            "categoryId": "travel",
+            "nodeId": "system-ship"
+          }
+        },
+        "warm-planet": {
+          "name": "Ciepła planeta",
+          "description": "W południe na równiku lód się topi.",
+          "x": 360,
+          "y": 280,
+          "labels": {}
+        },
+        "comet-catch": {
+          "name": "Łapanie komet",
+          "description": "Sprowadzaj lodowe komety dla ich wody.",
+          "x": 0,
+          "y": 420,
+          "labels": {
+            "risky": true
+          }
+        },
+        "living-soil": {
+          "name": "Żywa gleba",
+          "description": "Gleba, która karmi rośliny z innych światów.",
+          "x": 600,
+          "y": 420,
+          "labels": {}
+        },
+        "open-seas": {
+          "name": "Otwarte morza",
+          "description": "Woda jest płynna przez cały rok.",
+          "x": 240,
+          "y": 560,
+          "labels": {}
+        },
+        "free-air": {
+          "name": "Wolne powietrze",
+          "description": "Wyjdź na zewnątrz bez maski.",
+          "x": 420,
+          "y": 700,
+          "labels": {}
+        },
+        "new-home": {
+          "name": "Nowy dom",
+          "description": "Planeta sama utrzymuje się przy życiu.",
+          "x": 420,
+          "y": 840,
+          "labels": {},
+          "shape": "diamond"
+        }
+      },
+      "edges": {
+        "assembler-ref>air-factory": {
+          "source": "assembler-ref",
+          "target": "air-factory"
+        },
+        "climate-models-ref>air-factory": {
+          "source": "climate-models-ref",
+          "target": "air-factory"
+        },
+        "orbital-station-ref>orbital-mirror": {
+          "source": "orbital-station-ref",
+          "target": "orbital-mirror"
+        },
+        "gene-weaving-ref>hardy-lichen": {
+          "source": "gene-weaving-ref",
+          "target": "hardy-lichen"
+        },
+        "air-factory>warm-planet": {
+          "source": "air-factory",
+          "target": "warm-planet"
+        },
+        "orbital-mirror>warm-planet": {
+          "source": "orbital-mirror",
+          "target": "warm-planet"
+        },
+        "system-ship-ref>comet-catch": {
+          "source": "system-ship-ref",
+          "target": "comet-catch"
+        },
+        "warm-planet>living-soil": {
+          "source": "warm-planet",
+          "target": "living-soil"
+        },
+        "hardy-lichen>living-soil": {
+          "source": "hardy-lichen",
+          "target": "living-soil"
+        },
+        "comet-catch>open-seas": {
+          "source": "comet-catch",
+          "target": "open-seas"
+        },
+        "warm-planet>open-seas": {
+          "source": "warm-planet",
+          "target": "open-seas"
+        },
+        "open-seas>free-air": {
+          "source": "open-seas",
+          "target": "free-air"
+        },
+        "living-soil>free-air": {
+          "source": "living-soil",
+          "target": "free-air"
+        },
+        "free-air>new-home": {
+          "source": "free-air",
+          "target": "new-home"
+        }
+      }
+    }
+  }
+}

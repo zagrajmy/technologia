@@ -580,6 +580,11 @@ export interface FilePortProtocol {
   download(filename: string, file: LibraryFileDTO): void;
 }
 
+/** The example library that comes with the app. */
+export interface ExampleLibraryProtocol {
+  load(): Promise<LibraryFileDTO>;
+}
+
 /** What the save service keeps about owners. Each method takes the time, so the store reads no clock. */
 export interface OwnerStoreProtocol {
   /** Forgets the challenges and the logins that ended by `now`, and the creations before `creationsFrom`. */
@@ -793,6 +798,8 @@ export interface WorkspaceServiceProtocol {
   view(token: string): Promise<LibraryCopyDTO | null>;
   /** Opens a new library on this device that holds the content of `copy`. */
   addCopy(copy: LibraryCopyDTO): Promise<void>;
+  /** Opens a new library on this device that holds the example library. */
+  addExample(): Promise<void>;
 }
 
 /** The operations that read a library and change nothing. */
@@ -984,17 +991,52 @@ export interface LoginServiceProtocol {
   newCodes(): Promise<string[]>;
 }
 
-/** A library that takes no change, such as the one of a view link. */
+/** The operations that read and change the theme of a library. */
+export type LibraryThemeProtocol = Pick<
+  LibraryServiceProtocol,
+  | "palette"
+  | "themeChoices"
+  | "setThemePreset"
+  | "setSavedTheme"
+  | "restoreUnsavedTheme"
+  | "saveTheme"
+  | "deleteTheme"
+  | "setThemeColour"
+  | "setGrid"
+>;
+
+/**
+ * The operations of a person who looks at a library and may not change its
+ * content: they read it, move its nodes and its texts, and change its theme.
+ */
+export interface LibraryViewerProtocol
+  extends
+    LibraryReaderProtocol,
+    LibraryThemeProtocol,
+    Pick<LibraryServiceProtocol, "arrangeNodes"> {
+  moveNode(categoryId: Id, nodeId: Id, at: { x: number; y: number }): void;
+  moveText(id: Id, at: { x: number; y: number }): void;
+}
+
+/**
+ * A library whose content takes no change, such as the one of a view link.
+ * Its nodes and its texts move and its theme changes in memory, and nothing
+ * keeps these changes.
+ */
 export interface ReadOnlyLibraryProtocol {
-  library: LibraryDTO;
-  /** Reads `library`. */
-  service: LibraryReaderProtocol;
+  /** The same object until a node or a text moves, or the theme changes. */
+  read(): LibraryDTO;
+  /** The listener runs after every move and every change of the theme. */
+  subscribe(listener: () => void): () => void;
+  /** The library as it now stands, with the moves and the theme. */
+  copy(): LibraryCopyDTO;
+  service: LibraryViewerProtocol;
 }
 
 export interface ServicesProtocol {
   workspace: WorkspaceServiceProtocol;
   library: LibraryServiceProtocol;
   login: LoginServiceProtocol;
-  /** Shows the content of `copy` in a library that takes no change. */
+  /** Shows the content of `copy` in a library that takes no change but a move and a change of the theme. */
   readOnly(copy: LibraryCopyDTO): ReadOnlyLibraryProtocol;
 }
