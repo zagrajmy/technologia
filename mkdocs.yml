@@ -1,6 +1,6 @@
 site_name: Technologia
 site_url: https://technologia.fancysnake.dev
-site_description: "Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, or anything else where one thing unlocks the next."
+site_description: "Technologia is a tech tree manager that runs in the browser. Use it for spells, skills, technologies, a family tree, or anything else where one thing leads to the next."
 repo_url: https://github.com/zagrajmy/technologia
 repo_name: zagrajmy/technologia
 copyright: MIT
@@ -68,3 +68,5 @@ nav:
   - Develop:
       - architecture.md
       - changelog.md
+  - Project:
+      - mission.md

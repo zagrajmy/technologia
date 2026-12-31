@@ -4,16 +4,133 @@ description: "Deploy Technologia as a static site over HTTPS with a WebRTC signa
 
 # Deploy
 
---8<-- "README.md:deploy"
+`mise run build` writes a static site to `dist/`. Any static host can serve it
+over HTTPS. Browsers give the app the random ids it needs only on HTTPS or on
+`localhost`, so over plain HTTP the page stays blank.
+
+Run the signaling server where browsers can reach it:
+`PORT=4444 mise run signaling`. A site served over HTTPS needs a `wss://`
+address, so put the server behind a proxy that terminates TLS. If the proxy
+serves it at `/signaling` on the site's own address, the app needs no setting.
+Otherwise set `VITE_SIGNALING_URL` to that address when you build.
+
+The app uses public STUN servers and no TURN server. Two people who are both
+behind strict firewalls may fail to connect.
+
+The save service is optional. `mise run service` builds it into
+`dist-service/` and starts it. A proxy must serve it at `/api` on the address
+of the app. It reads four settings:
+
+| Setting        | Holds                                                  | Default                    |
+| -------------- | ------------------------------------------------------ | -------------------------- |
+| `APP_ORIGIN`   | Address of the app page, such as `https://example.org` | `http://localhost:5173`    |
+| `DATABASE_URL` | Address of the PostgreSQL database                     | The folder `.service-data` |
+| `PORT`         | Port the service listens on                            | `4445`                     |
+| `PROXY_HOPS`   | Number of proxies between the browser and the service  | `0`                        |
+
+A passkey is bound to the host name in `APP_ORIGIN`. If the host name changes,
+every passkey stops working and no owner can log in. The service also
+refuses every change that a page at another address sends.
+
+The service lets one network address create five owners in an hour. Behind a
+proxy it sees the address of the proxy, so set `PROXY_HOPS`. Each proxy must
+add the address it heard from to the `X-Forwarded-For` header. With a number
+that is too low, all users share one limit. With a number that is too high, a
+client can write its own address and escape the limit.
 
 ## Docker
 
---8<-- "README.md:docker"
+`docker/Dockerfile` builds one image that holds the site, the signaling
+server and the save service. Caddy serves the site on port 8080, passes
+`/signaling` to the signaling server and passes `/api` to the save service.
+Put a proxy that terminates TLS in front of it.
+
+```bash
+docker build -f docker/Dockerfile -t technologia .
+docker run -p 8080:8080 technologia
+```
+
+The save service starts only when `DATABASE_URL` is set. Set `APP_ORIGIN`
+with it:
+
+```bash
+docker run -p 8080:8080 \
+  -e DATABASE_URL=postgres://user:password@host:5432/technologia \
+  -e APP_ORIGIN=https://example.org \
+  technologia
+```
+
+The service makes its tables in the database when it starts. The image sets
+`PROXY_HOPS` to 2, for Caddy and one proxy in front of it. Change it if more
+proxies stand in front of the image. Each proxy must trust the one before it,
+or it drops the forwarded address, and then all browsers share one sign-up
+limit.
 
 ## Coolify
 
---8<-- "README.md:coolify"
+The "Deploy to Coolify" workflow builds the image for `tech.radekmg.pl`,
+pushes it to GHCR and tells Coolify to deploy it. You start it by hand, and a
+reviewer of the `tech.radekmg.pl` GitHub Environment must approve each run.
+To roll back, run the workflow on an older commit.
+
+The Coolify application uses the "Docker Image" build pack with the image
+`ghcr.io/zagrajmy/technologia`, the domain `https://tech.radekmg.pl` and the
+exposed port 8080. The GitHub Environment holds four settings:
+
+| Setting            | Kind     | Holds                                                         |
+| ------------------ | -------- | ------------------------------------------------------------- |
+| `COOLIFY_URL`      | variable | Address of the Coolify instance                               |
+| `COOLIFY_APP_UUID` | variable | UUID of the Coolify application                               |
+| `COOLIFY_TOKEN`    | secret   | Coolify API token that may write to the application           |
+| `DATABASE_URL`     | secret   | Address of a PostgreSQL database that the container can reach |
+
+Before each deploy, the workflow writes two environment variables to the
+Coolify application: `DATABASE_URL` from the secret, and `APP_ORIGIN` with
+`https://tech.radekmg.pl`. It replaces a value that someone set in Coolify by
+hand. Coolify locks `DATABASE_URL`, so it never shows the value again.
 
 ## Backup
 
---8<-- "README.md:backup"
+The save service keeps all its data in the database, and the container keeps
+nothing. Back up that database.
+
+With `DATABASE_URL` set, dump the PostgreSQL database:
+
+```bash
+pg_dump --format=custom --file=technologia.dump "$DATABASE_URL"
+```
+
+With no `DATABASE_URL`, the service keeps its data in the folder
+`.service-data`. `pg_dump` cannot read that folder. Stop the service, then
+copy the folder.
+
+The dump holds every saved library, and the network addresses of recent
+sign-ups, in readable form. Keep each backup private. Delete old backups on a
+schedule, because the service removes an address at the first sign-up or login prompt that
+starts an hour or more after the sign-up, but a backup keeps it.
+
+Restore into an empty database, then start the service:
+
+```bash
+pg_restore --no-owner --dbname="$DATABASE_URL" technologia.dump
+```
+
+A restore returns the whole service to its state at the time of the backup.
+Everything that changed after the backup is undone:
+
+- A saved library that an owner made after the backup is gone. Each device
+  still holds its own copy, so the owner can save it again.
+- A library that an owner deleted after the backup comes back.
+- A login that ended after the backup works again until it expires.
+- A view link that an owner turned off after the backup is on again, and its
+  old address shows the library to anyone. Ask owners to check their view
+  links.
+- A person who signed up after the backup cannot log in. The error is
+  "Nobody signed up with this passkey". That person must sign up again before
+  saving.
+
+Passkeys that existed at the time of the backup work as before, if
+`APP_ORIGIN` keeps its host name.
+
+Run the backup on a schedule, and restore one backup as a test before you
+rely on them.

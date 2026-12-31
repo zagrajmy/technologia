@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" role="img" aria-labelledby="t d">
+  <title id="t">The parts of Technologia</title>
+  <desc id="d">Your browser holds the app and your libraries. It exports and imports JSON files. A share link connects it to the browsers of other people, and a signaling server helps the browsers find each other. An optional save service keeps a copy of a library, which you load on another device or show to anyone through a view link.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#e2a868"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="560" rx="16" fill="#3e2716"/>
+  <g font-family="Arimo, Arial, Helvetica, sans-serif">
+    <text x="40" y="58" font-size="28" font-weight="700" fill="#e2a868">Where your trees live</text>
+
+    <rect x="424" y="330" width="832" height="200" rx="12" fill="none" stroke="#e2a868" stroke-width="2" stroke-dasharray="8 8"/>
+    <text x="664" y="356" font-size="15" fill="#e2a868">Optional servers of a site</text>
+
+    <g stroke="#e2a868" stroke-width="3" fill="none" marker-start="url(#a)" marker-end="url(#a)">
+      <path d="M326 191H434"/>
+      <path d="M846 191H954"/>
+      <path d="M640 292V366"/>
+    </g>
+    <g stroke="#e2a868" stroke-width="3" fill="none" marker-end="url(#a)">
+      <path d="M440 395H326"/>
+      <path d="M440 480H326"/>
+    </g>
+    <path d="M900 197V310H1100V366" stroke="#e2a868" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round" fill="none"/>
+    <g font-size="15" fill="#e2a868" text-anchor="middle">
+      <text x="380" y="178">export · import</text>
+      <text x="900" y="178">share link</text>
+      <text x="383" y="383">load</text>
+      <text x="383" y="468">view link</text>
+      <text x="654" y="320" text-anchor="start">save · load</text>
+    </g>
+
+    <rect x="440" y="96" width="400" height="190" rx="12" fill="#fbf3e4"/>
+    <g fill="#2b1d12">
+      <text x="470" y="152" font-size="32" font-weight="700">Your browser</text>
+      <g font-size="19">
+        <text x="470" y="196">The app and your libraries.</text>
+        <text x="470" y="224">No account. Works with no server.</text>
+        <text x="470" y="252">Undo, search, labels and themes.</text>
+      </g>
+    </g>
+
+    <g fill="#4f3118" stroke="#fbf3e4" stroke-width="2">
+      <rect x="40" y="116" width="280" height="150" rx="10"/>
+      <rect x="960" y="116" width="280" height="150" rx="10"/>
+      <rect x="40" y="340" width="280" height="82" rx="10"/>
+      <rect x="40" y="440" width="280" height="82" rx="10"/>
+    </g>
+    <g fill="#4f3118" stroke="#e2a868" stroke-width="2">
+      <rect x="440" y="372" width="400" height="142" rx="10"/>
+      <rect x="960" y="372" width="280" height="142" rx="10"/>
+    </g>
+
+    <g fill="#fbf3e4" font-weight="700">
+      <g font-size="24">
+        <text x="62" y="158">JSON files</text>
+        <text x="982" y="158">Other people</text>
+        <text x="462" y="410">Save service</text>
+        <text x="982" y="410">Signaling server</text>
+      </g>
+      <g font-size="20">
+        <text x="62" y="374">Your other device</text>
+        <text x="62" y="474">Anyone with a view link</text>
+      </g>
+    </g>
+    <g fill="#fbf3e4" font-size="16">
+      <text x="62" y="192">Export a library, or one</text>
+      <text x="62" y="216">category. Import it back.</text>
+      <text x="982" y="192">They open your share link.</text>
+      <text x="982" y="216">Everyone changes the library</text>
+      <text x="982" y="240">live. Each keeps a copy.</text>
+      <text x="62" y="402">Log in and load the library.</text>
+      <text x="62" y="502">Sees it. Cannot change it.</text>
+      <text x="462" y="440">Log in with a passkey: no name, no email,</text>
+      <text x="462" y="464">no password. It keeps a copy of a library.</text>
+      <text x="462" y="488">A recovery code replaces a lost passkey.</text>
+      <text x="982" y="440">Helps two browsers find</text>
+      <text x="982" y="464">each other. Stores nothing.</text>
+    </g>
+  </g>
+</svg>

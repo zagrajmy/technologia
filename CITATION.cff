@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: Technologia
+abstract: "A tech tree manager that runs in the browser: categories of linked nodes, live sharing over WebRTC, and an optional save service with passkeys."
+authors:
+  - family-names: Ganczarek
+    given-names: Radosław
+repository-code: "https://github.com/zagrajmy/technologia"
+url: "https://tech.radekmg.pl/"
+license: MIT
+keywords:
+  - tech tree
+  - skill tree
+  - graph editor
+  - local-first
+  - CRDT
