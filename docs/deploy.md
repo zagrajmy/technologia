@@ -14,17 +14,24 @@ address, so put the server behind a proxy that terminates TLS. If the proxy
 serves it at `/signaling` on the site's own address, the app needs no setting.
 Otherwise set `VITE_SIGNALING_URL` to that address when you build.
 
+The signaling server and the save service listen on `127.0.0.1`, so only a
+proxy on the same machine reaches them. If the proxy runs on another machine,
+set `HOST` to the address of the interface to listen on. `HOST=::` means every
+interface over IPv4 and IPv6. `HOST=0.0.0.0` means every interface over IPv4
+only, and also works on a machine with IPv6 turned off.
+
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
 
 The save service is optional. `mise run service` builds it into
 `dist-service/` and starts it. A proxy must serve it at `/api` on the address
-of the app. It reads four settings:
+of the app. It reads five settings:
 
 | Setting        | Holds                                                  | Default                    |
 | -------------- | ------------------------------------------------------ | -------------------------- |
 | `APP_ORIGIN`   | Address of the app page, such as `https://example.org` | `http://localhost:5173`    |
 | `DATABASE_URL` | Address of the PostgreSQL database                     | The folder `.service-data` |
+| `HOST`         | Network interface the service listens on               | `127.0.0.1`                |
 | `PORT`         | Port the service listens on                            | `4445`                     |
 | `PROXY_HOPS`   | Number of proxies between the browser and the service  | `0`                        |
 
