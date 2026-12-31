@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkspaceService } from "../../src/mills/workspace";
+import { type Id } from "../../src/pacts/common";
 import {
   type FilePortProtocol,
   type ExampleLibraryProtocol,
-  type Id,
   type LibraryDTO,
   type LibraryStoresProtocol,
 } from "../../src/pacts/library";
@@ -1522,14 +1522,19 @@ describe("WorkspaceService", () => {
     expect(service.state().currentId).toBe("lib1");
   });
 
-  it("writes no copy when the person opens another library before the new one is loaded", async () => {
-    const { service, stores } = setupWorkspace(TWO_LIBRARIES);
+  it.each<[what: string, add: (service: WorkspaceService) => Promise<void>]>([
+    ["a copy", (service) => service.addCopy(VIEWED)],
+    ["the example", (service) => service.addExample()],
+  ])("fills the new library of %s with no wait to open another one in", async (_, add) => {
+    const { service, stores, example, opened } = setupWorkspace(TWO_LIBRARIES);
+    example.load.mockResolvedValue(VIEWED.file);
     const fake = fakeStore(library({}));
     fake.store.loaded.mockImplementation(async () => service.openLibrary("lib1"));
     stores.open.mockImplementationOnce(() => fake.store);
-    await expect(service.addCopy(VIEWED)).resolves.toBeUndefined();
-    expect(service.state().currentId).toBe("lib1");
-    expect(fake.store.batchUnrecorded).not.toHaveBeenCalled();
+
+    await add(service);
+    expect(fake.writer.put).toHaveBeenCalledWith(["categories", "c1"], VIEWED.file.categories.c1);
+    expect(opened.get("lib1")?.writer.put).not.toHaveBeenCalled();
   });
 
   it("shows the history that the store of the open library holds", () => {

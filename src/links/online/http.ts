@@ -1,6 +1,7 @@
 import * as z from "zod";
 
-import { InvalidFileError, type Id, type LibraryFileDTO } from "../../pacts/library";
+import { type Id } from "../../pacts/common";
+import { InvalidFileError, type LibraryFileDTO } from "../../pacts/library";
 import { NotLoggedInError } from "../../pacts/owners";
 import {
   NotSavedError,

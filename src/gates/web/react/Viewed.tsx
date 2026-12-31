@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 
 import type { CanvasState } from "./canvas";
 
-import { RefusalError } from "../../../pacts/library";
-import { type LibraryCopyDTO } from "../../../pacts/saved";
-import { type ReadOnlyLibraryProtocol } from "../../../pacts/services";
+import { RefusalError } from "../../../pacts/common";
+import { type LibraryCopyDTO, type ViewedLibraryProtocol } from "../../../pacts/saved";
+import { clearLink } from "./address";
 import { LibraryView } from "./LibraryView";
 import { besideSidebar, useOverlays } from "./overlays";
 import { useServices } from "./services";
@@ -17,7 +17,7 @@ type Step =
   | { kind: "asking" }
   | { kind: "missing" }
   | { kind: "refused"; message: string }
-  | { kind: "loaded"; viewed: ReadOnlyLibraryProtocol };
+  | { kind: "loaded"; viewed: ViewedLibraryProtocol };
 
 /**
  * The page of a view link: the saved library as the app shows a library, with
@@ -25,7 +25,7 @@ type Step =
  * texts and change the theme, and the page keeps none of it. The one action
  * that keeps something copies the library, as the page shows it, to this device.
  */
-export function Viewed({ token, leave }: { token: string; leave: () => void }) {
+export function Viewed({ token }: { token: string }) {
   const services = useServices();
   const { close, toast } = useOverlays();
   const mounted = useRef(false);
@@ -33,13 +33,13 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
   const [copying, setCopying] = useState(false);
 
   useEffect(() => {
-    // A panel of the app that was open must not stay above the page.
+    // A panel that another page opened must not stay above this one, nor a panel of this page above the next.
     close();
     let current = true;
     services.workspace.view(token).then(
       (copy) => {
         if (!current) return;
-        setStep(copy ? { kind: "loaded", viewed: services.readOnly(copy) } : { kind: "missing" });
+        setStep(copy ? { kind: "loaded", viewed: services.viewed(copy) } : { kind: "missing" });
       },
       (error: unknown) => {
         if (!current) return;
@@ -53,6 +53,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
     );
     return () => {
       current = false;
+      close();
     };
   }, [services, token, close]);
 
@@ -76,7 +77,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
       return;
     }
     // The person may have opened another view link while the copy ran. This page is gone then.
-    if (mounted.current) leave();
+    if (mounted.current) clearLink();
   };
 
   switch (step.kind) {
@@ -119,7 +120,7 @@ export function Viewed({ token, leave }: { token: string; leave: () => void }) {
 }
 
 /** The library of the link, shown again after each move and each change of the theme. */
-function ViewedLibrary({ viewed, footer }: { viewed: ReadOnlyLibraryProtocol; footer: ReactNode }) {
+function ViewedLibrary({ viewed, footer }: { viewed: ViewedLibraryProtocol; footer: ReactNode }) {
   const { popover } = useOverlays();
   const library = useSyncExternalStore(viewed.subscribe, viewed.read);
   const canvas = useMemo<CanvasState>(

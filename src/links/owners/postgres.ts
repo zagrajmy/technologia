@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import type { Id } from "../../pacts/library";
+import type { Id } from "../../pacts/common";
 import type {
   OwnerPasskeyDTO,
   OwnerStoreProtocol,

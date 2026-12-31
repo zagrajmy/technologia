@@ -1,4 +1,4 @@
-import { type Id } from "../pacts/library";
+import { type Id } from "../pacts/common";
 import {
   LastPasskeyError,
   PasskeyError,
@@ -11,8 +11,8 @@ import {
   type OwnerStoreProtocol,
   type PasskeyPortProtocol,
   type PasskeyPromptDTO,
+  type OwnerServiceProtocol,
 } from "../pacts/owners";
-import { type OwnerServiceProtocol } from "../pacts/services";
 import {
   CHALLENGE_MINUTES,
   LOGIN_DAYS,

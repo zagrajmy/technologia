@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerService } from "../../src/mills/owners";
-import { type Id } from "../../src/pacts/library";
+import { type Id } from "../../src/pacts/common";
 import {
   LastPasskeyError,
   PasskeyError,

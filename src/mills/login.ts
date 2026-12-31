@@ -3,8 +3,8 @@ import type {
   OwnerAccessDTO,
   OwnerDTO,
   OwnerGatewayProtocol,
+  LoginServiceProtocol,
 } from "../pacts/owners";
-import type { LoginServiceProtocol } from "../pacts/services";
 
 export class LoginService implements LoginServiceProtocol {
   readonly #gateway: OwnerGatewayProtocol;

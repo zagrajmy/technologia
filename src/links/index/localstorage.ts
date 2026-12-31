@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import type { Id } from "../../pacts/library";
+import type { Id } from "../../pacts/common";
 import type { LibraryIndexProtocol, LibraryRefDTO } from "../../pacts/workspace";
 
 const LIBRARIES_KEY = "technologia:libraries";

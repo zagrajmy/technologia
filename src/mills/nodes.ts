@@ -1,10 +1,10 @@
+import type { Id } from "../pacts/common";
 import type {
   CategoryDTO,
   CategoryHitDTO,
   EdgeDTO,
   HighlightDTO,
   HighlightsDTO,
-  Id,
   LibraryDTO,
   NeighboursDTO,
   NodeDTO,

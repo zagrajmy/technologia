@@ -1,12 +1,19 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
 
-import type { LibraryServiceProtocol, LibraryViewerProtocol } from "../../src/pacts/services";
+import type {
+  StoreWrite,
+  LibraryServiceProtocol,
+  ViewedLibraryServiceProtocol,
+} from "../../src/pacts/library";
 
-import { readOnlyLibrary } from "../../src/mills/readonly";
-import { category, node, text } from "./helpers";
+import { viewedLibrary, viewedStore } from "../../src/mills/viewed";
+import { category, library, node, text } from "./helpers";
 
 /** The service with the operations that its type leaves out. */
-const unchecked = (service: LibraryViewerProtocol) => service as unknown as LibraryServiceProtocol;
+const unchecked = (service: ViewedLibraryServiceProtocol) =>
+  service as unknown as LibraryServiceProtocol;
+
+const REFUSAL = new Error("A viewed library takes only moves and changes of the theme.");
 
 const COPY = {
   name: "Online",
@@ -18,7 +25,7 @@ const COPY = {
 };
 
 it("shows the content of a copy, without the links that miss a node", () => {
-  const { read, service } = readOnlyLibrary(COPY);
+  const { read, service } = viewedLibrary(COPY);
   expect(read()).toEqual({
     meta: { name: "Online" },
     theme: { preset: "device", grid: true },
@@ -35,33 +42,29 @@ it("shows the content of a copy, without the links that miss a node", () => {
 it("shows the theme and the saved themes of the copy", () => {
   const theme = { preset: "night" as const, grid: false };
   const themes = { t1: { name: "Dusk", preset: "paper" as const } };
-  const { read } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, theme, themes } });
+  const { read } = viewedLibrary({ ...COPY, file: { ...COPY.file, theme, themes } });
   expect(read()).toEqual(expect.objectContaining({ theme, themes }));
 });
 
 it("shows the texts of the copy, without the texts that miss their category", () => {
   const texts = { t1: text("c1"), t2: text("gone") };
-  const { read } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  const { read } = viewedLibrary({ ...COPY, file: { ...COPY.file, texts } });
   expect(read().texts).toEqual({ t1: text("c1") });
 });
 
 it("has no operation that changes the library", () => {
-  expectTypeOf(readOnlyLibrary(COPY).service).not.toHaveProperty("renameCategory");
+  expectTypeOf(viewedLibrary(COPY).service).not.toHaveProperty("renameCategory");
 });
 
 it("raises on a change that goes around the type", () => {
-  const { read, service } = readOnlyLibrary(COPY);
-  expect(() => unchecked(service).renameCategory("c1", "Mine")).toThrow(
-    new Error("A read-only library takes no change."),
-  );
+  const { read, service } = viewedLibrary(COPY);
+  expect(() => unchecked(service).renameCategory("c1", "Mine")).toThrow(REFUSAL);
   expect(read().categories.c1?.name).toBe(COPY.file.categories.c1.name);
 });
 
-const REFUSAL = new Error("A read-only library takes no change.");
-
 it("moves a node and a text in memory and tells the listeners", () => {
   const texts = { t1: text("c1") };
-  const { read, subscribe, service } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  const { read, subscribe, service } = viewedLibrary({ ...COPY, file: { ...COPY.file, texts } });
   const before = read();
   const listener = vi.fn<() => void>();
   const stop = subscribe(listener);
@@ -85,14 +88,14 @@ it("arranges the nodes of a category in memory", () => {
     ...COPY.file,
     categories: { c1: category({ a: node(), b: node() }, [["a", "b"]]) },
   };
-  const { read, service } = readOnlyLibrary({ ...COPY, file });
+  const { read, service } = viewedLibrary({ ...COPY, file });
   service.arrangeNodes("c1", { x: 0, y: 0, width: 800, height: 600 });
   const { a, b } = read().categories.c1?.nodes ?? {};
   expect(b?.y).toBeGreaterThan(a?.y ?? Infinity);
 });
 
 it("moves nothing that the library does not hold", () => {
-  const { read, service } = readOnlyLibrary(COPY);
+  const { read, service } = viewedLibrary(COPY);
   service.moveNode("c1", "gone", { x: 1, y: 2 });
   service.moveNode("gone", "a", { x: 1, y: 2 });
   service.moveText("constructor", { x: 1, y: 2 });
@@ -102,14 +105,36 @@ it("moves nothing that the library does not hold", () => {
 });
 
 it("raises on a change that comes with a move, and keeps the place", () => {
-  const { read, service } = readOnlyLibrary(COPY);
+  const { read, service } = viewedLibrary(COPY);
   expect(() => unchecked(service).updateNode("c1", "a", { x: 9, name: "Mine" })).toThrow(REFUSAL);
   expect(() => unchecked(service).deleteNode("c1", "a")).toThrow(REFUSAL);
   expect(read().categories.c1?.nodes.a).toEqual(node());
 });
 
+it.each<[path: string[], value: unknown]>([
+  [["categories", "c1", "nodes", "a", "x"], "9"],
+  [["categories", "c1", "nodes", "a", "width"], 9],
+  [["categories", "c1", "nodes", "a", "x", "min"], 9],
+  [["categories", "c1", "areas", "a", "x"], 9],
+  [["labels", "c1", "nodes", "a", "x"], 9],
+  [["texts", "t1", "x"], "9"],
+  [["texts", "t1", "width"], 9],
+  [["texts", "t1", "x", "min"], 9],
+  [["labels", "t1", "x"], 9],
+])("raises on a write to %j of %j, which is no place of a node or a text", (path, value) => {
+  const content = library({
+    categories: { c1: category({ a: node() }) },
+    texts: { t1: text("c1") },
+  });
+  const store = viewedStore(content);
+  // The model has no such write, so the types refuse it too.
+  const write = [path, value] as unknown as StoreWrite;
+  expect(() => store.batch((w) => w.put(...write))).toThrow(REFUSAL);
+  expect(store.read()).toBe(content);
+});
+
 it("changes the theme and the saved themes in memory", () => {
-  const { read, service } = readOnlyLibrary(COPY);
+  const { read, service } = viewedLibrary(COPY);
   service.setThemePreset("night");
   service.setThemeColour("node", "#112233");
   service.setGrid(false);
@@ -127,14 +152,14 @@ it("changes the theme and the saved themes in memory", () => {
 });
 
 it("raises on a removal outside the theme", () => {
-  const { read, service } = readOnlyLibrary(COPY);
+  const { read, service } = viewedLibrary(COPY);
   expect(() => unchecked(service).deleteCategory("c2")).toThrow(REFUSAL);
   expect(Object.keys(read().categories)).toEqual(["c1", "c2"]);
 });
 
 it("gives a copy of the library as it now stands", () => {
   const texts = { t1: text("c1") };
-  const { copy, service } = readOnlyLibrary({ ...COPY, file: { ...COPY.file, texts } });
+  const { copy, service } = viewedLibrary({ ...COPY, file: { ...COPY.file, texts } });
   service.moveNode("c1", "a", { x: 30, y: 40 });
   service.moveText("t1", { x: 5, y: 6 });
   service.setThemePreset("paper");

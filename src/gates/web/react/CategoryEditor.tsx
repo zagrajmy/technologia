@@ -1,10 +1,15 @@
 import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ConflictError, type Id, type NodeRefDTO, type TextSize } from "../../../pacts/library";
-import { type LibraryServiceProtocol } from "../../../pacts/services";
+import { type Id } from "../../../pacts/common";
+import {
+  ConflictError,
+  type NodeRefDTO,
+  type TextSize,
+  type LibraryServiceProtocol,
+} from "../../../pacts/library";
 import { useNewCategory } from "./actions";
-import { useCanvas, useEditor, useReader } from "./canvas";
+import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
   fitViewOptions,
@@ -102,29 +107,69 @@ function ArrangeButton({ categoryId, onClick }: { categoryId: Id; onClick: () =>
   );
 }
 
-/**
- * One category to read. A person can drag the nodes and the texts and arrange
- * the category, and the canvas changes nothing else.
- */
-export function CategoryReader({ categoryId }: { categoryId: Id }) {
-  const { service } = useReader();
-  const { menu } = useOverlays();
+/** Saves where a node or a text now sits. */
+function moveItem(
+  service: Pick<LibraryServiceProtocol, "moveNode" | "moveText">,
+  item: Pick<ItemNode, "id" | "position">,
+) {
+  const at = parseFlowId(item.id);
+  if (at.kind === "text") service.moveText(at.textId, item.position);
+  else service.moveNode(at.categoryId, at.nodeId, item.position);
+}
+
+/** The canvas of one category, with what every page does on it. */
+function useCategoryCanvas(
+  categoryId: Id,
+  service: Pick<LibraryServiceProtocol, "arrangeNodes" | "moveNode" | "moveText">,
+) {
   const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
   const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
   const state = useFlowState(storeNodes, storeEdges);
   const { wrapper, arrangeToView } = useArrange(categoryId, flow, service);
+  /** The items a pointer drags now. */
+  const dragged = useRef(new Set<string>());
+
+  // The arrow keys move a node with no drag, so `onNodeDragStop` does not run for them.
+  const onNodesChange: typeof state.onNodesChange = (changes) => {
+    state.onNodesChange(changes);
+    for (const change of changes) {
+      if (change.type !== "position") continue;
+      if (change.dragging) dragged.current.add(change.id);
+      // The end of a drag reports a position too, and `onNodeDragStop` saves that one.
+      else if (!dragged.current.delete(change.id) && change.position) {
+        moveItem(service, { id: change.id, position: change.position });
+      }
+    }
+  };
+
+  const frame = {
+    ...state,
+    onNodesChange,
+    nodeTypes,
+    fitView: opening.fitOnOpen,
+    fitViewOptions: opening.fitViewOptions,
+    onInit: setFlow,
+  };
+
+  return { flow, wrapper, arrangeToView, frame };
+}
+
+/**
+ * One category of a viewed library. A person can drag the nodes and the texts
+ * and arrange the category, and the canvas changes nothing else.
+ */
+export function ViewedCategory({ categoryId }: { categoryId: Id }) {
+  const { service } = useCanvas();
+  const { menu } = useOverlays();
+  const { wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
   const actions: MenuItem[] = [{ label: ARRANGE_LABEL, onSelect: arrangeToView }];
 
   return (
     <CanvasFrame
       ref={wrapper}
-      {...state}
-      nodeTypes={nodeTypes}
-      fitView={opening.fitOnOpen}
-      fitViewOptions={opening.fitViewOptions}
-      onInit={setFlow}
+      {...frame}
       nodesConnectable={false}
       deleteKeyCode={null}
       hint="This category has no nodes."
@@ -134,11 +179,7 @@ export function CategoryReader({ categoryId }: { categoryId: Id }) {
         menu({ x: event.clientX, y: event.clientY }, actions);
       }}
       onNodeDragStop={(_event, _node, dragged) => {
-        for (const item of dragged) {
-          const at = parseFlowId(item.id);
-          if (at.kind === "text") service.moveText(at.textId, item.position);
-          else service.moveNode(at.categoryId, at.nodeId, item.position);
-        }
+        for (const item of dragged) moveItem(service, item);
       }}
     >
       <Panel position="top-left" className="canvas-actions">
@@ -162,20 +203,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   /** The node that looks for a node of another category to require. */
   const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
   const { menu, toast, rename } = useOverlays();
-  const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
-
-  const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
-  const [storeNodes, storeEdges] = useGraph(items);
-  const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
-  const state = useFlowState(storeNodes, storeEdges);
-  const { wrapper, arrangeToView } = useArrange(categoryId, flow, service);
-
-  /** Saves where a node or a text now sits. */
-  const moveItem = (item: ItemNode) => {
-    const at = parseFlowId(item.id);
-    if (at.kind === "text") service.updateText(at.textId, item.position);
-    else service.updateNode(at.categoryId, at.nodeId, item.position);
-  };
+  const { flow, wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (item: ItemNode) => {
@@ -192,7 +220,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     return at.kind === "node" ? service.nearLink(categoryId, at.nodeId, node.position) : null;
   };
   // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
-  const offer = linkOnDrop(state.nodes.filter((node) => node.dragging));
+  const offer = linkOnDrop(frame.nodes.filter((node) => node.dragging));
 
   /** The canvas position of a node whose centre is at `point` on the screen. */
   const nodeAt = (point: Point) => {
@@ -278,11 +306,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     <>
       <CanvasFrame
         ref={wrapper}
-        {...state}
+        {...frame}
         edges={
           offer
             ? [
-                ...state.edges,
+                ...frame.edges,
                 withBlueArrow({
                   id: "offer",
                   source: flowId(categoryId, offer.source),
@@ -291,12 +319,8 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
                   selectable: false,
                 }),
               ]
-            : state.edges
+            : frame.edges
         }
-        nodeTypes={nodeTypes}
-        fitView={opening.fitOnOpen}
-        fitViewOptions={opening.fitViewOptions}
-        onInit={setFlow}
         deleteKeyCode={["Backspace", "Delete"]}
         hint="Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
         nodeItems={(at, node) => [
@@ -356,7 +380,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           ]);
         }}
         onNodeDragStop={(_event, _node, dragged) => {
-          for (const node of dragged) moveItem(node);
+          for (const node of dragged) moveItem(service, node);
           const link = linkOnDrop(dragged);
           if (link) service.connect(categoryId, link.source, link.target);
         }}

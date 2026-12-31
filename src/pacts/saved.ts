@@ -1,4 +1,5 @@
-import { type Id, type LibraryFileDTO, RefusalError } from "./library";
+import { type Id, RefusalError } from "./common";
+import { type LibraryDTO, type LibraryFileDTO, type ViewedLibraryServiceProtocol } from "./library";
 
 // The save service and the app share these shapes.
 
@@ -141,4 +142,44 @@ export interface SavedLibrariesGatewayProtocol {
    * `token`. Rejects with `TooManyViewsError`.
    */
   view(token: string): Promise<LibraryCopyDTO | null>;
+}
+
+/** The saved libraries of the save service. */
+export interface SavedLibraryServiceProtocol {
+  list(ownerId: Id): Promise<ListedLibraryDTO[]>;
+  /**
+   * Stores `text`, an export file, in place of the stored copy that `seen`
+   * names, and gives the revision of the new copy. Raises `InvalidFileError`,
+   * `SaveLimitError`, or `StaleCopyError` when the service holds another copy.
+   */
+  save(ownerId: Id, id: Id, name: string, seen: string | null, text: string): Promise<string>;
+  load(ownerId: Id, id: Id): Promise<SavedLibraryDTO | null>;
+  delete(ownerId: Id, id: Id): Promise<void>;
+  /**
+   * Turns the view link of a saved library on and gives its token. A link
+   * that is turned on again has a new token. Raises `NotSavedError`.
+   */
+  openView(ownerId: Id, id: Id): Promise<string>;
+  /** Turns the view link of a saved library off. Raises `NotSavedError`. */
+  closeView(ownerId: Id, id: Id): Promise<void>;
+  /**
+   * The library a view link shows. Null when no link has `token`. Raises
+   * `TooManyViewsError` when `address` asked too often.
+   */
+  view(address: string, token: string): Promise<LibraryCopyDTO | null>;
+}
+
+/**
+ * A library whose content takes no change, such as the one of a view link.
+ * Its nodes and its texts move and its theme changes in memory, and nothing
+ * keeps these changes.
+ */
+export interface ViewedLibraryProtocol {
+  /** The same object until a node or a text moves, or the theme changes. */
+  read(): LibraryDTO;
+  /** The listener runs after every move and every change of the theme. */
+  subscribe(listener: () => void): () => void;
+  /** The library as it now stands, with the moves and the theme. */
+  copy(): LibraryCopyDTO;
+  service: ViewedLibraryServiceProtocol;
 }

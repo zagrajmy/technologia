@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
+import { category } from "../../unit/helpers";
 import { workspaceOn } from "../workspace";
 
 /** One tab with its own list of libraries. */
@@ -41,4 +42,18 @@ it("ends the history of a library that it deletes", async () => {
   workspace.join({ lib: first, room: "room", key: "key" });
   expect(workspace.state().library.categories).toEqual({});
   expect(workspace.state().history).toEqual({ undo: false, redo: false });
+});
+
+it("keeps the content of a copy that the person leaves before the device stored it", async () => {
+  const { workspace } = tab();
+  const first = workspace.state().currentId;
+  const categories = { c1: category({}) };
+
+  await workspace.addCopy({ name: "Online", file: { version: 1, categories, labels: {} } });
+  const added = workspace.state().currentId;
+  workspace.openLibrary(first);
+
+  const reloaded = new YjsLibraryStores([], { steps: 3, pauseMs: 0 }).open(added);
+  await reloaded.loaded();
+  expect(reloaded.read().categories).toEqual(categories);
 });

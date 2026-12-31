@@ -1,4 +1,4 @@
-import { type Id, RefusalError } from "./library";
+import { type Id, RefusalError } from "./common";
 
 // The save service and the app share these shapes.
 
@@ -170,5 +170,62 @@ export interface OwnerGatewayProtocol {
   /** Rejects with `LastPasskeyError`. */
   removePasskey(id: string): Promise<void>;
   /** Makes a new set of recovery codes for the logged-in owner. The old set stops working. */
+  newCodes(): Promise<string[]>;
+}
+
+/** The owners of the save service. */
+export interface OwnerServiceProtocol {
+  /** The options for a new passkey. Raises `TooManyOwnersError`. */
+  beginCreation(address: string): Promise<object>;
+  /**
+   * Creates the owner with a set of recovery codes and logs them in. The
+   * passkey gets `label`, without the spaces around it and cut to
+   * `PASSKEY_LABEL_LETTERS`. Raises `TooManyOwnersError` or `PasskeyError`.
+   */
+  finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO>;
+  /** The options to log in with any passkey of the site. */
+  beginLogin(): Promise<object>;
+  /** Raises `PasskeyError`. */
+  finishLogin(response: unknown): Promise<LoginDTO>;
+  /** Logs in the owner of a recovery code. The code works once. Raises `RecoveryCodeError`. */
+  loginWithCode(code: string): Promise<LoginDTO>;
+  access(ownerId: Id): Promise<OwnerAccessDTO>;
+  /** The options for one more passkey of the owner. */
+  beginPasskey(ownerId: Id): Promise<object>;
+  /** Saves the passkey with `label`, cut as in `finishCreation`. Raises `PasskeyError`. */
+  finishPasskey(ownerId: Id, response: unknown, label: string): Promise<void>;
+  /** Gives a passkey of the owner another label, cut as in `finishCreation`. */
+  labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void>;
+  /** Removes any passkey of the owner but the last. Raises `LastPasskeyError`. */
+  removePasskey(ownerId: Id, credentialId: string): Promise<void>;
+  /** Makes a new set of recovery codes and cancels the old set. */
+  newCodes(ownerId: Id): Promise<string[]>;
+  /** The owner a login token proves. Null when the login is unknown or ended. */
+  owner(token: string): Promise<OwnerDTO | null>;
+  logout(token: string): Promise<void>;
+}
+
+/** The login of the app at the save service. */
+export interface LoginServiceProtocol {
+  /** The same object until the login changes. */
+  state(): LoginStateDTO;
+  subscribe(listener: () => void): () => void;
+  /**
+   * Creates an owner with a new passkey that has `label`, and logs them in.
+   * Gives the recovery codes, or null when the person cancels. Rejects with
+   * `TooManyOwnersError` or `PasskeyError`.
+   */
+  create(label: string): Promise<string[] | null>;
+  /** Rejects with `PasskeyError`. */
+  login(): Promise<void>;
+  /** Logs in with a recovery code. Rejects with `RecoveryCodeError`. */
+  recover(code: string): Promise<void>;
+  logout(): Promise<void>;
+  access(): Promise<OwnerAccessDTO>;
+  /** False when the person cancels. Rejects with `PasskeyError`. */
+  addPasskey(label: string): Promise<boolean>;
+  labelPasskey(id: string, label: string): Promise<void>;
+  /** Rejects with `LastPasskeyError`. */
+  removePasskey(id: string): Promise<void>;
   newCodes(): Promise<string[]>;
 }

@@ -1,4 +1,5 @@
-import { InvalidFileError, type CategoryDTO, type Id } from "../../../pacts/library";
+import { type Id } from "../../../pacts/common";
+import { InvalidFileError, type CategoryDTO } from "../../../pacts/library";
 import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";

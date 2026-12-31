@@ -6,8 +6,9 @@ import {
   type ThemeColour,
   type ThemeDTO,
   type ThemePreset,
+  type LibraryThemeProtocol,
 } from "../../../pacts/library";
-import { type LibraryThemeProtocol, type ReadOnlyLibraryProtocol } from "../../../pacts/services";
+import { type ViewedLibraryProtocol } from "../../../pacts/saved";
 import { useOpenLibrary } from "./services";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
@@ -42,7 +43,7 @@ export function ThemePanel() {
 }
 
 /** The theme of the library of a view link. The page keeps no change. */
-export function ViewedThemePanel({ viewed }: { viewed: ReadOnlyLibraryProtocol }) {
+export function ViewedThemePanel({ viewed }: { viewed: ViewedLibraryProtocol }) {
   const { theme } = useSyncExternalStore(viewed.subscribe, viewed.read);
   return (
     <ThemeForm

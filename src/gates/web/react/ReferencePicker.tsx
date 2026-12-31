@@ -1,4 +1,5 @@
-import type { Id, NodeRefDTO } from "../../../pacts/library";
+import type { Id } from "../../../pacts/common";
+import type { NodeRefDTO } from "../../../pacts/library";
 
 import { useCanvas } from "./canvas";
 import { nodeRow, SearchDialog } from "./SearchDialog";

@@ -7,7 +7,7 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import * as z from "zod";
 
-import { type Id } from "../../pacts/library";
+import { type Id } from "../../pacts/common";
 import {
   PasskeyError,
   type PasskeyClaimDTO,

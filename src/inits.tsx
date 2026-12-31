@@ -14,7 +14,7 @@ import { HttpOwnerGateway } from "./links/login/http";
 import { HttpSavedLibraries } from "./links/online/http";
 import { LibraryService } from "./mills/library";
 import { LoginService } from "./mills/login";
-import { readOnlyLibrary } from "./mills/readonly";
+import { viewedLibrary } from "./mills/viewed";
 import { WorkspaceService } from "./mills/workspace";
 import { HISTORY_PAUSE_MS, HISTORY_STEPS } from "./specs";
 
@@ -33,7 +33,7 @@ const services: ServicesProtocol = {
   workspace,
   library: new LibraryService(() => workspace.store()),
   login: new LoginService(new HttpOwnerGateway()),
-  readOnly: readOnlyLibrary,
+  viewed: viewedLibrary,
 };
 
 const root = document.getElementById("root");

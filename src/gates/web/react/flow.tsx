@@ -16,10 +16,10 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
+import { type Id } from "../../../pacts/common";
 import {
   type BoardCategoryDTO,
   type HighlightDTO,
-  type Id,
   type NodeDTO,
   type NodeRefDTO,
   type PaletteDTO,

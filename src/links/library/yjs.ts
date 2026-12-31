@@ -3,6 +3,7 @@ import { WebrtcProvider } from "y-webrtc";
 import * as Y from "yjs";
 import * as z from "zod";
 
+import { type Id } from "../../pacts/common";
 import {
   DEFAULT_THEME,
   HEX_COLOUR,
@@ -11,7 +12,6 @@ import {
   THEME_COLOURS,
   THEME_PRESETS,
   type HistoryDTO,
-  type Id,
   type LibraryDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,

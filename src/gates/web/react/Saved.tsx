@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { RefusalError, type Id } from "../../../pacts/library";
+import { RefusalError, type Id } from "../../../pacts/common";
 import {
   type ChangeDTO,
   type LoadMode,

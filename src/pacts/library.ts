@@ -1,6 +1,6 @@
-// Library content. The store snapshot and the export file share these shapes.
+import { type Id, RefusalError } from "./common";
 
-export type Id = string;
+// Library content. The store snapshot and the export file share these shapes.
 
 export interface LabelDTO {
   name: string;
@@ -260,9 +260,6 @@ export type UpdateLabelDict = Partial<LabelDTO>;
 
 export type UpdateTextDict = Partial<Omit<TextDTO, "categoryId">>;
 
-/** A refusal whose message is written for the person who asked. The interface shows it as it is. */
-export class RefusalError extends Error {}
-
 /** The request breaks a rule of the library: a link that closes a loop. */
 export class ConflictError extends RefusalError {}
 
@@ -363,3 +360,134 @@ export interface FilePortProtocol {
 export interface ExampleLibraryProtocol {
   load(): Promise<LibraryFileDTO>;
 }
+
+/** The operations that read a library and change nothing. */
+export interface LibraryReaderProtocol {
+  /** False when the edge would close a cycle, or when `target` is a reference. */
+  canConnect(categoryId: Id, source: Id, target: Id): boolean;
+  /**
+   * The link to offer for a node held at `at`: the link with its nearest node,
+   * from the upper of the two to the lower. Null when that node is too far,
+   * the two are linked already, or the link would close a cycle.
+   */
+  nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null;
+  /** Null when the node is gone, or when it is a reference whose original is gone. */
+  origin(categoryId: Id, nodeId: Id): OriginDTO | null;
+  /**
+   * A next step is a node without the label that has at least one prerequisite
+   * carrying it, or a link from such a prerequisite. A reference carries the
+   * labels of its original. Empty when the category is gone.
+   */
+  highlights(categoryId: Id, labelId: Id | null, selectedNodeId: Id | null): HighlightsDTO;
+  neighbours(categoryId: Id, nodeId: Id): NeighboursDTO;
+  /** Ignores case. An empty query matches nothing. */
+  search(query: string): SearchResultDTO;
+  /** Every pinned category, laid out side by side. */
+  board(): BoardCategoryDTO[];
+  themeChoices(): ThemeChoicesDTO;
+  palette(): PaletteDTO;
+}
+
+/** The operations that read a library and the operations that change it. */
+export interface LibraryServiceProtocol extends LibraryReaderProtocol {
+  addCategory(name: string): Id;
+  renameCategory(id: Id, name: string): void;
+  setPinned(id: Id, pinned: boolean): void;
+  deleteCategory(id: Id): void;
+
+  addNode(categoryId: Id, at: { x: number; y: number }): Id;
+  /**
+   * Adds a reference to `original`. Raises `ConflictError` unless `original`
+   * is a node of another category that is not a reference itself.
+   */
+  addReference(categoryId: Id, original: NodeRefDTO, at: { x: number; y: number }): Id;
+  /**
+   * Adds a reference to `original` as a prerequisite of the node `at`: in a
+   * free place one row above the node, with a link to it. Raises
+   * `ConflictError` as `addReference` does, and when `at` names no node or a
+   * reference.
+   */
+  requireOriginal(at: NodeRefDTO, original: NodeRefDTO): Id;
+  /**
+   * Turns `duplicate` into a reference to `original`, and keeps its place and
+   * the links from it. `original` gains the labels of `duplicate`, and its
+   * description when the two differ. A reference to `duplicate` becomes a
+   * reference to `original`. In the category of `original` such a reference
+   * goes, and `original` takes the links from it. Raises `ConflictError`
+   * unless the two are nodes of different categories and neither is a
+   * reference, and when `duplicate` has prerequisites.
+   */
+  mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void;
+  /** Raises `ConflictError` when `data` changes the name or the description of a reference. */
+  updateNode(categoryId: Id, nodeId: Id, data: UpdateNodeDict): void;
+  moveNode(categoryId: Id, nodeId: Id, at: { x: number; y: number }): void;
+  /** No shape makes the node a rectangle again. Raises `ConflictError` for a reference. */
+  setNodeShape(categoryId: Id, nodeId: Id, shape: NodeShape | undefined): void;
+  deleteNode(categoryId: Id, nodeId: Id): void;
+  /** Raises `ConflictError` when `canConnect` is false. */
+  connect(categoryId: Id, source: Id, target: Id): void;
+  disconnect(categoryId: Id, edgeId: Id): void;
+  /**
+   * Moves the nodes of a category into rows: a node sits below everything it
+   * requires. The rows fill `area` when the nodes fit in it and run past it
+   * when they do not. Each text of the category moves with the node nearest
+   * to it.
+   */
+  arrangeNodes(categoryId: Id, area: AreaDTO): void;
+
+  addLabel(data: LabelDTO): Id;
+  updateLabel(id: Id, data: UpdateLabelDict): void;
+  deleteLabel(id: Id): void;
+  /** Raises `ConflictError` on a reference. */
+  setNodeLabel(categoryId: Id, nodeId: Id, labelId: Id, on: boolean): void;
+
+  addText(categoryId: Id, size: TextSize, at: { x: number; y: number }): Id;
+  updateText(id: Id, data: UpdateTextDict): void;
+  moveText(id: Id, at: { x: number; y: number }): void;
+  deleteText(id: Id): void;
+
+  /**
+   * Takes the colours of a pre-made theme and drops every replaced colour.
+   * Unsaved colours in use stay in the library as the one unsaved theme.
+   */
+  setThemePreset(preset: ThemePreset): void;
+  /** Takes the colours of a saved theme. Unsaved colours in use stay in the library as the one unsaved theme. */
+  setSavedTheme(id: Id): void;
+  /** Takes the colours of the unsaved theme that the library keeps. Does nothing when the colours in use are unsaved. */
+  restoreUnsavedTheme(): void;
+  /**
+   * Saves the colours in use under `name` and drops the unsaved theme. A saved
+   * theme of the same name takes the colours. Does nothing when the name is blank.
+   */
+  saveTheme(name: string): void;
+  /** Deletes a saved theme. The colours in use stay. */
+  deleteTheme(id: Id): void;
+  /**
+   * Replaces one colour of the pre-made theme with `value`, a `#rrggbb` colour.
+   * `null` takes the colour of the pre-made theme back.
+   */
+  setThemeColour(colour: ThemeColour, value: string | null): void;
+  setGrid(on: boolean): void;
+}
+
+/** The operations that read and change the theme of a library. */
+export type LibraryThemeProtocol = Pick<
+  LibraryServiceProtocol,
+  | "palette"
+  | "themeChoices"
+  | "setThemePreset"
+  | "setSavedTheme"
+  | "restoreUnsavedTheme"
+  | "saveTheme"
+  | "deleteTheme"
+  | "setThemeColour"
+  | "setGrid"
+>;
+
+/**
+ * The operations of a person who looks at a library and may not change its
+ * content: they read it, move its nodes and its texts, and change its theme.
+ */
+export type ViewedLibraryServiceProtocol = LibraryReaderProtocol &
+  LibraryThemeProtocol &
+  Pick<LibraryServiceProtocol, "arrangeNodes" | "moveNode" | "moveText">;

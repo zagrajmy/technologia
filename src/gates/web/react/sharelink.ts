@@ -2,14 +2,20 @@ import type { ShareTicketDTO } from "../../../pacts/workspace";
 
 const PREFIX = "#join?";
 const VIEW_PREFIX = "#view/";
-/** The address that adds the example library to the device. */
-export const DEMO_HASH = "#demo";
+/** Adds the example library to the device. */
+const DEMO_HASH = "#demo";
+
+/** What the hash of the address asks the app to do. */
+export type AppLink =
+  | { kind: "join"; ticket: ShareTicketDTO }
+  | { kind: "view"; token: string }
+  | { kind: "demo" };
 
 export function buildShareLink(base: string, ticket: ShareTicketDTO): string {
   return `${base}${PREFIX}${new URLSearchParams({ ...ticket })}`;
 }
 
-export function parseShareHash(hash: string): ShareTicketDTO | null {
+function parseShareHash(hash: string): ShareTicketDTO | null {
   if (!hash.startsWith(PREFIX)) return null;
   const params = new URLSearchParams(hash.slice(PREFIX.length));
   const [lib, room, key] = [params.get("lib"), params.get("room"), params.get("key")];
@@ -21,11 +27,20 @@ export function buildViewLink(base: string, token: string): string {
 }
 
 /** The token of a view link. Null when the hash is not one, or holds a token that does not decode. */
-export function parseViewHash(hash: string): string | null {
+function parseViewHash(hash: string): string | null {
   if (!hash.startsWith(VIEW_PREFIX)) return null;
   try {
     return decodeURIComponent(hash.slice(VIEW_PREFIX.length)) || null;
   } catch {
     return null;
   }
+}
+
+/** Null when the hash is no link of the app, or a malformed one. */
+export function parseLink(hash: string): AppLink | null {
+  if (hash === DEMO_HASH) return { kind: "demo" };
+  const ticket = parseShareHash(hash);
+  if (ticket) return { kind: "join", ticket };
+  const token = parseViewHash(hash);
+  return token === null ? null : { kind: "view", token };
 }

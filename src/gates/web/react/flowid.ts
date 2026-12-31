@@ -1,4 +1,5 @@
-import type { Id, NodeRefDTO } from "../../../pacts/library";
+import type { Id } from "../../../pacts/common";
+import type { NodeRefDTO } from "../../../pacts/library";
 
 // Canvas ids carry the category, so the board can hold many categories on one canvas.
 export const flowId = (categoryId: Id, id: Id) => `${categoryId}/${id}`;
