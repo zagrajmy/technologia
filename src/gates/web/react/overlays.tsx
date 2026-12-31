@@ -62,8 +62,10 @@ interface Overlays {
   /** Closes the open layer only when it is a menu, not a panel that keeps what the user typed. */
   closeMenu(): void;
   confirm(question: Question): Promise<boolean>;
-  /** True while a question waits for its answer. Reading it does not redraw the reader. */
-  isAsking(): boolean;
+  /** Counts a modal window as open until the result is called. */
+  holdModal(): () => void;
+  /** True while a question waits for its answer or a modal window is held. Reading it does not redraw the reader. */
+  isModalOpen(): boolean;
   toast(message: string): void;
   /** The text that is being renamed in place. */
   renaming: RenameKey | null;
@@ -104,6 +106,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
   const [renaming, setRenaming] = useState<RenameKey | null>(null);
   const answer = useRef<(confirmed: boolean) => void>(() => {});
   const asking = useRef(false);
+  const modals = useRef(0);
   const nextId = useRef(0);
 
   useEffect(() => {
@@ -124,7 +127,13 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
       menu: (at: Point, items: MenuItem[]) =>
         show(at, <MenuList items={items} onDone={close} />, true),
-      isAsking: () => asking.current,
+      holdModal: () => {
+        modals.current += 1;
+        return () => {
+          modals.current -= 1;
+        };
+      },
+      isModalOpen: () => asking.current || modals.current > 0,
       confirm: (asked: Question) => {
         asking.current = true;
         setQuestion(asked);
