@@ -17,7 +17,7 @@ export default defineConfig({
     // Stryker copies the tests into its working folder, and a stopped run leaves the copy behind.
     exclude: [...configDefaults.exclude, ".stryker-tmp/**"],
     coverage: {
-      // The interface has no automated tests, so it would only hide a drop in the rest.
+      // The React components have no automated tests, so they would only hide a drop in the rest.
       include: ["src/mills/**", "src/links/**"],
       reporter: ["text", "html", "lcov"],
       thresholds: { 100: true },

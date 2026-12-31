@@ -32,7 +32,7 @@ export interface SiteOptions {
   libraryBytes: number;
 }
 
-/** What the middleware of the saved libraries tells the handlers. */
+/** What the middleware of a logged-in owner tells the handlers. */
 type Env = { Variables: { ownerId: Id } };
 
 const COOKIE = "login";
@@ -57,7 +57,7 @@ const REFUSALS = [
 const isSave = (context: Context): boolean =>
   context.req.method === "PUT" && /^\/api\/libraries\/[^/]+$/.test(context.req.path);
 
-/** A body that is not JSON reads as null, which the service refuses as a bad response. */
+/** The network address of the browser, behind the proxies of the site. */
 const address = (context: Context, hops: number): string =>
   clientAddress(
     getConnInfo(context).remote.address ?? "",
@@ -65,6 +65,7 @@ const address = (context: Context, hops: number): string =>
     hops,
   );
 
+/** A body that is not JSON reads as null, which the service refuses as a bad response. */
 const body = (context: Context): Promise<unknown> => context.req.json().catch(() => null);
 
 /** The label for a passkey, in the address. A request with none gives the empty label. */
