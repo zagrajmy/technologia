@@ -290,28 +290,26 @@ function LibraryButton() {
   const items = useLibraryItems();
 
   return (
-    <div>
-      <EditableText
-        editKey={LIBRARY_KEY}
-        value={library.meta.name}
-        placeholder="Untitled library"
-        label="Library name"
-        onCommit={(name) => workspace.renameLibrary(name)}
-        idle={
-          <Button
-            variant="outline"
-            className="w-full justify-between font-semibold"
-            aria-haspopup="menu"
-            onClick={(event) => menu(below(event.currentTarget), items)}
-          >
-            <span className="min-w-0 flex-1 truncate text-left">
-              {library.meta.name || "Untitled library"}
-            </span>
-            <span aria-hidden="true">▾</span>
-          </Button>
-        }
-      />
-    </div>
+    <EditableText
+      editKey={LIBRARY_KEY}
+      value={library.meta.name}
+      placeholder="Untitled library"
+      label="Library name"
+      onCommit={(name) => workspace.renameLibrary(name)}
+      idle={
+        <Button
+          variant="outline"
+          className="w-full justify-between font-semibold"
+          aria-haspopup="menu"
+          onClick={(event) => menu(below(event.currentTarget), items)}
+        >
+          <span className="min-w-0 flex-1 truncate text-left">
+            {library.meta.name || "Untitled library"}
+          </span>
+          <span aria-hidden="true">▾</span>
+        </Button>
+      }
+    />
   );
 }
 
