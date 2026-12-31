@@ -186,15 +186,33 @@ it("shows one original on each node when three peers merge three nodes in a ring
   }
 });
 
-it("puts the original in the place of a reference when two peers merge into its own category", () => {
+const D = { categoryId: "c1", nodeId: "d" };
+const E = { categoryId: "c2", nodeId: "e" };
+
+/** Gives every peer node D next to A, and node E next to B. */
+function seedSecondNodes(all: [Peer, ...Peer[]]): void {
+  seed(all);
+  all[0].store.batch((w) => {
+    w.put(["categories", "c1", "nodes", "d"], node("D", "ld"));
+    w.put(["categories", "c2", "nodes", "e"], node("E", "le"));
+  });
+  sync(all);
+}
+
+const full = (name: string, merged: string) => ({
+  name,
+  description: `About ${name}\n\nAbout ${merged}`,
+  x: 0,
+  y: 0,
+  labels: { [`l${name.toLowerCase()}`]: true, [`l${merged.toLowerCase()}`]: true },
+});
+
+it("undoes the last merge when two peers merge into the category of the first node", () => {
   const [first, second] = [peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second];
-  seed(all);
-  const D = { categoryId: "c1", nodeId: "d" };
+  seedSecondNodes(all);
   first.store.batch((w) => {
-    w.put(["categories", "c1", "nodes", "d"], node("D", "ld"));
-    w.put(["categories", "c1", "nodes", "e"], node("E", "le"));
-    w.put(["categories", "c1", "edges", "a>e"], { source: "a", target: "e" });
+    w.put(["categories", "c1", "edges", "a>d"], { source: "a", target: "d" });
   });
   sync(all);
 
@@ -202,12 +220,73 @@ it("puts the original in the place of a reference when two peers merge into its 
   second.library.mergeNodes(D, B);
   sync(all);
 
-  // A led to D of its own category through B, so D takes the place of A and its link.
+  // A led to D of its own category through B, so B is a node again and A leads to B. No node and no link goes.
   for (const { store } of all) {
     const { categories } = store.read();
-    expect(Object.keys(categories.c1?.nodes ?? {})).toEqual(["d", "e"]);
-    expect(categories.c1?.edges).toEqual({ "d>e": { source: "d", target: "e" } });
-    expect(categories.c2?.nodes).toEqual({ b: { x: 0, y: 0, ref: D } });
-    expect(origin({ categories }, "c2", "b")).toMatchObject({ ...D, node: { name: "D" } });
+    expect(categories.c1?.nodes).toEqual({ a: { x: 0, y: 0, ref: B }, d: full("D", "B") });
+    expect(categories.c1?.edges).toEqual({ "a>d": { source: "a", target: "d" } });
+    expect(categories.c2?.nodes).toMatchObject({ b: full("B", "A") });
+    expect(origin({ categories }, "c1", "a")).toMatchObject({ ...B, node: { name: "B" } });
+  }
+});
+
+it("keeps the original of a reference that one peer adds while another merges the original back", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seedSecondNodes(all);
+
+  const added = first.library.addReference("c1", B, { x: 5, y: 5 });
+  second.library.mergeNodes(D, B);
+  sync(all);
+
+  // The added reference holds no data of its own, so it stays a reference and B is a node again.
+  for (const { store } of all) {
+    const { categories } = store.read();
+    expect(categories.c1?.nodes[added]).toEqual({ x: 5, y: 5, ref: B });
+    expect(categories.c2?.nodes).toMatchObject({ b: { name: "B" } });
+    expect(origin({ categories }, "c1", added)).toMatchObject({ ...B, node: { name: "B" } });
+  }
+});
+
+it("shows an original on each node when three peers merge four nodes in a line that ends in the first category", () => {
+  const [first, second, third] = [peer(), peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second, third];
+  seedSecondNodes(all);
+
+  first.library.mergeNodes(B, A);
+  second.library.mergeNodes(A, C);
+  third.library.mergeNodes(D, B);
+  sync(all);
+
+  // The first peer to see A lead to D removes no node, so the reference from C that arrives later still finds A.
+  for (const { store } of all) {
+    const { categories } = store.read();
+    expect(categories.c1?.nodes).toEqual({ a: { x: 0, y: 0, ref: B }, d: full("D", "B") });
+    expect(categories.c3?.nodes).toEqual({ c: { x: 0, y: 0, ref: A } });
+    for (const { categoryId, nodeId } of [A, B, C]) {
+      expect(origin({ categories }, categoryId, nodeId)).toMatchObject({
+        ...B,
+        node: { name: "B" },
+      });
+    }
+  }
+});
+
+it("leaves every node readable when four peers merge four nodes of two categories in a ring", () => {
+  const all: [Peer, Peer, Peer, Peer] = [peer(), peer(), peer(), peer()];
+  seedSecondNodes(all);
+
+  all[0].library.mergeNodes(B, A);
+  all[1].library.mergeNodes(D, B);
+  all[2].library.mergeNodes(E, D);
+  all[3].library.mergeNodes(A, E);
+  sync(all);
+
+  // Each peer first sees a part of the ring, as a chain that ends in its own category. Each one undoes a merge and removes no node, so no peer removes the original of another.
+  for (const { store } of all) {
+    const { categories } = store.read();
+    expect(categories.c1?.nodes).toEqual({ a: full("A", "E"), d: { x: 0, y: 0, ref: E } });
+    expect(categories.c2?.nodes).toEqual({ b: full("B", "A"), e: full("E", "D") });
+    expect(origin({ categories }, "c1", "d")).toMatchObject({ ...E, node: { name: "E" } });
   }
 });

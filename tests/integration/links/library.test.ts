@@ -115,6 +115,33 @@ it("drops a write whose parent is gone", () => {
   store.close();
 });
 
+it("makes the labels map of a node that has none, and no map under a node that is gone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: {}, edges: {} });
+    putRaw(w, ["categories", "c1", "nodes", "a"], { x: 1, y: 2 });
+    w.put(["categories", "c1", "nodes", "a", "labels", "L"], true);
+    w.put(["categories", "c1", "nodes", "gone", "labels", "L"], true);
+  });
+  expect(store.read().categories.c1?.nodes).toEqual({
+    a: { name: "", description: "", x: 1, y: 2, labels: { L: true } },
+  });
+  store.close();
+});
+
+it("makes no labels map where a record is named labels and is gone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: {}, edges: {} });
+    w.put(["categories", "c1", "nodes", "labels", "labels", "L"], true);
+    w.put(["categories", "labels", "nodes", "a", "labels", "L"], true);
+  });
+  expect(store.read().categories).toEqual({
+    c1: { name: "", pinned: false, nodes: {}, edges: {} },
+  });
+  store.close();
+});
+
 it("drops a removal whose parent is gone", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => w.remove(["categories", "deleted", "nodes", "a"]));

@@ -117,6 +117,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** The target of a reference names a category and a node together, so a write replaces it as one value. */
 const WHOLE_KEY = "ref";
 
+const LABELS_KEY = "labels";
+/** Where the labels key of a node sits in `keys` of `categories/{category}/nodes/{node}/labels/{label}`. */
+const NODE_LABELS_DEPTH = 3;
+
 /** Makes `map` hold `value`, and touches only what differs: what a peer put into `map` since stays when undo takes this write back. */
 function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const key of map.keys()) {
@@ -141,7 +145,7 @@ class YjsWriter implements StoreWriterProtocol {
   }
 
   put(...[path, value]: StoreWrite): void {
-    const parent = this.#parent(path);
+    const parent = this.#parent(path, true);
     if (!parent) return;
     const key = lastKey(path);
     const held = parent.get(key);
@@ -153,12 +157,30 @@ class YjsWriter implements StoreWriterProtocol {
     this.#parent(path)?.delete(lastKey(path));
   }
 
-  /** The map that holds the last key of `path`, when every map on the way exists. */
-  #parent([root, ...keys]: readonly [string, string, ...string[]]): Y.Map<unknown> | undefined {
+  /**
+   * The map that holds the last key of `path`, when every map on the way exists.
+   * A write also makes the labels map of a node that exists but has none, as a
+   * reference that became a node again has none.
+   */
+  #parent(
+    [root, ...keys]: readonly [string, string, ...string[]],
+    create = false,
+  ): Y.Map<unknown> | undefined {
     let map: unknown = this.#doc.getMap(root);
-    for (const key of keys.slice(0, -1)) {
+    for (const [depth, key] of keys.slice(0, -1).entries()) {
       if (!(map instanceof Y.Map)) return undefined;
-      map = map.get(key);
+      let next: unknown = map.get(key);
+      if (
+        next === undefined &&
+        create &&
+        root === "categories" &&
+        depth === NODE_LABELS_DEPTH &&
+        key === LABELS_KEY
+      ) {
+        next = new Y.Map<unknown>();
+        map.set(key, next);
+      }
+      map = next;
     }
     return map instanceof Y.Map ? map : undefined;
   }

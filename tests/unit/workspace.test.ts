@@ -576,16 +576,33 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.remove).not.toHaveBeenCalled();
   });
 
-  it("puts the original in the place of a reference that leads to its own category", () => {
+  it("turns the last reference of a chain that leads back to its own category into a node", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    // "x>b" ends on a reference that becomes a node again, so it stays.
+    const back = {
+      c1: category({ a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d"), x: node() }, [["x", "b"]]),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const open = { ...back, c2: category({ b: node(), x: node() }, [["x", "b"]]) };
+      fake.store.read.mockReturnValue(library({ categories: open }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c2", "nodes", "b", "ref"]]]);
+    expect(fake?.writer.put).not.toHaveBeenCalled();
+  });
+
+  it("puts the original in the place of a reference that names a node of its own category", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");
     const back = {
-      c1: category({ a: reference("c2", "b"), d: node(), e: node(), f: node() }, [
+      c1: category({ a: reference("c1", "d"), d: node(), e: node(), f: node() }, [
         ["a", "e"],
         ["a", "d"],
         ["e", "f"],
       ]),
-      c2: category({ b: reference("c1", "d") }),
     };
     fake?.store.read.mockReturnValue(library({ categories: back }));
     fake?.writer.remove.mockImplementation(() => {
@@ -608,11 +625,10 @@ describe("WorkspaceService", () => {
     const fake = opened.get("lib1");
     // "x>r" ends on a reference and goes, so "o>x" closes no loop.
     const back = {
-      c1: category({ r: reference("c2", "m"), o: node(), x: node() }, [
+      c1: category({ r: reference("c1", "o"), o: node(), x: node() }, [
         ["r", "x"],
         ["x", "r"],
       ]),
-      c2: category({ m: reference("c1", "o") }),
     };
     fake?.store.read.mockReturnValue(library({ categories: back }));
     fake?.writer.remove.mockImplementation(() => {
