@@ -1,0 +1,11 @@
+diff --git a/bin/server.js b/bin/server.js
+--- a/bin/server.js
++++ b/bin/server.js
+@@ -134,6 +134,6 @@
+   wss.handleUpgrade(request, socket, head, handleAuth)
+ })
+
+-server.listen(port)
++server.listen(port, process.env.HOST || '127.0.0.1')
+
+ console.log('Signaling server running on localhost:', port)

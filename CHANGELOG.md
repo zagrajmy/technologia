@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning].
   address on another server, and the browser then asked that server for it.
   A label colour that is not a hex colour of six digits now reads as
   `#495057`, and the app page forbids pictures and fonts from other servers.
+- The signaling server and the save service listened on every network
+  interface, so other machines on the network reached them. They now listen
+  on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the
+  interface to listen on, or to `0.0.0.0` for the old behaviour. The Docker
+  image needs no change.
+- The development server of the app gave the local database of the save
+  service and the local tool settings to any program on the same machine. It
+  now refuses them.
 
 ## [0.4.0] - 2026-12-31
 

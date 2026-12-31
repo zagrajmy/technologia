@@ -9,8 +9,23 @@ export default defineConfig({
     // The page asks its own origin for /signaling and /api; `mise run signaling` and
     // `mise run service` answer.
     proxy: {
-      "/signaling": { target: "http://localhost:4444", ws: true },
-      "/api": "http://localhost:4445",
+      "/signaling": { target: "http://127.0.0.1:4444", ws: true },
+      "/api": "http://127.0.0.1:4445",
+    },
+    fs: {
+      // This list replaces the default of Vite, so the first six entries repeat it. The rest
+      // keep the local database of the save service and the local tool settings off the server.
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem,key,p12,pfx,cer,der}",
+        ".npmrc",
+        ".yarnrc.yml",
+        "**/.git/**",
+        "**/.service-data/**",
+        ".mise.local.toml",
+        "**/.claude/**",
+      ],
     },
   },
   test: {
