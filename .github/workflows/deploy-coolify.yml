@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The address that passkeys bind to, and the link on the deploy page.
+  APP_ORIGIN: https://tech.radekmg.pl
+
 concurrency:
   group: coolify-deploy
   cancel-in-progress: false
@@ -26,8 +30,17 @@ jobs:
     # job then fails on the missing Coolify settings.
     environment:
       name: tech.radekmg.pl
-      url: https://tech.radekmg.pl
+      url: ${{ env.APP_ORIGIN }}
     steps:
+      # An empty value would replace the one that Coolify holds, and the image
+      # then starts without the save service and reports no error. The check
+      # runs first, so a missing secret fails before the image build.
+      - name: Check the DATABASE_URL secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          : "${DATABASE_URL:?The GitHub Environment has no DATABASE_URL secret}"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -59,7 +72,6 @@ jobs:
           APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
           IMAGE_TAG: sha-${{ github.sha }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          APP_ORIGIN: https://tech.radekmg.pl
         run: |
           set -euo pipefail
           # Every call retries: one dropped response after the image push
@@ -74,9 +86,6 @@ jobs:
               "$@"
           }
           api="$COOLIFY_URL/api/v1"
-          # An empty value would replace the one that Coolify holds, and the
-          # image then starts without the save service and reports no error.
-          : "${DATABASE_URL:?The GitHub Environment has no DATABASE_URL secret}"
           # The bulk call makes a variable that is missing and replaces one
           # that exists. Literal: Coolify must not expand a "$" in a password.
           # Shown once: Coolify never gives the database address back.
