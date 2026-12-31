@@ -4,7 +4,7 @@ import { BundledExampleLibrary } from "../../../src/links/example/bundled";
 import {
   linksIntoReferences,
   loopingEdges,
-  referencesToOwnCategory,
+  referenceRepairs,
   withoutLooseItems,
 } from "../../../src/mills/nodes";
 import { library } from "../../unit/helpers";
@@ -17,7 +17,7 @@ it("loads the example library and finds the rules of the file format kept", asyn
   expect(categories).toHaveLength(9);
   // No link misses a node and no text misses its category.
   expect(withoutLooseItems(content)).toEqual(content);
-  expect(referencesToOwnCategory(file.categories)).toEqual({ direct: [], lastOfChains: [] });
+  expect(referenceRepairs(file.categories)).toEqual({ restored: [], replaced: [] });
   // Each list names what breaks one rule, so a failure shows the ids.
   const badEdges = categories.flatMap(([categoryId, category]) => {
     const { edges } = category;

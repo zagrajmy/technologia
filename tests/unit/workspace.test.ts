@@ -617,6 +617,51 @@ describe("WorkspaceService", () => {
     expect(fake?.writer.put).not.toHaveBeenCalled();
   });
 
+  it("keeps a link into each reference of a chain that becomes a node again", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const back = {
+      c1: category({ a: reference("c2", "b"), c: reference("c2", "d") }),
+      c2: category({ b: reference("c1", "c"), d: node(), x: node() }, [["x", "b"]]),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: back }));
+    fake?.writer.remove.mockImplementation(() => {
+      const open = {
+        c1: category({ a: reference("c2", "b"), c: node() }),
+        c2: category({ b: node(), d: node(), x: node() }, [["x", "b"]]),
+      };
+      fake.store.read.mockReturnValue(library({ categories: open }));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    expect(fake?.writer.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "c", "ref"]],
+      [["categories", "c2", "nodes", "b", "ref"]],
+    ]);
+  });
+
+  it("makes a node of a reference that named a replaced reference", () => {
+    const { opened } = setupWorkspace();
+    const fake = opened.get("lib1");
+    const mixed = {
+      c1: category({ a: reference("c2", "b"), c: reference("c1", "d"), d: node() }),
+      c2: category({ b: reference("c1", "c") }),
+    };
+    fake?.store.read.mockReturnValue(library({ categories: mixed }));
+    const calls: string[] = [];
+    fake?.writer.put.mockImplementation((...[path]) => void calls.push(`put ${path.join("/")}`));
+    fake?.writer.remove.mockImplementation((path) => {
+      calls.push(`remove ${path.join("/")}`);
+      fake.store.read.mockReturnValue(library({}));
+    });
+    fake?.store.subscribe.mock.lastCall?.[0]();
+    // The reference goes last, so the write that renames its original does not bring it back.
+    expect(calls).toEqual([
+      "remove categories/c1/nodes/c",
+      "put categories/c2/nodes/b/ref",
+      "remove categories/c2/nodes/b/ref",
+    ]);
+  });
+
   it("puts the original in the place of a reference that names a node of its own category", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");

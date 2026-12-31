@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
+- A long chain of references that goes back and forth between two categories
+  took seconds to import, and the app removed a link into a reference of the
+  chain that became a node again. The import now takes a moment, and the link
+  stays.
 - The save service answered some bad requests with status 500 and wrote the
   error to its log. It now refuses a NUL character in the id or the name of a
   library, in a revision, in a passkey id or in a passkey response, a passkey

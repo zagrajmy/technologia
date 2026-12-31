@@ -34,8 +34,7 @@ import { copyOf, fileOf } from "./files";
 import {
   linksIntoReferences,
   loopingEdges,
-  referenceRings,
-  referencesToOwnCategory,
+  referenceRepairs,
   replaceWithOriginals,
   textsOf,
   withoutLooseLinks,
@@ -423,8 +422,8 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   /**
    * Removes what two peers can combine into a state the rules forbid, then
    * reports the change: the links that close a loop, the links that end on a
-   * reference, one reference of each ring of references, the last reference of
-   * each chain that leads to a node of the category it starts in, and each
+   * reference, one reference of each ring of references, each reference of a
+   * chain that leads to a node of the category it starts in, and each
    * reference that names a node of its own category. Imported files can break
    * the same rules. The loop check leaves out the links that miss a
    * node and the links into a reference, so a hidden or forbidden link removes
@@ -432,29 +431,25 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
    */
   #updated(): void {
     const { categories } = this.#store.read();
-    const { direct, lastOfChains } = referencesToOwnCategory(categories);
-    const restoredReferences = [...referenceRings(categories), ...lastOfChains];
+    const { restored: restoredReferences, replaced } = referenceRepairs(categories);
     const restoredPaths = restoredReferences.map(
       ({ categoryId, nodeId }) => ["categories", categoryId, "nodes", nodeId, "ref"] as const,
     );
-    const removals: StorePath[] = [
-      ...Object.entries(categories).flatMap(([categoryId, category]) => {
-        const restored = new Set(
-          restoredReferences.filter((at) => at.categoryId === categoryId).map((at) => at.nodeId),
-        );
-        const forbidden = linksIntoReferences(category, restored);
-        const forbiddenIds = new Set(forbidden);
-        const { edges } = withoutLooseLinks(category);
-        const allowed = Object.fromEntries(
-          Object.entries(edges).filter(([id]) => !forbiddenIds.has(id)),
-        );
-        return [...new Set([...loopingEdges(allowed), ...forbidden])].map(
-          (id) => ["categories", categoryId, "edges", id] as const,
-        );
-      }),
-      ...restoredPaths,
-    ];
-    if (removals.length > 0 || direct.length > 0) {
+    const removals: StorePath[] = Object.entries(categories).flatMap(([categoryId, category]) => {
+      const restored = new Set(
+        restoredReferences.filter((at) => at.categoryId === categoryId).map((at) => at.nodeId),
+      );
+      const forbidden = linksIntoReferences(category, restored);
+      const forbiddenIds = new Set(forbidden);
+      const { edges } = withoutLooseLinks(category);
+      const allowed = Object.fromEntries(
+        Object.entries(edges).filter(([id]) => !forbiddenIds.has(id)),
+      );
+      return [...new Set([...loopingEdges(allowed), ...forbidden])].map(
+        (id) => ["categories", categoryId, "edges", id] as const,
+      );
+    });
+    if (removals.length > 0 || restoredPaths.length > 0 || replaced.length > 0) {
       const removed = new Set(removals.map((path) => JSON.stringify(path)));
       const kept = Object.fromEntries(
         Object.entries(categories).map(([categoryId, category]) => [
@@ -472,7 +467,9 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
       // The repair is no step of the person, and a redo must still work after it.
       this.#store.batchUnrecorded((w) => {
         for (const path of removals) w.remove(path);
-        replaceWithOriginals(w, kept, direct);
+        replaceWithOriginals(w, kept, replaced);
+        // A reference can name a replaced one, which gives it the original to name. So it becomes a node last.
+        for (const path of restoredPaths) w.remove(path);
       });
     }
     this.#changed();
