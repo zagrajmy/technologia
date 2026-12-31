@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Fixed
+
+- The save service answered some bad requests with status 500 and wrote the
+  error to its log. It now refuses a NUL character in an address or in a
+  passkey response, a passkey that an owner holds already, and a library id
+  longer than 200 letters. A view link whose token holds a NUL character
+  reads as a link that does not exist. A passkey label loses its control
+  characters.
+
 ### Security
 
 - A label colour in a file, in a saved library or from a peer could name an

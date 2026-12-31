@@ -1,14 +1,14 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
-import type { PasskeyDTO } from "../../../src/pacts/owners";
-
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
+import { PasskeyError, type PasskeyDTO } from "../../../src/pacts/owners";
 
 const OWNER = "0d4b5d0e-6b6c-4a39-9d5e-0a3f0a1b2c3d";
 const OTHER_OWNER = "7a0c2f8e-1f52-4a64-8f0b-5e6d7c8b9a10";
 const NOON = new Date("2026-12-22T12:00:00Z");
 const SECOND = 1000;
+const IN_USE = new PasskeyError("This passkey is in use already. Make a new one.");
 const later = (ms: number) => new Date(NOON.getTime() + ms);
 
 const passkey = (credentialId: string, ownerId = OWNER): PasskeyDTO => ({
@@ -104,7 +104,7 @@ it("saves no owner and counts no creation when the passkey has an owner already"
   await store.createOwner(passkey("a"), "203.0.113.1", NOON, ["one"]);
   await expect(
     store.createOwner(passkey("a", OTHER_OWNER), "203.0.113.1", NOON, ["two"]),
-  ).rejects.toThrow(/duplicate key/);
+  ).rejects.toThrow(IN_USE);
   expect(await store.spendCode("two", "login-two", later(SECOND))).toBeNull();
   expect(await store.passkey("a")).toEqual(passkey("a"));
   expect(await store.creationsSince("203.0.113.1", NOON)).toBe(1);
@@ -159,7 +159,7 @@ it("keeps the day a passkey was made, and lists the passkeys of one owner from t
 
 it("adds no passkey that an owner has already, and none for an owner it does not hold", async () => {
   await store.createOwner(passkey("a"), "203.0.113.1", NOON, []);
-  await expect(store.addPasskey(passkey("a"), NOON)).rejects.toThrow(/duplicate key/);
+  await expect(store.addPasskey(passkey("a"), NOON)).rejects.toThrow(IN_USE);
   await expect(store.addPasskey(passkey("b", OTHER_OWNER), NOON)).rejects.toThrow(/foreign key/);
 });
 

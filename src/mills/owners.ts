@@ -56,8 +56,12 @@ function newCode(): string {
 /** The code as the service hashes it: the letters alone. A person may type small letters, spaces or no hyphens. */
 const typedCode = (code: string): string => code.toUpperCase().replace(/[^\dA-Z]/g, "");
 
-/** The label of an owner as the service keeps it. */
-const keptLabel = (label: string): string => label.trim().slice(0, PASSKEY_LABEL_LETTERS);
+/** The label of an owner as the service keeps it. PostgreSQL fails on a NUL character. */
+const keptLabel = (label: string): string =>
+  label
+    .replace(/\p{Cc}/gu, "")
+    .trim()
+    .slice(0, PASSKEY_LABEL_LETTERS);
 
 const passkeyLabel = (now: Date): string => `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
 

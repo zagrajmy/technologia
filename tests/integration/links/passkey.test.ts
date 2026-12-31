@@ -84,6 +84,12 @@ it.each([
   ["no client data", { id: "a", response: {} }],
   ["client data that is not JSON", { id: "a", response: { clientDataJSON: "eA" } }],
   ["client data with no challenge", { id: "a", response: { clientDataJSON: "e30" } }],
+  [
+    "a passkey name that is not base64url",
+    { ...new Device().login({ challenge: "abc" }), id: "a\0" },
+  ],
+  ["a challenge that is not base64url", new Device().login({ challenge: "a\0" })],
+  ["an empty challenge", new Device().login({ challenge: "" })],
 ])("refuses to read a response with %s", async (_, response) => {
   expect(await refusal(() => passkeys.claim(response))).toSatisfy(isRefusal);
 });

@@ -73,7 +73,7 @@ export type PasskeyRemoval = "removed" | "last" | "absent";
 /** The network address created as many owners as one address may in an hour. */
 export class TooManyOwnersError extends RefusalError {}
 
-/** The save service refused a passkey response: it is malformed, late, used before, or from an unknown passkey. */
+/** The save service refused a passkey response: it is malformed, late, used before, from an unknown passkey, or for a passkey that an owner holds. */
 export class PasskeyError extends RefusalError {}
 
 /** No recovery code that still works matches the text a person sent. */
@@ -98,9 +98,10 @@ export interface OwnerStoreProtocol {
   /**
    * Saves the owner of `passkey` with that one passkey and the recovery codes with these hashes,
    * and counts the creation for `address`. It saves all of them or none.
+   * Raises `PasskeyError` when an owner holds the passkey id.
    */
   createOwner(passkey: PasskeyDTO, address: string, now: Date, codeHashes: string[]): Promise<void>;
-  /** Saves one more passkey of an owner that exists. */
+  /** Saves one more passkey of an owner that exists. Raises `PasskeyError` when an owner holds the passkey id. */
   addPasskey(passkey: PasskeyDTO, now: Date): Promise<void>;
   passkey(credentialId: string): Promise<PasskeyDTO | null>;
   /** The passkeys of the owner, the oldest first. */
@@ -179,7 +180,7 @@ export interface OwnerServiceProtocol {
   beginCreation(address: string): Promise<object>;
   /**
    * Creates the owner with a set of recovery codes and logs them in. The
-   * passkey gets `label`, without the spaces around it and cut to
+   * passkey gets `label`, without control characters or the spaces around it, cut to
    * `PASSKEY_LABEL_LETTERS`. Raises `TooManyOwnersError` or `PasskeyError`.
    */
   finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO>;

@@ -79,6 +79,14 @@ const sentCode = (sent: unknown): string =>
     ? sent.code
     : "";
 
+// PostgreSQL keeps no NUL character in a text, so no library and no passkey has one.
+const refuseNul: MiddlewareHandler = async (context, next) => {
+  if (context.req.url.includes("%00")) {
+    return context.json({ error: "The address holds a NUL character." }, 400);
+  }
+  return next();
+};
+
 export function createApi(
   owners: OwnerServiceProtocol,
   saved: SavedLibraryServiceProtocol,
@@ -173,8 +181,8 @@ export function createApi(
     context.set("ownerId", owner.id);
     await next();
   };
-  api.use("/libraries/*", requireOwner);
-  api.use("/owner/*", requireOwner);
+  api.use("/libraries/*", requireOwner, refuseNul);
+  api.use("/owner/*", requireOwner, refuseNul);
 
   api.get("/owner", async (context) => context.json(await owners.access(context.get("ownerId"))));
 

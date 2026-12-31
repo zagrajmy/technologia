@@ -368,10 +368,10 @@ describe("OwnerService", () => {
     });
   });
 
-  it("keeps the label of a passkey without the spaces around it and cut to 50 letters", async () => {
+  it("keeps the label of a passkey without control characters or the spaces around it, cut to 50 letters", async () => {
     const { service, create, attach } = setup;
     const long = "x".repeat(51);
-    const { owner } = await create("passkey-a", ADDRESS, "  My phone ");
+    const { owner } = await create("passkey-a", ADDRESS, " \n My\0 phone\u007F ");
     await attach(owner.id, "passkey-b", ` ${long} `);
     const labels = async () => (await service.access(owner.id)).passkeys.map(({ label }) => label);
     expect(await labels()).toEqual(["My phone", "x".repeat(50)]);

@@ -15,6 +15,7 @@ import {
   SAVED_BYTES_PER_OWNER,
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
+  SAVED_LIBRARY_ID_LETTERS,
   VIEW_REQUESTS_PER_MINUTE,
 } from "../specs";
 
@@ -53,6 +54,9 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     seen: string | null,
     text: string,
   ): Promise<string> {
+    if (id.length > SAVED_LIBRARY_ID_LETTERS) {
+      throw new SaveLimitError("The id of this library is too long for the save service.");
+    }
     // The checked file, so the service keeps nothing that the format does not name.
     const content = JSON.stringify(this.#files.parse(text));
     // The text can come out longer than the request, which is the only thing the request limit measured.
@@ -105,6 +109,8 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
 
   async view(address: string, token: string): Promise<LibraryCopyDTO | null> {
     this.#countView(address);
+    // PostgreSQL keeps no NUL character in a text, so no link has such a token.
+    if (token.includes("\0")) return null;
     const stored = await this.#store.viewed(token);
     return stored && { name: stored.name, file: this.#files.parse(stored.content) };
   }

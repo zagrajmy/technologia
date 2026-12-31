@@ -1,13 +1,15 @@
 import * as z from "zod";
 
 import type { Id } from "../../pacts/common";
-import type {
-  OwnerPasskeyDTO,
-  OwnerStoreProtocol,
-  PasskeyDTO,
-  PasskeyRemoval,
-} from "../../pacts/owners";
 import type { SqlProtocol } from "../sql/postgres";
+
+import {
+  PasskeyError,
+  type OwnerPasskeyDTO,
+  type OwnerStoreProtocol,
+  type PasskeyDTO,
+  type PasskeyRemoval,
+} from "../../pacts/owners";
 
 /**
  * One statement, so the driver accepts it without parameters. Every start runs it.
@@ -97,6 +99,14 @@ const passkeyRows = z.array(
     })),
 );
 
+const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
+
+/** Names the failure of an insert a `PasskeyError` when an owner holds the passkey id already. */
+function refuseTaken(error: unknown): never {
+  if (!takenPasskey.safeParse(error).success) throw error;
+  throw new PasskeyError("This passkey is in use already. Make a new one.", { cause: error });
+}
+
 export class PostgresOwnerStore implements OwnerStoreProtocol {
   readonly #sql: SqlProtocol;
 
@@ -147,8 +157,9 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     codeHashes: string[],
   ): Promise<void> {
     // One statement, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
-    await this.#sql.query(
-      `with
+    await this.#sql
+      .query(
+        `with
         new_owner as
           (insert into owners (id, created_at) values ($1, $2)),
         creation as
@@ -158,32 +169,35 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
             select hash, $1 from json_array_elements_text($7) hash)
       insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
         values ($4, $1, $5, $6, $2, $8)`,
-      [
-        passkey.ownerId,
-        now,
-        address,
-        passkey.credentialId,
-        passkey.publicKey,
-        passkey.counter,
-        JSON.stringify(codeHashes),
-        passkey.label,
-      ],
-    );
+        [
+          passkey.ownerId,
+          now,
+          address,
+          passkey.credentialId,
+          passkey.publicKey,
+          passkey.counter,
+          JSON.stringify(codeHashes),
+          passkey.label,
+        ],
+      )
+      .catch(refuseTaken);
   }
 
   async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
-    await this.#sql.query(
-      `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
+    await this.#sql
+      .query(
+        `insert into passkeys (credential_id, owner_id, public_key, counter, created_at, label)
         values ($1, $2, $3, $4, $5, $6)`,
-      [
-        passkey.credentialId,
-        passkey.ownerId,
-        passkey.publicKey,
-        passkey.counter,
-        now,
-        passkey.label,
-      ],
-    );
+        [
+          passkey.credentialId,
+          passkey.ownerId,
+          passkey.publicKey,
+          passkey.counter,
+          now,
+          passkey.label,
+        ],
+      )
+      .catch(refuseTaken);
   }
 
   async passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]> {
