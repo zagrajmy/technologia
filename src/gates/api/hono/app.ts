@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 
-import { type Id } from "../../../pacts/common";
+import { AddressError, type Id } from "../../../pacts/common";
 import { InvalidFileError } from "../../../pacts/library";
 import {
   LastPasskeyError,
@@ -43,6 +43,7 @@ const PATH = "/api";
 const MAX_BODY_BYTES = 64 * 1024;
 
 const REFUSALS = [
+  [AddressError, 400],
   [InvalidFileError, 400],
   [NotLoggedInError, 401],
   [PasskeyError, 401],
@@ -78,6 +79,15 @@ const sentCode = (sent: unknown): string =>
   typeof sent === "object" && sent !== null && "code" in sent && typeof sent.code === "string"
     ? sent.code
     : "";
+
+/**
+ * A value of the address that the store looks up or keeps as sent. PostgreSQL fails on a NUL
+ * character. A label needs no check, as the service takes its control characters out.
+ */
+function withoutNul<Sent extends string | null>(sent: Sent): Sent {
+  if (sent?.includes("\0")) throw new AddressError("The address holds a NUL character.");
+  return sent;
+}
 
 export function createApi(
   owners: OwnerServiceProtocol,
@@ -188,12 +198,13 @@ export function createApi(
   });
 
   api.put("/owner/passkeys/:id", async (context) => {
-    await owners.labelPasskey(context.get("ownerId"), context.req.param("id"), sentLabel(context));
+    const id = withoutNul(context.req.param("id"));
+    await owners.labelPasskey(context.get("ownerId"), id, sentLabel(context));
     return context.body(null, 204);
   });
 
   api.delete("/owner/passkeys/:id", async (context) => {
-    await owners.removePasskey(context.get("ownerId"), context.req.param("id"));
+    await owners.removePasskey(context.get("ownerId"), withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
@@ -207,31 +218,33 @@ export function createApi(
 
   // A library that the service does not hold reads as null.
   api.get("/libraries/:id", async (context) =>
-    context.json(await saved.load(context.get("ownerId"), context.req.param("id"))),
+    context.json(await saved.load(context.get("ownerId"), withoutNul(context.req.param("id")))),
   );
 
   api.put("/libraries/:id", async (context) => {
     const revision = await saved.save(
       context.get("ownerId"),
-      context.req.param("id"),
-      context.req.query("name") ?? "",
-      context.req.query("seen") ?? null,
+      withoutNul(context.req.param("id")),
+      withoutNul(context.req.query("name") ?? ""),
+      withoutNul(context.req.query("seen") ?? null),
       await context.req.text(),
     );
     return context.json({ revision });
   });
 
   api.delete("/libraries/:id", async (context) => {
-    await saved.delete(context.get("ownerId"), context.req.param("id"));
+    await saved.delete(context.get("ownerId"), withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
   api.put("/libraries/:id/view", async (context) =>
-    context.json({ view: await saved.openView(context.get("ownerId"), context.req.param("id")) }),
+    context.json({
+      view: await saved.openView(context.get("ownerId"), withoutNul(context.req.param("id"))),
+    }),
   );
 
   api.delete("/libraries/:id/view", async (context) => {
-    await saved.closeView(context.get("ownerId"), context.req.param("id"));
+    await saved.closeView(context.get("ownerId"), withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 

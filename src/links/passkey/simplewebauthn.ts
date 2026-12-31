@@ -30,11 +30,16 @@ const loginSchema = z.object({
     userHandle: z.string().optional(),
   }),
 });
+/** A passkey id and a challenge are base64url. The store looks both up, and PostgreSQL fails on a NUL character. */
+const base64url = z.string().regex(/^[\w-]+$/);
 const claimSchema = z.object({
-  id: z.string(),
+  id: base64url,
   response: z.object({ clientDataJSON: z.string() }),
 });
-const clientDataSchema = z.object({ challenge: z.string() });
+const clientDataSchema = z.object({ challenge: base64url });
+
+/** A passkey id takes at most 1023 bytes, so 1364 letters of base64url. PostgreSQL cannot index a much longer one. */
+const PASSKEY_ID_LETTERS = 1364;
 
 const invalid = (error: unknown) =>
   new PasskeyError("The passkey response is not valid.", { cause: error });
@@ -115,6 +120,7 @@ export class SimpleWebAuthnPasskeys implements PasskeyPortProtocol {
       });
       if (!registrationInfo) throw new Error("The response is not verified.");
       const { id, publicKey, counter } = registrationInfo.credential;
+      if (id.length > PASSKEY_ID_LETTERS) throw new Error("The passkey id is too long.");
       return { credentialId: id, publicKey: isoBase64URL.fromBuffer(publicKey), counter };
     });
   }

@@ -52,17 +52,18 @@ function setupOwners() {
     ),
     createOwner: vi.fn<OwnerStoreProtocol["createOwner"]>(
       async (passkey, address, at, codeHashes, limit) => {
-        if (createdSince(address, limit.since) >= limit.owners) return false;
+        if (createdSince(address, limit.since) >= limit.owners) return "too-many";
         stored.set(passkey.credentialId, passkey);
         madeAt.set(passkey.credentialId, at);
         creations.push({ address, at });
         for (const hash of codeHashes) codes.set(hash, passkey.ownerId);
-        return true;
+        return "created";
       },
     ),
     addPasskey: vi.fn<OwnerStoreProtocol["addPasskey"]>(async (passkey, at) => {
       stored.set(passkey.credentialId, passkey);
       madeAt.set(passkey.credentialId, at);
+      return "added";
     }),
     passkeys: vi.fn<OwnerStoreProtocol["passkeys"]>(async (ownerId) =>
       ownPasskeys(ownerId).map(({ credentialId, label }) => ({
@@ -252,6 +253,15 @@ describe("OwnerService", () => {
     expect(store.saveLogin).not.toHaveBeenCalled();
   });
 
+  it("refuses a new owner whose passkey has an owner already, and gives no login", async () => {
+    const { store, create } = setup;
+    store.createOwner.mockResolvedValueOnce("taken");
+    await expect(create("passkey-a")).rejects.toThrow(
+      new PasskeyError("This passkey is in use already. Make a new one."),
+    );
+    expect(store.saveLogin).not.toHaveBeenCalled();
+  });
+
   it("draws recovery code letters evenly, because the alphabet length divides 256", () => {
     expect(256 % RECOVERY_CODE_ALPHABET.length).toBe(0);
   });
@@ -372,10 +382,10 @@ describe("OwnerService", () => {
     });
   });
 
-  it("keeps the label of a passkey without the spaces around it and cut to 50 letters", async () => {
+  it("keeps the label of a passkey without control characters or the spaces around it, cut to 50 letters", async () => {
     const { service, create, attach } = setup;
     const long = "x".repeat(51);
-    const { owner } = await create("passkey-a", ADDRESS, "  My phone ");
+    const { owner } = await create("passkey-a", ADDRESS, " \n My\0 phone\u007F ");
     await attach(owner.id, "passkey-b", ` ${long} `);
     const labels = async () => (await service.access(owner.id)).passkeys.map(({ label }) => label);
     expect(await labels()).toEqual(["My phone", "x".repeat(50)]);
@@ -430,6 +440,15 @@ describe("OwnerService", () => {
       credentialId: "passkey-b",
     });
     expect(login.owner).toEqual(owner);
+  });
+
+  it("refuses a new passkey that has an owner already", async () => {
+    const { store, create, attach } = setup;
+    const { owner } = await create("passkey-a");
+    store.addPasskey.mockResolvedValueOnce("taken");
+    await expect(attach(owner.id, "passkey-b")).rejects.toThrow(
+      new PasskeyError("This passkey is in use already. Make a new one."),
+    );
   });
 
   it("attaches no passkey for the challenge of another owner, of a login or of nobody", async () => {

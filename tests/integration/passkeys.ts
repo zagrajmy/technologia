@@ -15,7 +15,7 @@ const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest();
 /** One passkey on a device, which answers the prompts as a browser does. */
 export class Device {
   readonly #key = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  readonly #id = randomBytes(16);
+  readonly #id: Buffer;
   origin = ORIGIN;
   host = HOST;
   /** A device that does not verify its user answers without the flag. */
@@ -27,6 +27,10 @@ export class Device {
     fmt: "none",
     attStmt: new Map(),
   };
+
+  constructor(idBytes = 16) {
+    this.#id = randomBytes(idBytes);
+  }
 
   get credentialId(): string {
     return this.#id.toString("base64url");
