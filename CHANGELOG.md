@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- A link to the app shows a preview in chats and on social sites: the card
+  image, a title and a description. The image comes from the documentation
+  site, so a self-hosted app shows it too.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

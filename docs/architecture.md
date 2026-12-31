@@ -136,4 +136,5 @@ the test process, and against a passkey made in software. The test of
 
 The interface has no automated tests. One integration test imports the
 example on the [file format](file-format.md) page, so the page and the import
-stay in step.
+stay in step. `tests/integration/card.test.ts` keeps the preview metadata of
+the app page and the docs site in step with the card drawing and `mkdocs.yml`.
