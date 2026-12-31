@@ -1,6 +1,7 @@
 import { createContext, use } from "react";
 
-import type { LibraryDTO, LibraryServiceProtocol, LibraryViewerProtocol } from "../../../pacts";
+import type { LibraryDTO } from "../../../pacts/library";
+import type { LibraryServiceProtocol, LibraryViewerProtocol } from "../../../pacts/services";
 
 /** The library of a page that may change it. */
 export interface EditorState {

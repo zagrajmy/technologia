@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
 
-import type { LibraryServiceProtocol, LibraryViewerProtocol } from "../../src/pacts";
+import type { LibraryServiceProtocol, LibraryViewerProtocol } from "../../src/pacts/services";
 
 import { readOnlyLibrary } from "../../src/mills/readonly";
 import { category, node, text } from "./helpers";

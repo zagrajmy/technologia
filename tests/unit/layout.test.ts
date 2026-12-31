@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CategoryDTO, NodeDTO } from "../../src/pacts";
+import type { CategoryDTO, NodeDTO } from "../../src/pacts/library";
 
 import {
   arrange,

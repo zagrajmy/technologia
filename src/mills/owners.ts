@@ -1,18 +1,18 @@
+import { type Id } from "../pacts/library";
 import {
   LastPasskeyError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
-  type Id,
   type LoginDTO,
   type NewOwnerDTO,
   type OwnerAccessDTO,
   type OwnerDTO,
-  type OwnerServiceProtocol,
   type OwnerStoreProtocol,
   type PasskeyPortProtocol,
   type PasskeyPromptDTO,
-} from "../pacts";
+} from "../pacts/owners";
+import { type OwnerServiceProtocol } from "../pacts/services";
 import {
   CHALLENGE_MINUTES,
   LOGIN_DAYS,

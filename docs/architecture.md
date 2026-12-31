@@ -14,7 +14,7 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 
 | Path                            | Holds                                              | May import                                 |
 | ------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `src/pacts.ts`                  | DTOs, write shapes, protocols, errors              | Nothing                                    |
+| `src/pacts/{noun}.ts`           | DTOs, write shapes, protocols, errors              | Other `pacts` files                        |
 | `src/specs.ts`                  | Business constants                                 | Nothing                                    |
 | `src/mills/{noun}.ts`           | Services and pure rules                            | `pacts` and `specs`. No Yjs, React or zod. |
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |

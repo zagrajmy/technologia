@@ -1,4 +1,4 @@
-import type { ShareTicketDTO } from "../../../pacts";
+import type { ShareTicketDTO } from "../../../pacts/workspace";
 
 const PREFIX = "#join?";
 const VIEW_PREFIX = "#view/";

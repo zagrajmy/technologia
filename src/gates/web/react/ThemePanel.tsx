@@ -3,12 +3,11 @@ import { useState, useSyncExternalStore } from "react";
 import {
   THEME_COLOURS,
   THEME_PRESETS,
-  type LibraryThemeProtocol,
-  type ReadOnlyLibraryProtocol,
   type ThemeColour,
   type ThemeDTO,
   type ThemePreset,
-} from "../../../pacts";
+} from "../../../pacts/library";
+import { type LibraryThemeProtocol, type ReadOnlyLibraryProtocol } from "../../../pacts/services";
 import { useOpenLibrary } from "./services";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {

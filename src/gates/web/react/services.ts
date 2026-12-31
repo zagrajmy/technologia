@@ -1,6 +1,8 @@
 import { createContext, use, useCallback, useMemo, useSyncExternalStore } from "react";
 
-import type { LoginStateDTO, ServicesProtocol, WorkspaceDTO } from "../../../pacts";
+import type { LoginStateDTO } from "../../../pacts/owners";
+import type { ServicesProtocol } from "../../../pacts/services";
+import type { WorkspaceDTO } from "../../../pacts/workspace";
 import type { EditorState } from "./canvas";
 
 export const ServicesContext = createContext<ServicesProtocol | null>(null);

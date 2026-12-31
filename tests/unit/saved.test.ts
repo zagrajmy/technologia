@@ -3,15 +3,17 @@ import { expect, it, vi } from "vitest";
 import { SavedLibraryService } from "../../src/mills/saved";
 import {
   InvalidFileError,
+  type FilePortProtocol,
+  type LibraryFileDTO,
+} from "../../src/pacts/library";
+import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
   TooManyViewsError,
-  type FilePortProtocol,
-  type LibraryFileDTO,
   type SaveOutcome,
   type SavedLibraryStoreProtocol,
-} from "../../src/pacts";
+} from "../../src/pacts/saved";
 
 const FILE: LibraryFileDTO = { version: 1, categories: {}, labels: {} };
 const CONTENT = JSON.stringify(FILE);

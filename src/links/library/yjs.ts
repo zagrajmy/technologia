@@ -18,7 +18,7 @@ import {
   type StorePath,
   type StoreWrite,
   type StoreWriterProtocol,
-} from "../../pacts";
+} from "../../pacts/library";
 
 const databaseName = (id: Id) => `technologia:${id}`;
 

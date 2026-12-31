@@ -1,13 +1,8 @@
 import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  ConflictError,
-  type Id,
-  type LibraryServiceProtocol,
-  type NodeRefDTO,
-  type TextSize,
-} from "../../../pacts";
+import { ConflictError, type Id, type NodeRefDTO, type TextSize } from "../../../pacts/library";
+import { type LibraryServiceProtocol } from "../../../pacts/services";
 import { useNewCategory } from "./actions";
 import { useCanvas, useEditor, useReader } from "./canvas";
 import {

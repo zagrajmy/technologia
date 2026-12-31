@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 
 import type { CanvasState } from "./canvas";
 
-import { RefusalError, type LibraryCopyDTO, type ReadOnlyLibraryProtocol } from "../../../pacts";
+import { RefusalError } from "../../../pacts/library";
+import { type LibraryCopyDTO } from "../../../pacts/saved";
+import { type ReadOnlyLibraryProtocol } from "../../../pacts/services";
 import { LibraryView } from "./LibraryView";
 import { besideSidebar, useOverlays } from "./overlays";
 import { useServices } from "./services";

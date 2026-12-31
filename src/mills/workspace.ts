@@ -1,29 +1,33 @@
 import {
   FILE_VERSION,
-  NotSavedError,
-  StaleCopyError,
   type ExampleLibraryProtocol,
   type FilePortProtocol,
   type Id,
   type LibraryDTO,
   type LibraryFileDTO,
-  type LibraryIndexProtocol,
-  type LibraryRefDTO,
   type LibraryStoreProtocol,
-  type LibraryCopyDTO,
   type LibraryStoresProtocol,
+  type StorePath,
+  type StoreWriterProtocol,
+} from "../pacts/library";
+import {
+  NotSavedError,
+  StaleCopyError,
+  type LibraryCopyDTO,
   type ListedLibraryDTO,
   type LoadMode,
   type ReviewDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
+} from "../pacts/saved";
+import { type WorkspaceServiceProtocol } from "../pacts/services";
+import {
+  type LibraryIndexProtocol,
+  type LibraryRefDTO,
   type ShareDTO,
   type ShareTicketDTO,
-  type StorePath,
-  type StoreWriterProtocol,
   type WorkspaceDTO,
-  type WorkspaceServiceProtocol,
-} from "../pacts";
+} from "../pacts/workspace";
 import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
 import {

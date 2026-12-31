@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { contrast, palette } from "../../src/mills/themes";
-import { THEME_PRESETS } from "../../src/pacts";
+import { THEME_PRESETS } from "../../src/pacts/library";
 import { THEMES } from "../../src/specs";
 
 describe("contrast", () => {

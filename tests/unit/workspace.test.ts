@@ -2,17 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WorkspaceService } from "../../src/mills/workspace";
 import {
-  NotSavedError,
-  StaleCopyError,
   type FilePortProtocol,
   type ExampleLibraryProtocol,
   type Id,
   type LibraryDTO,
-  type LibraryIndexProtocol,
-  type LibraryRefDTO,
   type LibraryStoresProtocol,
+} from "../../src/pacts/library";
+import {
+  NotSavedError,
+  StaleCopyError,
   type SavedLibrariesGatewayProtocol,
-} from "../../src/pacts";
+} from "../../src/pacts/saved";
+import { type LibraryIndexProtocol, type LibraryRefDTO } from "../../src/pacts/workspace";
 import { category, fakeStore, library, node, reference, text } from "./helpers";
 
 const TWO_LIBRARIES = {

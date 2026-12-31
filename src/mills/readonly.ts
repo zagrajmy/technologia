@@ -1,11 +1,6 @@
-import {
-  DEFAULT_THEME,
-  type LibraryCopyDTO,
-  type LibraryDTO,
-  type LibraryStoreProtocol,
-  type LibraryViewerProtocol,
-  type ReadOnlyLibraryProtocol,
-} from "../pacts";
+import { DEFAULT_THEME, type LibraryDTO, type LibraryStoreProtocol } from "../pacts/library";
+import { type LibraryCopyDTO } from "../pacts/saved";
+import { type LibraryViewerProtocol, type ReadOnlyLibraryProtocol } from "../pacts/services";
 import { LibraryService } from "./library";
 import { withoutLooseItems } from "./nodes";
 
@@ -21,14 +16,18 @@ const mayWrite = (path: readonly string[], value?: unknown): boolean =>
   path[0] === "themes" ||
   (typeof value === "number" && (path.at(-1) === "x" || path.at(-1) === "y"));
 
+const isTree = (value: unknown): value is Tree => typeof value === "object" && value !== null;
+
 /** The record that holds the last key of the path. A spare record when a parent on the path is gone, so a write there changes nothing. */
 function holderOf(library: LibraryDTO, path: readonly string[]): Tree {
-  let at: unknown = library;
-  // Ids come from files, so a name like "constructor" must not reach a built-in property.
+  // Every path has two keys or more, so a write never lands in this copy of the root.
+  let at: Tree = { ...library };
   for (const key of path.slice(0, -1)) {
-    at = typeof at === "object" && at !== null && Object.hasOwn(at, key) ? (at as Tree)[key] : {};
+    // Ids come from files, so a name like "constructor" must not reach a built-in property.
+    const child = Object.hasOwn(at, key) ? at[key] : undefined;
+    at = isTree(child) ? child : {};
   }
-  return at as Tree;
+  return at;
 }
 
 /**

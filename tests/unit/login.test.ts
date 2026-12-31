@@ -7,7 +7,7 @@ import {
   type OwnerAccessDTO,
   type OwnerDTO,
   type OwnerGatewayProtocol,
-} from "../../src/pacts";
+} from "../../src/pacts/owners";
 
 const OWNER: OwnerDTO = { id: "owner-1" };
 const CODES = ["code-1", "code-2"];

@@ -1,7 +1,7 @@
 import { type Node, type NodeProps, type ReactFlowProps } from "@xyflow/react";
 import { useMemo } from "react";
 
-import type { Id } from "../../../pacts";
+import type { Id } from "../../../pacts/library";
 
 import { useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";

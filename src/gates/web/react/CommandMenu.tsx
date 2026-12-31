@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { CategoryHitDTO } from "../../../pacts";
+import type { CategoryHitDTO } from "../../../pacts/library";
 
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";

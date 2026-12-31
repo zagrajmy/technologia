@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Id } from "../../../pacts";
+import type { Id } from "../../../pacts/library";
 
 import { useCanvas, useEditor } from "./canvas";
 import { below, useOverlays, type Point } from "./overlays";

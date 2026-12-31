@@ -1,4 +1,4 @@
-import type { LabelDTO } from "../../../pacts";
+import type { LabelDTO } from "../../../pacts/library";
 
 /** The sign of a label on the colour of the label. `named` adds the name for screen readers and hover. */
 export function Sign({ label, named = false }: { label: LabelDTO; named?: boolean }) {

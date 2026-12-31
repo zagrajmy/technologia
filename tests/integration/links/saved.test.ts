@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
-import type { SaveLimitsDTO, StoredLibraryDTO } from "../../../src/pacts";
+import type { SaveLimitsDTO, StoredLibraryDTO } from "../../../src/pacts/saved";
 
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
 import { PostgresSavedLibraryStore } from "../../../src/links/saved/postgres";

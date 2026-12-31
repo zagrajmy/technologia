@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
-import type { NodeDTO } from "../../../src/pacts";
+import type { NodeDTO } from "../../../src/pacts/library";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";

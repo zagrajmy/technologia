@@ -1,19 +1,17 @@
 import * as z from "zod";
 
+import { InvalidFileError, type Id, type LibraryFileDTO } from "../../pacts/library";
+import { NotLoggedInError } from "../../pacts/owners";
 import {
-  InvalidFileError,
-  NotLoggedInError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
   TooManyViewsError,
-  type Id,
   type LibraryCopyDTO,
-  type LibraryFileDTO,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
-} from "../../pacts";
+} from "../../pacts/saved";
 import { fileSchema } from "../file/zod";
 import { saveService, type Call, type Refusals } from "../service/http";
 

@@ -23,7 +23,7 @@ import {
   type NodeDTO,
   type NodeRefDTO,
   type PaletteDTO,
-} from "../../../pacts";
+} from "../../../pacts/library";
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";

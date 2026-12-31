@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { CategoryDTO, StoreWriterProtocol } from "../../src/pacts";
+import type { CategoryDTO, StoreWriterProtocol } from "../../src/pacts/library";
 
 import { arrange } from "../../src/mills/layout";
 import {

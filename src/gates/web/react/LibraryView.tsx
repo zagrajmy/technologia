@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 
-import type { Id, NodeRefDTO } from "../../../pacts";
+import type { Id, NodeRefDTO } from "../../../pacts/library";
 
 import { useNewCategory } from "./actions";
 import { Board } from "./Board";

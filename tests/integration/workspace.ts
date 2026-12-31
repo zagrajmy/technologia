@@ -1,4 +1,5 @@
-import type { LibraryRefDTO, LibraryStoresProtocol } from "../../src/pacts";
+import type { LibraryStoresProtocol } from "../../src/pacts/library";
+import type { LibraryRefDTO } from "../../src/pacts/workspace";
 
 import { WorkspaceService } from "../../src/mills/workspace";
 

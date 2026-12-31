@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { LibraryService } from "../../src/mills/library";
-import { ConflictError, type LibraryDTO } from "../../src/pacts";
+import { ConflictError, type LibraryDTO } from "../../src/pacts/library";
 import {
   ARRANGE_MAX_STEP_X,
   ARRANGE_MAX_STEP_Y,

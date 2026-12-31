@@ -10,7 +10,7 @@ import {
   type OwnerDTO,
   type OwnerGatewayProtocol,
   type SignUpDTO,
-} from "../../pacts";
+} from "../../pacts/owners";
 import { saveService, type Call, type Refusals } from "../service/http";
 
 /** The two passkey prompts of the browser. */

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { ServicesProtocol } from "./pacts";
+import type { ServicesProtocol } from "./pacts/services";
 
 import { version } from "../package.json";
 import { App } from "./gates/web/react/App";

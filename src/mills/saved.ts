@@ -1,16 +1,15 @@
+import { type FilePortProtocol, type Id } from "../pacts/library";
 import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
   TooManyViewsError,
-  type FilePortProtocol,
-  type Id,
   type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
-  type SavedLibraryServiceProtocol,
   type SavedLibraryStoreProtocol,
-} from "../pacts";
+} from "../pacts/saved";
+import { type SavedLibraryServiceProtocol } from "../pacts/services";
 import {
   SAVED_BYTES_PER_OWNER,
   SAVED_LIBRARIES_PER_OWNER,

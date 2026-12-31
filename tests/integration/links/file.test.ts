@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import page from "../../../docs/file-format.md?raw";
 import { BrowserFilePort } from "../../../src/links/file/browser";
-import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts";
+import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts/library";
 
 const file: LibraryFileDTO = {
   version: 1,

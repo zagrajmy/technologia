@@ -7,7 +7,6 @@ import {
   type HighlightsDTO,
   type Id,
   type LabelDTO,
-  type LibraryServiceProtocol,
   type LibraryStoreProtocol,
   type NeighboursDTO,
   type NodeDTO,
@@ -24,7 +23,8 @@ import {
   type UpdateLabelDict,
   type UpdateNodeDict,
   type UpdateTextDict,
-} from "../pacts";
+} from "../pacts/library";
+import { type LibraryServiceProtocol } from "../pacts/services";
 import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {

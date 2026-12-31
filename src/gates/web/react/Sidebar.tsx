@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { CategoryDTO, Id } from "../../../pacts";
+import type { CategoryDTO, Id } from "../../../pacts/library";
 
 import { About } from "./About";
 import { OwnerAccess } from "./Access";

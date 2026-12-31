@@ -1,4 +1,4 @@
-import type { ExampleLibraryProtocol, LibraryFileDTO } from "../../pacts";
+import type { ExampleLibraryProtocol, LibraryFileDTO } from "../../pacts/library";
 
 import { ZodFileParser } from "../file/zod";
 
