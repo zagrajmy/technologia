@@ -361,6 +361,21 @@ it("gives a merged node back when a person deletes its original", () => {
   }
 });
 
+it("gives back a node that a released version merged with no content", () => {
+  const { store, library } = peer();
+  const bare = { name: "A", description: "", x: 0, y: 0, labels: {} };
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: { a: bare }, edges: {} });
+    w.put(["categories", "c2"], { name: "", pinned: false, nodes: { b: bare }, edges: {} });
+  });
+  // A released version writes only the reference, with no record of what it copied.
+  store.batch((w) => w.put(["categories", "c1", "nodes", "a", "ref"], B));
+
+  library.deleteNode("c2", "b");
+
+  expect(store.read().categories.c1?.nodes.a).toEqual(bare);
+});
+
 /** Two peers merge A into B and B into C at the same time. */
 function mergeInLine(): [Peer, Peer] {
   const all: [Peer, Peer] = [peer(), peer()];

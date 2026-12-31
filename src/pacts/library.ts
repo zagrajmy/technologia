@@ -146,7 +146,7 @@ export interface LibraryDTO {
   labels: Record<Id, LabelDTO>;
   /** A reader leaves out a text whose category is gone. */
   texts: Record<Id, TextDTO>;
-  /** By category id and node id of the reference. A reference that holds nothing is left out. */
+  /** By category id and node id of the reference. A reference that a person added is left out. */
   merged: Record<Id, Record<Id, MergedDTO>>;
 }
 

@@ -353,6 +353,11 @@ export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO
  * keeps its own data, so it stops being a reference and its data shows again.
  * A reference that a person added holds no data and stays as it is.
  */
+// shortcut: an original that has not arrived yet reads as gone, so changes that
+// arrive out of order can undo a merge too early, and undoing a deletion does not
+// bring the merge back. No content is lost: the original keeps what the merge
+// copied and the merged node keeps its own data. Revisit if people report merges
+// that come apart after a sync or an undo.
 export function referencesToLostOriginals({
   categories,
   merged,
