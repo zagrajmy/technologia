@@ -38,12 +38,16 @@ beforeEach(async () => {
     "203.0.113.1",
     NOON,
     [],
+    NOON,
+    5,
   );
   await owners.createOwner(
     { ...passkey, credentialId: "b", ownerId: OTHER_OWNER },
     "203.0.113.1",
     NOON,
     [],
+    NOON,
+    5,
   );
 });
 

@@ -28,6 +28,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+const TOO_MANY_OWNERS = "Too many people signed up from this network. Try again in an hour.";
+
 /** Where the one-hour sign-up window starts. The cleanup and the limit both count from here. */
 const hourBefore = (now: Date): Date => new Date(now.getTime() - HOUR);
 
@@ -94,12 +96,16 @@ export class OwnerService implements OwnerServiceProtocol {
     if (!pending?.ownerId) throw new PasskeyError("The passkey prompt ended. Start again.");
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
     const { codes, hashes } = await freshCodes();
-    await this.#store.createOwner(
+    const created = await this.#store.createOwner(
       { ...passkey, ownerId: pending.ownerId, label: keptLabel(label) },
       address,
       now,
       hashes,
+      hourBefore(now),
+      OWNER_CREATIONS_PER_HOUR,
     );
+    // The check above read the count before the other sign-ups of this moment were saved.
+    if (!created) throw new TooManyOwnersError(TOO_MANY_OWNERS);
     return { ...(await this.#login(pending.ownerId, now)), codes };
   }
 
@@ -193,9 +199,7 @@ export class OwnerService implements OwnerServiceProtocol {
   async #refuseBusy(address: string, now: Date): Promise<void> {
     const created = await this.#store.creationsSince(address, hourBefore(now));
     if (created >= OWNER_CREATIONS_PER_HOUR) {
-      throw new TooManyOwnersError(
-        "Too many people signed up from this network. Try again in an hour.",
-      );
+      throw new TooManyOwnersError(TOO_MANY_OWNERS);
     }
   }
 

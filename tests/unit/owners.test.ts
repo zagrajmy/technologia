@@ -55,6 +55,7 @@ function setupOwners() {
         madeAt.set(passkey.credentialId, at);
         creations.push({ address, at });
         for (const hash of codeHashes) codes.set(hash, passkey.ownerId);
+        return true;
       },
     ),
     addPasskey: vi.fn<OwnerStoreProtocol["addPasskey"]>(async (passkey, at) => {
@@ -216,6 +217,8 @@ describe("OwnerService", () => {
       ADDRESS,
       NOON,
       expect.any(Array),
+      new Date(NOON.getTime() - 60 * 60_000),
+      5,
     );
     expect(login).toEqual({
       owner: { id: ownerId },
@@ -568,6 +571,15 @@ describe("OwnerService", () => {
     await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(TooManyOwnersError);
     expect(store.createOwner).not.toHaveBeenCalled();
     expect(store.takeChallenge).not.toHaveBeenCalled();
+  });
+
+  it("refuses a creation that the store turns down at the limit, and logs nobody in", async () => {
+    const { store, create } = setup;
+    store.createOwner.mockResolvedValueOnce(false);
+    await expect(create("passkey-g")).rejects.toThrow(
+      new TooManyOwnersError("Too many people signed up from this network. Try again in an hour."),
+    );
+    expect(store.saveLogin).not.toHaveBeenCalled();
   });
 
   it("counts the creations of the last hour only", async () => {

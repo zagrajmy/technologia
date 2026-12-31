@@ -97,9 +97,18 @@ export interface OwnerStoreProtocol {
   creationsSince(address: string, since: Date): Promise<number>;
   /**
    * Saves the owner of `passkey` with that one passkey and the recovery codes with these hashes,
-   * and counts the creation for `address`. It saves all of them or none.
+   * and counts the creation for `address`. It saves all of them or none. It saves none and
+   * gives false when `address` created `limit` owners from `since` on, and it checks one
+   * address at a time.
    */
-  createOwner(passkey: PasskeyDTO, address: string, now: Date, codeHashes: string[]): Promise<void>;
+  createOwner(
+    passkey: PasskeyDTO,
+    address: string,
+    now: Date,
+    codeHashes: string[],
+    since: Date,
+    limit: number,
+  ): Promise<boolean>;
   /** Saves one more passkey of an owner that exists. */
   addPasskey(passkey: PasskeyDTO, now: Date): Promise<void>;
   passkey(credentialId: string): Promise<PasskeyDTO | null>;
