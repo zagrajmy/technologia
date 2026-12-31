@@ -371,7 +371,7 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   #numberOf(step: Y.UndoManager["undoStack"][number]): number {
-    return step.meta.get(NUMBER) as number;
+    return Number(step.meta.get(NUMBER));
   }
 
   undo(after = 0): boolean {
