@@ -398,11 +398,11 @@ describe("OwnerService", () => {
   it("keeps a nickname in small letters without the spaces around it, and takes it away for the empty text", async () => {
     const { service, create, store } = setup;
     const { owner } = await create("passkey-a");
-    expect(await service.setNickname(owner.id, "  Calm-Otter-7 ")).toBe("calm-otter-7");
+    await service.setNickname(owner.id, "  Calm-Otter-7 ");
     expect(store.setNickname).toHaveBeenLastCalledWith(owner.id, "calm-otter-7");
     expect((await service.access(owner.id)).nickname).toBe("calm-otter-7");
 
-    expect(await service.setNickname(owner.id, "   ")).toBeNull();
+    await service.setNickname(owner.id, "   ");
     expect(store.setNickname).toHaveBeenLastCalledWith(owner.id, null);
     expect((await service.access(owner.id)).nickname).toBeNull();
   });
@@ -445,7 +445,7 @@ describe("OwnerService", () => {
     );
     await expect(refusal).rejects.toBeInstanceOf(NicknameError);
     expect((await service.access(second.owner.id)).nickname).toBeNull();
-    expect(await service.setNickname(first.owner.id, "calm-otter-7")).toBe("calm-otter-7");
+    await expect(service.setNickname(first.owner.id, "calm-otter-7")).resolves.toBeUndefined();
   });
 
   it("keeps the label of a passkey without control characters or the spaces around it, cut to 50 letters", async () => {

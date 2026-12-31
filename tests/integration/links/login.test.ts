@@ -293,7 +293,7 @@ it("fails when no save service answers", async () => {
 it("sets the nickname of the owner, takes it away, and tells why the service refuses one", async () => {
   const { gateway } = browser();
   await gateway.create("");
-  expect(await gateway.setNickname("Calm-Otter-7")).toBe("calm-otter-7");
+  await gateway.setNickname("Calm-Otter-7");
   expect(request).toHaveBeenLastCalledWith("/api/owner/nickname?nickname=Calm-Otter-7", {
     method: "PUT",
   });
@@ -306,7 +306,7 @@ it("sets the nickname of the owner, takes it away, and tells why the service ref
     method: "PUT",
   });
 
-  expect(await gateway.setNickname("")).toBeNull();
+  await gateway.setNickname("");
   expect((await gateway.access()).nickname).toBeNull();
 });
 
@@ -322,7 +322,6 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(noOwner.recover("code")).rejects.toThrow(/expected object/);
   await expect(noOwner.access()).rejects.toThrow(/expected array/);
   await expect(noOwner.newCodes()).rejects.toThrow(/expected array/);
-  await expect(noOwner.setNickname("abc")).rejects.toThrow(/expected string/);
   const noCodes = new HttpOwnerGateway(async () => Response.json({ owner: { id: "owner" } }), {
     create: async () => new Device().create({ challenge: "abc" }),
     login: async () => new Device().login({ challenge: "abc" }),

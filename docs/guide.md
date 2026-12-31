@@ -314,7 +314,8 @@ Everyone who has one of your view links sees the nickname, so do not use your
 real name. A nickname has 3 to 40 characters: the letters `a` to `z`, digits
 and hyphens. It starts and ends with a letter or a digit. The service keeps
 it in small letters. The service refuses a nickname that another owner has,
-and a reserved one, such as `admin`.
+and a reserved one, such as `admin`. After a refusal, the question opens again
+with the reason and the name that you typed.
 
 To change the nickname, click **Change the nickname**. To have none, save an
 empty one. Another owner can then take the nickname that you left.

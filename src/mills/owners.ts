@@ -207,14 +207,13 @@ export class OwnerService implements OwnerServiceProtocol {
     return codes;
   }
 
-  async setNickname(ownerId: Id, nickname: string): Promise<string | null> {
+  async setNickname(ownerId: Id, nickname: string): Promise<void> {
     const kept = nickname.trim().toLowerCase() || null;
     const problem = kept === null ? null : publicNameProblem(kept);
     if (problem !== null) throw new NicknameError(NICKNAME_PROBLEMS[problem]);
     if (!(await this.#store.setNickname(ownerId, kept))) {
       throw new NicknameError("Another owner has this nickname. Choose another one.");
     }
-    return kept;
   }
 
   async owner(token: string): Promise<OwnerDTO | null> {

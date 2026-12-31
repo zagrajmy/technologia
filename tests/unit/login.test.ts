@@ -30,7 +30,7 @@ async function setupLogin(current: () => Promise<OwnerDTO | null> = async () => 
     labelPasskey: vi.fn<OwnerGatewayProtocol["labelPasskey"]>(async () => {}),
     removePasskey: vi.fn<OwnerGatewayProtocol["removePasskey"]>(async () => {}),
     newCodes: vi.fn<OwnerGatewayProtocol["newCodes"]>(async () => CODES),
-    setNickname: vi.fn<OwnerGatewayProtocol["setNickname"]>(async () => "kept"),
+    setNickname: vi.fn<OwnerGatewayProtocol["setNickname"]>(async () => {}),
   };
   const service = new LoginService(gateway);
   const listener = vi.fn<() => void>();
@@ -135,7 +135,7 @@ it("asks the save service about the passkeys and the recovery codes of the owner
   await service.removePasskey("passkey-a");
   expect(gateway.removePasskey).toHaveBeenCalledExactlyOnceWith("passkey-a");
   expect(await service.newCodes()).toBe(CODES);
-  expect(await service.setNickname("Typed")).toBe("kept");
+  await service.setNickname("Typed");
   expect(gateway.setNickname).toHaveBeenCalledExactlyOnceWith("Typed");
   expect(service.state()).toEqual({ owner: OWNER });
 });

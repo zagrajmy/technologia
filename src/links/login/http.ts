@@ -34,7 +34,6 @@ const accessSchema = z.object({
   codes: z.number(),
   nickname: z.string().nullable(),
 });
-const nicknameSchema = z.object({ nickname: z.string().nullable() });
 // The browser checks the options itself, so they pass through unread.
 const createOptionsSchema = z.custom<Options<"create">>();
 const loginOptionsSchema = z.custom<Options<"login">>();
@@ -127,8 +126,8 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
     return codesSchema.parse(await this.#call("POST", "/api/owner/codes")).codes;
   }
 
-  async setNickname(nickname: string): Promise<string | null> {
+  async setNickname(nickname: string): Promise<void> {
     const query = new URLSearchParams({ nickname });
-    return nicknameSchema.parse(await this.#call("PUT", `/api/owner/nickname?${query}`)).nickname;
+    await this.#call("PUT", `/api/owner/nickname?${query}`);
   }
 }

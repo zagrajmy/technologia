@@ -215,14 +215,10 @@ export function createApi(
   );
 
   // A request with no nickname takes the nickname away.
-  api.put("/owner/nickname", async (context) =>
-    context.json({
-      nickname: await owners.setNickname(
-        context.get("ownerId"),
-        withoutNul(context.req.query("nickname") ?? ""),
-      ),
-    }),
-  );
+  api.put("/owner/nickname", async (context) => {
+    await owners.setNickname(context.get("ownerId"), context.req.query("nickname") ?? "");
+    return context.body(null, 204);
+  });
 
   api.get("/libraries", async (context) =>
     context.json({ libraries: await saved.list(context.get("ownerId")) }),

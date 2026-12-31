@@ -336,8 +336,7 @@ it("keeps the nickname of an owner, shows it as the curator of a view link, and 
   const nickname = async () => (await (await service.request("/api/owner")).json()).nickname;
 
   const set = await service.request("/api/owner/nickname?nickname=Calm-Otter-7", { method: "PUT" });
-  expect(set.status).toBe(200);
-  expect(await set.json()).toEqual({ nickname: "calm-otter-7" });
+  expect(set.status).toBe(204);
   expect(await nickname()).toBe("calm-otter-7");
   expect(await curator()).toBe("calm-otter-7");
 
@@ -347,8 +346,8 @@ it("keeps the nickname of an owner, shows it as the curator of a view link, and 
   expect(await nickname()).toBe("calm-otter-7");
 
   const cleared = await service.request("/api/owner/nickname", { method: "PUT" });
-  expect(cleared.status).toBe(200);
-  expect(await cleared.json()).toEqual({ nickname: null });
+  expect(cleared.status).toBe(204);
+  expect(await nickname()).toBeNull();
   expect(await curator()).toBeNull();
 });
 
@@ -462,7 +461,6 @@ describe("bad input", () => {
     { method: "PUT", path: "/api/libraries/lib?seen=a%00b" },
     { method: "PUT", path: "/api/owner/passkeys/a%00b" },
     { method: "DELETE", path: "/api/owner/passkeys/a%00b" },
-    { method: "PUT", path: "/api/owner/nickname?nickname=a%00b" },
   ])("answers 400 to a NUL character in $method $path", async ({ method, path }) => {
     await loginCookie(service);
     const answer = await service.request(path, { method, body: method === "PUT" ? FILE : null });

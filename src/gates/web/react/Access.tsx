@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { OwnerAccessDTO } from "../../../pacts/owners";
-
+import { NicknameError, type OwnerAccessDTO } from "../../../pacts/owners";
 import { useOverlays } from "./overlays";
 import { useSaveService, type Act } from "./Saved";
 import { useServices } from "./services";
@@ -43,11 +42,17 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     );
   }
 
-  const rename = () =>
-    change(async () => {
-      const nickname = await askNickname(access.nickname ?? "");
-      if (nickname !== null) await login.setNickname(nickname);
-    });
+  // A refusal brings the question back, with the reason and the typed name.
+  const rename = async (current: string, refusal?: string): Promise<void> => {
+    const nickname = await askNickname(current, refusal);
+    if (nickname === null) return;
+    try {
+      await login.setNickname(nickname);
+    } catch (error) {
+      if (!(error instanceof NicknameError)) throw error;
+      await rename(nickname, error.message);
+    }
+  };
 
   const add = () =>
     change(async () => {
@@ -87,11 +92,14 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       <h3>Nickname</h3>
       <p>
         {access.nickname === null
-          ? "You have no nickname."
-          : `Your nickname is ${access.nickname}.`}{" "}
-        Everyone who sees one of your view links sees it as the curator.
+          ? "You have no nickname, so your view links name no curator."
+          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees it as the curator.`}
       </p>
-      <button type="button" disabled={busy} onClick={rename}>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => change(() => rename(access.nickname ?? ""))}
+      >
         {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
       </button>
       <h3>Passkeys</h3>

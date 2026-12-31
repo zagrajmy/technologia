@@ -199,10 +199,10 @@ export interface OwnerGatewayProtocol {
   /** Makes a new set of recovery codes for the logged-in owner. The old set stops working. */
   newCodes(): Promise<string[]>;
   /**
-   * Gives the logged-in owner a nickname, or none with the empty text. Gives
-   * the nickname as the service keeps it. Rejects with `NicknameError`.
+   * Gives the logged-in owner a nickname, or none with the empty text. Rejects
+   * with `NicknameError`.
    */
-  setNickname(nickname: string): Promise<string | null>;
+  setNickname(nickname: string): Promise<void>;
 }
 
 /** The owners of the save service. */
@@ -234,11 +234,10 @@ export interface OwnerServiceProtocol {
   newCodes(ownerId: Id): Promise<string[]>;
   /**
    * Gives the owner a nickname, in small letters and without the spaces
-   * around it, and gives what it keeps. The empty text takes the nickname
-   * away. Raises `NicknameError` when the nickname breaks the rule of a public
-   * name or another owner has it.
+   * around it. The empty text takes the nickname away. Raises `NicknameError`
+   * when the nickname breaks the rule of a public name or another owner has it.
    */
-  setNickname(ownerId: Id, nickname: string): Promise<string | null>;
+  setNickname(ownerId: Id, nickname: string): Promise<void>;
   /** The owner a login token proves. Null when the login is unknown or ended. */
   owner(token: string): Promise<OwnerDTO | null>;
   logout(token: string): Promise<void>;
@@ -267,6 +266,6 @@ export interface LoginServiceProtocol {
   /** Rejects with `LastPasskeyError`. */
   removePasskey(id: string): Promise<void>;
   newCodes(): Promise<string[]>;
-  /** The nickname as the service keeps it. The empty text takes it away. Rejects with `NicknameError`. */
-  setNickname(nickname: string): Promise<string | null>;
+  /** The empty text takes the nickname away. Rejects with `NicknameError`. */
+  setNickname(nickname: string): Promise<void>;
 }
