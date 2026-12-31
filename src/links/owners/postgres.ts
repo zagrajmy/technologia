@@ -92,7 +92,7 @@ const SCHEMA = `do $$ begin
 end $$`;
 
 const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
-const createdRows = z.tuple([z.object({ created: z.boolean() })]);
+const createdRows = z.tuple([z.object({ create_owner: z.boolean() })]);
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
 const ownerRows = z.array(z.object({ owner_id: z.string() }));
 const removalRows = z.tuple([z.object({ removed: z.coerce.number(), held: z.coerce.number() })]);
@@ -173,7 +173,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
   ): Promise<boolean> {
     // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
     const { rows } = await this.#sql.query(
-      "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as created",
+      "select create_owner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
       [
         passkey.ownerId,
         now,
@@ -187,7 +187,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         limit,
       ],
     );
-    return createdRows.parse(rows)[0].created;
+    return createdRows.parse(rows)[0].create_owner;
   }
 
   async addPasskey(passkey: PasskeyDTO, now: Date): Promise<void> {
