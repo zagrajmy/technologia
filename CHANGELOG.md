@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning].
   address on another server, and the browser then asked that server for it.
   A label colour that is not a hex colour of six digits now reads as
   `#495057`, and the app page forbids pictures and fonts from other servers.
+- The signaling server now uses `ws` 8.23.4, which fixes four
+  denial-of-service advisories. If you host the app yourself, rebuild your
+  image from the new version to get the fix.
 
 ## [0.4.0] - 2026-12-31
 
