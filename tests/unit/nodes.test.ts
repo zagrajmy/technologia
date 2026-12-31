@@ -9,9 +9,8 @@ import {
   nearLink,
   neighbours,
   origin,
-  referenceRings,
+  referenceRepairs,
   referencesToLostOriginals,
-  referencesToOwnCategory,
   replaceWithOriginals,
   search,
   textsByCategory,
@@ -221,41 +220,6 @@ describe("origin", () => {
   });
 });
 
-describe("referenceRings", () => {
-  it("picks the least reference of a ring inside one category", () => {
-    const ring = {
-      c1: category({ c: reference("c1", "a"), b: reference("c1", "c"), a: reference("c1", "b") }),
-    };
-    expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "a" }]);
-  });
-
-  it("leaves a reference that leads into a ring and is not part of it", () => {
-    const tailed = {
-      c0: category({ tail: reference("c1", "a") }),
-      c1: category({ a: reference("c2", "b") }),
-      c2: category({ b: reference("c1", "a") }),
-    };
-    expect(referenceRings(tailed)).toEqual([{ categoryId: "c1", nodeId: "a" }]);
-  });
-
-  it("picks a node of the least category, even when another category holds a lesser node", () => {
-    const ring = {
-      c1: category({ z: reference("c2", "a") }),
-      c2: category({ a: reference("c1", "z") }),
-    };
-    expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "z" }]);
-  });
-
-  it("picks the reference of the least category of a ring across categories", () => {
-    const ring = {
-      c3: category({ n: reference("c1", "n") }),
-      c2: category({ n: reference("c3", "n") }),
-      c1: category({ n: reference("c2", "n") }),
-    };
-    expect(referenceRings(ring)).toEqual([{ categoryId: "c1", nodeId: "n" }]);
-  });
-});
-
 describe("referencesToLostOriginals", () => {
   const held = { description: "", labels: {} };
 
@@ -404,47 +368,180 @@ describe("withMerges", () => {
   });
 });
 
-describe("referencesToOwnCategory", () => {
+const place = (categoryId: string, nodeId: string) => ({ categoryId, nodeId });
+
+describe("referenceRepairs", () => {
+  it("restores the least reference of a ring, and puts it in the place of the others of its category", () => {
+    const ring = {
+      c1: category({ c: reference("c1", "a"), b: reference("c1", "c"), a: reference("c1", "b") }),
+    };
+    expect(referenceRepairs(ring)).toEqual({
+      restored: [place("c1", "a")],
+      replaced: [
+        { ...place("c1", "c"), originalId: "a" },
+        { ...place("c1", "b"), originalId: "a" },
+      ],
+    });
+  });
+
+  it("leaves the other reference of a ring, and a reference that leads into the ring", () => {
+    const tailed = {
+      c0: category({ tail: reference("c1", "a") }),
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c1", "a") }),
+    };
+    expect(referenceRepairs(tailed)).toEqual({ restored: [place("c1", "a")], replaced: [] });
+  });
+
+  it("picks a node of the least category, even when another category holds a lesser node", () => {
+    const ring = {
+      c1: category({ z: reference("c2", "a") }),
+      c2: category({ a: reference("c1", "z") }),
+    };
+    expect(referenceRepairs(ring).restored).toEqual([place("c1", "z")]);
+  });
+
+  it("picks the reference of the least category of a ring across categories", () => {
+    const ring = {
+      c3: category({ n: reference("c1", "n") }),
+      c2: category({ n: reference("c3", "n") }),
+      c1: category({ n: reference("c2", "n") }),
+    };
+    expect(referenceRepairs(ring)).toEqual({ restored: [place("c1", "n")], replaced: [] });
+  });
+
+  it("restores each reference of a ring that a reference of the next category leads to", () => {
+    const ring = {
+      c1: category({ a: reference("c2", "b"), c: reference("c2", "d") }),
+      c2: category({ b: reference("c1", "c"), d: reference("c1", "a") }),
+    };
+    expect(referenceRepairs(ring)).toEqual({
+      restored: [place("c1", "a"), place("c2", "d"), place("c1", "c")],
+      replaced: [],
+    });
+  });
+
   it("finds once the last reference of the chains that lead back to their own category", () => {
     const back = {
       c1: category({ a: reference("c2", "b"), again: reference("c2", "b"), d: node() }),
       c2: category({ b: reference("c1", "d") }),
     };
-    expect(referencesToOwnCategory(back)).toEqual({
-      direct: [],
-      lastOfChains: [{ categoryId: "c2", nodeId: "b" }],
+    expect(referenceRepairs(back)).toEqual({ restored: [place("c2", "b")], replaced: [] });
+  });
+
+  it("restores every reference of a chain that keeps leading back, in one result", () => {
+    const chain = {
+      c1: category({ a: reference("c2", "b"), c: reference("c2", "d") }),
+      c2: category({ b: reference("c1", "c"), d: node() }),
+    };
+    expect(referenceRepairs(chain)).toEqual({
+      restored: [place("c1", "c"), place("c2", "b")],
+      replaced: [],
     });
   });
 
-  it("puts a chain in the group of its last reference, so no reference is in both", () => {
+  it("leaves the references behind a reference that stays", () => {
+    const chain = {
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "c"), far: reference("c3", "c") }),
+      c3: category({ c: reference("c4", "d"), d2: reference("c2", "far") }),
+      c4: category({ d: node() }),
+    };
+    expect(referenceRepairs(chain)).toEqual({ restored: [], replaced: [] });
+  });
+
+  it("replaces each reference of a chain inside one category by the node at its end", () => {
     const chained = {
       c1: category({ a: reference("c1", "b"), b: reference("c1", "d"), d: node() }),
     };
-    expect(referencesToOwnCategory(chained)).toEqual({
-      direct: [{ categoryId: "c1", nodeId: "b", originalId: "d" }],
-      lastOfChains: [],
+    expect(referenceRepairs(chained)).toEqual({
+      restored: [],
+      replaced: [
+        { ...place("c1", "b"), originalId: "d" },
+        { ...place("c1", "a"), originalId: "d" },
+      ],
     });
   });
 
-  it("finds a reference that names a node of its own category", () => {
-    const own = { c1: category({ r: reference("c1", "s"), s: node() }) };
-    expect(referencesToOwnCategory(own)).toEqual({
-      direct: [{ categoryId: "c1", nodeId: "r", originalId: "s" }],
-      lastOfChains: [],
+  it("replaces each of two references that name one node of their category", () => {
+    const twice = {
+      c1: category({ r: reference("c1", "s"), again: reference("c1", "s"), s: node() }),
+    };
+    expect(referenceRepairs(twice).replaced).toEqual([
+      { ...place("c1", "r"), originalId: "s" },
+      { ...place("c1", "again"), originalId: "s" },
+    ]);
+  });
+
+  it("restores a reference that leads back only after another one is replaced", () => {
+    const mixed = {
+      c1: category({ a: reference("c2", "b"), c: reference("c1", "d"), d: node() }),
+      c2: category({ b: reference("c1", "c") }),
+    };
+    expect(referenceRepairs(mixed)).toEqual({
+      restored: [place("c2", "b")],
+      replaced: [{ ...place("c1", "c"), originalId: "d" }],
     });
   });
 
-  it("leaves a node, a reference to another category, a lost original and a ring", () => {
+  it("replaces a reference by a restored reference of its own category", () => {
+    const mixed = {
+      c1: category({ s: reference("c2", "r"), t: node() }),
+      c2: category({ q: reference("c1", "t"), r: reference("c2", "q") }),
+    };
+    expect(referenceRepairs(mixed)).toEqual({
+      restored: [place("c2", "q")],
+      replaced: [{ ...place("c2", "r"), originalId: "q" }],
+    });
+  });
+
+  it("restores a reference for one branch behind it, and leaves the other branch", () => {
+    const forked = {
+      c1: category({ back: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d") }),
+      c3: category({ side: reference("c2", "b"), other: reference("c1", "d") }),
+    };
+    expect(referenceRepairs(forked)).toEqual({ restored: [place("c2", "b")], replaced: [] });
+  });
+
+  it("keeps the categories of a long branch when a short branch joins it", () => {
+    const joined = {
+      c1: category({ hub: reference("c2", "t") }),
+      c3: category({ short: reference("c1", "hub"), mid: reference("c1", "hub") }),
+      c2: category({ deep: reference("c3", "mid"), t: node() }),
+    };
+    expect(referenceRepairs(joined)).toEqual({ restored: [place("c1", "hub")], replaced: [] });
+  });
+
+  it("leaves a node, a reference to another category, a lost original and what leads to it", () => {
     const fine = {
       c1: category({
         n: node(),
         out: reference("c2", "m"),
         lost: reference("c2", "gone"),
-        ring: reference("c2", "ring"),
+        toLost: reference("c2", "alsoLost"),
       }),
-      c2: category({ m: node(), ring: reference("c1", "ring") }),
+      c2: category({ m: node(), alsoLost: reference("c1", "lost") }),
     };
-    expect(referencesToOwnCategory(fine)).toEqual({ direct: [], lastOfChains: [] });
+    expect(referenceRepairs(fine)).toEqual({ restored: [], replaced: [] });
+  });
+
+  it("restores a long chain between two categories from its end to its start", () => {
+    const length = 5000;
+    const nodes: [CategoryDTO["nodes"], CategoryDTO["nodes"]] = [{}, {}];
+    for (let i = 0; i < length; i++) {
+      nodes[i % 2]![`n${i}`] =
+        i === length - 1 ? node() : reference(`c${((i + 1) % 2) + 1}`, `n${i + 1}`);
+    }
+    const { restored, replaced } = referenceRepairs({
+      c1: category(nodes[0]),
+      c2: category(nodes[1]),
+    });
+    expect(replaced).toEqual([]);
+    // The first reference has no reference behind it, so it stays.
+    expect(restored.map(({ nodeId }) => nodeId)).toEqual(
+      Array.from({ length: length - 2 }, (_, i) => `n${length - 2 - i}`),
+    );
   });
 });
 
