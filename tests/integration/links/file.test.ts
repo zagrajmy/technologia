@@ -67,14 +67,16 @@ function fakeInput() {
 function stubPage() {
   const input = fakeInput();
   const append = vi.fn<(node: unknown) => void>();
-  vi.stubGlobal("document", { createElement: () => input, body: { append } });
-  return { input, append };
+  const createElement = vi.fn<(tag: string) => unknown>(() => input);
+  vi.stubGlobal("document", { createElement, body: { append } });
+  return { input, append, createElement };
 }
 
 it("asks for a JSON file in a field that is in the page, and reads the chosen one", async () => {
-  const { input, append } = stubPage();
+  const { input, append, createElement } = stubPage();
   const chosen = new BrowserFilePort().choose();
 
+  expect(createElement).toHaveBeenCalledExactlyOnceWith("input");
   expect(input).toMatchObject({ type: "file", accept: "application/json,.json", hidden: true });
   expect(append).toHaveBeenCalledExactlyOnceWith(input);
   expect(input.click).toHaveBeenCalledOnce();
@@ -96,11 +98,14 @@ it("gives null when the person cancels", async () => {
   expect(input.remove).toHaveBeenCalledOnce();
 });
 
-it("gives null when the field reports no file", async () => {
+it.each([
+  ["an empty list of files", []],
+  ["no list of files", null],
+])("gives null when the field reports %s", async (_, files) => {
   const { input } = stubPage();
   const chosen = new BrowserFilePort().choose();
 
-  input.files = [];
+  input.files = files;
   input.dispatchEvent(new Event("change"));
 
   expect(await chosen).toBeNull();

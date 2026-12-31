@@ -615,6 +615,19 @@ it("tells its listeners once about an undo that changes the content", () => {
   store.close();
 });
 
+it("changes nothing when a write of one field holds the value that the field already has", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batchUnrecorded((w) => w.put(["categories", "c1"], fire));
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => w.put(["categories", "c1", "name"], fire.name));
+
+  expect(listener).not.toHaveBeenCalled();
+  expect(store.history()).toEqual({ undo: false, redo: false });
+  store.close();
+});
+
 it("drops the steps to redo when a new step follows an undo", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => w.put(["categories", "c1"], fire));
@@ -710,5 +723,52 @@ it("writes over an existing category: it holds what was put, and an equal write 
   const ref = { x: 3, y: 4, ref: { categoryId: "c2", nodeId: "z" } };
   store.batch((w) => w.put(["categories", "c1", "nodes", "a"], ref));
   expect(store.read().categories.c1?.nodes).toEqual({ a: ref });
+  store.close();
+});
+
+it("puts a value that holds no fields in the place of a category", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["categories", "c1"], fire);
+    w.put(["categories", "c2"], fire);
+  });
+  store.batch((w) => {
+    putRaw(w, ["categories", "c1"], 7);
+    putRaw(w, ["categories", "c2"], null);
+  });
+  expect(store.read().categories).toEqual({});
+  store.close();
+});
+
+it("changes nothing for a removal, or for a write that is no label, under a list that is gone", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    w.put(["categories", "c1"], { name: "", pinned: false, nodes: {}, edges: {} });
+    putRaw(w, ["categories", "c1", "nodes", "a"], { x: 1, y: 2 });
+    putRaw(w, ["texts", "t1"], { categoryId: "c1", nodes: { a: {} } });
+  });
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => {
+    w.remove(["categories", "c1", "nodes", "a", "labels", "L"]);
+    putRaw(w, ["categories", "c1", "nodes", "a", "marks", "L"], true);
+    putRaw(w, ["texts", "t1", "nodes", "a", "labels", "L"], true);
+  });
+  expect(listener).not.toHaveBeenCalled();
+  store.close();
+});
+
+it("undoes the creation of a node after it undid the removal of that node", () => {
+  const store = stores.open(crypto.randomUUID());
+  const a = ["categories", "c1", "nodes", "a"] as const;
+  store.batchUnrecorded((w) => w.put(["categories", "c1"], { ...fire, nodes: {} }));
+  store.batch((w) => w.put(a, node));
+  store.batch((w) => w.remove(a));
+
+  store.undo();
+  expect(store.read().categories.c1?.nodes).toEqual({ a: node });
+  store.undo();
+  expect(store.read().categories.c1?.nodes).toEqual({});
   store.close();
 });

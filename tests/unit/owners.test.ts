@@ -316,6 +316,13 @@ describe("OwnerService", () => {
     expect((await service.loginWithCode(codes[0] ?? "")).owner).toEqual(owner);
   });
 
+  it("refuses a recovery code with one wrong letter", async () => {
+    const { service, create } = setup;
+    const { codes } = await create("passkey-a");
+    const wrong = (codes[0] ?? "").replace(/[A-Z]/, (letter) => (letter === "A" ? "B" : "A"));
+    await expect(service.loginWithCode(wrong)).rejects.toThrow(RecoveryCodeError);
+  });
+
   it("refuses a recovery code that no owner has", async () => {
     const { service, create } = setup;
     await create("passkey-a");
