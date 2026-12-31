@@ -21,6 +21,8 @@ import type {
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
 
+const placeKey = ({ categoryId, nodeId }: NodeRefDTO) => JSON.stringify([categoryId, nodeId]);
+
 function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
   const targets = successors.get(source);
   if (targets) targets.push(target);
@@ -96,6 +98,15 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
 }
 
 /**
+ * What the link rules read of a category. A node that a repair restores is here
+ * without its `ref`, and with no name, description or labels.
+ */
+export interface LinkedCategory {
+  nodes: Record<Id, Pick<ReferenceDTO, "x" | "y"> | ReferenceDTO>;
+  edges: Record<Id, EdgeDTO>;
+}
+
+/**
  * `category` without the links that miss a node. A peer can receive a link
  * before its node, and cannot tell that from a link to a deleted node, so
  * such a link stays in the store and every reader leaves it out.
@@ -104,7 +115,7 @@ export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
 // still counts the link; clean it up if people report a refused link or stored
 // libraries grow from them. A text that a peer adds while its category is deleted
 // stays too (see `withoutLooseItems`).
-export function withoutLooseLinks(category: CategoryDTO): CategoryDTO {
+export function withoutLooseLinks<Category extends LinkedCategory>(category: Category): Category {
   const { nodes } = category;
   const edges = Object.fromEntries(
     Object.entries(category.edges).filter(
@@ -142,28 +153,21 @@ export function nodeAt(
 }
 
 /**
- * The node at the end of the references that start at a node, and the place of
- * the last reference on the way: the start when it is no reference. Null for a
- * ring and for a lost original.
+ * The node at the end of the references that start at a node: that node itself
+ * when it is no reference. Null for a ring and for a lost original.
  */
-function chain(
-  categories: LibraryDTO["categories"],
-  categoryId: Id,
-  nodeId: Id,
-): { end: OriginDTO; last: NodeRefDTO } | null {
+function chain(categories: LibraryDTO["categories"], categoryId: Id, nodeId: Id): OriginDTO | null {
   const walked = new Set<string>();
-  let last: NodeRefDTO = { categoryId, nodeId };
-  let at = last;
+  let at: NodeRefDTO = { categoryId, nodeId };
   let node = nodeAt(categories, categoryId, nodeId);
   while (node && "ref" in node) {
-    const key = JSON.stringify([at.categoryId, at.nodeId]);
+    const key = placeKey(at);
     if (walked.has(key)) return null;
     walked.add(key);
-    last = at;
     at = node.ref;
     node = nodeAt(categories, at.categoryId, at.nodeId);
   }
-  return node ? { end: { categoryId: at.categoryId, nodeId: at.nodeId, node }, last } : null;
+  return node ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
 }
 
 /** The texts of one category, by id. */
@@ -192,7 +196,7 @@ export function origin(
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
-  const end = chain(library.categories, categoryId, nodeId)?.end;
+  const end = chain(library.categories, categoryId, nodeId);
   return end && !leadsBackIntoOwnCategory(end, categoryId, nodeId) ? end : null;
 }
 
@@ -203,43 +207,117 @@ function leadsBackIntoOwnCategory(end: OriginDTO, categoryId: Id, nodeId: Id): b
 
 export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
 
-/**
- * The references that lead to a node of their own category, in two groups.
- * Each chain goes into the group of its last reference, so no reference is in
- * both. `direct` holds each reference that names a node of its own category,
- * with that node. A file can hold one, and the original takes its place.
- * `lastOfChains` holds the last reference of each chain that gets there
- * through other references and names a node of another category.
- * Two peers can make such a chain: the first merges a node into a node of
- * another category while the second merges that node back into the category.
- * The last reference stops being one, so its data shows again and the chain
- * ends on it. No node goes, so a reference that a peer has not sent yet still
- * finds its original. Only a merge makes a reference that a peer can name, and
- * a merged node keeps its own data.
- */
-export function referencesToOwnCategory(categories: LibraryDTO["categories"]): {
-  direct: OwnCategoryReference[];
-  lastOfChains: NodeRefDTO[];
-} {
-  const direct = new Map<string, OwnCategoryReference>();
-  const lastOfChains = new Map<string, NodeRefDTO>();
-  for (const [categoryId, category] of Object.entries(categories)) {
-    for (const nodeId of Object.keys(category.nodes)) {
-      const found = chain(categories, categoryId, nodeId);
-      if (!found || !leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) continue;
-      const { last, end } = found;
-      const key = nodeKey(last.categoryId, last.nodeId);
-      if (last.categoryId === end.categoryId) {
-        direct.set(key, { ...last, originalId: end.nodeId });
-      } else {
-        lastOfChains.set(key, last);
-      }
-    }
-  }
-  return { direct: [...direct.values()], lastOfChains: [...lastOfChains.values()] };
+export interface ReferenceRepairs {
+  /** The references that stop being one, so their own data shows again. */
+  restored: NodeRefDTO[];
+  /** The references that go, each with the node of its category that takes its place. */
+  replaced: OwnCategoryReference[];
 }
 
-const nodeKey = (categoryId: Id, nodeId: Id) => JSON.stringify([categoryId, nodeId]);
+/**
+ * The references that break a rule, with the repair of each one. A file can
+ * hold them, and so can the merges of two peers.
+ * - In each ring, the reference with the least place is restored. Every peer
+ *   with the same nodes picks the same one.
+ * - A reference that names a node of its own category is replaced by that
+ *   node, which it cannot name.
+ * - A reference that names a node of another category is restored when a
+ *   reference behind it is of the category of that node. The first peer merges
+ *   a node into a node of another category while the second merges that node
+ *   back.
+ *
+ * A restored reference counts as a node for the references that name it, and
+ * a replaced one counts as its original. So one walk lists each reference after
+ * the one it names, and one pass in that order gives the state that needs no
+ * further repair. A link into a restored reference is then known to stay before
+ * any link goes. A restored reference keeps its node, so a reference that a peer
+ * has not sent yet still finds its original. A lost original and what leads to
+ * it stay.
+ */
+export function referenceRepairs(categories: LibraryDTO["categories"]): ReferenceRepairs {
+  const restored: NodeRefDTO[] = [];
+  // The node that stands at a place once the repair is done.
+  const stands = new Map<string, Id>();
+  // Each reference with the place it names, after the reference at that place.
+  const order: Array<{ at: NodeRefDTO; parent: NodeRefDTO }> = [];
+  const listed = new Set<string>();
+  const list = (start: NodeRefDTO) => {
+    const path = new Map<string, { at: NodeRefDTO; parent: NodeRefDTO }>();
+    let at = start;
+    for (let key = placeKey(at); !stands.has(key) && !listed.has(key); key = placeKey(at)) {
+      if (path.has(key)) {
+        // A ring: its least reference becomes a node, and the walk starts again to end there.
+        const ring = [...path].slice([...path.keys()].indexOf(key));
+        const [least, { at: place }] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
+        stands.set(least, place.nodeId);
+        restored.push(place);
+        path.clear();
+        at = start;
+        continue;
+      }
+      const node = nodeAt(categories, at.categoryId, at.nodeId);
+      if (!node) break;
+      if (!("ref" in node)) {
+        stands.set(key, at.nodeId);
+        break;
+      }
+      path.set(key, { at, parent: node.ref });
+      at = node.ref;
+    }
+    for (const [key, step] of [...path].toReversed()) {
+      listed.add(key);
+      order.push(step);
+    }
+  };
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const nodeId of Object.keys(category.nodes)) list({ categoryId, nodeId });
+  }
+
+  // The categories of the references behind each place, filled from the far ends back.
+  // `back` holds each reference with a reference of the category of its original behind it.
+  const behind = new Map<string, Set<Id>>();
+  const back = new Set<string>();
+  for (const { at, parent } of order.toReversed()) {
+    const own = behind.get(placeKey(at)) ?? new Set<Id>();
+    if (own.has(parent.categoryId)) back.add(placeKey(at));
+    const above = behind.get(placeKey(parent));
+    // The smaller set goes into the larger one, so a long chain stays cheap.
+    const [from, into] = above && above.size > own.size ? [own, above] : [above ?? [], own];
+    for (const categoryId of from) into.add(categoryId);
+    behind.set(placeKey(parent), into.add(at.categoryId));
+  }
+
+  const replaced: OwnCategoryReference[] = [];
+  for (const { at, parent } of order) {
+    const original = stands.get(placeKey(parent));
+    if (original === undefined) continue;
+    if (at.categoryId === parent.categoryId) {
+      replaced.push({ ...at, originalId: original });
+      stands.set(placeKey(at), original);
+    } else if (back.has(placeKey(at))) {
+      restored.push(at);
+      stands.set(placeKey(at), at.nodeId);
+    }
+  }
+  return { restored, replaced };
+}
+
+/** `categories` with each node in `restored` no longer a reference. */
+export function withRestored(
+  categories: LibraryDTO["categories"],
+  restored: readonly NodeRefDTO[],
+): Record<Id, LinkedCategory> {
+  const places = new Set(restored.map(placeKey));
+  return Object.fromEntries(
+    Object.entries(categories).map(([categoryId, category]) => {
+      const nodes = Object.entries(category.nodes).map(([nodeId, node]) => [
+        nodeId,
+        places.has(placeKey({ categoryId, nodeId })) ? { x: node.x, y: node.y } : node,
+      ]);
+      return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }];
+    }),
+  );
+}
 
 /**
  * Puts the original in the place of each reference of its own category, which
@@ -251,22 +329,17 @@ const nodeKey = (categoryId: Id, nodeId: Id) => JSON.stringify([categoryId, node
  */
 export function replaceWithOriginals(
   w: StoreWriterProtocol,
-  categories: LibraryDTO["categories"],
+  categories: Record<Id, LinkedCategory>,
   displaced: readonly OwnCategoryReference[],
 ): void {
-  const originals = new Map(
-    displaced.map(({ categoryId, nodeId, originalId }) => [
-      nodeKey(categoryId, nodeId),
-      originalId,
-    ]),
-  );
+  const originals = new Map(displaced.map((at) => [placeKey(at), at.originalId]));
   for (const [categoryId, category] of Object.entries(categories)) {
-    const original = (nodeId: Id) => originals.get(nodeKey(categoryId, nodeId));
+    const original = (nodeId: Id) => originals.get(placeKey({ categoryId, nodeId }));
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (original(nodeId) !== undefined) {
         w.remove(["categories", categoryId, "nodes", nodeId]);
       } else if ("ref" in node) {
-        const end = originals.get(nodeKey(node.ref.categoryId, node.ref.nodeId));
+        const end = originals.get(placeKey(node.ref));
         if (end === undefined) continue;
         w.put(["categories", categoryId, "nodes", nodeId, "ref"], {
           categoryId: node.ref.categoryId,
@@ -307,44 +380,15 @@ export function replaceWithOriginals(
 
 /**
  * The links that end on a reference. A merge on another peer can leave one
- * behind. A node in `restored` stops being a reference, so links into it stay.
+ * behind.
  */
-export function linksIntoReferences(category: CategoryDTO, restored: ReadonlySet<Id>): Id[] {
+export function linksIntoReferences(category: LinkedCategory): Id[] {
+  const references = new Set(
+    Object.entries(category.nodes).flatMap(([id, node]) => ("ref" in node ? [id] : [])),
+  );
   return Object.entries(withoutLooseLinks(category).edges)
-    .filter(([, edge]) => "ref" in category.nodes[edge.target]! && !restored.has(edge.target))
+    .filter(([, edge]) => references.has(edge.target))
     .map(([id]) => id);
-}
-
-/**
- * The references that name each other in a ring. Two peers can each merge one
- * of two nodes into the other, so both become references to each other. A
- * node keeps its own data when it becomes a reference, so in each ring the
- * reference with the least place stops being one and its data shows again.
- * Every peer with the same nodes picks the same one.
- */
-export function referenceRings(categories: LibraryDTO["categories"]): NodeRefDTO[] {
-  const done = new Set<string>();
-  const rings: NodeRefDTO[] = [];
-  for (const [categoryId, category] of Object.entries(categories)) {
-    for (const nodeId of Object.keys(category.nodes)) {
-      const walked = new Map<string, [Id, Id]>();
-      let at: [Id, Id] | undefined = [categoryId, nodeId];
-      while (at && !done.has(JSON.stringify(at))) {
-        const key = JSON.stringify(at);
-        if (walked.has(key)) {
-          const ring = [...walked].slice([...walked.keys()].indexOf(key));
-          const [, [leastCategory, leastNode]] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
-          rings.push({ categoryId: leastCategory, nodeId: leastNode });
-          break;
-        }
-        walked.set(key, at);
-        const node = nodeAt(categories, at[0], at[1]);
-        at = node && "ref" in node ? [node.ref.categoryId, node.ref.nodeId] : undefined;
-      }
-      for (const key of walked.keys()) done.add(key);
-    }
-  }
-  return rings;
 }
 
 const NOTHING: ContentDTO = { description: "", labels: {} };
@@ -382,7 +426,7 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (!("ref" in node)) continue;
-      const end = chain(library.categories, categoryId, nodeId)?.end;
+      const end = chain(library.categories, categoryId, nodeId);
       if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
       const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
       category.nodes[nodeId] = { ...node, ref };
