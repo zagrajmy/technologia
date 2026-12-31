@@ -1,8 +1,8 @@
 # Technologia
 
 Technologia is a tech tree manager that runs in the browser. Use it for
-spells, skills, technologies, or anything else where one thing unlocks the
-next.
+spells, skills, technologies, a family tree, or anything else where one thing
+leads to the next.
 
 --8<-- "README.md:try-it"
 
@@ -85,3 +85,5 @@ with it. Double-click a name to change it.
 
 - [Using the app](guide.md): the steps for each task.
 - [Getting started](getting-started.md): run the app on your machine.
+- [Mission](mission.md): why Technologia exists, what it stands for, and what
+  it is not.

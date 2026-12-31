@@ -5,7 +5,8 @@
 [![License: MIT](https://img.shields.io/github/license/zagrajmy/technologia)](LICENSE)
 
 A tech tree manager that runs in the browser. Use it for spells, skills,
-technologies, or anything else where one thing unlocks the next.
+technologies, a family tree, or anything else where one thing leads to the
+next.
 
 <!-- --8<-- [start:try-it] -->
 
@@ -36,7 +37,8 @@ The name comes from the "Technologia!" meme.
 
 The [documentation](https://technologia.fancysnake.dev) lists every feature,
 and [Using the app](https://technologia.fancysnake.dev/guide/) gives the
-steps for each task.
+steps for each task. The [mission](https://technologia.fancysnake.dev/mission/)
+says why the app exists and what it is not.
 
 ## How it fits together
 
