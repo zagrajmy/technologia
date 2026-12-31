@@ -135,4 +135,4 @@ The React components have no automated tests. Unit tests cover two helpers of
 the interface: the canvas ids and the share links. One integration test imports the
 example on the [file format](file-format.md) page, so the page and the import
 stay in step. `tests/integration/card.test.ts` keeps the preview metadata of
-the app page and the docs site in step with the two card drawings and `mkdocs.yml`.
+the app page and the docs site in step with the card drawing and `mkdocs.yml`.

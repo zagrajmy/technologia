@@ -73,12 +73,14 @@ description = "The gate before a commit: format, lint, types, tests"
 run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "test" }]
 
 [tasks."site:card"]
-description = "Render the social-preview cards of the docs site and the app from card/*.svg"
+description = "Render the social-preview cards of the docs site and the app from card/technologia-card.svg"
 run = '''
-for card in technologia-card app-card; do
-  warnings=$(resvg --skip-system-fonts --use-fonts-dir card "card/$card.svg" "docs/assets/$card.png" 2>&1) || { echo "$warnings" >&2; exit 1; }
+render() {
+  warnings=$(resvg --skip-system-fonts --use-fonts-dir card "$@" 2>&1) || { echo "$warnings" >&2; exit 1; }
   [ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }
-done
+}
+render card/technologia-card.svg docs/assets/technologia-card.png
+render --stylesheet card/app-card.css card/technologia-card.svg docs/assets/app-card.png
 '''
 
 [tasks."site:dev"]

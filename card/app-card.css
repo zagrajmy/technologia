@@ -1,0 +1,31 @@
+/* The app's card is technologia-card.svg in these colours, without the site address. */
+.board {
+  fill: #eef2f6;
+}
+
+.ink {
+  fill: #16233b;
+}
+
+.logo {
+  fill: #16233b;
+  stroke: #16233b;
+}
+
+.accent {
+  fill: #2b59c3;
+}
+
+.site {
+  display: none;
+}
+
+.links {
+  stroke: #5b6b83;
+}
+
+.boxes {
+  fill: #ffffff;
+  stroke: #16233b;
+  stroke-width: 3;
+}

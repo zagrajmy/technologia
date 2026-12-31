@@ -104,7 +104,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     this.#sql = sql;
   }
 
-  /** Creates what the schema lacks: tables, columns and the function. */
+  /** Brings the schema up to date. */
   static async open(sql: SqlProtocol): Promise<PostgresOwnerStore> {
     await sql.query(SCHEMA);
     return new PostgresOwnerStore(sql);

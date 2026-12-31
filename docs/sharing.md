@@ -58,9 +58,7 @@ A category, a label, a text or a saved theme in the file replaces the one with t
 import an old export, the app removes the nodes that you added to those
 categories after the export. Categories, labels, texts and saved themes with new ids are added. A theme in
 the file replaces the theme of the library.
-An export of a whole library also holds its theme and its saved themes. The
-import replaces the theme of the open library with it, and a saved theme in
-the file replaces the one with the same id.
+An export of a whole library also holds its theme and its saved themes.
 
 The import fails when a field is missing or has the wrong type, and the
 library stays as it was.

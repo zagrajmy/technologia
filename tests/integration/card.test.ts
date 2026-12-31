@@ -1,9 +1,7 @@
 import { expect, it } from "vitest";
 
-import appDrawing from "../../card/app-card.svg?raw";
-import docsDrawing from "../../card/technologia-card.svg?raw";
+import drawing from "../../card/technologia-card.svg?raw";
 import app from "../../index.html?raw";
-import tasks from "../../mise.toml?raw";
 import site from "../../mkdocs.yml?raw";
 import docs from "../../overrides/main.html?raw";
 
@@ -22,17 +20,12 @@ it("titles the app as the docs homepage", () => {
   expect(docs).toContain(`config.site_name ~ "${words}"`);
 });
 
-it("names the pictures that site:card renders", () => {
-  expect(tasks).toContain("for card in technologia-card app-card;");
-  expect(tasks).toContain("docs/assets/$card.png");
+it("points each page at its own picture", () => {
   expect(app).toContain(`content="${url}/assets/app-card.png"`);
   expect(docs).toContain('config.site_url ~ "assets/technologia-card.png"');
 });
 
-it.each([
-  [app, appDrawing],
-  [docs, docsDrawing],
-])("gives the size and the text of its drawing", (page, drawing) => {
+it.each([app, docs])("gives the size and the text of the drawing", (page) => {
   const alt = /<desc id="d">(.*)<\/desc>/.exec(drawing)?.[1];
   const [, width, height] = /<svg [^>]*width="(\d+)" height="(\d+)"/.exec(drawing) ?? [];
   expect(page).toContain(`property="og:image:width" content="${width}"`);

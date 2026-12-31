@@ -71,7 +71,7 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
     this.#sql = sql;
   }
 
-  /** Creates what the schema lacks: the table, a column and the function. The table of owners must exist. */
+  /** Brings the schema up to date. The table of owners must exist. */
   static async open(sql: SqlProtocol): Promise<PostgresSavedLibraryStore> {
     await sql.query(SCHEMA);
     return new PostgresSavedLibraryStore(sql);
