@@ -109,7 +109,7 @@ export const SAVED_LIBRARIES_PER_OWNER = 100;
 export const SAVED_LIBRARY_ID_LETTERS = 200;
 
 /** How many times one network address may ask for the library of a view link in a minute. */
-export const VIEW_REQUESTS_PER_MINUTE = 60;
+export const VIEW_LINK_REQUESTS_PER_MINUTE = 60;
 
 /** How many steps the history of a library keeps for undo. */
 export const HISTORY_STEPS = 100;

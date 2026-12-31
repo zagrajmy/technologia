@@ -4,7 +4,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewsError,
+  TooManyViewLinkRequestsError,
   type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
@@ -16,7 +16,7 @@ import {
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
   SAVED_LIBRARY_ID_LETTERS,
-  VIEW_REQUESTS_PER_MINUTE,
+  VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
 
 const MEGABYTE = 1024 * 1024;
@@ -27,11 +27,11 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #files: Pick<FilePortProtocol, "parse">;
   readonly #now: () => Date;
   /**
-   * How many times each network address asked for a view in the minute that
+   * How many times each network address asked for the library of a view link in the minute that
    * runs. The service keeps the addresses in memory only, and for that minute.
    */
-  readonly #views = new Map<string, number>();
-  #viewsEnd = 0;
+  readonly #viewLinkRequests = new Map<string, number>();
+  #viewLinkRequestsEnd = 0;
 
   constructor(
     store: SavedLibraryStoreProtocol,
@@ -97,39 +97,41 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#store.delete(ownerId, id);
   }
 
-  async openView(ownerId: Id, id: Id): Promise<string> {
+  async openViewLink(ownerId: Id, id: Id): Promise<string> {
     const token = crypto.randomUUID();
-    await this.#setView(ownerId, id, token);
+    await this.#setViewToken(ownerId, id, token);
     return token;
   }
 
-  closeView(ownerId: Id, id: Id): Promise<void> {
-    return this.#setView(ownerId, id, null);
+  closeViewLink(ownerId: Id, id: Id): Promise<void> {
+    return this.#setViewToken(ownerId, id, null);
   }
 
-  async view(address: string, token: string): Promise<LibraryCopyDTO | null> {
-    this.#countView(address);
+  async loadViewed(address: string, token: string): Promise<LibraryCopyDTO | null> {
+    this.#countViewLinkRequest(address);
     const stored = await this.#store.viewed(token);
     return stored && { name: stored.name, file: this.#files.parse(stored.content) };
   }
 
-  async #setView(ownerId: Id, id: Id, token: string | null): Promise<void> {
-    if (!(await this.#store.setView(ownerId, id, token))) {
+  async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {
+    if (!(await this.#store.setViewToken(ownerId, id, token))) {
       throw new NotSavedError("This library is no longer saved online.");
     }
   }
 
-  /** Refuses the address that asked for more views than one address may in the minute that runs. */
-  #countView(address: string): void {
+  /** Refuses the address that made more view-link requests than one address may in the minute that runs. */
+  #countViewLinkRequest(address: string): void {
     const now = this.#now().getTime();
-    if (now >= this.#viewsEnd) {
-      this.#views.clear();
-      this.#viewsEnd = now + MINUTE;
+    if (now >= this.#viewLinkRequestsEnd) {
+      this.#viewLinkRequests.clear();
+      this.#viewLinkRequestsEnd = now + MINUTE;
     }
-    const asked = (this.#views.get(address) ?? 0) + 1;
-    this.#views.set(address, asked);
-    if (asked > VIEW_REQUESTS_PER_MINUTE) {
-      throw new TooManyViewsError("Too many requests from your network. Try again in a minute.");
+    const asked = (this.#viewLinkRequests.get(address) ?? 0) + 1;
+    this.#viewLinkRequests.set(address, asked);
+    if (asked > VIEW_LINK_REQUESTS_PER_MINUTE) {
+      throw new TooManyViewLinkRequestsError(
+        "Too many requests from your network. Try again in a minute.",
+      );
     }
   }
 }

@@ -12,7 +12,7 @@ it("reads back the ticket it wrote", () => {
 it("reads back the token of a view link", () => {
   const link = buildViewLink("https://example.test/app/", "to/k en");
   expect(link).toBe("https://example.test/app/#view/to%2Fk%20en");
-  expect(parseLink(new URL(link).hash)).toEqual({ kind: "view", token: "to/k en" });
+  expect(parseLink(new URL(link).hash)).toEqual({ kind: "viewLink", token: "to/k en" });
 });
 
 it("reads the address of the example library", () => {

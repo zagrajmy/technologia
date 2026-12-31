@@ -7,7 +7,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewsError,
+  TooManyViewLinkRequestsError,
   type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
@@ -18,9 +18,9 @@ import { saveService, type Call, type Refusals } from "../service/http";
 
 const ref = { id: z.string(), name: z.string(), revision: z.string() };
 const listSchema = z.object({
-  libraries: z.array(z.object({ ...ref, view: z.string().nullable() })),
+  libraries: z.array(z.object({ ...ref, viewToken: z.string().nullable() })),
 });
-const viewLinkSchema = z.object({ view: z.string() });
+const viewLinkSchema = z.object({ viewToken: z.string() });
 const viewedSchema = z.object({ name: z.string(), file: fileSchema }).nullable();
 const savedSchema = z.object({ revision: z.string() });
 const librarySchema = z.object({ ...ref, file: fileSchema }).nullable();
@@ -31,7 +31,7 @@ const REFUSALS: Refusals = {
   404: NotSavedError,
   409: StaleCopyError,
   413: SaveLimitError,
-  429: TooManyViewsError,
+  429: TooManyViewLinkRequestsError,
 };
 
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;
@@ -60,15 +60,15 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
     await this.#call("DELETE", libraryPath(id));
   }
 
-  async openView(id: Id): Promise<string> {
-    return viewLinkSchema.parse(await this.#call("PUT", `${libraryPath(id)}/view`)).view;
+  async openViewLink(id: Id): Promise<string> {
+    return viewLinkSchema.parse(await this.#call("PUT", `${libraryPath(id)}/view`)).viewToken;
   }
 
-  async closeView(id: Id): Promise<void> {
+  async closeViewLink(id: Id): Promise<void> {
     await this.#call("DELETE", `${libraryPath(id)}/view`);
   }
 
-  async view(token: string): Promise<LibraryCopyDTO | null> {
+  async loadViewed(token: string): Promise<LibraryCopyDTO | null> {
     return viewedSchema.parse(await this.#call("GET", `/api/views/${encodeURIComponent(token)}`));
   }
 }

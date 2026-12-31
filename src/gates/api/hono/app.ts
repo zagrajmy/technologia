@@ -20,7 +20,7 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewsError,
+  TooManyViewLinkRequestsError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
 import { clientAddress } from "./address";
@@ -53,7 +53,7 @@ const REFUSALS = [
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [TooManyOwnersError, 429],
-  [TooManyViewsError, 429],
+  [TooManyViewLinkRequestsError, 429],
 ] as const;
 
 /** The route that saves one library. Only it takes a library in its body. */
@@ -239,18 +239,21 @@ export function createApi(
 
   api.put("/libraries/:id/view", async (context) =>
     context.json({
-      view: await saved.openView(context.get("ownerId"), withoutNul(context.req.param("id"))),
+      viewToken: await saved.openViewLink(
+        context.get("ownerId"),
+        withoutNul(context.req.param("id")),
+      ),
     }),
   );
 
   api.delete("/libraries/:id/view", async (context) => {
-    await saved.closeView(context.get("ownerId"), withoutNul(context.req.param("id")));
+    await saved.closeViewLink(context.get("ownerId"), withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
-    context.json(await saved.view(address(context, site.hops), context.req.param("token"))),
+    context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
   );
 
   return api;

@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning].
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
 
+### Changed
+
+- The save service sends the token of a view link as `viewToken`, not `view`.
+  After you upgrade a self-hosted app, reload each tab that was open during the
+  upgrade.
+
 ### Fixed
 
 - The save service answered some bad requests with status 500 and wrote the

@@ -29,7 +29,7 @@ function Shown() {
   return (
     <>
       <FollowLink link={link} />
-      {link?.kind === "view" ? (
+      {link?.kind === "viewLink" ? (
         // A new key asks again for the library of another link.
         <Viewed key={link.token} token={link.token} />
       ) : (

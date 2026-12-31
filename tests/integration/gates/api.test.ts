@@ -277,7 +277,7 @@ it("saves a library with no name and nothing seen, and answers null for one it d
 
   const listed = await service.request("/api/libraries");
   expect(await listed.json()).toEqual({
-    libraries: [{ id: "lib", name: "", revision, view: null }],
+    libraries: [{ id: "lib", name: "", revision, viewToken: null }],
   });
   const missing = await service.request("/api/libraries/other");
   expect(missing.status).toBe(200);
@@ -294,13 +294,13 @@ it("shows a library through its view link with no login, and null once the link 
   await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
   const turnedOn = await service.request("/api/libraries/lib/view", { method: "PUT" });
   expect(turnedOn.status).toBe(200);
-  const { view } = await turnedOn.json();
-  expect(view).toMatch(/^[\da-f-]{36}$/);
+  const { viewToken } = await turnedOn.json();
+  expect(viewToken).toMatch(/^[\da-f-]{36}$/);
 
   // A request with no cookie, from another network address.
   const visit = () =>
     service.api.request(
-      `/api/views/${view}`,
+      `/api/views/${viewToken}`,
       {},
       { incoming: { socket: { remoteAddress: "203.0.113.9" } } },
     );

@@ -159,7 +159,7 @@ type Found =
   | { kind: "asking" }
   | { kind: "failed" }
   | { kind: "unsaved" }
-  | { kind: "saved"; view: string | null };
+  | { kind: "saved"; viewToken: string | null };
 
 /**
  * The view link of the open library, for the share panel: logs in, saves the
@@ -185,7 +185,7 @@ function ViewLinkOfLibrary() {
     const listed = await run(() => workspace.savedLibraries());
     if (!listed) return { kind: "failed" };
     const saved = listed.value.find((library) => library.id === currentId);
-    return saved ? { kind: "saved", view: saved.view } : { kind: "unsaved" };
+    return saved ? { kind: "saved", viewToken: saved.viewToken } : { kind: "unsaved" };
   }, [run, workspace, currentId]);
 
   const refresh = async () => setFound(await ask());
@@ -260,16 +260,12 @@ function ViewLinkOfLibrary() {
       body = (
         <>
           <ViewLinkStep
-            viewLink={
-              state.view === null
-                ? null
-                : buildViewLink(location.origin + location.pathname, state.view)
-            }
+            viewToken={state.viewToken}
             busy={busy}
             openViewLink={() => change(() => workspace.openViewLink(currentId))}
             closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
           />
-          {state.view !== null && (
+          {state.viewToken !== null && (
             <button type="button" disabled={busy} onClick={() => act(save)}>
               Save again
             </button>
@@ -333,14 +329,12 @@ export function SavedPanel() {
         <p>Nothing is saved yet. Choose “Save online” in the library menu to save the open one.</p>
       )}
       <ul className="saved-list">
-        {saved.map(({ id, name, view }) => (
+        {saved.map(({ id, name, viewToken }) => (
           <SavedRow
             key={id}
             title={name || "Untitled library"}
             onDevice={libraries.some((ref) => ref.id === id)}
-            viewLink={
-              view === null ? null : buildViewLink(location.origin + location.pathname, view)
-            }
+            viewToken={viewToken}
             openViewLink={() => change(() => workspace.openViewLink(id))}
             closeViewLink={() => change(() => workspace.closeViewLink(id))}
             busy={busy}
@@ -359,7 +353,7 @@ type RowStep =
   | { kind: "idle" }
   | { kind: "load" }
   | { kind: "delete" }
-  | { kind: "view" }
+  | { kind: "viewLink" }
   | { kind: "review"; found: ReviewDTO };
 
 const IDLE: RowStep = { kind: "idle" };
@@ -368,7 +362,7 @@ const IDLE: RowStep = { kind: "idle" };
 function SavedRow({
   title,
   onDevice,
-  viewLink,
+  viewToken,
   openViewLink,
   closeViewLink,
   busy,
@@ -379,8 +373,8 @@ function SavedRow({
   title: string;
   /** This device holds a copy of the library. */
   onDevice: boolean;
-  /** The address that shows the saved copy to anyone. Null while the view link is off. */
-  viewLink: string | null;
+  /** The token of the view link that shows the saved copy to anyone. Null while the link is off. */
+  viewToken: string | null;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
   busy: boolean;
@@ -424,9 +418,9 @@ function SavedRow({
             type="button"
             disabled={busy}
             aria-label={`View link of ${title}`}
-            onClick={() => setStep({ kind: "view" })}
+            onClick={() => setStep({ kind: "viewLink" })}
           >
-            {viewLink === null ? "View link" : "View link: on"}
+            {viewToken === null ? "View link" : "View link: on"}
           </button>
           <button
             type="button"
@@ -451,9 +445,9 @@ function SavedRow({
           {cancel}
         </>
       )}
-      {step.kind === "view" && (
+      {step.kind === "viewLink" && (
         <ViewLinkStep
-          viewLink={viewLink}
+          viewToken={viewToken}
           busy={busy}
           openViewLink={openViewLink}
           closeViewLink={closeViewLink}
@@ -501,14 +495,14 @@ function SavedRow({
 
 /** The view link of a saved library: turns it on, shows and copies it, and turns it off. */
 function ViewLinkStep({
-  viewLink,
+  viewToken,
   busy,
   openViewLink,
   closeViewLink,
   close,
 }: {
   /** Null while the view link is off. */
-  viewLink: string | null;
+  viewToken: string | null;
   busy: boolean;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
@@ -521,7 +515,7 @@ function ViewLinkStep({
     </button>
   );
 
-  if (viewLink === null) {
+  if (viewToken === null) {
     return (
       <>
         <p>
@@ -538,7 +532,10 @@ function ViewLinkStep({
 
   return (
     <>
-      <CopyLink link={viewLink} label="View link" />
+      <CopyLink
+        link={buildViewLink(location.origin + location.pathname, viewToken)}
+        label="View link"
+      />
       <p>The link shows the copy of the last save. Turn it off, and it stops working for good.</p>
       <button type="button" className="danger" disabled={busy} onClick={closeViewLink}>
         Turn off the view link
