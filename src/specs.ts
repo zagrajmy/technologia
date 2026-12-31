@@ -88,7 +88,7 @@ export const OWNER_CREATIONS_PER_HOUR = 5;
 export const CHALLENGE_MINUTES = 5;
 /** How long a login lasts. */
 export const LOGIN_DAYS = 30;
-/** The start of the name a device shows for a passkey. The day the owner was created follows it. */
+/** The start of the name a device shows for a passkey. The day of the passkey prompt follows it. */
 export const PASSKEY_LABEL = "Technologia";
 /** The most letters of the label that an owner gives a passkey. */
 export const PASSKEY_LABEL_LETTERS = 50;

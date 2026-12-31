@@ -51,10 +51,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 - The store snapshot (`LibraryDTO`) and the export file (`LibraryFileDTO`)
   share the categories, the labels, the texts, the theme and the saved themes, so [the file format](file-format.md) also describes that part of
   the stored data. The snapshot also holds the library name. The file holds a
-  version number instead, and its theme and its texts are optional.
+  version number instead. Its theme, its saved themes and its texts are optional.
 - Every change to the content of a library goes through a service in `mills`,
-  then through `LibraryStoreProtocol.batch`. The list of libraries and the
-  deletion of a library do not use `batch`.
+  then through `LibraryStoreProtocol.batch` or `batchUnrecorded`. A repair that
+  the app makes by itself and the content that arrives with a new library use
+  `batchUnrecorded`, so the history does not hold them. The list of libraries
+  and the deletion of a library use neither.
 - The store of a library keeps a history of the batches that this
   device wrote, up to 100 steps. Batches less than half a second apart are one
   step. Undo takes back one step and leaves the changes of peers in place. The
@@ -67,11 +69,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   changes of a peer. The history ends when the page reloads, and when the
   library is deleted, in this tab or in another one.
 - An owner is a person who owns saved libraries. The save service keeps an id
-  for each owner, and the public key, the day of creation and the label of each
-  passkey. The owner writes the label and can leave it empty.
+  and the time of creation for each owner. For each passkey it keeps the
+  credential id, the public key, the signature counter, the time of creation
+  and the label. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
   also keeps the network address and the time of each sign-up. It removes those
-  records an hour later, when the next passkey prompt starts. It keeps no other
+  records an hour later, when the next sign-up or login prompt starts. It keeps no other
   data about a person.
 - A saved library is a copy of a library that the save service keeps for one
   owner, as an export file with the library name. The owner and the library
@@ -101,19 +104,19 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
 
 ## Adapters
 
-| Path                                  | Does                                                  |
-| ------------------------------------- | ----------------------------------------------------- |
-| `src/links/library/yjs.ts`            | Keeps a library in IndexedDB and syncs it over WebRTC |
-| `src/links/index/localstorage.ts`     | Keeps the list of libraries and the open one          |
-| `src/links/file/zod.ts`               | Checks an imported file                               |
-| `src/links/file/browser.ts`           | Asks for a file, checks it, writes an export          |
-| `src/links/service/http.ts`           | Sends requests to the save service                    |
-| `src/links/login/http.ts`             | Asks the save service and shows the passkey prompts   |
-| `src/links/online/http.ts`            | Asks the save service for the saved libraries         |
-| `src/links/sql/postgres.ts`           | Names the part of a PostgreSQL client that stores use |
-| `src/links/owners/postgres.ts`        | Keeps owners, passkeys and logins in PostgreSQL       |
-| `src/links/saved/postgres.ts`         | Keeps the saved libraries in PostgreSQL               |
-| `src/links/passkey/simplewebauthn.ts` | Makes passkey prompts and checks the responses        |
+| Path                                  | Does                                                   |
+| ------------------------------------- | ------------------------------------------------------ |
+| `src/links/library/yjs.ts`            | Keeps a library in IndexedDB and syncs it over WebRTC  |
+| `src/links/index/localstorage.ts`     | Keeps the list of libraries and the open one           |
+| `src/links/file/zod.ts`               | Checks an imported file                                |
+| `src/links/file/browser.ts`           | Asks for a file, checks it, writes an export           |
+| `src/links/service/http.ts`           | Sends requests to the save service                     |
+| `src/links/login/http.ts`             | Asks the save service and shows the passkey prompts    |
+| `src/links/online/http.ts`            | Asks the save service for the saved libraries          |
+| `src/links/sql/postgres.ts`           | Names the part of a PostgreSQL client that stores use  |
+| `src/links/owners/postgres.ts`        | Keeps owners, passkeys, codes and logins in PostgreSQL |
+| `src/links/saved/postgres.ts`         | Keeps the saved libraries in PostgreSQL                |
+| `src/links/passkey/simplewebauthn.ts` | Makes passkey prompts and checks the responses         |
 
 ## Tests
 
@@ -128,7 +131,8 @@ The adapters of the save service run against PGlite, which is PostgreSQL in
 the test process, and against a passkey made in software. The test of
 `src/links/login/http.ts` sends its requests through the whole save service.
 
-The interface has no automated tests. One integration test imports the
+The React components have no automated tests. Unit tests cover two helpers of
+the interface: the canvas ids and the share links. One integration test imports the
 example on the [file format](file-format.md) page, so the page and the import
 stay in step. `tests/integration/card.test.ts` keeps the preview metadata of
-the app page and the docs site in step with the card drawing and `mkdocs.yml`.
+the app page and the docs site in step with the two card drawings and `mkdocs.yml`.

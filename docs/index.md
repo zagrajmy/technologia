@@ -1,5 +1,5 @@
 ---
-description: "Technologia is a tech tree manager that runs in the browser: categories, trees, prerequisite links, labels, next steps and sharing without a server."
+description: "Technologia is a tech tree manager that runs in the browser: categories, trees, prerequisite links, labels, next steps, sharing by link and saving with a passkey."
 ---
 
 # Technologia

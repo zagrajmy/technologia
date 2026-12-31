@@ -14,7 +14,7 @@ export interface ViewState {
   select(node: NodeRefDTO | null): void;
   /** Selects a node, opens its category and brings it into sight. */
   jump(node: NodeRefDTO): void;
-  /** Null while the library has no category to show. */
+  /** Null while the library has no category and the board is not chosen. */
   view: View | null;
   show(view: View): void;
   setNextLabel(labelId: Id | null): void;

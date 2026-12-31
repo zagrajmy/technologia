@@ -54,9 +54,10 @@ it.
 Open the library menu and choose **Import from a file…**. The app adds the
 content of the file to the open library.
 
-A category or label in the file replaces the one with the same id. If you
+A category, a label, a text or a saved theme in the file replaces the one with the same id. If you
 import an old export, the app removes the nodes that you added to those
-categories after the export. Categories and labels with new ids are added.
+categories after the export. Categories, labels, texts and saved themes with new ids are added. A theme in
+the file replaces the theme of the library.
 An export of a whole library also holds its theme and its saved themes. The
 import replaces the theme of the open library with it, and a saved theme in
 the file replaces the one with the same id.

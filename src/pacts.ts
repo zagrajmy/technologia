@@ -152,7 +152,7 @@ export interface LibraryFileDTO {
 export interface LibraryRefDTO {
   id: Id;
   name: string;
-  /** The stored copy of the save service that this device last saved or loaded. */
+  /** The stored copy of the save service that this device last saved, loaded or found equal to its own. */
   revision?: string;
 }
 
@@ -281,7 +281,7 @@ export interface AreaDTO {
 
 // Owners. The save service and the app share these shapes.
 
-/** A person who owns saved libraries. The save service holds no other data about them. */
+/** A person who owns saved libraries. The app knows an owner by this id only. */
 export interface OwnerDTO {
   id: Id;
 }
@@ -693,7 +693,7 @@ export interface OwnerGatewayProtocol {
   newCodes(): Promise<string[]>;
 }
 
-/** The saved libraries of the logged-in owner, as the app reaches them. Every method rejects with `NotLoggedInError`. */
+/** The saved libraries of the logged-in owner, as the app reaches them. Every method but `view` rejects with `NotLoggedInError`. */
 export interface SavedLibrariesGatewayProtocol {
   list(): Promise<ListedLibraryDTO[]>;
   /**

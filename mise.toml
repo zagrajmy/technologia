@@ -65,7 +65,7 @@ description = "Fail if the branch added debt that tingle measures"
 run = "tingle check"
 
 [tasks.build]
-description = "Build the static site into dist/"
+description = "Build the app into dist/"
 run = "aube exec vite build"
 
 [tasks.fullcheck]
@@ -73,10 +73,12 @@ description = "The gate before a commit: format, lint, types, tests"
 run = [{ task = "format" }, { task = "lint" }, { task = "types" }, { task = "test" }]
 
 [tasks."site:card"]
-description = "Render the social-preview card from card/technologia-card.svg"
+description = "Render the social-preview cards of the docs site and the app from card/*.svg"
 run = '''
-warnings=$(resvg --skip-system-fonts --use-fonts-dir card card/technologia-card.svg docs/assets/technologia-card.png 2>&1) || { echo "$warnings" >&2; exit 1; }
-[ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }
+for card in technologia-card app-card; do
+  warnings=$(resvg --skip-system-fonts --use-fonts-dir card "card/$card.svg" "docs/assets/$card.png" 2>&1) || { echo "$warnings" >&2; exit 1; }
+  [ -z "$warnings" ] || { echo "$warnings" >&2; exit 1; }
+done
 '''
 
 [tasks."site:dev"]

@@ -14,7 +14,7 @@
     <g font-size="30" fill="#fbf3e4">
       <text x="80" y="342">Link what unlocks what. No loops.</text>
       <text x="80" y="398">Label nodes and see the next steps.</text>
-      <text x="80" y="454">Share by link. No account, no database.</text>
+      <text x="80" y="454">Share by link. Save online with a passkey.</text>
     </g>
     <text x="80" y="566" font-size="30" fill="#e2a868">technologia.fancysnake.dev</text>
     <g stroke="#e2a868" stroke-width="4" fill="none">

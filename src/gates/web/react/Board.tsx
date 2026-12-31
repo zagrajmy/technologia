@@ -39,8 +39,8 @@ function HeadingView({ data }: NodeProps<HeadingNode>) {
 const boardNodeTypes = { ...nodeTypes, heading: HeadingView };
 
 /**
- * Every pinned category on one canvas. A person can rename a node, set its
- * labels and edit a text here, and no more. On a canvas that is not editable they can change nothing.
+ * Every pinned category on one canvas. On the canvas a person can rename a node,
+ * set its labels and edit a text, and no more. On a canvas that is not editable they can change nothing.
  */
 export function Board() {
   return useCanvas().editable ? (

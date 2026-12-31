@@ -1,5 +1,5 @@
 /* A drafting table: pale paper with a ruled grid, ink-blue lines, and one
-   highlighter yellow that is kept for "what comes next". */
+   highlighter yellow for what is on and for what comes next. */
 :root {
   color-scheme: light dark;
   --paper: light-dark(#eef2f6, #0f1b30);
