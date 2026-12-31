@@ -43,7 +43,7 @@ COPY docker/start.sh ./start.sh
 # The content policy of the Caddyfile lets the page contact the signaling
 # server that the bundle points at.
 ARG VITE_SIGNALING_URL
-ENV SIGNALING_URL=$VITE_SIGNALING_URL
+ENV VITE_SIGNALING_URL=$VITE_SIGNALING_URL
 
 # The save service finds the address of the browser behind two proxies: the
 # platform's proxy and Caddy.
