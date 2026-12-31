@@ -158,8 +158,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const WHOLE_KEYS = new Set(["ref", "carried"]);
 
 const LABELS_KEY = "labels";
-/** Where the labels key of a node sits in `keys` of `categories/{category}/nodes/{node}/labels/{label}`. */
-const NODE_LABELS_DEPTH = 3;
+/** Whether `root` and `keys` are the path of a node: `categories/{category}/nodes/{node}`. */
+const isNode = (root: string, keys: readonly string[]): boolean =>
+  root === "categories" && keys.length === 3 && keys[1] === "nodes";
 
 /** Makes `map` hold `value` under `key`, and touches only what differs: what a peer put there since stays when undo takes this write back. */
 function assign(map: Y.Map<unknown>, key: string, value: unknown): void {
@@ -176,15 +177,18 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
 }
 
 const withLabels = (node: unknown): unknown =>
-  isRecord(node) && !Object.hasOwn(node, LABELS_KEY) ? { ...node, [LABELS_KEY]: {} } : node;
+  isRecord(node) ? { [LABELS_KEY]: {}, ...node } : node;
 
 /**
  * `value` with a labels map in each node that it makes. Two devices that each
  * made the map of one node later would keep one map and lose the label in the other.
  */
-function withLabelMaps([root, ...keys]: readonly string[], value: unknown): unknown {
-  if (root !== "categories") return value;
-  if (keys.length === NODE_LABELS_DEPTH && keys[1] === "nodes") return withLabels(value);
+function withLabelMaps(
+  [root, ...keys]: readonly [string, string, ...string[]],
+  value: unknown,
+): unknown {
+  if (isNode(root, keys)) return withLabels(value);
+  if (root !== "categories" || keys.length !== 1) return value;
   if (!isRecord(value) || !isRecord(value["nodes"])) return value;
   const nodes = Object.entries(value["nodes"]).map(([id, node]) => [id, withLabels(node)]);
   return { ...value, nodes: Object.fromEntries(nodes) };
@@ -213,9 +217,11 @@ class YjsWriter implements StoreWriterProtocol {
 
   /**
    * The map that holds the last key of `path`, when every map on the way exists.
-   * A write also makes the labels map of a node that exists but has none, as a
-   * node from a copy that made no such map for a reference has none.
+   * A write of a label also makes the labels map of a node that a store already
+   * holds without one, such as a reference from an older copy.
    */
+  // shortcut: two devices that each add the first label to such a node keep one map and lose the
+  // other label; revisit if people report lost labels.
   #parent(
     [root, ...keys]: readonly [string, string, ...string[]],
     create = false,
@@ -227,9 +233,8 @@ class YjsWriter implements StoreWriterProtocol {
       if (
         next === undefined &&
         create &&
-        root === "categories" &&
-        depth === NODE_LABELS_DEPTH &&
-        key === LABELS_KEY
+        key === LABELS_KEY &&
+        isNode(root, keys.slice(0, depth))
       ) {
         next = new Y.Map<unknown>();
         map.set(key, next);

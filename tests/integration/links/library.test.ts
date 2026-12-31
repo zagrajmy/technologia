@@ -821,7 +821,7 @@ it("puts a value that holds no fields in the place of a category", () => {
   store.close();
 });
 
-it("changes nothing for a removal, or for a write that is no label, under a list that is gone", () => {
+it("changes nothing for a write that is no label, under a list that is gone", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => {
     w.put(["categories", "c1"], { name: "", pinned: false, nodes: {}, edges: {} });
@@ -833,7 +833,6 @@ it("changes nothing for a removal, or for a write that is no label, under a list
   store.subscribe(listener);
 
   store.batch((w) => {
-    w.remove(["categories", "c1", "nodes", "a", "labels", "L"]);
     putRaw(w, ["categories", "c1", "nodes", "a", "marks", "L"], true);
     putRaw(w, ["texts", "t1", "nodes", "a", "labels", "L"], true);
   });

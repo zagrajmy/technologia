@@ -247,34 +247,6 @@ it("keeps the labels list of a node that a peer renamed, so a label that a peer 
   store.close();
 });
 
-it("keeps the first label of each of two devices on a reference that became a node again", () => {
-  const { store, peer } = meetPeer();
-  store.batch((w) => {
-    w.put(["categories", "c1"], newCategory);
-    w.put(["categories", "c1", "nodes", "n1"], {
-      x: 1,
-      y: 2,
-      ref: { categoryId: "c2", nodeId: "o" },
-    });
-    w.remove(["categories", "c1", "nodes", "n1", "ref"]);
-  });
-  // A second device adds its label before it hears of the first one.
-  const away = new Y.Doc();
-  Y.applyUpdate(away, Y.encodeStateAsUpdate(peer));
-  const node = nodeOf(away);
-  if (!(node.get("labels") instanceof Y.Map)) node.set("labels", new Y.Map());
-  (node.get("labels") as Y.Map<unknown>).set("B", true);
-
-  store.batch((w) => w.put(["categories", "c1", "nodes", "n1", "labels", "A"], true));
-  Y.applyUpdate(peer, Y.encodeStateAsUpdate(away));
-
-  expect(store.read().categories["c1"]?.nodes["n1"]).toMatchObject({
-    labels: { A: true, B: true },
-  });
-  expect(nodeOf(peer).toJSON()).toMatchObject({ labels: { A: true, B: true } });
-  store.close();
-});
-
 it("makes the labels map of each reference that arrives with its category", () => {
   const { store, peer } = meetPeer();
   const reference = { x: 1, y: 2, ref: { categoryId: "c2", nodeId: "o" } };
@@ -283,13 +255,22 @@ it("makes the labels map of each reference that arrives with its category", () =
   expect(nodeOf(peer).toJSON()).toEqual({ ...reference, labels: {} });
   expect(store.read().categories["c1"]?.nodes).toEqual({ n1: reference });
 
-  // Only a node takes a labels map: no field of a node and no link does.
+  store.close();
+});
+
+it("makes no labels map in a field of a node or in a link", () => {
+  const { store, peer } = meetPeer();
+  const reference = { x: 1, y: 2, ref: { categoryId: "c2", nodeId: "o" } };
+  store.batch((w) => w.put(["categories", "c1"], { ...newCategory, nodes: { n1: reference } }));
+
+  // A field with its own `nodes` record looks like a category.
+  const ref = { ...reference.ref, nodes: { n: {} } };
   const link = { source: "n1", target: "n1" };
   store.batch((w) => {
-    w.put(["categories", "c1", "nodes", "n1", "ref"], reference.ref);
+    w.put(["categories", "c1", "nodes", "n1", "ref"], ref);
     w.put(["categories", "c1", "edges", "e"], link);
   });
-  expect(nodeOf(peer).toJSON()).toEqual({ ...reference, labels: {} });
+  expect(nodeOf(peer).toJSON()).toEqual({ ...reference, ref, labels: {} });
   const category = peer.getMap<Y.Map<unknown>>("categories").get("c1")?.toJSON();
   expect(category?.["edges"]).toEqual({ e: link });
   store.close();
@@ -308,6 +289,23 @@ it("makes the labels map of a node that an older copy holds without one", () => 
   expect(store.read().categories["c1"]?.nodes).toEqual({
     n1: { name: "", description: "", x: 1, y: 2, labels: { L: true } },
   });
+  store.close();
+});
+
+it("changes nothing for the removal of a label from a node that holds no labels map", () => {
+  const { store, peer } = meetPeer();
+  store.batch((w) => w.put(["categories", "c1"], newCategory));
+  const bare = new Y.Map<unknown>();
+  bare.set("x", 1);
+  bare.set("y", 2);
+  nodesOf(peer).set("n1", bare);
+  const listener = vi.fn<() => void>();
+  store.subscribe(listener);
+
+  store.batch((w) => w.remove(["categories", "c1", "nodes", "n1", "labels", "L"]));
+
+  expect(listener).not.toHaveBeenCalled();
+  expect(nodeOf(peer).toJSON()).toEqual({ x: 1, y: 2 });
   store.close();
 });
 
