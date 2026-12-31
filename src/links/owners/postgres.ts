@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import type { Id } from "../../pacts/common";
 import type {
+  CreationLimitDTO,
   OwnerPasskeyDTO,
   OwnerStoreProtocol,
   PasskeyDTO,
@@ -76,7 +77,7 @@ const SCHEMA = `do $$ begin
   ) returns boolean
   language plpgsql as $f$
   begin
-    perform pg_advisory_xact_lock(hashtext(p_address));
+    perform pg_advisory_xact_lock(hashtextextended(p_address, 0));
     if (select count(*) from owner_creations
         where address = p_address and created_at >= p_since) >= p_limit then
       return false;
@@ -168,8 +169,7 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     address: string,
     now: Date,
     codeHashes: string[],
-    since: Date,
-    limit: number,
+    limit: CreationLimitDTO,
   ): Promise<boolean> {
     // One function call, so the owner, the passkey, the recovery codes and the count are saved together or not at all.
     const { rows } = await this.#sql.query(
@@ -183,8 +183,8 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
         passkey.counter,
         JSON.stringify(codeHashes),
         passkey.label,
-        since,
-        limit,
+        limit.since,
+        limit.owners,
       ],
     );
     return createdRows.parse(rows)[0].create_owner;

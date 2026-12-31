@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
-import type { PasskeyDTO } from "../../../src/pacts/owners";
+import type { CreationLimitDTO, PasskeyDTO } from "../../../src/pacts/owners";
 
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
 
@@ -25,9 +25,12 @@ const database = new PGlite();
 await database.waitReady;
 let store: PostgresOwnerStore;
 
-/** Creates an owner under a limit that no creation here reaches. */
+/** A limit that no creation here reaches. */
+const ROOMY: CreationLimitDTO = { since: new Date(0), owners: 1000 };
+
+/** Creates an owner under that limit. */
 const create = (owner: PasskeyDTO, address: string, now: Date, codeHashes: string[]) =>
-  store.createOwner(owner, address, now, codeHashes, new Date(0), 1000);
+  store.createOwner(owner, address, now, codeHashes, ROOMY);
 
 beforeEach(async () => {
   store = await PostgresOwnerStore.open(database);
@@ -95,16 +98,22 @@ it("saves no owner for an address at its limit, and counts from the given time o
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
   const third = passkey("c", crypto.randomUUID());
 
-  expect(await store.createOwner(third, "203.0.113.1", NOON, ["one"], later(-1), 2)).toBe(false);
+  expect(
+    await store.createOwner(third, "203.0.113.1", NOON, ["one"], { since: later(-1), owners: 2 }),
+  ).toBe(false);
   expect(await store.passkey("c")).toBeNull();
   expect(await store.countCodes(third.ownerId)).toBe(0);
   expect(await store.creationsSince("203.0.113.1", later(-1))).toBe(2);
   expect((await database.query("select id from owners")).rows).toHaveLength(2);
 
   // An older creation does not count, and neither does another address.
-  expect(await store.createOwner(third, "203.0.113.1", NOON, [], NOON, 2)).toBe(true);
+  expect(await store.createOwner(third, "203.0.113.1", NOON, [], { since: NOON, owners: 2 })).toBe(
+    true,
+  );
   const fourth = passkey("d", crypto.randomUUID());
-  expect(await store.createOwner(fourth, "203.0.113.2", NOON, [], later(-1), 2)).toBe(true);
+  expect(
+    await store.createOwner(fourth, "203.0.113.2", NOON, [], { since: later(-1), owners: 2 }),
+  ).toBe(true);
 });
 
 it("saves an owner with the passkey", async () => {

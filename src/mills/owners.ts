@@ -82,7 +82,10 @@ export class OwnerService implements OwnerServiceProtocol {
     const now = this.#now();
     await this.#store.prune(now, hourBefore(now));
     // Refused here too, so the person makes no passkey that the service then turns down.
-    await this.#refuseBusy(address, now);
+    const created = await this.#store.creationsSince(address, hourBefore(now));
+    if (created >= OWNER_CREATIONS_PER_HOUR) {
+      throw new TooManyOwnersError(TOO_MANY_OWNERS);
+    }
     const ownerId = crypto.randomUUID();
     const prompt = await this.#passkeys.creationPrompt(ownerId, passkeyLabel(now), []);
     return this.#prompt(prompt, ownerId, now);
@@ -90,7 +93,6 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO> {
     const now = this.#now();
-    await this.#refuseBusy(address, now);
     const { challenge } = this.#passkeys.claim(response);
     const pending = await this.#store.takeChallenge(challenge, now);
     if (!pending?.ownerId) throw new PasskeyError("The passkey prompt ended. Start again.");
@@ -101,10 +103,8 @@ export class OwnerService implements OwnerServiceProtocol {
       address,
       now,
       hashes,
-      hourBefore(now),
-      OWNER_CREATIONS_PER_HOUR,
+      { since: hourBefore(now), owners: OWNER_CREATIONS_PER_HOUR },
     );
-    // The check above read the count before the other sign-ups of this moment were saved.
     if (!created) throw new TooManyOwnersError(TOO_MANY_OWNERS);
     return { ...(await this.#login(pending.ownerId, now)), codes };
   }
@@ -194,13 +194,6 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async logout(token: string): Promise<void> {
     await this.#store.deleteLogin(await hash(token));
-  }
-
-  async #refuseBusy(address: string, now: Date): Promise<void> {
-    const created = await this.#store.creationsSince(address, hourBefore(now));
-    if (created >= OWNER_CREATIONS_PER_HOUR) {
-      throw new TooManyOwnersError(TOO_MANY_OWNERS);
-    }
   }
 
   async #prompt(prompt: PasskeyPromptDTO, ownerId: Id | null, now: Date): Promise<object> {

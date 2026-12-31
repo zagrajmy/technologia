@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, it } from "vitest";
 
+import type { CreationLimitDTO } from "../../../src/pacts/owners";
 import type { SaveLimitsDTO, StoredLibraryDTO } from "../../../src/pacts/saved";
 
 import { PostgresOwnerStore } from "../../../src/links/owners/postgres";
@@ -18,6 +19,7 @@ const copy = (id: string, revision: string, content = "{}", name = id): StoredLi
 });
 
 const ROOMY: SaveLimitsDTO = { libraries: 100, bytes: 1_000_000 };
+const SIGN_UPS: CreationLimitDTO = { since: NOON, owners: 5 };
 
 // One database for the file: a new one takes seconds to start. The wait
 // happens here, outside the time limit of a test.
@@ -38,16 +40,14 @@ beforeEach(async () => {
     "203.0.113.1",
     NOON,
     [],
-    NOON,
-    5,
+    SIGN_UPS,
   );
   await owners.createOwner(
     { ...passkey, credentialId: "b", ownerId: OTHER_OWNER },
     "203.0.113.1",
     NOON,
     [],
-    NOON,
-    5,
+    SIGN_UPS,
   );
 });
 
