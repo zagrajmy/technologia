@@ -8,6 +8,7 @@ import type { AppLink } from "./sharelink";
 
 import "./ui.css";
 import { clearLink, currentLink, useLink } from "./address";
+import { historyMove } from "./history";
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useOpenLibrary, useServices, useWorkspace } from "./services";
@@ -110,11 +111,8 @@ function HistoryKeys() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      // A layout without Latin letters, such as Cyrillic, types another character: the physical key names the letter then.
-      const typed = event.key.toLowerCase();
-      const key = /^[a-z]$/.test(typed) ? typed : event.code.replace(/^Key/, "").toLowerCase();
-      if (key !== "z" && key !== "y") return;
+      const move = historyMove(event);
+      if (!move) return;
       // A text field undoes its own typing, and a question that waits must not see the library change under it.
       const { target } = event;
       if (target instanceof Element && target.closest(TEXT_FIELD)) return;
@@ -122,7 +120,7 @@ function HistoryKeys() {
       event.preventDefault();
       // An open menu holds the items as they were when it opened, so Redo would stay greyed out.
       closeMenu();
-      if (key === "z" && !event.shiftKey) workspace.undo();
+      if (move === "undo") workspace.undo();
       else workspace.redo();
     };
     addEventListener("keydown", onKeyDown);
