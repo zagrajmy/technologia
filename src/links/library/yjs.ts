@@ -346,7 +346,8 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   step(): number {
-    return (this.#history.undoStack.at(-1)?.meta.get(NUMBER) as number | undefined) ?? 0;
+    const number: unknown = this.#history.undoStack.at(-1)?.meta.get(NUMBER);
+    return typeof number === "number" ? number : 0;
   }
 
   undo(): void {
