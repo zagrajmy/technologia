@@ -57,6 +57,9 @@ and this project adheres to [Semantic Versioning].
   libraries that you closed.
 - The Docker image holds the save service and starts it when `DATABASE_URL`
   is set.
+- The "Deploy to Coolify" workflow writes `DATABASE_URL` and `APP_ORIGIN` to
+  the Coolify application before each deploy. It reads `DATABASE_URL` from a
+  secret of the GitHub Environment, and fails when the secret is missing.
 - The sidebar shows the version, the author, the license, and links to the
   documentation and the source.
 

@@ -202,17 +202,19 @@ To roll back, run the workflow on an older commit.
 
 The Coolify application uses the "Docker Image" build pack with the image
 `ghcr.io/zagrajmy/technologia`, the domain `https://tech.radekmg.pl` and the
-exposed port 8080. The GitHub Environment holds three settings:
+exposed port 8080. The GitHub Environment holds four settings:
 
-| Setting            | Kind     | Holds                                |
-| ------------------ | -------- | ------------------------------------ |
-| `COOLIFY_URL`      | variable | Address of the Coolify instance      |
-| `COOLIFY_APP_UUID` | variable | UUID of the Coolify application      |
-| `COOLIFY_TOKEN`    | secret   | Coolify API token that may deploy it |
+| Setting            | Kind     | Holds                                                         |
+| ------------------ | -------- | ------------------------------------------------------------- |
+| `COOLIFY_URL`      | variable | Address of the Coolify instance                               |
+| `COOLIFY_APP_UUID` | variable | UUID of the Coolify application                               |
+| `COOLIFY_TOKEN`    | secret   | Coolify API token that may write to the application           |
+| `DATABASE_URL`     | secret   | Address of a PostgreSQL database that the container can reach |
 
-For the save service, give the Coolify application two environment variables:
-`DATABASE_URL` with the address of a PostgreSQL database that the container
-can reach, and `APP_ORIGIN` with `https://tech.radekmg.pl`.
+Before each deploy, the workflow writes two environment variables to the
+Coolify application: `DATABASE_URL` from the secret, and `APP_ORIGIN` with
+`https://tech.radekmg.pl`. It replaces a value that someone set in Coolify by
+hand. Coolify locks `DATABASE_URL`, so it never shows the value again.
 
 <!-- --8<-- [end:coolify] -->
 

@@ -52,12 +52,14 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Pin image tag, deploy on Coolify and wait
+      - name: Set the environment, pin image tag, deploy on Coolify and wait
         env:
           COOLIFY_URL: ${{ vars.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
           IMAGE_TAG: sha-${{ github.sha }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_ORIGIN: https://tech.radekmg.pl
         run: |
           set -euo pipefail
           # Every call retries: one dropped response after the image push
@@ -72,6 +74,17 @@ jobs:
               "$@"
           }
           api="$COOLIFY_URL/api/v1"
+          # An empty value would replace the one that Coolify holds, and the
+          # image then starts without the save service and reports no error.
+          : "${DATABASE_URL:?The GitHub Environment has no DATABASE_URL secret}"
+          # The bulk call makes a variable that is missing and replaces one
+          # that exists. Literal: Coolify must not expand a "$" in a password.
+          # Shown once: Coolify never gives the database address back.
+          jq -n --arg url "$DATABASE_URL" --arg origin "$APP_ORIGIN" '{data: [
+              {key: "DATABASE_URL", value: $url, is_literal: true, is_shown_once: true},
+              {key: "APP_ORIGIN", value: $origin, is_literal: true}
+            ]}' \
+            | coolify -X PATCH --data @- "$api/applications/$APP_UUID/envs/bulk" > /dev/null
           # Pinning the commit's own tag (not `latest`) makes rollback a
           # re-run of this workflow on an older commit.
           jq -n --arg tag "$IMAGE_TAG" '{docker_registry_image_tag: $tag}' \
