@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { HttpOwnerGateway, type PasskeyPromptsProtocol } from "../../../src/links/login/http";
 import {
   LastPasskeyError,
+  NicknameError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
@@ -123,6 +124,7 @@ it("shows the passkeys and the count of recovery codes of the owner", async () =
   expect(access).toEqual({
     passkeys: [{ id: device.credentialId, created: expect.any(Date), label: "" }],
     codes: 8,
+    nickname: null,
   });
   expect(access.passkeys[0]?.created.getTime()).toBeGreaterThanOrEqual(before);
   expect(access.passkeys[0]?.created.getTime()).toBeLessThanOrEqual(Date.now());
@@ -288,6 +290,26 @@ it("fails when no save service answers", async () => {
   ).rejects.toThrow(SyntaxError);
 });
 
+it("sets the nickname of the owner, takes it away, and tells why the service refuses one", async () => {
+  const { gateway } = browser();
+  await gateway.create("");
+  expect(await gateway.setNickname("Calm-Otter-7")).toBe("calm-otter-7");
+  expect(request).toHaveBeenLastCalledWith("/api/owner/nickname?nickname=Calm-Otter-7", {
+    method: "PUT",
+  });
+  expect((await gateway.access()).nickname).toBe("calm-otter-7");
+
+  const refusal = gateway.setNickname("a & b");
+  await expect(refusal).rejects.toThrow(/^A nickname has 3 to 40 characters/);
+  await expect(refusal).rejects.toBeInstanceOf(NicknameError);
+  expect(request).toHaveBeenLastCalledWith("/api/owner/nickname?nickname=a+%26+b", {
+    method: "PUT",
+  });
+
+  expect(await gateway.setNickname("")).toBeNull();
+  expect((await gateway.access()).nickname).toBeNull();
+});
+
 it("fails on an answer that is not the one it asked for", async () => {
   const gateway = new HttpOwnerGateway(async () => Response.json({ owner: { id: 1 } }));
   await expect(gateway.current()).rejects.toThrow(/expected string/);
@@ -300,6 +322,7 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(noOwner.recover("code")).rejects.toThrow(/expected object/);
   await expect(noOwner.access()).rejects.toThrow(/expected array/);
   await expect(noOwner.newCodes()).rejects.toThrow(/expected array/);
+  await expect(noOwner.setNickname("abc")).rejects.toThrow(/expected string/);
   const noCodes = new HttpOwnerGateway(async () => Response.json({ owner: { id: "owner" } }), {
     create: async () => new Device().create({ challenge: "abc" }),
     login: async () => new Device().login({ challenge: "abc" }),

@@ -1,6 +1,7 @@
 import { type Id } from "../pacts/common";
 import {
   LastPasskeyError,
+  NicknameError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
@@ -19,10 +20,13 @@ import {
   OWNER_CREATIONS_PER_HOUR,
   PASSKEY_LABEL,
   PASSKEY_LABEL_LETTERS,
+  PUBLIC_NAME_MAX_LETTERS,
+  PUBLIC_NAME_MIN_LETTERS,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LETTERS,
   RECOVERY_CODES,
 } from "../specs";
+import { publicNameProblem, type PublicNameProblem } from "./names";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -30,6 +34,11 @@ const DAY = 24 * HOUR;
 
 const TOO_MANY_OWNERS = "Too many people signed up from this network. Try again in an hour.";
 const PASSKEY_TAKEN = "This passkey is in use already. Make a new one.";
+
+const NICKNAME_PROBLEMS: Record<PublicNameProblem, string> = {
+  shape: `A nickname has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
+  reserved: "This nickname is reserved. Choose another one.",
+};
 
 /** Where the one-hour sign-up window starts. The cleanup and the limit both count from here. */
 const hourBefore = (now: Date): Date => new Date(now.getTime() - HOUR);
@@ -148,11 +157,12 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async access(ownerId: Id): Promise<OwnerAccessDTO> {
-    const [passkeys, codes] = await Promise.all([
+    const [passkeys, codes, nickname] = await Promise.all([
       this.#store.passkeys(ownerId),
       this.#store.countCodes(ownerId),
+      this.#store.nickname(ownerId),
     ]);
-    return { passkeys, codes };
+    return { passkeys, codes, nickname };
   }
 
   async beginPasskey(ownerId: Id): Promise<object> {
@@ -195,6 +205,16 @@ export class OwnerService implements OwnerServiceProtocol {
     const { codes, hashes } = await freshCodes();
     await this.#store.replaceCodes(ownerId, hashes);
     return codes;
+  }
+
+  async setNickname(ownerId: Id, nickname: string): Promise<string | null> {
+    const kept = nickname.trim().toLowerCase() || null;
+    const problem = kept === null ? null : publicNameProblem(kept);
+    if (problem !== null) throw new NicknameError(NICKNAME_PROBLEMS[problem]);
+    if (!(await this.#store.setNickname(ownerId, kept))) {
+      throw new NicknameError("Another owner has this nickname. Choose another one.");
+    }
+    return kept;
   }
 
   async owner(token: string): Promise<OwnerDTO | null> {

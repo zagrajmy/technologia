@@ -3,6 +3,7 @@ import * as z from "zod";
 
 import {
   LastPasskeyError,
+  NicknameError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
@@ -31,7 +32,9 @@ const accessSchema = z.object({
   // JSON holds a date as text.
   passkeys: z.array(z.object({ id: z.string(), created: z.coerce.date(), label: z.string() })),
   codes: z.number(),
+  nickname: z.string().nullable(),
 });
+const nicknameSchema = z.object({ nickname: z.string().nullable() });
 // The browser checks the options itself, so they pass through unread.
 const createOptionsSchema = z.custom<Options<"create">>();
 const loginOptionsSchema = z.custom<Options<"login">>();
@@ -39,6 +42,7 @@ const loginOptionsSchema = z.custom<Options<"login">>();
 const REFUSALS: Refusals = {
   401: PasskeyError,
   409: LastPasskeyError,
+  422: NicknameError,
   429: TooManyOwnersError,
 };
 
@@ -121,5 +125,10 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
 
   async newCodes(): Promise<string[]> {
     return codesSchema.parse(await this.#call("POST", "/api/owner/codes")).codes;
+  }
+
+  async setNickname(nickname: string): Promise<string | null> {
+    const query = new URLSearchParams({ nickname });
+    return nicknameSchema.parse(await this.#call("PUT", `/api/owner/nickname?${query}`)).nickname;
   }
 }

@@ -5,7 +5,7 @@ import {
   SaveLimitError,
   StaleCopyError,
   TooManyViewLinkRequestsError,
-  type LibraryCopyDTO,
+  type ViewedCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
   type SavedLibraryStoreProtocol,
@@ -107,10 +107,16 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#setViewToken(ownerId, id, null);
   }
 
-  async loadViewed(address: string, token: string): Promise<LibraryCopyDTO | null> {
+  async loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null> {
     this.#countViewLinkRequest(address);
     const stored = await this.#store.viewed(token);
-    return stored && { name: stored.name, file: this.#files.parse(stored.content) };
+    return (
+      stored && {
+        name: stored.name,
+        file: this.#files.parse(stored.content),
+        curator: stored.curator,
+      }
+    );
   }
 
   async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {

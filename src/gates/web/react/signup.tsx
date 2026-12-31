@@ -1,3 +1,4 @@
+import { suggestNickname } from "./nickname";
 import { useOverlays } from "./overlays";
 import { useServices } from "./services";
 
@@ -54,6 +55,45 @@ export function useAskLabel() {
       action: "Continue",
     });
     return agreed ? typed.label : null;
+  };
+}
+
+/** Gives a function that asks for the nickname of the owner. Null when the person cancels. */
+export function useAskNickname() {
+  const { confirm } = useOverlays();
+  return async (current: string): Promise<string | null> => {
+    const typed = { nickname: current };
+    let input: HTMLInputElement | null = null;
+    const suggest = () => {
+      typed.nickname = suggestNickname();
+      if (input) input.value = typed.nickname;
+    };
+    const agreed = await confirm({
+      title: "Choose a nickname",
+      body: "Everyone who sees one of your view links sees this name as the curator. Use a nickname, not your real name. A nickname has 3 to 40 characters: the letters a to z, digits and hyphens. Leave it empty to have none.",
+      details: (
+        <div className="panel-form">
+          <input
+            aria-label="Nickname"
+            defaultValue={current}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            ref={(element) => {
+              input = element;
+            }}
+            onChange={(event) => {
+              typed.nickname = event.target.value;
+            }}
+          />
+          <button type="button" onClick={suggest}>
+            Suggest
+          </button>
+        </div>
+      ),
+      action: "Save",
+    });
+    return agreed ? typed.nickname : null;
   };
 }
 

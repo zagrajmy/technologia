@@ -92,6 +92,7 @@ it("lets a logged-in owner see, add and remove passkeys and make new recovery co
       },
     ],
     codes: 8,
+    nickname: null,
   });
 
   const removed = await service.request(`/api/owner/passkeys/${first.credentialId}`, {
@@ -307,13 +308,55 @@ it("shows a library through its view link with no login, and null once the link 
   const shown = await visit();
   expect(shown.status).toBe(200);
   expect(shown.headers.get("Cache-Control")).toBe("no-store");
-  expect(await shown.json()).toEqual({ name: "Mine", file: JSON.parse(FILE) });
+  expect(await shown.json()).toEqual({ name: "Mine", file: JSON.parse(FILE), curator: null });
 
   const turnedOff = await service.request("/api/libraries/lib/view", { method: "DELETE" });
   expect(turnedOff.status).toBe(204);
   const gone = await visit();
   expect(gone.status).toBe(200);
   expect(await gone.json()).toBeNull();
+});
+
+it("keeps the nickname of an owner, shows it as the curator of a view link, and answers 422 to a bad one", async () => {
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
+  const { viewToken } = await (
+    await service.request("/api/libraries/lib/view", { method: "PUT" })
+  ).json();
+  const curator = async () =>
+    (
+      await (
+        await service.api.request(
+          `/api/views/${viewToken}`,
+          {},
+          { incoming: { socket: { remoteAddress: "203.0.113.9" } } },
+        )
+      ).json()
+    ).curator;
+  const nickname = async () => (await (await service.request("/api/owner")).json()).nickname;
+
+  const set = await service.request("/api/owner/nickname?nickname=Calm-Otter-7", { method: "PUT" });
+  expect(set.status).toBe(200);
+  expect(await set.json()).toEqual({ nickname: "calm-otter-7" });
+  expect(await nickname()).toBe("calm-otter-7");
+  expect(await curator()).toBe("calm-otter-7");
+
+  const refused = await service.request("/api/owner/nickname?nickname=admin", { method: "PUT" });
+  expect(refused.status).toBe(422);
+  expect(await refused.json()).toEqual({ error: "This nickname is reserved. Choose another one." });
+  expect(await nickname()).toBe("calm-otter-7");
+
+  const cleared = await service.request("/api/owner/nickname", { method: "PUT" });
+  expect(cleared.status).toBe(200);
+  expect(await cleared.json()).toEqual({ nickname: null });
+  expect(await curator()).toBeNull();
+});
+
+it("answers 401 to a nickname from nobody", async () => {
+  const answer = await service.request("/api/owner/nickname?nickname=calm-otter-7", {
+    method: "PUT",
+  });
+  expect(answer.status).toBe(401);
 });
 
 it("answers 404 to a view link for a library that is not saved", async () => {
@@ -419,6 +462,7 @@ describe("bad input", () => {
     { method: "PUT", path: "/api/libraries/lib?seen=a%00b" },
     { method: "PUT", path: "/api/owner/passkeys/a%00b" },
     { method: "DELETE", path: "/api/owner/passkeys/a%00b" },
+    { method: "PUT", path: "/api/owner/nickname?nickname=a%00b" },
   ])("answers 400 to a NUL character in $method $path", async ({ method, path }) => {
     await loginCookie(service);
     const answer = await service.request(path, { method, body: method === "PUT" ? FILE : null });

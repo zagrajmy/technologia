@@ -90,7 +90,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   changes of a peer. The history ends when the page reloads, and when the
   library is deleted, in this tab or in another one.
 - An owner is a person who owns saved libraries. The save service keeps an id
-  and the time of creation for each owner. For each passkey it keeps the
+  and the time of creation for each owner, and the nickname of an owner who
+  took one. A nickname is public: the page of a view link shows it as the
+  curator. It logs nobody in. No two owners have the same nickname, and a
+  nickname that an owner leaves is free for another owner at once. One rule
+  checks every name that the public sees: 3 to 40 characters of `a` to `z`,
+  digits and hyphens, with no hyphen at either end, and not a reserved name. For each passkey it keeps the
   credential id, the public key, the signature counter, the time of creation
   and the label. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
@@ -119,7 +124,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   as the page shows it. The service
   counts the view requests of each network address in memory, for one minute.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
-  logs its owner in once, with no passkey. No username exists, so a code is
+  logs its owner in once, with no passkey. No login name exists, so a code is
   100 random bits and finds its owner by its hash, which is all that the
   service keeps of it. A new set replaces the old one. The service removes any
   passkey of an owner but the last.

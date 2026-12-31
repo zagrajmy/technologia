@@ -7,6 +7,7 @@ import type {
   ListedLibraryDTO,
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
+  StoredViewDTO,
 } from "../../pacts/saved";
 import type { SqlProtocol } from "../sql/postgres";
 
@@ -62,6 +63,7 @@ const listedRows = z.array(
     .transform(({ view_token, ...listed }) => ({ ...listed, viewToken: view_token })),
 );
 const storedRows = z.array(z.object({ ...ref, content: z.string() }));
+const viewRows = z.array(z.object({ ...ref, content: z.string(), curator: z.string().nullable() }));
 const outcomeRows = z.tuple([z.object({ save_saved_library: z.enum(OUTCOMES) })]);
 
 export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
@@ -130,13 +132,16 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
     return rows.length > 0;
   }
 
-  async viewed(token: string): Promise<StoredLibraryDTO | null> {
+  async viewed(token: string): Promise<StoredViewDTO | null> {
     // PostgreSQL keeps no NUL character in a text, so no link has such a token.
     if (token.includes("\0")) return null;
     const { rows } = await this.#sql.query(
-      "select id, name, revision, content from saved_libraries where view_token = $1",
+      `select library.id, library.name, library.revision, library.content,
+        owners.nickname as curator
+      from saved_libraries library join owners on owners.id = library.owner_id
+      where library.view_token = $1`,
       [token],
     );
-    return storedRows.parse(rows)[0] ?? null;
+    return viewRows.parse(rows)[0] ?? null;
   }
 }

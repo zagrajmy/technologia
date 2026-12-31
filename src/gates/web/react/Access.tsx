@@ -5,15 +5,16 @@ import type { OwnerAccessDTO } from "../../../pacts/owners";
 import { useOverlays } from "./overlays";
 import { useSaveService, type Act } from "./Saved";
 import { useServices } from "./services";
-import { useAskLabel, useShowCodes } from "./signup";
+import { useAskLabel, useAskNickname, useShowCodes } from "./signup";
 
-/** The passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
+/** The nickname, the passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
 export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const { login } = useServices();
   const { confirm } = useOverlays();
   const run = useSaveService();
   const showCodes = useShowCodes();
   const askLabel = useAskLabel();
+  const askNickname = useAskNickname();
   const [access, setAccess] = useState<OwnerAccessDTO | "failed" | null>(null);
 
   const refresh = useCallback(async () => {
@@ -41,6 +42,12 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       </button>
     );
   }
+
+  const rename = () =>
+    change(async () => {
+      const nickname = await askNickname(access.nickname ?? "");
+      if (nickname !== null) await login.setNickname(nickname);
+    });
 
   const add = () =>
     change(async () => {
@@ -77,6 +84,16 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
 
   return (
     <>
+      <h3>Nickname</h3>
+      <p>
+        {access.nickname === null
+          ? "You have no nickname."
+          : `Your nickname is ${access.nickname}.`}{" "}
+        Everyone who sees one of your view links sees it as the curator.
+      </p>
+      <button type="button" disabled={busy} onClick={rename}>
+        {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
+      </button>
       <h3>Passkeys</h3>
       <ul className="saved-list">
         {access.passkeys.map((passkey) => {

@@ -110,10 +110,20 @@ it("finds a library by the token of its view link, until the link is turned off"
   expect(await store.list(OWNER)).toEqual([
     { id: "lib", name: "lib", revision: "r1", viewToken: "token" },
   ]);
-  expect(await store.viewed("token")).toEqual(copy("lib", "r1"));
+  expect(await store.viewed("token")).toEqual({ ...copy("lib", "r1"), curator: null });
   expect(await store.viewed("other")).toBeNull();
   expect(await store.setViewToken(OWNER, "lib", null)).toBe(true);
   expect(await store.viewed("token")).toBeNull();
+});
+
+it("gives the nickname of the owner as the curator of a view link", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await put(OTHER_OWNER, copy("lib", "r1"), null);
+  await store.setViewToken(OWNER, "lib", "token");
+  await store.setViewToken(OTHER_OWNER, "lib", "other-token");
+  await database.query("update owners set nickname = 'calm-otter-7' where id = $1", [OWNER]);
+  expect(await store.viewed("token")).toEqual({ ...copy("lib", "r1"), curator: "calm-otter-7" });
+  expect(await store.viewed("other-token")).toEqual({ ...copy("lib", "r1"), curator: null });
 });
 
 it("gives null for a token with a NUL character", async () => {
@@ -124,7 +134,10 @@ it("shows the last saved copy through a view link", async () => {
   await put(OWNER, copy("lib", "r1"), null);
   await store.setViewToken(OWNER, "lib", "token");
   await put(OWNER, copy("lib", "r2", '{"new":true}', "Renamed"), "r1");
-  expect(await store.viewed("token")).toEqual(copy("lib", "r2", '{"new":true}', "Renamed"));
+  expect(await store.viewed("token")).toEqual({
+    ...copy("lib", "r2", '{"new":true}', "Renamed"),
+    curator: null,
+  });
 });
 
 it("sets a view link only for a library of the owner", async () => {

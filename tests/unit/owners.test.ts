@@ -4,6 +4,7 @@ import { OwnerService } from "../../src/mills/owners";
 import { type Id } from "../../src/pacts/common";
 import {
   LastPasskeyError,
+  NicknameError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
@@ -29,6 +30,7 @@ function setupOwners() {
   const stored = new Map<string, PasskeyDTO>();
   const madeAt = new Map<string, Date>();
   const codes = new Map<string, Id>();
+  const nicknames = new Map<Id, string>();
   const creations: Array<{ address: string; at: Date }> = [];
   const ownPasskeys = (ownerId: Id) =>
     [...stored.values()].filter((passkey) => passkey.ownerId === ownerId);
@@ -99,6 +101,16 @@ function setupOwners() {
     countCodes: vi.fn<OwnerStoreProtocol["countCodes"]>(
       async (ownerId) => [...codes.values()].filter((owner) => owner === ownerId).length,
     ),
+    nickname: vi.fn<OwnerStoreProtocol["nickname"]>(
+      async (ownerId) => nicknames.get(ownerId) ?? null,
+    ),
+    setNickname: vi.fn<OwnerStoreProtocol["setNickname"]>(async (ownerId, nickname) => {
+      const taken = [...nicknames].some(([owner, held]) => held === nickname && owner !== ownerId);
+      if (taken) return false;
+      if (nickname === null) nicknames.delete(ownerId);
+      else nicknames.set(ownerId, nickname);
+      return true;
+    }),
     passkey: vi.fn<OwnerStoreProtocol["passkey"]>(
       async (credentialId) => stored.get(credentialId) ?? null,
     ),
@@ -379,7 +391,61 @@ describe("OwnerService", () => {
         { id: "passkey-b", created: new Date(NOON.getTime() + DAY), label: "" },
       ],
       codes: 7,
+      nickname: null,
     });
+  });
+
+  it("keeps a nickname in small letters without the spaces around it, and takes it away for the empty text", async () => {
+    const { service, create, store } = setup;
+    const { owner } = await create("passkey-a");
+    expect(await service.setNickname(owner.id, "  Calm-Otter-7 ")).toBe("calm-otter-7");
+    expect(store.setNickname).toHaveBeenLastCalledWith(owner.id, "calm-otter-7");
+    expect((await service.access(owner.id)).nickname).toBe("calm-otter-7");
+
+    expect(await service.setNickname(owner.id, "   ")).toBeNull();
+    expect(store.setNickname).toHaveBeenLastCalledWith(owner.id, null);
+    expect((await service.access(owner.id)).nickname).toBeNull();
+  });
+
+  it.each(["ab", "a".repeat(41), "-abc", "abc-", "a_b", "żółw", "a b"])(
+    "refuses the nickname %j for its shape",
+    async (nickname) => {
+      const { service, create, store } = setup;
+      const { owner } = await create("passkey-a");
+      const refusal = service.setNickname(owner.id, nickname);
+      await expect(refusal).rejects.toThrow(
+        new NicknameError(
+          "A nickname has 3 to 40 characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.",
+        ),
+      );
+      await expect(refusal).rejects.toBeInstanceOf(NicknameError);
+      expect(store.setNickname).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a reserved nickname, in any case of its letters", async () => {
+    const { service, create, store } = setup;
+    const { owner } = await create("passkey-a");
+    const refusal = service.setNickname(owner.id, "Admin");
+    await expect(refusal).rejects.toThrow(
+      new NicknameError("This nickname is reserved. Choose another one."),
+    );
+    await expect(refusal).rejects.toBeInstanceOf(NicknameError);
+    expect(store.setNickname).not.toHaveBeenCalled();
+  });
+
+  it("refuses the nickname of another owner, and lets an owner set their own again", async () => {
+    const { service, create } = setup;
+    const first = await create("passkey-a");
+    const second = await create("passkey-b");
+    await service.setNickname(first.owner.id, "calm-otter-7");
+    const refusal = service.setNickname(second.owner.id, "CALM-otter-7");
+    await expect(refusal).rejects.toThrow(
+      new NicknameError("Another owner has this nickname. Choose another one."),
+    );
+    await expect(refusal).rejects.toBeInstanceOf(NicknameError);
+    expect((await service.access(second.owner.id)).nickname).toBeNull();
+    expect(await service.setNickname(first.owner.id, "calm-otter-7")).toBe("calm-otter-7");
   });
 
   it("keeps the label of a passkey without control characters or the spaces around it, cut to 50 letters", async () => {

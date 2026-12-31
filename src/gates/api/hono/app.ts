@@ -9,6 +9,7 @@ import { AddressError, type Id } from "../../../pacts/common";
 import { InvalidFileError } from "../../../pacts/library";
 import {
   LastPasskeyError,
+  NicknameError,
   NotLoggedInError,
   PasskeyError,
   RecoveryCodeError,
@@ -52,6 +53,7 @@ const REFUSALS = [
   [LastPasskeyError, 409],
   [StaleCopyError, 409],
   [SaveLimitError, 413],
+  [NicknameError, 422],
   [TooManyOwnersError, 429],
   [TooManyViewLinkRequestsError, 429],
 ] as const;
@@ -210,6 +212,16 @@ export function createApi(
 
   api.post("/owner/codes", async (context) =>
     context.json({ codes: await owners.newCodes(context.get("ownerId")) }),
+  );
+
+  // A request with no nickname takes the nickname away.
+  api.put("/owner/nickname", async (context) =>
+    context.json({
+      nickname: await owners.setNickname(
+        context.get("ownerId"),
+        withoutNul(context.req.query("nickname") ?? ""),
+      ),
+    }),
   );
 
   api.get("/libraries", async (context) =>
