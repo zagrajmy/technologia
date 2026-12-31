@@ -6,6 +6,8 @@ next.
 
 --8<-- "README.md:try-it"
 
+![The example library in Technologia: the list of categories, the Fire spell tree on the canvas and the panel of the Shape Fire node](assets/demo.png)
+
 ## What it does
 
 --8<-- "README.md:what-it-does"

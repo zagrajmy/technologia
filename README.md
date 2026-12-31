@@ -14,6 +14,8 @@ Try it at [tech.radekmg.pl](https://tech.radekmg.pl/), or open the
 
 <!-- --8<-- [end:try-it] -->
 
+![The example library in Technologia: the list of categories, the Fire spell tree on the canvas and the panel of the Shape Fire node](docs/assets/demo.png)
+
 The name comes from the "Technologia!" meme.
 
 Documentation is at [technologia.fancysnake.dev](https://technologia.fancysnake.dev).
