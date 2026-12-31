@@ -29,6 +29,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const TOO_MANY_OWNERS = "Too many people signed up from this network. Try again in an hour.";
+const PASSKEY_TAKEN = "This passkey is in use already. Make a new one.";
 
 /** Where the one-hour sign-up window starts. The cleanup and the limit both count from here. */
 const hourBefore = (now: Date): Date => new Date(now.getTime() - HOUR);
@@ -58,8 +59,12 @@ function newCode(): string {
 /** The code as the service hashes it: the letters alone. A person may type small letters, spaces or no hyphens. */
 const typedCode = (code: string): string => code.toUpperCase().replace(/[^\dA-Z]/g, "");
 
-/** The label of an owner as the service keeps it. */
-const keptLabel = (label: string): string => label.trim().slice(0, PASSKEY_LABEL_LETTERS);
+/** The label of an owner as the service keeps it. PostgreSQL fails on a NUL character. */
+const keptLabel = (label: string): string =>
+  label
+    .replace(/\p{Cc}/gu, "")
+    .trim()
+    .slice(0, PASSKEY_LABEL_LETTERS);
 
 const passkeyLabel = (now: Date): string => `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
 
@@ -105,7 +110,8 @@ export class OwnerService implements OwnerServiceProtocol {
       hashes,
       { since: hourBefore(now), owners: OWNER_CREATIONS_PER_HOUR },
     );
-    if (!created) throw new TooManyOwnersError(TOO_MANY_OWNERS);
+    if (created === "too-many") throw new TooManyOwnersError(TOO_MANY_OWNERS);
+    if (created === "taken") throw new PasskeyError(PASSKEY_TAKEN);
     return { ...(await this.#login(pending.ownerId, now)), codes };
   }
 
@@ -165,7 +171,11 @@ export class OwnerService implements OwnerServiceProtocol {
       throw new PasskeyError("The passkey prompt ended. Start again.");
     }
     const passkey = await this.#passkeys.verifyCreation(response, challenge);
-    await this.#store.addPasskey({ ...passkey, ownerId, label: keptLabel(label) }, now);
+    const added = await this.#store.addPasskey(
+      { ...passkey, ownerId, label: keptLabel(label) },
+      now,
+    );
+    if (added === "taken") throw new PasskeyError(PASSKEY_TAKEN);
   }
 
   async labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void> {
