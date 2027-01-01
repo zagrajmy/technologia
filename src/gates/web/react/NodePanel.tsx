@@ -28,7 +28,7 @@ export function NodePanel() {
       <ul className={`node-list ${relation}`}>
         {ids.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => select({ categoryId, nodeId: id })}>
+            <button type="button" onClick={() => select({ kind: "node", categoryId, nodeId: id })}>
               {originName(service.origin(categoryId, id))}
             </button>
           </li>

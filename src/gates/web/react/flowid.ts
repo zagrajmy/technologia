@@ -13,6 +13,9 @@ export const nodeFlowId = ({ categoryId, nodeId }: NodeRefDTO) => flowId(categor
 /** What a canvas node names. A reference is a node here. */
 export type FlowItem = ({ kind: "node" } & NodeRefDTO) | { kind: "text"; textId: Id };
 
+export const itemFlowId = (item: FlowItem) =>
+  item.kind === "text" ? textFlowId(item.textId) : nodeFlowId(item);
+
 /** For the end of a link in a connect event, which has no data. Raises on the id of a text. */
 export function parseNodeFlowId(id: string): NodeRefDTO {
   if (id.startsWith(TEXT)) throw new Error(`The canvas id ${id} names no node.`);

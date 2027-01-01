@@ -229,14 +229,16 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = point && nodeAt(point);
     if (!at) return;
     const nodeId = service.addNode(categoryId, at);
-    select({ categoryId, nodeId });
+    select({ kind: "node", categoryId, nodeId });
     rename({ kind: "node", id: flowId(categoryId, nodeId) });
   };
 
   const addTextAt = (point: Point | null, size: TextSize) => {
     const at = point && flow?.screenToFlowPosition(point);
     if (!at) return;
-    rename({ kind: "text", id: textFlowId(service.addText(categoryId, size, at)) });
+    const textId = service.addText(categoryId, size, at);
+    select({ kind: "text", textId });
+    rename({ kind: "text", id: textFlowId(textId) });
   };
 
   /** Runs the action and shows a conflict as a message. Any other error goes on. */
@@ -253,7 +255,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = nodeAt(point);
     if (!at) return;
     toastConflict(() => {
-      select({ categoryId, nodeId: service.addReference(categoryId, original, at) });
+      select({ kind: "node", categoryId, nodeId: service.addReference(categoryId, original, at) });
       toast("To make it a prerequisite, drag from the dot under the reference to a node.");
     });
   };
@@ -261,7 +263,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const requireOriginal = (original: NodeRefDTO) => {
     if (!requiring) return;
     toastConflict(() =>
-      select({ categoryId, nodeId: service.requireOriginal(requiring.node, original) }),
+      select({
+        kind: "node",
+        categoryId,
+        nodeId: service.requireOriginal(requiring.node, original),
+      }),
     );
   };
 

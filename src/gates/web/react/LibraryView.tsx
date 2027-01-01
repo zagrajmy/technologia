@@ -8,6 +8,7 @@ import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
+import { itemFlowId, type FlowItem } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -27,7 +28,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const { library, editable } = canvas;
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
-  const [selected, setSelected] = useState<NodeRefDTO | null>(null);
+  const [selectedItem, setSelectedItem] = useState<FlowItem | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
@@ -38,19 +39,18 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     return first === undefined ? null : { kind: "category", categoryId: first };
   }, [chosen, library.categories]);
 
-  // An equal pair keeps the object it replaces, so the canvas does not build its graph again.
+  // An equal item keeps the object it replaces, so the canvas does not build its graph again.
   const select = useCallback(
-    (node: NodeRefDTO | null) =>
-      setSelected((old) =>
-        old?.categoryId === node?.categoryId && old?.nodeId === node?.nodeId ? old : node,
-      ),
+    (item: FlowItem | null) =>
+      setSelectedItem((old) => (old && item && itemFlowId(old) === itemFlowId(item) ? old : item)),
     [],
   );
+  const selected = selectedItem?.kind === "node" ? selectedItem : null;
 
   const navigate = useCallback(
     (next: View, node: NodeRefDTO | null) => {
       setChosen(next);
-      select(node);
+      select(node && { kind: "node", ...node });
       setFocus(node);
     },
     [select],
@@ -62,13 +62,14 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       show: (next) => navigate(next, null),
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
+      selectedItem,
       selected,
       select,
       jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
     }),
-    [view, navigate, nextLabel, selected, select, focus, library.labels],
+    [view, navigate, nextLabel, selectedItem, selected, select, focus, library.labels],
   );
   return (
     <ViewContext value={state}>

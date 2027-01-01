@@ -27,7 +27,7 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import { flowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -239,7 +239,8 @@ export function useGraph(
  * React Flow owns positions and selection; the store wins on every other field.
  */
 export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEdge[]) {
-  const { selected, select } = useView();
+  const { selectedItem, select } = useView();
+  const selectedId = selectedItem && itemFlowId(selectedItem);
   const [nodes, setNodes, onNodesChange] = useNodesState<N>(storeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>(storeEdges);
   useEffect(() => {
@@ -249,22 +250,19 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
     setEdges((shown) => keepSelection(shown, storeEdges));
   }, [storeEdges, setEdges]);
 
-  // The side panel and a new node can ask for a node: this selects it here.
+  // The side panel and a new item can ask for a selection: this makes it here.
   useEffect(() => {
-    if (selected === null) return;
-    const id = nodeFlowId(selected);
+    if (selectedId === null) return;
     setNodes((shown) =>
-      shown.every((node) => (node.selected === true) === (node.id === id))
+      shown.every((node) => (node.selected === true) === (node.id === selectedId))
         ? shown
-        : shown.map((node) => ({ ...node, selected: node.id === id })),
+        : shown.map((node) => ({ ...node, selected: node.id === selectedId })),
     );
-  }, [selected, setNodes]);
+  }, [selectedId, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
-      const item = only && chosen.length === 1 && isItem(only) ? only.data : null;
-      // The selected node is a node or a reference. A text has no panel and no neighbours.
-      select(item?.kind === "node" ? { categoryId: item.categoryId, nodeId: item.nodeId } : null);
+      select(only && chosen.length === 1 && isItem(only) ? only.data : null);
     },
     [select],
   );
@@ -355,17 +353,17 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, 
   commands?: () => MenuGroup[];
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node in the command menu. */
+/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selected } = useView();
+  const { selectedItem } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const node = selected && itemMenu({ kind: "node", ...selected });
-    return [...(commands?.() ?? []), ...(node ? [node] : [])];
+    const group = selectedItem && itemMenu(selectedItem);
+    return [...(commands?.() ?? []), ...(group ? [group] : [])];
   });
 
   return (

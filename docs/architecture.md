@@ -61,7 +61,10 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   the other would be lost.
   A node that a merge turns into a reference keeps its description and its
   labels in the store, under the reference, with a record of what the merge
-  copied to the original. No file holds them. When two people merge at the same
+  copied to the original. No file holds them. A load of a saved copy and an
+  import of a file leave them in place on the device, and a library loaded on a
+  new device has none. Such a write marks all that the node holds as copied, so
+  readers add none of it to the original. When two people merge at the same
   time, a reference can name another reference, and a merge can miss content.
   The app writes no repair for this, so undo can still take a merge back.
   Instead, readers take the node at the end as the original and see on it each
