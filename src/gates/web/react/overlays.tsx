@@ -33,13 +33,29 @@ export interface ToastAction {
   onSelect: () => void;
 }
 
+/** A list of items under one label. The right-click menu opens it as a second menu, and the command menu shows each item of it. */
+export interface NestedItems {
+  label: string;
+  items: MenuItem[];
+}
+
+export type MenuEntry = MenuItem | NestedItems;
+
 /** A part of a menu. The menu draws the title over the group and a line between two groups. */
 export interface MenuGroup {
+  title?: string;
+  items: MenuEntry[];
+}
+
+/** A group as the menu draws it, with no nested list. */
+interface ItemGroup {
   title?: string;
   items: MenuItem[];
 }
 
-export const itemsOf = (groups: MenuGroup[]): MenuItem[] => groups.flatMap((group) => group.items);
+/** Gives every item that runs an action, with each nested list in the place of its label. */
+export const itemsOf = (groups: MenuGroup[]): MenuItem[] =>
+  groups.flatMap((group) => group.items.flatMap((item) => ("items" in item ? item.items : [item])));
 
 export interface Point {
   x: number;
@@ -158,15 +174,27 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       setLayer({ id: nextId.current, at, content, isMenu });
     };
     const close = () => setLayer(null);
+    const showItems = (at: Point, groups: ItemGroup[]) => {
+      // A group with no item would draw a line with nothing under it, and no group an empty box.
+      const filled = groups.filter((group) => group.items.length > 0);
+      if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
+    };
     return {
       popover: (at: Point, content: ReactNode) => show(at, content, false),
       close,
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
-      menu: (at: Point, groups: MenuGroup[]) => {
-        // A group with no item would draw a line with nothing under it, and no group an empty box.
-        const filled = groups.filter((group) => group.items.length > 0);
-        if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
-      },
+      menu: (at: Point, groups: MenuGroup[]) =>
+        showItems(
+          at,
+          groups.map(({ title, items }) => ({
+            title,
+            items: items.map((item): MenuItem =>
+              "items" in item
+                ? { label: item.label, onSelect: () => showItems(at, [{ items: item.items }]) }
+                : item,
+            ),
+          })),
+        ),
       holdModal: () => {
         const held = Symbol("modal");
         modals.current.add(held);
@@ -304,7 +332,7 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
 
 const keyOf = (item: MenuItem) => item.id ?? item.label;
 
-function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void }) {
+function MenuList({ groups, onDone }: { groups: ItemGroup[]; onDone: () => void }) {
   const button = (item: MenuItem) => (
     <button
       key={keyOf(item)}
