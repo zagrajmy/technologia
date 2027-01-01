@@ -1,6 +1,5 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
 import {
-  Fragment,
   createContext,
   use,
   useEffect,
@@ -26,10 +25,6 @@ export interface MenuItem {
   checked?: boolean;
   /** Shows the item faint and makes it do nothing. */
   disabled?: boolean;
-  /** Draws a line above the item. */
-  separated?: boolean;
-  /** The title of the group that the item starts. */
-  heading?: string;
 }
 
 /** The button of a toast. A click runs it and closes the toast. */
@@ -38,10 +33,13 @@ export interface ToastAction {
   onSelect: () => void;
 }
 
+/** A part of a menu. The menu draws the title over the group and a line between two groups. */
 export interface MenuGroup {
-  title: string;
+  title?: string;
   items: MenuItem[];
 }
+
+export const itemsOf = (groups: MenuGroup[]): MenuItem[] => groups.flatMap((group) => group.items);
 
 export interface Point {
   x: number;
@@ -69,7 +67,7 @@ export const sameRenameKey = (a: RenameKey | null, b: RenameKey) =>
   a?.kind === b.kind && a.id === b.id;
 
 interface Overlays {
-  menu(at: Point, items: MenuItem[]): void;
+  menu(at: Point, groups: MenuGroup[]): void;
   popover(at: Point, content: ReactNode): void;
   close(): void;
   /** Closes the open layer only when it is a menu, not a panel that keeps what the user typed. */
@@ -164,8 +162,11 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       popover: (at: Point, content: ReactNode) => show(at, content, false),
       close,
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
-      menu: (at: Point, items: MenuItem[]) =>
-        show(at, <MenuList items={items} onDone={close} />, true),
+      menu: (at: Point, groups: MenuGroup[]) => {
+        // A group with no item would draw a line with nothing under it, and no group an empty box.
+        const filled = groups.filter((group) => group.items.length > 0);
+        if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
+      },
       holdModal: () => {
         const held = Symbol("modal");
         modals.current.add(held);
@@ -301,23 +302,17 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
   buttons[(index + delta + buttons.length) % buttons.length]?.focus();
 }
 
-function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
-  // A heading starts a group, which runs to the next heading.
-  const groups: { first: MenuItem; items: MenuItem[] }[] = [];
-  for (const item of items) {
-    const last = groups.at(-1);
-    if (last && item.heading === undefined) last.items.push(item);
-    else groups.push({ first: item, items: [item] });
-  }
+const keyOf = (item: MenuItem) => item.id ?? item.label;
 
+function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void }) {
   const button = (item: MenuItem) => (
     <button
-      key={item.id ?? item.label}
+      key={keyOf(item)}
       type="button"
       role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={item.checked}
       aria-disabled={item.disabled || undefined}
-      className={[item.danger && "danger", item.separated && "separated"].filter(Boolean).join(" ")}
+      className={item.danger ? "danger" : undefined}
       onClick={() => {
         if (item.disabled) return;
         onDone();
@@ -331,19 +326,21 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
 
   return (
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
-      {groups.map((group) => {
-        const { heading, id, label } = group.first;
-        const key = id ?? label;
-        if (heading === undefined) return <Fragment key={key}>{group.items.map(button)}</Fragment>;
-        return (
-          <fieldset key={key} className="menu-group" aria-label={heading}>
+      {groups.map((group) => (
+        <fieldset
+          // Two groups can have one title: a library can have the name "Libraries".
+          key={group.items.map(keyOf).join("\n")}
+          className="menu-group"
+          aria-label={group.title}
+        >
+          {group.title !== undefined && (
             <p className="menu-title" aria-hidden="true">
-              {heading}
+              {group.title}
             </p>
-            {group.items.map(button)}
-          </fieldset>
-        );
-      })}
+          )}
+          {group.items.map(button)}
+        </fieldset>
+      ))}
     </div>
   );
 }

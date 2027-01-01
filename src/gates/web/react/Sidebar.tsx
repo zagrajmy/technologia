@@ -13,7 +13,7 @@ import type { CategoryDTO } from "../../../pacts/library";
 
 import { About } from "./About";
 import { OwnerAccess } from "./Access";
-import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
+import { useCategoryGroups, useLibraryGroups, useNewCategory } from "./actions";
 import { appPath, clearLink } from "./address";
 import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
@@ -194,8 +194,8 @@ function CategoryItem({ categoryId, category }: { categoryId: Id; category: Cate
   const { service } = useEditor();
   const { menu, rename } = useOverlays();
   const editKey: RenameKey = { kind: "category", id: categoryId };
-  const items = useCategoryItems(categoryId, category);
-  const openMenu = (at: Point) => menu(at, items);
+  const groups = useCategoryGroups(categoryId, category);
+  const openMenu = (at: Point) => menu(at, groups);
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
     openMenu({ x: event.clientX, y: event.clientY });
@@ -239,7 +239,7 @@ function LibraryButton() {
   const { workspace } = useServices();
   const { library } = useWorkspace();
   const { menu } = useOverlays();
-  const items = useLibraryItems();
+  const groups = useLibraryGroups();
 
   return (
     <EditableText
@@ -253,7 +253,7 @@ function LibraryButton() {
           variant="outline"
           className="w-full justify-between font-semibold"
           aria-haspopup="menu"
-          onClick={(event) => menu(below(event.currentTarget), items)}
+          onClick={(event) => menu(below(event.currentTarget), groups)}
         >
           <span className="min-w-0 flex-1 truncate text-left">
             {library.meta.name || "Untitled library"}

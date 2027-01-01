@@ -11,13 +11,19 @@ import {
 
 import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 
-import { useCategoryItems, useChangeItems, useLibraryItems, useNewCategory } from "./actions";
+import { useCategoryGroups, useChangeItems, useLibraryGroups, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
-import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { itemsOf, useOverlays, type MenuItem } from "./overlays";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
 import { useView, type View } from "./view";
 
-type Groups = () => MenuGroup[];
+/** A group of the command menu, which shows every group under its title. */
+export interface CommandGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+type Groups = () => CommandGroup[];
 
 interface CommandsState {
   /** True while the command menu is open. */
@@ -112,11 +118,11 @@ function openBoardItem(show: (view: View) => void): MenuItem {
   return { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
 }
 
-function libraryGroup(library: LibraryDTO, items: MenuItem[]): MenuGroup {
+function libraryGroup(library: LibraryDTO, items: MenuItem[]): CommandGroup {
   return { title: `Library: ${library.meta.name || "Untitled library"}`, items };
 }
 
-function ReaderCommands({ groups }: { groups: MenuGroup[] }) {
+function ReaderCommands({ groups }: { groups: CommandGroup[] }) {
   const { library } = useCanvas();
   const { show } = useView();
   return (
@@ -129,29 +135,31 @@ function ReaderCommands({ groups }: { groups: MenuGroup[] }) {
   );
 }
 
-function EditorCommands({ groups }: { groups: MenuGroup[] }) {
+function EditorCommands({ groups }: { groups: CommandGroup[] }) {
   const { library } = useCanvas();
   const { view, show } = useView();
   const newCategory = useNewCategory();
-  const libraryItems = useLibraryItems();
+  const libraryGroups = useLibraryGroups();
   const changeItems = useChangeItems();
 
   const openId = view?.kind === "category" ? view.categoryId : "";
   // An imported category can have the id "", so the fallback id is not safe to look up.
   const open = view?.kind === "category" ? library.categories[openId] : undefined;
-  const categoryItems = useCategoryItems(openId, open);
+  const categoryGroups = useCategoryGroups(openId, open);
   return (
     <Commands
       name="Search and actions"
       prompt="Search the library, or name an action"
       opening={groups}
       rest={[
-        ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
+        ...(open
+          ? [{ title: `Category: ${open.name || "Untitled"}`, items: itemsOf(categoryGroups) }]
+          : []),
         libraryGroup(library, [
           { label: "New category", onSelect: newCategory },
           openBoardItem(show),
           ...changeItems,
-          ...libraryItems,
+          ...itemsOf(libraryGroups),
         ]),
       ]}
     />
@@ -168,15 +176,15 @@ function Commands({
   name: string;
   prompt: string;
   /** The actions that the menu opens on. */
-  opening: MenuGroup[];
+  opening: CommandGroup[];
   /** The actions that typing finds. The menu opens on them when `opening` has none to run. */
-  rest: MenuGroup[];
+  rest: CommandGroup[];
 }) {
   const { library, service } = useCanvas();
   const { show, jump, nextLabel, setNextLabel } = useView();
   const { closeCommands } = useCommands();
 
-  const allGroups: MenuGroup[] = [
+  const allGroups: CommandGroup[] = [
     ...opening,
     ...rest,
     {
@@ -251,7 +259,7 @@ function openingRows(sections: Section[]): Section[] {
 
 /** Gives the section of a group: the actions whose label holds `wanted`. */
 function sectionOf(wanted: string) {
-  return (group: MenuGroup): Section => ({
+  return (group: CommandGroup): Section => ({
     title: group.title,
     rows: group.items
       // A command that cannot run, such as Redo with nothing to redo, is no use in a list to pick from.

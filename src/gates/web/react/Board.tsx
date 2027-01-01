@@ -59,7 +59,7 @@ function EditableBoard() {
       onPaneContextMenu={(event) => {
         event.preventDefault();
         menu({ x: event.clientX, y: event.clientY }, [
-          { label: "New category", onSelect: newCategory },
+          { items: [{ label: "New category", onSelect: newCategory }] },
         ]);
       }}
     />
