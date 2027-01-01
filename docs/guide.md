@@ -272,8 +272,9 @@ The same menu exports and imports files. Read
 A site can run a save service. The foot of the sidebar then shows **Log in**,
 and **Account** once you are logged in. The bar
 over the canvas says where the open library is kept: **On this device**, or
-**Has an online copy** when this device saved or loaded one. Once you are
-logged in, the bar also shows **Save online**.
+**Has an online copy** when this device saved or loaded one. A phone leaves
+this text out. Once you are logged in, the bar also shows **Save online**, and
+**Online copies…** in the library menu lists your saved libraries.
 
 - To save the open library, click **Save online**. When a copy is already
   saved online, the save puts the whole library in its place. The app first

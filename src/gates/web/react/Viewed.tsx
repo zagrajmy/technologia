@@ -160,7 +160,7 @@ function ViewedLibrary({
         ),
         bar: (
           <>
-            <CommandsButton>Search</CommandsButton>
+            <CommandsButton label="Search" />
             <Button
               variant="outline"
               aria-haspopup="dialog"

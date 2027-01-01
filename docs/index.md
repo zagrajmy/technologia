@@ -33,7 +33,8 @@ leads to the next.
   <!-- --8<-- [start:arrange] -->
   The command puts each node below what it requires, and the trees side by
   side, inside the part of the canvas you see. A row that is too long
-  continues on the next row.
+  continues on the next row. On a phone, the names stay large enough to read,
+  so a large tree can run past the edges of the screen.
   <!-- --8<-- [end:arrange] -->
 - **Node details.** Click a node. The right bar shows its description, its
   labels, its shape, the nodes it requires and the nodes it unlocks.

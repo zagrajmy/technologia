@@ -27,7 +27,6 @@ import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
-import { useIsMobile } from "./hooks/use-mobile";
 import { below, besideSidebar, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
@@ -82,7 +81,7 @@ export const EDITOR_PARTS: PageParts = {
   ),
   bar: (
     <>
-      <CommandsButton>Search and actions</CommandsButton>
+      <CommandsButton label="Search and actions" />
       <HistoryButtons />
       <SaveState />
       <ShareButton />
@@ -162,24 +161,19 @@ export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
 }
 
 /** Opens the menu that holds the search, and the actions of the page. */
-export function CommandsButton({ children }: { children: ReactNode }) {
+export function CommandsButton({ label }: { label: string }) {
   const { openCommands } = useCommands();
   // A phone has no room for the field and no keyboard for the shortcut.
-  if (useIsMobile()) {
-    return (
-      <Button variant="outline" size="icon" aria-label={String(children)} onClick={openCommands}>
-        <SearchIcon aria-hidden="true" />
-      </Button>
-    );
-  }
   return (
     <Button
       variant="outline"
-      className="w-56 max-w-full justify-between text-muted-foreground"
+      className="max-md:size-8 max-md:px-0 md:w-56 md:max-w-full md:justify-between md:text-muted-foreground"
+      aria-label={label}
       onClick={openCommands}
     >
-      {children}
-      <kbd className="font-sans text-xs">Ctrl K</kbd>
+      <SearchIcon aria-hidden="true" className="md:hidden" />
+      <span className="max-md:hidden">{label}</span>
+      <kbd className="font-sans text-xs max-md:hidden">Ctrl K</kbd>
     </Button>
   );
 }
