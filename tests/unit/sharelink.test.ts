@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import { clearLink } from "../../src/gates/web/react/address";
 import {
   buildNamedViewLink,
   buildShareLink,
@@ -95,4 +96,18 @@ it("takes the link in the hash before the one in the path", () => {
     kind: "view",
     link: { kind: "namedViewLink", nickname: "calm-otter-7", name: "magic" },
   });
+});
+
+it.each([
+  ["", "/"],
+  ["#other", "/"],
+  ["#view/token", "/l/calm-otter-7/magic"],
+  ["#demo", "/l/calm-otter-7/magic"],
+])("leaves a named view link with the hash %j for the path %s", (hash, left) => {
+  const replaceState = vi.fn<History["replaceState"]>();
+  vi.stubGlobal("location", { hash, pathname: "/l/calm-otter-7/magic", search: "" });
+  vi.stubGlobal("history", { replaceState });
+  clearLink();
+  expect(replaceState).toHaveBeenCalledWith(null, "", left);
+  vi.unstubAllGlobals();
 });

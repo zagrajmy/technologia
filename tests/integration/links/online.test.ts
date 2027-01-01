@@ -192,8 +192,16 @@ it("tells why the service refuses the name of a view link, and takes a name away
   const unable = saved.nameViewLink("lib", "magic");
   await expect(unable).rejects.toThrow(/^This view link cannot take a name/);
   await expect(unable).rejects.toBeInstanceOf(NotNameableError);
+
+  await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
+  await service.letName("calm-otter-7");
+  await saved.nameViewLink("lib", "magic");
+  expect(await saved.list()).toEqual([expect.objectContaining({ viewName: "magic" })]);
   await saved.nameViewLink("lib", "");
   expect(await saved.list()).toEqual([expect.objectContaining({ viewName: null })]);
+  expect(
+    await saved.loadViewed({ kind: "namedViewLink", nickname: "calm-otter-7", name: "magic" }),
+  ).toBeNull();
 });
 
 it("shows nothing through a view link that the owner turned off", async () => {

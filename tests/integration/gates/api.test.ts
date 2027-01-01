@@ -405,6 +405,21 @@ it("names a view link for an owner with the right, shows it with no login, and a
   expect(cleared.status).toBe(204);
 });
 
+it("takes the name away from a view link, so the named address shows nothing", async () => {
+  const visit = async () => (await service.request("/api/views/calm-otter-7/magic")).json();
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
+  await service.request("/api/libraries/lib/view", { method: "PUT" });
+  await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
+  await service.letName("calm-otter-7");
+  await service.request("/api/libraries/lib/view/name?name=magic", { method: "PUT" });
+  expect(await visit()).not.toBeNull();
+
+  const cleared = await service.request("/api/libraries/lib/view/name", { method: "PUT" });
+  expect(cleared.status).toBe(204);
+  expect(await visit()).toBeNull();
+});
+
 it("answers 401 to the name of a view link from nobody", async () => {
   const answer = await service.request("/api/libraries/lib/view/name?name=magic", {
     method: "PUT",

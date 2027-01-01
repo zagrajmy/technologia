@@ -33,7 +33,7 @@ export const appAddress = (): string => location.origin + appPath();
 /** Takes the link out of the address, without a load of the page. */
 export function clearLink(): void {
   // A link in the hash goes alone, so the link in the path shows next.
-  const path = location.hash ? location.pathname : appPath();
+  const path = parseLink({ hash: location.hash, pathname: "/" }) ? location.pathname : appPath();
   history.replaceState(null, "", path + location.search);
   // `replaceState` fires no `hashchange`.
   for (const listener of listeners) listener();
