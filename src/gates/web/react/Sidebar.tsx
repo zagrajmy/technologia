@@ -4,6 +4,7 @@ import {
   EllipsisIcon,
   PlusIcon,
   Redo2Icon,
+  SearchIcon,
   Undo2Icon,
 } from "lucide-react";
 import {
@@ -80,7 +81,7 @@ export const EDITOR_PARTS: PageParts = {
   ),
   bar: (
     <>
-      <CommandsButton>Search and actions</CommandsButton>
+      <CommandsButton label="Search and actions" />
       <HistoryButtons />
       <SaveState />
       <ShareButton />
@@ -160,16 +161,19 @@ export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
 }
 
 /** Opens the menu that holds the search, and the actions of the page. */
-export function CommandsButton({ children }: { children: ReactNode }) {
+export function CommandsButton({ label }: { label: string }) {
   const { openCommands } = useCommands();
+  // A phone has no room for the field and no keyboard for the shortcut.
   return (
     <Button
       variant="outline"
-      className="w-56 max-w-full justify-between text-muted-foreground"
+      className="max-md:size-8 max-md:px-0 md:w-56 md:max-w-full md:justify-between md:text-muted-foreground"
+      aria-label={label}
       onClick={openCommands}
     >
-      {children}
-      <kbd className="font-sans text-xs">Ctrl K</kbd>
+      <SearchIcon aria-hidden="true" className="md:hidden" />
+      <span className="max-md:hidden">{label}</span>
+      <kbd className="font-sans text-xs max-md:hidden">Ctrl K</kbd>
     </Button>
   );
 }
@@ -425,7 +429,7 @@ function SaveState() {
   return (
     <>
       <span
-        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground"
+        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground max-md:hidden"
         title={
           hasOnlineCopy
             ? "This browser keeps the library, and the save service keeps a copy."

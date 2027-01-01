@@ -73,6 +73,11 @@ and this project adheres to [Semantic Versioning].
   replaces **Logged in**. Its panel shows each setting as one row with its
   button, and **Log out** stands at the top.
 - A panel that grows after it opens stays inside the page.
+- On a touch screen each button is at least 44 pixels wide and tall, and the
+  dots of a node take a touch around them. On a phone a category opens at a
+  zoom that keeps the names of the nodes readable, on the middle of a large
+  tree, and the search is one button in the bar. The bar of a phone leaves out
+  **On this device** and **Has an online copy**.
 
 ### Fixed
 

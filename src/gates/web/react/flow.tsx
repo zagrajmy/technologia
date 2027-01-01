@@ -10,6 +10,7 @@ import {
   useEdgesState,
   useNodesState,
   type Edge,
+  type FitViewOptions,
   type Node,
   type NodeProps,
   type ReactFlowProps,
@@ -19,6 +20,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -293,11 +295,27 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
   };
 }
 
+const fitViewOptions: FitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
+
+/**
+ * On a phone the fit stops at a zoom that keeps the name of a node 12 pixels tall, and shows the middle of a larger tree.
+ * The Fit View control has no such limit: it shows the whole tree.
+ */
+const phoneFitViewOptions: FitViewOptions = Object.freeze({
+  minZoom: 0.7,
+  maxZoom: 1,
+  padding: 0.1,
+});
+
 /**
  * How a canvas zooms to fit its nodes. React Flow copies a changed `fitViewOptions` over the
- * options of a waiting `fitView` call, so the object passed must stay the same between renders.
+ * options of a waiting `fitView` call, so the first render chooses the object and a rotated phone keeps it.
  */
-export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
+export function useFitViewOptions() {
+  const isMobile = useIsMobile();
+  const [options] = useState(() => (isMobile ? phoneFitViewOptions : fitViewOptions));
+  return options;
+}
 
 /** The items a canvas adds to the menu of a node, a reference or a text, after the items every canvas has. */
 interface MenuExtras {

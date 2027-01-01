@@ -12,7 +12,7 @@ import {
 import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
-  fitViewOptions,
+  useFitViewOptions,
   nodeTypes,
   useFlowState,
   useGraph,
@@ -38,6 +38,7 @@ function useCanvasFocus(
   hasItems: boolean,
 ) {
   const { focus } = useView();
+  const fitViewOptions = useFitViewOptions();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
@@ -65,8 +66,9 @@ function useArrange(
   service: Pick<LibraryServiceProtocol, "arrangeNodes">,
 ) {
   const wrapper = useRef<HTMLElement>(null);
+  const { minZoom } = useFitViewOptions();
 
-  /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
+  /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. On a phone the zoom stops at the limit of the opening fit. */
   const arrangeToView = () => {
     const pane = wrapper.current?.getBoundingClientRect();
     if (!flow || !pane) return;
@@ -80,7 +82,9 @@ function useArrange(
       height: to.y - from.y,
     });
     // React Flow has the new positions one frame after the store has them.
-    requestAnimationFrame(() => void flow.fitView({ maxZoom: flow.getZoom(), padding: 0.08 }));
+    requestAnimationFrame(
+      () => void flow.fitView({ minZoom, maxZoom: flow.getZoom(), padding: 0.08 }),
+    );
   };
 
   return { wrapper, arrangeToView };
