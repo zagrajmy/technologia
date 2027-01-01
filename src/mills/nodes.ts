@@ -358,13 +358,8 @@ export function replaceWithOriginals(
     for (const [id] of touched) w.remove(["categories", categoryId, "edges", id]);
 
     const successors = new Map<Id, Id[]>();
-    for (const [, link] of links) {
-      // No link into a reference that goes is here, so no path reaches a link out of one.
-      if (
-        original(link.target) === undefined &&
-        Object.hasOwn(category.nodes, link.source) &&
-        Object.hasOwn(category.nodes, link.target)
-      ) {
+    for (const link of Object.values(withoutLooseLinks(category).edges)) {
+      if (original(link.source) === undefined && original(link.target) === undefined) {
         addSuccessor(successors, link);
       }
     }

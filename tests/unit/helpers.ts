@@ -74,11 +74,13 @@ export const withReference = (skillLabels: string[] = []) =>
 export const many = (count: number) =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`n${i}`, node(i)]));
 
+export const fakeWriter = () => ({
+  put: vi.fn<StoreWriterProtocol["put"]>(),
+  remove: vi.fn<StoreWriterProtocol["remove"]>(),
+});
+
 export function fakeStore(content: LibraryDTO) {
-  const writer = {
-    put: vi.fn<StoreWriterProtocol["put"]>(),
-    remove: vi.fn<StoreWriterProtocol["remove"]>(),
-  };
+  const writer = fakeWriter();
   const listeners = new Set<() => void>();
   const run: LibraryStoreProtocol["batch"] = (write) => {
     write(writer);
