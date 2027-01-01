@@ -3,6 +3,7 @@ import { env } from "node:process";
 
 import type { SqlProtocol } from "./links/sql/postgres";
 
+import { proxyHops } from "./gates/api/address";
 import { createApi } from "./gates/api/hono/app";
 import { ZodFileParser } from "./links/file/zod";
 import { PostgresOwnerStore } from "./links/owners/postgres";
@@ -28,8 +29,7 @@ async function database(): Promise<SqlProtocol> {
 }
 
 const origin = env.APP_ORIGIN || "http://localhost:5173";
-const hops = Number(env.PROXY_HOPS || 0);
-if (!Number.isInteger(hops) || hops < 0) throw new Error("PROXY_HOPS is not a count of proxies.");
+const hops = proxyHops(env.PROXY_HOPS);
 
 const sql = await database();
 const owners = new OwnerService(

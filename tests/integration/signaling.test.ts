@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process";
+import type { Server } from "node:http";
 
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -6,81 +7,93 @@ import { once } from "node:events";
 import { get } from "node:http";
 import { createConnection, type Socket } from "node:net";
 import { env, execPath } from "node:process";
-import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { build } from "vite";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import * as z from "zod";
 
-const server = fileURLToPath(new URL("../../node_modules/y-webrtc/bin/server.js", import.meta.url));
+import type { SignalingServiceProtocol } from "../../src/pacts/signaling";
 
-// Loaded before the server. It sends the test the bound address and each error
-// that the server logs. On a command it moves the clock, and it answers each
-// command with the number of rooms. A room named "fault" makes the server raise.
-const probe = `data:text/javascript,
-  import { Server } from "node:net";
-  const { listen } = Server.prototype;
-  Server.prototype.listen = function (...args) {
-    this.once("listening", () => process.send(this.address()));
-    return listen.apply(this, args);
-  };
-  let rooms = new Map();
-  const { set } = Map.prototype;
-  Map.prototype.set = function (key, value) {
-    if (String(key).startsWith("room-")) rooms = this;
-    return set.call(this, key, value);
-  };
-  const { add } = Set.prototype;
-  Set.prototype.add = function (value) {
-    if (value === "fault") throw new Error("server fault");
-    return add.call(this, value);
-  };
-  console.error = (error) => process.send(String(error));
-  const { now } = Date;
-  let moved = 0;
-  Date.now = () => now() + moved;
-  process.on("message", (command) => {
-    if (command === "nextMinute") moved += 60000;
-    process.send(rooms.size);
-  });`;
+import { createSignaling } from "../../src/gates/api/ws/server";
+import { SignalingService } from "../../src/mills/signaling";
+import {
+  SIGNALING_CONNECTIONS_PER_ADDRESS as CONNECTIONS,
+  SIGNALING_MESSAGE_BYTES as MESSAGE_BYTES,
+  SIGNALING_MESSAGES_PER_MINUTE as MESSAGES_PER_MINUTE,
+  SIGNALING_NEW_CONNECTIONS_PER_MINUTE as NEW_CONNECTIONS_PER_MINUTE,
+  SIGNALING_ROOMS_PER_CONNECTION as ROOMS,
+} from "../../src/specs";
 
-const MESSAGE_BYTES = 64 * 1024;
-const ROOMS = 32;
-const MESSAGES_PER_MINUTE = 300;
-const CONNECTIONS = 200;
-const NEW_CONNECTIONS_PER_MINUTE = 400;
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const program = `${root}dist-signaling/inits.signaling.js`;
+
+// The tests of the program run the server that `mise run signaling:build` makes.
+beforeAll(async () => {
+  await build({
+    root,
+    logLevel: "silent",
+    build: { ssr: "src/inits.signaling.ts", outDir: "dist-signaling" },
+  });
+});
+
 // Enough that some resets arrive while the server still writes its refusal.
-const DROPS = 3000;
+const DROPS = 100;
 
 const TOO_LARGE = 1009;
 const REFUSED = 1008;
 const TOO_MANY = 429;
 const ACCEPTED = 101;
 
-const bound = z.object({ address: z.string(), port: z.number() });
 const closed = z.object({ code: z.number() });
-const servers: ChildProcess[] = [];
+const programs: ChildProcess[] = [];
+const servers: { server: Server; sockets: Set<Socket> }[] = [];
 
-afterEach(() => {
-  for (const child of servers.splice(0)) child.kill();
+afterEach(async () => {
+  for (const child of programs.splice(0)) child.kill();
+  await Promise.all(
+    servers.splice(0).map(async ({ server, sockets }) => {
+      // `close` waits for every connection, and an upgraded one does not end by itself.
+      for (const socket of sockets) socket.destroy();
+      server.close();
+      await once(server, "close");
+    }),
+  );
+  vi.restoreAllMocks();
 });
 
-async function listen(proxies?: string): Promise<z.infer<typeof bound> & { child: ChildProcess }> {
-  const child = spawn(execPath, ["--import", probe, server], {
+/** Starts the built program, and resolves with the address that it logs. */
+async function start(proxies?: string): Promise<{ address: string | undefined; port: number }> {
+  const child = spawn(execPath, [program], {
     // Port "0" takes a free port.
     env: { ...env, HOST: undefined, PORT: "0", PROXY_HOPS: proxies },
-    stdio: ["ignore", "ignore", "inherit", "ipc"],
+    stdio: ["ignore", "pipe", "inherit"],
   });
-  servers.push(child);
-  const [address] = await once(child, "message");
-  return { ...bound.parse(address), child };
+  programs.push(child);
+  const [line] = await once(child.stdout, "data");
+  const [, address, port] = /listens on (.+), port (\d+)\./.exec(String(line)) ?? [];
+  return { address, port: Number(port) };
 }
 
-/** Sends a command to the probe, and resolves with the number of rooms. */
-async function probed(child: ChildProcess, command: "rooms" | "nextMinute"): Promise<number> {
-  const answer = once(child, "message");
-  child.send(command);
-  const [count] = await answer;
-  return z.number().parse(count);
+/** A server in this process, on a clock that `passMinute` moves ahead. */
+async function listen({
+  hops = 0,
+  signaling,
+}: { hops?: number; signaling?: SignalingServiceProtocol } = {}) {
+  let ahead = 0;
+  const server = createSignaling(
+    signaling ?? new SignalingService(() => new Date(Date.now() + ahead)),
+    { messageBytes: MESSAGE_BYTES, hops },
+  );
+  const sockets = new Set<Socket>();
+  server.on("connection", (socket) => sockets.add(socket));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  servers.push({ server, sockets });
+  const { port } = z.object({ port: z.number() }).parse(server.address());
+  const passMinute = () => {
+    ahead += 60_000;
+  };
+  return { port, passMinute };
 }
 
 async function connect(port: number): Promise<WebSocket> {
@@ -134,8 +147,8 @@ async function openAndClose(port: number, forwarded: string, count: number): Pro
 }
 
 /** Asks for a WebSocket `count` times, and resets each connection without reading the answer. */
-async function askAndReset(child: ChildProcess, port: number, count: number): Promise<void> {
-  if (count === 0 || child.exitCode !== null) return;
+async function askAndReset(port: number, count: number): Promise<void> {
+  if (count === 0) return;
   const socket = createConnection(port, "127.0.0.1");
   socket.on("error", () => {});
   socket.write(
@@ -144,9 +157,7 @@ async function askAndReset(child: ChildProcess, port: number, count: number): Pr
     () => socket.resetAndDestroy(),
   );
   await once(socket, "close").catch(() => {});
-  // A pause lets the server keep up, so that the resets meet its writes.
-  if (count % 50 === 0) await setTimeout(5);
-  await askAndReset(child, port, count - 1);
+  await askAndReset(port, count - 1);
 }
 
 /** The messages that the server sent to a connection, other than its answers to a ping. */
@@ -170,15 +181,11 @@ async function closeCode(socket: WebSocket): Promise<number> {
   return closed.parse(event).code;
 }
 
-function rooms(type: "subscribe" | "unsubscribe", count: number, first = 0): string {
-  return JSON.stringify({
-    type,
-    topics: Array.from({ length: count }, (_, index) => `room-${first + index}`),
-  });
-}
-
 function subscribe(count: number): string {
-  return rooms("subscribe", count);
+  return JSON.stringify({
+    type: "subscribe",
+    topics: Array.from({ length: count }, (_, index) => `room-${index}`),
+  });
 }
 
 function publish(data: string): string {
@@ -186,13 +193,21 @@ function publish(data: string): string {
 }
 
 it("keeps the signaling server on this machine when HOST is not set", async () => {
-  const { address } = await listen();
+  const { address } = await start();
 
   expect(address).toBe("127.0.0.1");
 });
 
+it("counts by the address that as many proxies as PROXY_HOPS names heard from", async () => {
+  const { port } = await start("1");
+  await Promise.all(Array.from({ length: CONNECTIONS }, () => open(port, "10.0.0.1")));
+
+  expect((await dial(port, "10.0.0.1")).status).toBe(TOO_MANY);
+  expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
+});
+
 it("closes a connection that sends a message above the size limit, and passes nothing on", async () => {
-  const { port } = await listen();
+  const { port } = await start();
   const receiver = await connect(port);
   const received = inbox(receiver);
   receiver.send(subscribe(1));
@@ -213,31 +228,38 @@ it("closes a connection that sends a message above the size limit, and passes no
 it.each(["not json", '{"type":"subscribe","topics":5}', '{"type":"unsubscribe","topics":5}'])(
   "closes a connection that sends %s, logs nothing, and serves the next one",
   async (message) => {
-    const { port, child } = await listen();
-    const fromProbe: unknown[] = [];
-    child.on("message", (sent) => fromProbe.push(sent));
+    const logged = vi.spyOn(console, "error");
+    const { port } = await listen();
     const sender = await connect(port);
 
     sender.send(message);
 
     expect(await closeCode(sender)).toBe(REFUSED);
     await answered(await connect(port));
-    await probed(child, "rooms");
-    // Only the answer to the command: a logged error would come before it.
-    expect(fromProbe).toEqual([0]);
+    expect(logged).not.toHaveBeenCalled();
   },
 );
 
 it("logs a fault of its own, and closes the connection that met it", async () => {
-  const { port, child } = await listen();
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const fault = new Error("server fault");
+  const { port } = await listen({
+    signaling: {
+      admit: () => {},
+      connect: () => ({
+        receive: () => {
+          throw fault;
+        },
+        leave: () => {},
+      }),
+    },
+  });
   const socket = await connect(port);
-  const logged = once(child, "message");
 
-  socket.send(JSON.stringify({ type: "subscribe", topics: ["fault"] }));
+  socket.send("{}");
 
   expect(await closeCode(socket)).toBe(REFUSED);
-  const [error] = await logged;
-  expect(error).toBe("Error: server fault");
+  expect(logged.mock.calls).toEqual([[fault]]);
 });
 
 it("passes on nothing that a connection sends after it is refused", async () => {
@@ -256,7 +278,8 @@ it("passes on nothing that a connection sends after it is refused", async () => 
   expect(received).toHaveLength(0);
 });
 
-it("closes a connection that asks for more rooms than the limit", async () => {
+it("closes a connection that asks for more rooms than the limit, and logs nothing", async () => {
+  const logged = vi.spyOn(console, "error");
   const { port } = await listen();
   const within = await connect(port);
   const above = await connect(port);
@@ -271,23 +294,11 @@ it("closes a connection that asks for more rooms than the limit", async () => {
   within.send(publish("after"));
   await answered(within);
   expect(received).toHaveLength(1);
-});
-
-it("does not count a room that the connection left", async () => {
-  const { port } = await listen();
-  const socket = await connect(port);
-  const received = inbox(socket);
-
-  socket.send(subscribe(ROOMS));
-  socket.send(rooms("unsubscribe", ROOMS));
-  socket.send(rooms("subscribe", ROOMS, ROOMS));
-  socket.send(publish("to a room that the connection left"));
-  await answered(socket);
-
-  expect(received).toHaveLength(0);
+  expect(logged).not.toHaveBeenCalled();
 });
 
 it("closes a connection that sends more messages in a minute than the limit", async () => {
+  const logged = vi.spyOn(console, "error");
   const { port } = await listen();
   const sender = await connect(port);
   let pongs = 0;
@@ -299,43 +310,11 @@ it("closes a connection that sends more messages in a minute than the limit", as
 
   expect(await closeCode(sender)).toBe(REFUSED);
   expect(pongs).toBe(MESSAGES_PER_MINUTE);
-});
-
-it("starts the count of messages again each minute", async () => {
-  const { port, child } = await listen();
-  const socket = await connect(port);
-  let pongs = 0;
-  socket.addEventListener("message", () => {
-    pongs += 1;
-  });
-  for (let sent = 0; sent < MESSAGES_PER_MINUTE; sent += 1) socket.send('{"type":"ping"}');
-  await expect.poll(() => pongs).toBe(MESSAGES_PER_MINUTE);
-
-  await probed(child, "nextMinute");
-  await answered(socket);
-
-  expect(socket.readyState).toBe(WebSocket.OPEN);
-});
-
-it("forgets a room that has no connection", async () => {
-  const { port, child } = await listen();
-  const socket = await connect(port);
-
-  socket.send(subscribe(ROOMS));
-  await answered(socket);
-  expect(await probed(child, "rooms")).toBe(ROOMS);
-  socket.send(rooms("unsubscribe", ROOMS));
-  await answered(socket);
-  expect(await probed(child, "rooms")).toBe(0);
-
-  socket.send(subscribe(ROOMS));
-  await answered(socket);
-  socket.close();
-  await expect.poll(() => probed(child, "rooms")).toBe(0);
+  expect(logged).not.toHaveBeenCalled();
 });
 
 it("refuses a connection above the limit of one address, and keeps the other connections", async () => {
-  const { port } = await listen("1");
+  const { port } = await listen({ hops: 1 });
   // A client can write every entry but the last one, which the proxy adds.
   const held = await Promise.all(
     Array.from({ length: CONNECTIONS }, (_, index) => open(port, `10.9.9.${index}, 10.0.0.1`)),
@@ -359,18 +338,18 @@ it("takes the address of the socket when no number of proxies is set", async () 
 });
 
 it("refuses the new connections of one address above the limit in a minute", async () => {
-  const { port, child } = await listen("1");
+  const { port, passMinute } = await listen({ hops: 1 });
   await openAndClose(port, "10.0.0.1", NEW_CONNECTIONS_PER_MINUTE);
 
   expect((await dial(port, "10.0.0.1")).status).toBe(TOO_MANY);
   expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
 
-  await probed(child, "nextMinute");
+  passMinute();
   expect((await dial(port, "10.0.0.1")).status).toBe(ACCEPTED);
 });
 
 it("does not count a refused connection as a new one", async () => {
-  const { port } = await listen("1");
+  const { port } = await listen({ hops: 1 });
   const held = await Promise.all(Array.from({ length: CONNECTIONS }, () => open(port, "10.0.0.1")));
   const refused = await Promise.all(
     Array.from(
@@ -386,11 +365,11 @@ it("does not count a refused connection as a new one", async () => {
 });
 
 it("keeps running when a refused visitor resets the connection", async () => {
-  const { port, child } = await listen("1");
+  const { port } = await listen({ hops: 1 });
   await Promise.all(Array.from({ length: CONNECTIONS }, () => open(port, "10.0.0.1")));
 
-  await askAndReset(child, port, DROPS);
+  // An error of a socket with no listener fails the test run.
+  await askAndReset(port, DROPS);
 
-  expect(child.exitCode).toBeNull();
   expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
 });

@@ -3,15 +3,15 @@ FROM ghcr.io/jdx/mise:2026.10.11-debian AS tools
 WORKDIR /app
 
 COPY mise.toml package.json aube-lock.yaml ./
-COPY patches ./patches
 
 # The other tools in mise.toml measure debt and build the docs site; the build needs these two.
 RUN mise trust && mise install aube node
 
 FROM tools AS deps
 
-# The signaling server and the save service run from node_modules and need no
-# build tools. aube links packages to a cache outside /app unless the global
+# The signaling server and the save service load their packages from
+# node_modules and need no build tools. aube links packages to a cache
+# outside /app unless the global
 # store is off.
 RUN mise exec -- aube install --prod --frozen-lockfile --disable-global-virtual-store
 
@@ -26,7 +26,7 @@ COPY src ./src
 # A set VITE_SIGNALING_URL points the bundle at a signaling server on another
 # host. Unset, the page uses /signaling on its own address.
 ARG VITE_SIGNALING_URL
-RUN mise run build && mise run service:build
+RUN mise run build && mise run service:build && mise run signaling:build
 
 # Keep this version in sync with `node` in mise.toml.
 FROM node:26.15.1-alpine AS runtime
@@ -46,6 +46,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist /srv
 COPY --from=build /app/dist-service ./dist-service
+COPY --from=build /app/dist-signaling ./dist-signaling
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY docker/start.sh ./start.sh
 
