@@ -159,6 +159,8 @@ input.editing {
 .layer {
   position: fixed;
   inset: auto;
+  /* A long menu or panel scrolls inside the page. */
+  max-height: calc(100svh - 16px);
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
@@ -259,13 +261,10 @@ input.editing {
   flex-direction: column;
   gap: 12px;
   width: 300px;
-  /* A long panel scrolls inside the page. */
-  max-height: calc(100svh - 16px);
-  overflow-y: auto;
   padding: 16px;
 }
 
-/* One setting: what it is and its state, then its button. */
+/* A text, then its buttons. */
 .row {
   display: flex;
   align-items: center;
@@ -273,11 +272,22 @@ input.editing {
   gap: 12px;
 }
 
-.row + .row,
-.row + p + .row,
-.panel > button + .row {
+.row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* One setting of the account, below the line that divides it from what comes before. */
+.setting {
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+.setting,
+.passkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .panel h2 {

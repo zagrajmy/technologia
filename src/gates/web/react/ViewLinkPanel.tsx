@@ -211,7 +211,7 @@ function ViewLinkName({
   // An owner who lost the right can still take a name away.
   if (!access || (!access.namesViewLinks && viewName === null)) return null;
   if (access.nickname === null) {
-    return <p>To give this link a name, first choose a nickname under “Logged in”.</p>;
+    return <p>To give this link a name, first choose a nickname under “Account”.</p>;
   }
   if (!library || library.viewToken === null) {
     return (
