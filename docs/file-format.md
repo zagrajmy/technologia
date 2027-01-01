@@ -70,8 +70,8 @@ colour of six digits: `"#2f9e44"`. The `"device"` preset ignores these fields.
 | `background` | string | The canvas.                                      |
 | `node`       | string | The fill of a node.                              |
 | `text`       | string | The text and the outline of a node.              |
-| `link`       | string | The links and the grid.                          |
-| `ink`        | string | The headings, the notes and the next-step links. |
+| `link`       | string | The lines and the grid.                          |
+| `ink`        | string | The headings, the notes and the next-step lines. |
 | `selected`   | string | The selected node.                               |
 | `requires`   | string | The nodes that the selected node requires.       |
 | `unlocks`    | string | The nodes that the selected node unlocks.        |
@@ -188,7 +188,7 @@ An edge says that one node is a prerequisite of another.
 The import checks that each field above is present and has the right type, and
 fails when one does not. It does not check the rules below, and a file that
 breaks one still imports, so the file must follow them. After the import, the app
-hides the links that break rule 4 and removes the links that break rules 5 and 9. It follows a reference that names a reference to the node at the end. It shows a reference as "Missing node" when the end is missing. When a reference names a node of its own category, it removes the reference, and the links out of the reference start at that node instead. When a chain of references ends in the category of its first reference, it turns the last reference of the chain back into an empty node. When references
+hides the lines that break rule 4 and removes the lines that break rules 5 and 9. It follows a reference that names a reference to the node at the end. It shows a reference as "Missing node" when the end is missing. When a reference names a node of its own category, it removes the reference, and the lines out of the reference start at that node instead. When a chain of references ends in the category of its first reference, it turns the last reference of the chain back into an empty node. When references
 name each other in a ring, it turns one of them back into an empty node.
 
 1. **Ids are object keys.** Use short lowercase words with hyphens:
@@ -198,16 +198,16 @@ name each other in a ring, it turns one of them back into an empty node.
 3. **An edge id is `source>target`.** The edge from `spark` to `fireball` has
    the id `"spark>fireball"`.
 4. **An edge stays in one category.** `source` and `target` are node ids of
-   the category that holds the edge. The app hides a link that misses a node,
+   the category that holds the edge. The app hides a line that misses a node,
    and an export leaves it out.
 5. **No loops.** A node never leads back to itself, directly or through other
-   nodes. The app removes one link of each loop it finds.
+   nodes. The app removes one line of each loop it finds.
 6. **A node's label ids exist** in the file's `labels`.
 7. **A node may have several prerequisites** and may unlock several nodes.
 8. **A reference names a node of another category** that is in the file or
    already in the library, and that is not a reference itself.
 9. **A reference is never the `target` of an edge.** It can only be the
-   `source`. The app removes a link that ends on a reference.
+   `source`. The app removes a line that ends on a reference.
 
 Import replaces by id. A category, label or text in the file overwrites the one with
 the same id in the library, and adds it when the id is new. Use new ids to add
@@ -222,7 +222,7 @@ anywhere.
 
 - Put a prerequisite above the node it unlocks: `y` grows by 140 per step.
 - Put nodes of the same step side by side: `x` grows by 240 per node.
-- Centre a node under its prerequisites where you can, so that links cross
+- Centre a node under its prerequisites where you can, so that lines cross
   less.
 - Leave 400 or more between two separate trees in one category.
 - Put the heading of a tree 80 above its top node. Put a note beside the node

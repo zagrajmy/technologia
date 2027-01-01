@@ -22,12 +22,12 @@ The name comes from the "Technologia!" meme.
 ## What it does
 
 - **Trees.** Add nodes to a canvas and link each prerequisite to the node it
-  unlocks. The app refuses a link that would close a loop.
+  unlocks. The app refuses a line that would close a loop.
 - **Categories.** A category is one canvas. A node can require a node of
   another category.
 - **Labels and next steps.** Give a node a label, such as "owned by Rahul".
   Click the label, and the canvas highlights every node you can reach next.
-- **Sharing.** A share link lets other people change the library with you,
+- **Sharing.** An invite link lets other people change the library with you,
   live.
 - **Files.** Export a library to a JSON file and import it again. A language
   model can write a whole tree in the

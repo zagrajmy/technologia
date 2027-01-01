@@ -1,6 +1,9 @@
+import type { Act } from "./useSaveService";
+
 import { useOverlays } from "./overlays";
 import { useAskLabel } from "./questions";
 import { useServices } from "./services";
+import { Button } from "./ui/button";
 
 /** Gives a function that shows a new set of recovery codes. The codes show this one time. */
 export function useShowCodes() {
@@ -34,7 +37,7 @@ export function useShowCodes() {
 }
 
 /** Gives a function that asks for a label, signs a person up and shows their recovery codes. */
-export function useSignUp() {
+function useSignUp() {
   const { login } = useServices();
   const showCodes = useShowCodes();
   const askLabel = useAskLabel();
@@ -44,4 +47,20 @@ export function useSignUp() {
     const codes = await login.create(label);
     if (codes) await showCodes(codes);
   };
+}
+
+/** The two ways in for a person who is not logged in. */
+export function LoginActions({ busy, act }: { busy: boolean; act: Act }) {
+  const { login } = useServices();
+  const signUp = useSignUp();
+  return (
+    <div className="panel-actions">
+      <Button disabled={busy} onClick={() => act(() => login.login())}>
+        Log in
+      </Button>
+      <Button variant="outline" disabled={busy} onClick={() => act(signUp)}>
+        Sign up
+      </Button>
+    </div>
+  );
 }

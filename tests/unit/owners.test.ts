@@ -484,7 +484,7 @@ describe("OwnerService", () => {
     await service.setNickname(first.owner.id, "calm-otter-7");
     const refusal = service.setNickname(second.owner.id, "CALM-otter-7");
     await expect(refusal).rejects.toThrow(
-      new NicknameError("Another owner has this nickname. Choose another one."),
+      new NicknameError("Another person has this nickname. Choose another one."),
     );
     await expect(refusal).rejects.toBeInstanceOf(NicknameError);
     expect((await service.access(second.owner.id)).nickname).toBeNull();

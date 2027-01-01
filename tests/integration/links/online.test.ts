@@ -92,7 +92,7 @@ it("saves over the copy it saw, and is refused after another device saved", asyn
 
   const refusal = saved.save("lib", "Mine", first, FILE);
   await expect(refusal).rejects.toThrow(
-    new StaleCopyError("The saved copy changed on another device. Save again to see the changes."),
+    new StaleCopyError("The online copy changed on another device. Save again to see the changes."),
   );
   await expect(refusal).rejects.toBeInstanceOf(StaleCopyError);
   expect((await saved.load("lib"))?.file.labels).toEqual({});
@@ -245,7 +245,7 @@ it("refuses a library above one megabyte", async () => {
   const label = { name: "x".repeat(1024 * 1024), sign: "", colour: "" };
   const refusal = saved.save("lib", "Mine", null, { ...FILE, labels: { big: label } });
   await expect(refusal).rejects.toThrow(
-    new SaveLimitError("This library is too large for the save service."),
+    new SaveLimitError("This library is too large to save online."),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
 });

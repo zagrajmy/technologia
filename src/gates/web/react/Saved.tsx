@@ -5,6 +5,7 @@ import { type LoadMode, type ListedLibraryDTO, type ReviewDTO } from "../../../p
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { Changes, useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
+import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 import { ViewLinkStep } from "./ViewLinkPanel";
 
@@ -17,7 +18,7 @@ export function useSavedItems(): MenuItem[] {
   if (!owner) return [];
   return [
     { label: "Save online", separated: true, onSelect: save },
-    { label: "Saved libraries…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
+    { label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
   ];
 }
 
@@ -53,17 +54,20 @@ export function SavedPanel() {
   if (!saved) {
     return (
       <div className="panel">
-        <h2>Saved libraries</h2>
-        <p>Asking the save service…</p>
+        <h2>Online copies</h2>
+        <p>Loading…</p>
       </div>
     );
   }
 
   return (
     <div className="panel">
-      <h2>Saved libraries</h2>
+      <h2>Online copies</h2>
       {saved.length === 0 && (
-        <p>Nothing is saved yet. Choose “Save online” in the library menu to save the open one.</p>
+        <p>
+          You have no online copy yet. Choose “Save online” in the library menu to save the open
+          library.
+        </p>
       )}
       <ul className="saved-list">
         {saved.map((library) => (
@@ -127,9 +131,9 @@ function SavedRow({
   };
 
   const cancel = (
-    <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
+    <Button variant="outline" disabled={busy} onClick={() => setStep(IDLE)}>
       Cancel
-    </button>
+    </Button>
   );
 
   return (
@@ -137,42 +141,45 @@ function SavedRow({
       <span className="saved-name">{title}</span>
       {step.kind === "idle" && (
         <div className="panel-actions">
-          <button
-            type="button"
+          <Button
+            variant="outline"
             disabled={busy}
             aria-label={`Load ${title}`}
             onClick={() => (onDevice ? setStep({ kind: "load" }) : load("replace", null))}
           >
             Load
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
             disabled={busy}
             aria-label={`View link of ${title}`}
             onClick={() => setStep({ kind: "viewLink" })}
           >
             {library.viewToken === null ? "View link" : "View link: on"}
-          </button>
-          <button
-            type="button"
-            className="danger"
+          </Button>
+          <Button
+            variant="destructive"
             disabled={busy}
             aria-label={`Delete ${title}`}
             onClick={() => setStep({ kind: "delete" })}
           >
             Delete
-          </button>
+          </Button>
         </div>
       )}
       {step.kind === "load" && (
         <>
           <p>This device holds a copy of this library. What do you want to do?</p>
-          <button type="button" className="primary" disabled={busy} onClick={startReview}>
+          <Button disabled={busy} onClick={startReview}>
             Replace the copy on this device
-          </button>
-          <button type="button" disabled={busy} onClick={() => answer(() => load("copy", null))}>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => answer(() => load("copy", null))}
+          >
             Add a new library
-          </button>
+          </Button>
           {cancel}
         </>
       )}
@@ -181,21 +188,16 @@ function SavedRow({
       )}
       {step.kind === "delete" && (
         <>
-          <p>The saved copy goes for good. The copy on this device stays.</p>
-          <button
-            type="button"
-            className="primary danger"
-            disabled={busy}
-            onClick={() => answer(remove)}
-          >
-            Delete saved library
-          </button>
+          <p>The online copy goes for good. The copy on this device stays.</p>
+          <Button variant="destructive" disabled={busy} onClick={() => answer(remove)}>
+            Delete the online copy
+          </Button>
           {cancel}
         </>
       )}
       {step.kind === "review" && step.found.changes.length === 0 && (
         <>
-          <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
+          <p>The copy on this device matches the online copy. Nothing is loaded.</p>
           {cancel}
         </>
       )}
@@ -203,14 +205,12 @@ function SavedRow({
         <>
           <p>The load changes this in the copy on this device:</p>
           <Changes changes={step.found.changes} />
-          <button
-            type="button"
-            className="primary"
+          <Button
             disabled={busy}
             onClick={() => answer(() => load("replace", step.found.revision))}
           >
             Replace the copy on this device
-          </button>
+          </Button>
           {cancel}
         </>
       )}

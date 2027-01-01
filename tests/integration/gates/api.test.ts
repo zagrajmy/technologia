@@ -509,7 +509,7 @@ it("takes a library of one megabyte and answers 413 to one byte more", async () 
     body: padded(1024 * 1024 + 1),
   });
   expect(large.status).toBe(413);
-  expect(await large.json()).toEqual({ error: "This library is too large for the save service." });
+  expect(await large.json()).toEqual({ error: "This library is too large to save online." });
 });
 
 it("keeps the small limit for a body that is not a save", async () => {
@@ -598,7 +598,7 @@ describe("bad input", () => {
     const answer = await save("x".repeat(201));
     expect(answer.status).toBe(413);
     expect(await answer.json()).toEqual({
-      error: "The id of this library is too long for the save service.",
+      error: "The id of this library is too long to save online.",
     });
   });
 

@@ -79,7 +79,7 @@ it("refuses a save when the store holds a copy that the device did not see", asy
   const { service } = setupSaved("stale");
   const refusal = service.save("owner", "lib1", "Mine", "old", "{}");
   await expect(refusal).rejects.toThrow(
-    new StaleCopyError("The saved copy changed on another device. Save again to see the changes."),
+    new StaleCopyError("The online copy changed on another device. Save again to see the changes."),
   );
   await expect(refusal).rejects.toBeInstanceOf(StaleCopyError);
 });
@@ -89,7 +89,7 @@ it("refuses a save past the hundred libraries of an owner", async () => {
   const refusal = service.save("owner", "lib1", "Mine", null, "{}");
   await expect(refusal).rejects.toThrow(
     new SaveLimitError(
-      "You keep 100 saved libraries, and that is the most. Delete one, then save again.",
+      "You keep 100 online copies, and that is the most. Delete one, then save again.",
     ),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
@@ -99,9 +99,7 @@ it("refuses a save past the ten megabytes of an owner", async () => {
   const { service } = setupSaved("too-large");
   const refusal = service.save("owner", "lib1", "Mine", null, "{}");
   await expect(refusal).rejects.toThrow(
-    new SaveLimitError(
-      "Your saved libraries can take 10 MB together. Delete one, then save again.",
-    ),
+    new SaveLimitError("Your online copies can take 10 MB together. Delete one, then save again."),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
 });
@@ -120,7 +118,7 @@ it("refuses a library whose stored text is over one megabyte", async () => {
   files.parse.mockReturnValue(fileOf(MEGABYTE + 1));
   const refusal = service.save("owner", "lib1", "Mine", null, "{}");
   await expect(refusal).rejects.toThrow(
-    new SaveLimitError("This library is too large for the save service."),
+    new SaveLimitError("This library is too large to save online."),
   );
   await expect(refusal).rejects.toBeInstanceOf(SaveLimitError);
   expect(store.save).not.toHaveBeenCalled();
@@ -290,7 +288,7 @@ it("refuses to save a library whose id is longer than 200 letters", async () => 
   const { service, store } = setupSaved();
   await service.save("owner", "x".repeat(200), "Mine", null, "text");
   await expect(service.save("owner", "x".repeat(201), "Mine", null, "text")).rejects.toThrow(
-    new SaveLimitError("The id of this library is too long for the save service."),
+    new SaveLimitError("The id of this library is too long to save online."),
   );
   expect(store.save).toHaveBeenCalledOnce();
 });

@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning].
 - The command menu lists the actions of a selected text: **Edit text**, the
   change between a heading and a note, and **Delete text**. Click a text to
   select it. A new heading or note starts selected.
-- **End every other login** under **Logged in** ends the logins of an owner in
-  every other browser.
+- **Log out every other browser** under **Logged in** ends every login of an
+  owner except the one in use.
 
 ### Changed
 
@@ -39,6 +39,15 @@ and this project adheres to [Semantic Versioning].
   again. A login from before the upgrade counts as an older one.
 - New recovery codes and a removed passkey end every other login of the owner.
 - A browser that logs in again ends the login that it held.
+- The app uses one word for each thing. A saved library is an **online
+  copy**, and the library menu shows **Online copies…**. The line between two
+  nodes is a **line**, so a link is always an address. The link of the
+  **Share** panel is an **invite link**. A passkey has a name, not a label.
+  **Copy to this device** replaces **Copy to my libraries**. A copy that a
+  load or a view link adds is named "(copy)", not "(saved copy)".
+- The interface uses five text sizes, three corner radii and one spacing
+  scale. Every action button has the same look, and the buttons that remove
+  something are red. Small icons replace the text characters in the menus.
 
 ### Fixed
 
@@ -65,6 +74,8 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- **Copy link** shows a message when the browser refuses to copy the link.
+  Before, nothing changed on the screen.
 
 ### Security
 

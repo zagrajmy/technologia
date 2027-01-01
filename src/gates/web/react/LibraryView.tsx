@@ -83,7 +83,9 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
                   <h2>Nothing here yet</h2>
                   {editable ? (
                     <>
-                      <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+                      <p>
+                        A category is one canvas. Each group of nodes that lines join is a tree.
+                      </p>
                       <NewCategoryButton />
                     </>
                   ) : (
@@ -108,11 +110,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
 /** The button of a library with no category. Only an editable page shows it. */
 function NewCategoryButton() {
   const newCategory = useNewCategory();
-  return (
-    <button type="button" className="primary" onClick={newCategory}>
-      New category
-    </button>
-  );
+  return <Button onClick={newCategory}>New category</Button>;
 }
 
 const SIDE_PANEL_LABEL = "Labels and the selected node";
@@ -150,7 +148,7 @@ function PhoneHeader() {
         </span>
       </Button>
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-        <SheetContent side="bottom" className="max-h-[80svh] gap-5 overflow-y-auto p-4 text-base">
+        <SheetContent side="bottom" className="max-h-[80svh] gap-6 overflow-y-auto p-4 text-base">
           <SheetHeader className="sr-only">
             <SheetTitle>{SIDE_PANEL_LABEL}</SheetTitle>
           </SheetHeader>

@@ -31,22 +31,22 @@ A category is one canvas. Click a category in the sidebar to open it.
 
 --8<-- "docs/index.md:trees"
 
-## Links
+## Lines
 
-A link says that one node is a prerequisite of another.
+A line says that one node is a prerequisite of another.
 
-- To add a link, drag from the bottom dot of the prerequisite to the top dot
+- To add a line, drag from the bottom dot of the prerequisite to the top dot
   of the node it unlocks.
-- You can also drag a node next to another node. A dashed line shows the link
-  the app offers: the upper node becomes the prerequisite. Drop the node to
-  add the link, or move it away to add none.
-- To remove a link, right-click it and choose **Remove this link**. You can
+- You can also drag a node next to another node. The app offers a line and
+  shows it dashed: the upper node becomes the prerequisite. Drop the node to
+  add the line, or move it away to add none.
+- To remove a line, right-click it and choose **Remove this line**. You can
   also select it and press Delete or Backspace.
 
 A node may have several prerequisites and may unlock several nodes.
 --8<-- "docs/index.md:loops"
-The app hides a link while one of its nodes is missing. When you share a
-library, a link can arrive before its node. The link shows once the node arrives.
+The app hides a line while one of its nodes is missing. When you share a
+library, a line can arrive before its node. The line shows once the node arrives.
 
 ## References
 
@@ -57,8 +57,8 @@ from "Combat".
 - To add a reference, right-click the node that requires it and choose
   **Require a node of another category…**. Then type the name of the node
   of the other category and choose it. The reference goes above the node
-  that requires it, with a link between the two.
-- To add a reference without a link, right-click the canvas and choose **New
+  that requires it, with a line between the two.
+- To add a reference without a line, right-click the canvas and choose **New
   reference to another category…**.
 - To make such a reference a prerequisite, drag from its bottom dot to the
   top dot of the node that requires it. A reference has no top dot: add the
@@ -71,7 +71,7 @@ from "Combat".
 
 When two categories each hold a copy of the same node, merge the copies. One
 copy stays the original. The other copy becomes a reference to it and keeps
-its place and the links from it.
+its place and the lines from it.
 
 - Right-click the copy that stays and choose **Merge a duplicate into this
   node…**. Then choose the other copy.
@@ -83,10 +83,10 @@ categories. The original keeps its name. It gains the labels of the other
 copy, and each paragraph of its description that the original does not have.
 Each reference to the other copy now leads to the original. A reference to
 the other copy in the category of the original goes away, and the original
-takes the links from it. A link that would close a loop is dropped.
+takes the lines from it. A line that would close a loop is dropped.
 
 The app refuses the merge when the copy that becomes a reference has
-prerequisites. Remove those links first, or keep that copy as the original.
+prerequisites. Remove those lines first, or keep that copy as the original.
 
 A reference has a dashed border. It shows the name, the labels and the shape
 of the original, and you change them only on the original. The next-steps highlight
@@ -130,7 +130,7 @@ canvas menu has the same command: **Arrange nodes to fit the view**.
 
 Click a node to select it. The canvas gives one colour to the selected node,
 a second colour to the nodes it requires and a third colour to the nodes it
-unlocks. The links between them take the same colours.
+unlocks. The lines between them take the same colours.
 
 The right bar shows the details of the selected node:
 
@@ -267,32 +267,32 @@ library menu shows two more commands once you are logged in.
 
 - To save the open library, choose **Save online**. When a copy is already
   saved online, the save puts the whole library in its place. The app first
-  lists what the save changes in the saved copy, and you confirm or cancel.
+  lists what the save changes in the online copy, and you confirm or cancel.
   Nothing is saved in the background: you start every save.
-- To see what is saved, choose **Saved libraries…**. Each saved library has
+- To see what is saved, choose **Online copies…**. Each online copy has
   **Load**, **View link** and **Delete**. The button reads **View link: on**
   while the link is on.
-- **Load** opens the saved library. When your device holds a copy of that
+- **Load** opens the online copy. When your device holds a copy of that
   library, the app asks what to do. **Replace the copy on this device** opens
-  that copy and lists what the load changes in it. Confirm, and the saved
-  library takes its place. **Add a new library** keeps both, and gives the
+  that copy and lists what the load changes in it. Confirm, and the online
+  copy takes its place. **Add a new library** keeps both, and gives the
   new one another name.
-- **Delete** removes the saved copy. The copy on your device stays.
+- **Delete** removes the online copy. The copy on your device stays.
 
 The list shows the library name, the theme, and each category, node,
-reference, text, link and label that is added, changed or removed. A change
+reference, text, line and label that is added, changed or removed. A change
 to a saved theme shows as the theme. A category that
-only one copy holds is one line. When the two copies are the same, the app
+only one copy holds is one row. When the two copies are the same, the app
 says so and replaces nothing.
 
 When another device saved the library after your device last saved or loaded
 it, the list of a save says so. The save then replaces the work from that
-device. The app refuses a save or a load when the saved copy changes
+device. The app refuses a save or a load when the online copy changes
 after it made the list. It also refuses when the copy on your device changes
 after the list. Start again to see the new list. The app does
 not merge two copies.
 
-One saved library can take 1 MB. One owner can keep 100 saved libraries, and
+One online copy can take 1 MB. You can keep 100 online copies, and
 10 MB in total.
 
 Log in with the same passkey on a second device, and load the library there.
@@ -301,14 +301,14 @@ Log in with the same passkey on a second device, and load the library there.
 
 A passkey can be lost with its device. Two things keep your access.
 
-- **Recovery codes.** When you sign up, the app asks for a label for your
+- **Recovery codes.** When you sign up, the app asks for a name for your
   passkey, then shows eight codes one time.
   Keep them in a safe place. To log in with no passkey, click **Log in**, type
   one code and click **Use the code**. Each code works once.
 - **More passkeys.** Click **Logged in**, then **Add a passkey**, on each
-  device that you use. The app asks for a label first, such as "Phone". You
-  can leave the label empty. The list shows each passkey with its label and
-  the day you made it. **Label** changes the label. **Remove** deletes a
+  device that you use. The app asks for a name first, such as "Phone". You
+  can leave the name empty. The list shows each passkey with its name and
+  the day you made it. **Rename** changes the name. **Remove** deletes a
   passkey that you no longer have. The last passkey has no **Remove** button.
 
 **Make new recovery codes** under **Logged in** gives a new set. The old set
@@ -318,7 +318,7 @@ again.
 ### End the logins of another person
 
 A login lasts 30 days in each browser. If another person can have one of your
-logins, click **Logged in**, then **End every other login**. Only the browser
+logins, click **Logged in**, then **Log out every other browser**. Only the browser
 that you use stays logged in. New recovery codes and a removed passkey also end
 every other login.
 
@@ -331,7 +331,7 @@ recovery code. That login spends the code.
 
 A nickname is a name that the public sees for you. The page of each of your
 view links shows it as **Curated by**. You need no nickname: without one, the
-page names no curator. A nickname never logs you in.
+page shows no name. A nickname never logs you in.
 
 1. Click **Logged in** in the sidebar.
 2. Under **Nickname**, click **Choose a nickname**.
@@ -350,13 +350,13 @@ To change the nickname, click **Change the nickname**. To have none, save an
 empty one. Another owner can then take the nickname that you left. Without a
 nickname, your [named view links](#name-a-view-link) lose their names.
 
-### Show a saved library with a view link
+### Show an online copy with a view link
 
-A view link shows a saved library to everyone who has the link. They need no
-login, and they cannot change the saved copy.
+A view link shows the online copy of a library to everyone who has the link.
+They need no login, and they cannot change the online copy.
 
 1. Open the library and click **Share** in the sidebar.
-2. Under **Show this library to anyone**, click **Save and make a view
+2. Under **View link**, click **Save and make a view
    link**. The button saves the library online and turns the link on.
 3. Click **Copy link** and send the link.
 
@@ -364,33 +364,33 @@ Before you log in, the panel shows **Log in** and **Sign up** in place of
 that button. When the library is already saved online, the button reads
 **Turn on the view link**, and it saves nothing.
 
-The link shows the copy of your last save. To show your later changes, click
+The link shows the online copy. To show your later changes, click
 **Save again** in the panel. The app lists what the save changes, and you
 confirm or cancel.
 
-**Saved libraries…** in the library menu has the same link: click **View
+**Online copies…** in the library menu has the same link: click **View
 link** beside a library. Use it for a library that is not open.
 
 The page of the link shows the library as the app shows it: the sidebar with
 the pinned board and every category, the labels, the details of a node, and
 the search. Under the library name it shows your
-[nickname](#take-a-public-nickname) as the curator, when you have one. It
+[nickname](#take-a-public-nickname) after **Curated by**, when you have one. It
 shows no login and no **Share**. A visitor cannot add, change
-or delete a node, a link, a text, a label or a category.
+or delete a node, a line, a text, a label or a category.
 
 A visitor can move things on that page. They drag a node or a text, and
 **Arrange to fit** arranges a category. **Theme…** in the sidebar changes the
 theme. Only the visitor sees these changes, and the page saves none of them:
 they end when the visitor leaves or reloads the page.
 
-**Copy to my libraries** in the sidebar of that page puts a copy of the
+**Copy to this device** in the sidebar of that page puts a copy of the
 library on the device of the visitor, where they can change it. The copy
 holds the library as the page shows it, with the moves and the theme of the
 visitor.
 
 To end the link, click **Turn off the view link**. The address then shows
 that nothing is there. A link that you turn on later has a new address. The
-link also ends when you delete the saved library.
+link also ends when you delete the online copy.
 
 The service answers 60 requests for view links from one network address in a
 minute. All the IPv6 addresses of one network count as one address.

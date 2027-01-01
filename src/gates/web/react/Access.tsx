@@ -5,6 +5,7 @@ import { useOverlays } from "./overlays";
 import { askUntilTaken, useAskLabel, useAskNickname } from "./questions";
 import { useServices } from "./services";
 import { useShowCodes } from "./signup";
+import { Button } from "./ui/button";
 import { useSaveService, type Act } from "./useSaveService";
 
 /** The nickname, the passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
@@ -34,12 +35,12 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
 
   const change = (action: () => Promise<unknown>) => act(action, refresh);
 
-  if (!access) return <p>Asking the save service…</p>;
+  if (!access) return <p>Loading…</p>;
   if (access === "failed") {
     return (
-      <button type="button" disabled={busy} onClick={() => act(refresh)}>
-        Ask the save service again
-      </button>
+      <Button variant="outline" disabled={busy} onClick={() => act(refresh)}>
+        Try again
+      </Button>
     );
   }
 
@@ -69,7 +70,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     change(async () => {
       const agreed = await confirm({
         title: "Remove this passkey?",
-        body: "The device that holds it can no longer log you in. Every other login of yours ends.",
+        body: "The device that holds it can no longer log you in. You are logged out in every other browser.",
         action: "Remove",
         danger: true,
       });
@@ -80,7 +81,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     change(async () => {
       const agreed = await confirm({
         title: "Make new recovery codes?",
-        body: "The codes that you have now stop working. Every other login of yours ends.",
+        body: "The codes that you have now stop working. You are logged out in every other browser.",
         action: "Make new codes",
       });
       if (agreed) await showCodes(await login.newCodes());
@@ -89,7 +90,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const endOthers = () =>
     change(async () => {
       await login.endOtherLogins();
-      toast("Every other login ended.");
+      toast("You are logged out in every other browser.");
     });
 
   return (
@@ -97,19 +98,19 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       <h3>Nickname</h3>
       <p>
         {access.nickname === null
-          ? "You have no nickname, so your view links name no curator."
-          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees this curator name.`}
+          ? "You have no nickname, so your view links show no name."
+          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees it.`}
       </p>
       {access.namesViewLinks && (
         <p>
           The address of a named view link holds your nickname. When you change the nickname, the
-          old address stops working, and another owner can take the old nickname and the address.
+          old address stops working, and another person can take the old nickname and the address.
           When you remove the nickname, your view links lose their names.
         </p>
       )}
-      <button type="button" disabled={busy} onClick={rename}>
+      <Button variant="outline" disabled={busy} onClick={rename}>
         {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
-      </button>
+      </Button>
       <h3>Passkeys</h3>
       <ul className="saved-list">
         {access.passkeys.map((passkey) => {
@@ -118,50 +119,49 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
             <li key={passkey.id}>
               <span>{title}</span>
               <div className="panel-actions">
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   disabled={busy}
-                  aria-label={`Change the label of: ${title}`}
+                  aria-label={`Rename: ${title}`}
                   onClick={() => relabel(passkey.id, passkey.label)}
                 >
-                  Label
-                </button>
+                  Rename
+                </Button>
                 {/* The last passkey stays, so it has no button to remove it. */}
                 {access.passkeys.length > 1 && (
-                  <button
-                    type="button"
-                    className="danger"
+                  <Button
+                    variant="destructive"
                     disabled={busy}
                     aria-label={`Remove: ${title}`}
                     onClick={() => remove(passkey.id)}
                   >
                     Remove
-                  </button>
+                  </Button>
                 )}
               </div>
             </li>
           );
         })}
       </ul>
-      <button type="button" disabled={busy} onClick={add}>
+      <Button variant="outline" disabled={busy} onClick={add}>
         Add a passkey
-      </button>
+      </Button>
       <h3>Recovery codes</h3>
       <p>
         {access.codes === 1 ? "1 code still works." : `${access.codes} codes still work.`} A code
         logs you in when you have no passkey.
       </p>
-      <button type="button" disabled={busy} onClick={renew}>
+      <Button variant="outline" disabled={busy} onClick={renew}>
         Make new recovery codes
-      </button>
-      <h3>Other logins</h3>
+      </Button>
+      <h3>Other browsers</h3>
       <p>
-        A login lasts 30 days in each browser. If another person can have one of your logins, end
-        every login but this one.
+        A login lasts 30 days in each browser. If another person can have one of your logins, log
+        out every other browser.
       </p>
-      <button type="button" disabled={busy} onClick={endOthers}>
-        End every other login
-      </button>
+      <Button variant="outline" disabled={busy} onClick={endOthers}>
+        Log out every other browser
+      </Button>
     </>
   );
 }

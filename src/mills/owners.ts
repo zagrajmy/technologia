@@ -238,7 +238,7 @@ export class OwnerService implements OwnerServiceProtocol {
     const typed = typedPublicName(nickname, "nickname");
     if ("problem" in typed) throw new NicknameError(typed.problem);
     if (!(await this.#store.setNickname(ownerId, typed.name))) {
-      throw new NicknameError("Another owner has this nickname. Choose another one.");
+      throw new NicknameError("Another person has this nickname. Choose another one.");
     }
   }
 

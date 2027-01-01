@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from "react";
 
+import { useOverlays } from "./overlays";
+import { Button } from "./ui/button";
+
 /**
  * The address of a link, and a button that copies it. The button says the link
  * is copied only while it shows the address that it copied, so a new link
@@ -14,6 +17,7 @@ export function CopyLink({
   label: string;
   children?: ReactNode;
 }) {
+  const { toast } = useOverlays();
   const [copied, setCopied] = useState<string | null>(null);
   return (
     <>
@@ -21,16 +25,18 @@ export function CopyLink({
         {link}
       </p>
       <div className="panel-actions">
-        <button
-          type="button"
-          className="primary"
+        <Button
           onClick={async () => {
-            await navigator.clipboard.writeText(link);
-            setCopied(link);
+            try {
+              await navigator.clipboard.writeText(link);
+              setCopied(link);
+            } catch {
+              toast("The browser did not copy the link. Select the address and copy it.");
+            }
           }}
         >
           {copied === link ? "Link copied" : "Copy link"}
-        </button>
+        </Button>
         {children}
       </div>
     </>

@@ -82,7 +82,7 @@ describe("LibraryService", () => {
     const service = new LibraryService(() => store);
     expect(service.canConnect("c1", "b", "a")).toBe(false);
     expect(() => service.connect("c1", "b", "a")).toThrow(
-      new ConflictError("This link would make a loop of prerequisites."),
+      new ConflictError("This line would make a loop of prerequisites."),
     );
     expect(writer.put).not.toHaveBeenCalled();
   });
@@ -747,7 +747,7 @@ describe("LibraryService", () => {
     const service = new LibraryService(() => store);
     expect(service.canConnect("gone", "a", "b")).toBe(false);
     expect(() => service.connect("gone", "a", "b")).toThrow(
-      new ConflictError("The category of this link is gone."),
+      new ConflictError("The category of this line is gone."),
     );
     expect(service.neighbours("gone", "a")).toEqual({ requires: [], unlocks: [] });
     service.arrangeNodes("gone", { x: 0, y: 0, width: 800, height: 600 });

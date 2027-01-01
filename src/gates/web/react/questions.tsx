@@ -3,6 +3,7 @@ import { useId, useState, type InputHTMLAttributes } from "react";
 import { type RefusalError } from "../../../pacts/common";
 import { suggestNickname } from "./nickname";
 import { useOverlays } from "./overlays";
+import { Button } from "./ui/button";
 
 interface TextQuestion {
   title: string;
@@ -49,9 +50,9 @@ function TextAnswer({
           onChange={(event) => change(event.target.value)}
         />
         {suggest && (
-          <button type="button" onClick={() => change(suggest())}>
+          <Button variant="outline" onClick={() => change(suggest())}>
             Suggest
-          </button>
+          </Button>
         )}
       </div>
     </>
@@ -110,11 +111,11 @@ export function useAskLabel() {
   const askText = useAskText();
   return (current = "") =>
     askText({
-      title: "Label the passkey",
-      body: "A label tells this passkey from your other ones. You can leave it empty, and you can change it later.",
+      title: "Name the passkey",
+      body: "A name tells this passkey from your other ones. You can leave it empty, and you can change it later.",
       action: "Continue",
       current,
-      field: { "aria-label": "Passkey label" },
+      field: { "aria-label": "Passkey name" },
     });
 }
 
@@ -124,7 +125,7 @@ export function useAskNickname() {
   return (current: string, refusal?: string) =>
     askText({
       title: "Choose a nickname",
-      body: "Everyone who sees one of your view links sees this curator name. Use a nickname, not your real name. Leave it empty to have none.",
+      body: "Everyone who sees one of your view links sees this nickname. Do not use your real name. Leave it empty to have none.",
       action: "Save",
       current,
       field: { "aria-label": "Nickname", ...NAME_FIELD },
