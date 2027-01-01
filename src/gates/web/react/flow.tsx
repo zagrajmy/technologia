@@ -10,12 +10,21 @@ import {
   useEdgesState,
   useNodesState,
   type Edge,
+  type FitViewOptions,
   type Node,
   type NodeProps,
   type ReactFlowProps,
 } from "@xyflow/react";
 import { ArrowUpRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -29,10 +38,13 @@ import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { useFreeArea } from "./freearea";
+import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
-import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
+import { BarActions } from "./TopBar";
 import { useView } from "./view";
 
 type NodeItem = Extract<FlowItem, { kind: "node" }>;
@@ -283,11 +295,27 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
   };
 }
 
+// React Flow reads a plain number as pixels.
+const fitViewOptions: FitViewOptions = Object.freeze({ maxZoom: 1, padding: "10%" });
+
+/**
+ * On a phone the fit stops at a zoom that keeps the name of a node 12 pixels tall, and shows the middle of a larger tree.
+ * The Fit View control has no such limit: it shows the whole tree.
+ */
+const phoneFitViewOptions: FitViewOptions = Object.freeze({
+  ...fitViewOptions,
+  minZoom: 0.7,
+});
+
 /**
  * How a canvas zooms to fit its nodes. React Flow copies a changed `fitViewOptions` over the
- * options of a waiting `fitView` call, so the object passed must stay the same between renders.
+ * options of a waiting `fitView` call, so the first render chooses the object and a rotated phone keeps it.
  */
-export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
+export function useFitViewOptions() {
+  const isMobile = useIsMobile();
+  const [options] = useState(() => (isMobile ? phoneFitViewOptions : fitViewOptions));
+  return options;
+}
 
 /** The items a canvas adds to the menu of a node, a reference or a text, after the items every canvas has. */
 interface MenuExtras {
@@ -296,13 +324,16 @@ interface MenuExtras {
   textItems?: (textId: Id) => MenuItem[];
 }
 
-/** Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable. */
+/**
+ * Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable.
+ * With `at`, the menu of a node holds one item for all the labels, which opens them as a menu at that point.
+ */
 function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
-  const { rename } = useOverlays();
+  const { rename, menu } = useOverlays();
 
-  return (item: FlowItem): MenuGroup | null => {
+  return (item: FlowItem, at?: Point): MenuGroup | null => {
     if (!editable) return null;
     if (item.kind === "text") {
       const { textId } = item;
@@ -316,7 +347,7 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       };
     }
     const { categoryId, nodeId } = item;
-    const at = { categoryId, nodeId };
+    const ref = { categoryId, nodeId };
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return null;
     if ("ref" in node) {
@@ -332,25 +363,30 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
                 },
               ]
             : []),
-          ...(referenceItems?.(at) ?? []),
+          ...(referenceItems?.(ref) ?? []),
         ],
       };
     }
+    const labels: MenuItem[] = Object.entries(library.labels).map(([labelId, label], index) => ({
+      id: labelId,
+      label: label.name,
+      checked: node.labels[labelId] === true,
+      separated: index === 0 && !at,
+      onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
+    }));
     const items: MenuItem[] = [
-      { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(at) }) },
-      ...Object.entries(library.labels).map(([labelId, label], index) => ({
-        label: label.name,
-        checked: node.labels[labelId] === true,
-        separated: index === 0,
-        onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
-      })),
-      ...(nodeItems?.(at, node) ?? []),
+      { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(ref) }) },
+      ...(at && labels.length > 0
+        ? [{ label: "Labels…", onSelect: () => menu(at, labels) }]
+        : labels),
+      ...(nodeItems?.(ref, node) ?? []),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
   };
 }
 
-interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, MenuExtras {
+interface CanvasFrameProps<N extends Node>
+  extends Omit<ReactFlowProps<N, LinkEdge>, "children">, MenuExtras {
   ref?: Ref<HTMLElement>;
   /** The nodes shown. The hint appears while there are none. */
   nodes: N[];
@@ -358,45 +394,51 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, 
   hint: string;
   /** The actions that only this canvas has, for the command menu. */
   commands?: () => MenuGroup[];
+  /** The actions of the canvas, shown in the bar over it. */
+  actions?: ReactNode;
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
+/** What every canvas has: its actions in the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
+  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, ...flow } = props;
   const { library, service } = useCanvas();
   const { selectedItem } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
+  const { padding } = useFreeArea();
 
   useScreenCommands((): MenuGroup[] => {
     const group = selectedItem && itemMenu(selectedItem);
-    return [...(commands?.() ?? []), ...(group ? [group] : [])];
+    return [...(group ? [group] : []), ...(commands?.() ?? [])];
   });
 
   return (
-    <main className="canvas" ref={ref}>
-      <ReactFlow
-        style={themeStyle(service.palette().colours)}
-        minZoom={0.1}
-        zoomOnDoubleClick={false}
-        onNodeContextMenu={(event, node) => {
-          if (!isItem(node)) return;
-          const group = itemMenu(node.data.item);
-          if (!group) return;
-          event.preventDefault();
-          if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
-        }}
-        {...flow}
-      >
-        {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
-        <Controls showInteractive={false} />
-        {children}
-        {flow.nodes.length === 0 && (
-          <Panel position="top-center" className="coach">
-            {hint}
-          </Panel>
-        )}
-      </ReactFlow>
-    </main>
+    <>
+      <BarActions>{actions}</BarActions>
+      <main className="canvas" ref={ref}>
+        <ReactFlow
+          style={themeStyle(service.palette().colours)}
+          minZoom={0.1}
+          zoomOnDoubleClick={false}
+          onNodeContextMenu={(event, node) => {
+            if (!isItem(node)) return;
+            const at = { x: event.clientX, y: event.clientY };
+            const group = itemMenu(node.data.item, at);
+            if (!group) return;
+            event.preventDefault();
+            if (group.items.length > 0) menu(at, group.items);
+          }}
+          {...flow}
+        >
+          {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
+          <Controls showInteractive={false} fitViewOptions={{ padding: padding("5%") }} />
+          {flow.nodes.length === 0 && (
+            <Panel position="top-center" className="coach">
+              {hint}
+            </Panel>
+          )}
+        </ReactFlow>
+      </main>
+    </>
   );
 }

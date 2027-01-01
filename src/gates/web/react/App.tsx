@@ -8,6 +8,7 @@ import type { AppLink } from "./sharelink";
 
 import "./ui.css";
 import { clearLink, currentLink, useLink } from "./address";
+import { EDITOR_BAR } from "./barControls";
 import { historyMove } from "./history";
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
@@ -95,7 +96,7 @@ function Library() {
     <>
       <HistoryKeys />
       {/* A new key drops the view of the library that was open before. */}
-      <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />
+      <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} bar={EDITOR_BAR} />
     </>
   );
 }

@@ -4,9 +4,18 @@ description: "Use Technologia step by step: add categories and nodes, link prere
 
 # Using the app
 
-The window has three parts. The sidebar on the left holds the library menu,
+The window has four parts. The sidebar on the left holds the library menu,
 the pinned board and the categories. The canvas in the middle shows one
-category. The right bar holds the labels and the details of the selected node.
+category. The bar over the canvas names the category and holds **Add**,
+**Arrange**, the search, undo, redo and **Share**. On a site with a save
+service, the bar also says whether this device saved or loaded an online copy,
+and once you are logged in it holds **Save online**. The labels of the
+library stand at the bottom edge of the canvas. The right bar opens when you
+select a node and shows its details.
+
+On a phone, the last button in the bar over the canvas opens the labels and the
+details of the selected node. The button reads **Labels**, or the name of the
+selected node.
 
 --8<-- "docs/index.md:menus"
 Press Enter to keep the new name, or Escape to keep the old one.
@@ -15,7 +24,7 @@ Press Enter to keep the new name, or Escape to keep the old one.
 
 A category is one canvas. Click a category in the sidebar to open it.
 
-- To add a category, right-click the canvas and choose **New category**.
+- To add a category, click **New category** at the bottom of the sidebar.
 - To rename a category, double-click its name in the sidebar.
 - To delete a category, open its menu and choose **Delete**. Its nodes go
   with it, for everyone who shares the library.
@@ -23,7 +32,8 @@ A category is one canvas. Click a category in the sidebar to open it.
 ## Nodes
 
 - To add a node, double-click an empty place on the canvas. You can also
-  right-click the canvas and choose **New node**.
+  click **Add** in the bar over the canvas, or right-click the canvas, and
+  choose **New node**.
 - To move a node, drag it.
 - To rename a node, double-click its name.
 - To delete a node, right-click it and choose **Delete node**. You can also
@@ -46,7 +56,8 @@ A line says that one node is a prerequisite of another.
 A node may have several prerequisites and may unlock several nodes.
 --8<-- "docs/index.md:loops"
 The app hides a line while one of its nodes is missing. When you share a
-library, a line can arrive before its node. The line shows once the node arrives.
+library, a line can arrive before its node. The line shows once the node
+arrives.
 
 ## References
 
@@ -73,10 +84,9 @@ When two categories each hold a copy of the same node, merge the copies. One
 copy stays the original. The other copy becomes a reference to it and keeps
 its place and the lines from it.
 
-- Right-click the copy that stays and choose **Merge a duplicate into this
-  node…**. Then choose the other copy.
-- Or right-click the copy that becomes a reference and choose **Merge this
-  node into a duplicate…**. Then choose the copy that stays.
+1. Right-click the copy that stays and choose **Merge with a duplicate…**.
+2. Choose the other copy.
+3. Read the question, which says what the merge changes, and click **Merge**.
 
 The search starts with the name of the node, and shows the nodes of the other
 categories. The original keeps its name. It gains the labels of the other
@@ -102,8 +112,9 @@ Put a heading above a tree to name it. Put a note beside a node to state a
 requirement that is not a node, such as "Requires level 5". A text belongs
 to no tree, and it changes no rule.
 
-- To add a text, right-click the canvas and choose **New heading** or **New
-  note**. Then type the text and press Enter. Ctrl+K has the same commands.
+- To add a text, click **Add** in the bar over the canvas, or right-click the
+  canvas, and choose **New heading** or **New note**. Then type the text and
+  press Enter. Ctrl+K has the same commands.
 - To change a text, double-click it, or right-click it and choose **Edit
   text**.
 - To move a text, drag it.
@@ -118,11 +129,11 @@ exported files. The search does not find it.
 
 ## Arrange
 
-**Arrange to fit** moves the nodes of the open category. Each text moves with
-the node nearest to it, so a heading stays above its tree and a note stays
-beside its node. The command appears in the
-top left corner of the canvas when the category has two or more nodes. The
-canvas menu has the same command: **Arrange nodes to fit the view**.
+**Arrange** in the bar over the canvas moves the nodes of the open category.
+Each text moves with the node nearest to it, so a heading stays above its tree
+and a note stays beside its node. The button appears when the category has
+two or more nodes. Ctrl+K
+has the same command: **Arrange nodes to fit the view**.
 
 --8<-- "docs/index.md:arrange"
 
@@ -132,10 +143,11 @@ Click a node to select it. The canvas gives one colour to the selected node,
 a second colour to the nodes it requires and a third colour to the nodes it
 unlocks. The lines between them take the same colours.
 
-The right bar shows the details of the selected node:
+The right bar opens and shows the details of the selected node. Click an empty
+place on the canvas to close it.
 
 - **Description.** Type a description of the node.
-- **Marked as.** Set or clear each label of the library on this node.
+- **Labels.** Set or clear each label of the library on this node.
 - **Shape.** Choose the outline of the node: rectangle, pill, diamond or
   hexagon. Use a shape for a kind of node, such as a milestone, so that a
   reader finds every node of that kind. A shape changes no rule.
@@ -147,16 +159,18 @@ The right bar shows the details of the selected node:
 --8<-- "docs/index.md:labels"
 Labels belong to the library, so every category uses the same labels.
 
-- To add a label, click **+ Label** in the right bar. Then type its sign and
-  its name, and choose a colour.
-- To change a label, click **⋯** beside it, or right-click it.
+- To add a label, click **+ Label** at the bottom edge of the canvas. On a
+  phone, first tap the last button in the bar over the canvas. Then type the
+  sign and the name of the label, and choose a colour.
+- To change a label, click the button with three dots beside it, or right-click it.
 - To delete a label, open it in the same way and click **Delete label**.
-- To put a label on a node, right-click the node and choose the label. You
-  can also use **Marked as** in the right bar.
+- To put a label on a node, right-click the node, choose **Labels…** and
+  choose the label. You can also use **Labels** in the right bar.
 
 ## Next steps
 
-Click a label in the right bar. The canvas highlights each node that does not
+Click a label at the bottom edge of the canvas. On a phone, first tap the last
+button in the bar over the canvas. The canvas highlights each node that does not
 carry the label and that a node with the label unlocks. With a label named
 "owned", the highlighted nodes are the ones you can get next.
 
@@ -176,9 +190,12 @@ open the category.
 
 ## Search and actions
 
-Press Ctrl+K, or click **Search and actions** in the sidebar. The menu lists
-the actions of the canvas, the selected node or text, the open category and
-the library, and the label highlights.
+Press Ctrl+K, or click **Search and actions** in the bar over the canvas. The menu
+opens on up to five actions of the selected node or text and of the canvas.
+Labels show there only when the other actions leave room. Where the page has no
+such actions, the menu opens on actions of the library. When you type, it
+searches the actions of the selected node or text, the canvas, the open
+category and the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of
@@ -188,9 +205,9 @@ the library, and the label highlights.
 
 ## Undo and redo
 
-Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z
-or Ctrl+Y to redo it. The sidebar has **Undo** and **Redo** for a screen with
-no keyboard.
+Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z or
+Ctrl+Y to redo it. The bar over the canvas has an undo button and a redo button
+for a screen with no keyboard.
 
 - One action is one step. Changes that follow one another within half a
   second are one step together, so one undo takes back a burst of typing.
@@ -262,14 +279,19 @@ The same menu exports and imports files. Read
 
 ### Save a library online
 
-A site can run a save service. The sidebar then shows **Log in**, and the
-library menu shows two more commands once you are logged in.
+A site can run a save service. The foot of the sidebar then shows **Log in**,
+and **Account** once you are logged in. The bar
+over the canvas says **Saved or loaded online** when this device saved or
+loaded an online copy of the open library, and **On this device** when it
+knows of none. The words stay when you log out or use another login. A phone
+leaves these words out. Once you are logged in, the bar also shows **Save online**, and
+**Online copies…** in the library menu lists your saved libraries.
 
-- To save the open library, choose **Save online**. When a copy is already
+- To save the open library, click **Save online**. When a copy is already
   saved online, the save puts the whole library in its place. The app first
   lists what the save changes in the online copy, and you confirm or cancel.
   Nothing is saved in the background: you start every save.
-- To see what is saved, choose **Online copies…**. Each online copy has
+- To see what is saved, open the library menu and choose **Online copies…**. Each online copy has
   **Load**, **View link** and **Delete**. The button reads **View link: on**
   while the link is on.
 - **Load** opens the online copy. When your device holds a copy of that
@@ -305,20 +327,20 @@ A passkey can be lost with its device. Two things keep your access.
   passkey, then shows eight codes one time.
   Keep them in a safe place. To log in with no passkey, click **Log in**, type
   one code and click **Use the code**. Each code works once.
-- **More passkeys.** Click **Logged in**, then **Add a passkey**, on each
+- **More passkeys.** Click **Account**, then **Add a passkey**, on each
   device that you use. The app asks for a name first, such as "Phone". You
   can leave the name empty. The list shows each passkey with its name and
   the day you made it. **Rename** changes the name. **Remove** deletes a
   passkey that you no longer have. The last passkey has no **Remove** button.
 
-**Make new recovery codes** under **Logged in** gives a new set. The old set
+**Make new codes** under **Account** gives a new set. The old set
 stops working. If you lose every passkey and every code, nobody can log you in
 again.
 
 ### End the logins of another person
 
 A login lasts 30 days in each browser. If another person can have one of your
-logins, click **Logged in**, then **Log out every other browser**. Only the browser
+logins, click **Account**, then **Log them out** beside **Other browsers**. Only the browser
 that you use stays logged in. New recovery codes and a removed passkey also end
 every other login.
 
@@ -333,8 +355,8 @@ A nickname is a name that the public sees for you. The page of each of your
 view links shows it as **Curated by**. You need no nickname: without one, the
 page shows no name. A nickname never logs you in.
 
-1. Click **Logged in** in the sidebar.
-2. Under **Nickname**, click **Choose a nickname**.
+1. Click **Account** at the foot of the sidebar.
+2. Beside **Nickname**, click **Choose**.
 3. Type a nickname, or click **Suggest** for a random one, such as
    `calm-otter-7`.
 4. Click **Save**.
@@ -346,7 +368,7 @@ it in small letters. The service refuses a nickname that another owner has,
 and a reserved one, such as `admin`. After a refusal, the question opens again
 with the reason and the name that you typed.
 
-To change the nickname, click **Change the nickname**. To have none, save an
+To change the nickname, click **Change**. To have none, save an
 empty one. Another owner can then take the nickname that you left. Without a
 nickname, your [named view links](#name-a-view-link) lose their names.
 
@@ -355,8 +377,8 @@ nickname, your [named view links](#name-a-view-link) lose their names.
 A view link shows the online copy of a library to everyone who has the link.
 They need no login, and they cannot change the online copy.
 
-1. Open the library and click **Share** in the sidebar.
-2. Under **View link**, click **Save and make a view
+1. Open the library and click **Share** in the bar over the canvas.
+2. Open the **View link** tab and click **Save and make a view
    link**. The button saves the library online and turns the link on.
 3. Click **Copy link** and send the link.
 
@@ -379,8 +401,8 @@ shows no login and no **Share**. A visitor cannot add, change
 or delete a node, a line, a text, a label or a category.
 
 A visitor can move things on that page. They drag a node or a text, and
-**Arrange to fit** arranges a category. **Theme…** in the sidebar changes the
-theme. Only the visitor sees these changes, and the page saves none of them:
+**Arrange** arranges a category. **Theme…** in the bar over the canvas changes
+the theme. Only the visitor sees these changes, and the page saves none of them:
 they end when the visitor leaves or reloads the page.
 
 **Copy to this device** in the sidebar of that page puts a copy of the

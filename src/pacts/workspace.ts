@@ -65,6 +65,12 @@ export interface WorkspaceServiceProtocol {
   undo(): void;
   /** Makes the change of the last undo again, when there is one. */
   redo(): void;
+  /**
+   * Runs `change` as a step of its own and gives the undo of that step, or null
+   * when `change` wrote nothing. The undo does nothing after a later step, or
+   * while another library is open.
+   */
+  stepUndo(change: () => void): (() => void) | null;
   /** Starts the history of one field of the open library, when the field takes the focus. */
   fieldHistory(): FieldHistoryProtocol;
   /**

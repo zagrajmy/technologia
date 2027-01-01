@@ -7,7 +7,7 @@ import { useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import {
   CanvasFrame,
-  fitViewOptions,
+  useFitViewOptions,
   nodeTypes,
   useFlowState,
   useGraph,
@@ -95,6 +95,7 @@ function BoardCanvas({
   );
 
   const state = useFlowState(storeNodes, storeEdges);
+  const fitViewOptions = useFitViewOptions();
 
   return (
     <CanvasFrame

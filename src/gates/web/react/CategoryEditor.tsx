@@ -1,5 +1,6 @@
-import { Panel, type ReactFlowInstance } from "@xyflow/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactFlowInstance } from "@xyflow/react";
+import { PlusIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -8,11 +9,10 @@ import {
   type TextSize,
   type LibraryServiceProtocol,
 } from "../../../pacts/library";
-import { useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
-  fitViewOptions,
+  useFitViewOptions,
   nodeTypes,
   useFlowState,
   useGraph,
@@ -20,9 +20,12 @@ import {
   type ItemNode,
   type LinkEdge,
 } from "./flow";
-import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
-import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { flowId, linkEndNodeId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { useFreeArea } from "./freearea";
+import { originName } from "./origin";
+import { below, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
+import { useServices } from "./services";
 import { Button } from "./ui/button";
 import { useView } from "./view";
 
@@ -36,6 +39,8 @@ function useCanvasFocus(
   hasItems: boolean,
 ) {
   const { focus } = useView();
+  const fitViewOptions = useFitViewOptions();
+  const { shift } = useFreeArea();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
@@ -48,10 +53,20 @@ function useCanvasFocus(
       nodes: jumpedTo === null ? undefined : [{ id: jumpedTo }],
     },
   }));
-  // Each jump makes a new focus object. The opening fit already shows the jump that opened the canvas.
+  /** Puts the node in the middle of the part of the canvas that the panel leaves free. */
+  const centreOn = useEffectEvent((id: string, duration: number) => {
+    const node = flow?.getInternalNode(id);
+    if (!node) return;
+    const { x, y } = node.internals.positionAbsolute;
+    const { width = 0, height = 0 } = node.measured;
+    void flow?.setCenter(x + width / 2 + shift, y + height / 2, { zoom: 1, duration });
+  });
+  // Each jump makes a new focus object.
   useEffect(() => {
-    if (flow && jumpedTo !== null && focus !== opening.focus)
-      void flow.fitView({ nodes: [{ id: jumpedTo }], maxZoom: 1, duration: 300 });
+    if (!flow || jumpedTo === null) return;
+    if (focus !== opening.focus) centreOn(jumpedTo, 300);
+    // The nodes of a canvas that just opened have no size before its first fit ends.
+    else void flow.fitView(opening.fitViewOptions).then(() => centreOn(jumpedTo, 0));
   }, [flow, jumpedTo, focus, opening]);
   return opening;
 }
@@ -63,14 +78,16 @@ function useArrange(
   service: Pick<LibraryServiceProtocol, "arrangeNodes">,
 ) {
   const wrapper = useRef<HTMLElement>(null);
+  const { minZoom } = useFitViewOptions();
+  const { inside, padding } = useFreeArea();
 
-  /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. */
+  /** Lays the nodes out inside what the canvas shows now beside the panel, then zooms out if they still run past it. On a phone the zoom stops at the limit of the opening fit. */
   const arrangeToView = () => {
     const pane = wrapper.current?.getBoundingClientRect();
     if (!flow || !pane) return;
-    const margin = 56;
-    const from = flow.screenToFlowPosition({ x: pane.left + margin, y: pane.top + margin });
-    const to = flow.screenToFlowPosition({ x: pane.right - margin, y: pane.bottom - margin });
+    const area = inside(pane);
+    const from = flow.screenToFlowPosition({ x: area.left, y: area.top });
+    const to = flow.screenToFlowPosition({ x: area.right, y: area.bottom });
     service.arrangeNodes(categoryId, {
       x: from.x,
       y: from.y,
@@ -78,14 +95,19 @@ function useArrange(
       height: to.y - from.y,
     });
     // React Flow has the new positions one frame after the store has them.
-    requestAnimationFrame(() => void flow.fitView({ maxZoom: flow.getZoom(), padding: 0.08 }));
+    requestAnimationFrame(
+      () =>
+        void flow.fitView({
+          minZoom,
+          maxZoom: flow.getZoom(),
+          // The margin of the area above, so a category that fits in it keeps its zoom.
+          padding: padding(),
+        }),
+    );
   };
 
   return { wrapper, arrangeToView };
 }
-
-/** An action button on the canvas: opaque, because the theme picks the canvas colour. */
-const ON_CANVAS = "bg-card shadow-(--shadow) dark:bg-card dark:hover:bg-muted";
 
 const ARRANGE_LABEL = "Arrange nodes to fit the view";
 
@@ -96,11 +118,10 @@ function ArrangeButton({ categoryId, onClick }: { categoryId: Id; onClick: () =>
   return (
     <Button
       variant="outline"
-      className={ON_CANVAS}
       title="Put each node below what it requires, inside the part of the canvas you see"
       onClick={onClick}
     >
-      Arrange to fit
+      Arrange
     </Button>
   );
 }
@@ -180,33 +201,34 @@ export function ViewedCategory({ categoryId }: { categoryId: Id }) {
       onNodeDragStop={(_event, _node, dragged) => {
         for (const item of dragged) moveItem(service, item);
       }}
-    >
-      <Panel position="top-left" className="canvas-actions">
-        <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
-      </Panel>
-    </CanvasFrame>
+      actions={<ArrangeButton categoryId={categoryId} onClick={arrangeToView} />}
+    />
   );
 }
 
 /** One category to edit. */
 export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const { library, service } = useEditor();
-  const newCategory = useNewCategory();
   const { select } = useView();
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);
-  /** The node that looks for its duplicate, and whether it stays the original. */
-  const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
-    null,
-  );
+  /** The node that looks for its duplicate. */
+  const [merging, setMerging] = useState<NodeRefDTO | null>(null);
   /** The node that looks for a node of another category to require. */
-  const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
-  const { menu, toast, rename } = useOverlays();
+  const [requiring, setRequiring] = useState<NodeRefDTO | null>(null);
+  const { menu, toast, rename, confirm } = useOverlays();
+  const { workspace } = useServices();
   const { flow, wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
+  const { inside } = useFreeArea();
+
+  /** Runs the deletion and says what went, with a button that takes it back. A deletion of what is already gone has no button. */
+  const deleteWithToast = (message: string, remove: () => void) => {
+    const undo = workspace.stepUndo(remove);
+    toast(message, undo ? { label: "Undo", onSelect: undo } : undefined);
+  };
 
   /** Deletes a node, a reference or a text. */
-  const removeItem = (item: ItemNode) => {
-    const at = item.data.item;
+  const removeItem = (at: FlowItem) => {
     if (at.kind === "text") service.deleteText(at.textId);
     else service.deleteNode(at.categoryId, at.nodeId);
   };
@@ -269,43 +291,64 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       select({
         kind: "node",
         categoryId,
-        nodeId: service.requireOriginal(requiring.node, original),
+        nodeId: service.requireOriginal(requiring, original),
       }),
     );
   };
 
-  const mergeWith = (other: NodeRefDTO) => {
+  /** The name a node shows now: a peer can rename it while a window is open. */
+  const nameOf = (at: NodeRefDTO) => originName(service.origin(at.categoryId, at.nodeId));
+
+  /** Asks first: the pick alone must not change two categories. */
+  const mergeWith = async (duplicate: NodeRefDTO) => {
     if (!merging) return;
-    const [original, duplicate] = merging.keeps ? [merging.node, other] : [other, merging.node];
+    const original = merging;
+    const name = nameOf(original);
+    const other = nameOf(duplicate);
+    const category = library.categories[duplicate.categoryId]?.name || "Untitled";
+    const { currentId } = workspace.state();
+    const agreed = await confirm({
+      title: `Merge “${other}” into “${name}”?`,
+      body: `“${name}” stays a node. “${other}” in “${category}” becomes a reference to it, and its description and its labels go to “${name}”. To merge the other way, start from “${other}”.`,
+      action: "Merge",
+    });
+    // Another tab can delete the library while the person is still being asked.
+    const same = workspace.state().currentId === currentId;
+    if (!agreed || !same) return;
     toastConflict(() => {
       service.mergeNodes(original, duplicate);
-      const category = library.categories[duplicate.categoryId]?.name || "Untitled";
       toast(`The node in “${category}” is now a reference.`);
     });
   };
 
   const centre = (): Point | null => {
     const pane = wrapper.current?.getBoundingClientRect();
-    return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
+    if (!pane) return null;
+    const area = inside(pane);
+    return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   };
 
-  const deleteItem = (at: NodeRefDTO, label: string): MenuItem => ({
+  const deleteItem = (item: FlowItem, label: string): MenuItem => ({
     label,
     danger: true,
     separated: true,
-    onSelect: () => service.deleteNode(at.categoryId, at.nodeId),
+    onSelect: () => deleteWithToast("Deleted.", () => removeItem(item)),
   });
 
-  /** The actions on the canvas itself. Nodes go at `point`. */
-  const canvasActions = (point: Point | null): MenuItem[] => [
+  /** What a person can add to the canvas. Each item goes at `point`. */
+  const addActions = (point: Point | null): MenuItem[] => [
     { label: "New node", onSelect: () => addNodeAt(point) },
     { label: "New reference to another category…", onSelect: () => setReferenceAt(point) },
     { label: "New heading", separated: true, onSelect: () => addTextAt(point, "heading") },
     { label: "New note", onSelect: () => addTextAt(point, "note") },
-    { label: ARRANGE_LABEL, separated: true, onSelect: arrangeToView },
   ];
 
-  const commands = (): MenuGroup[] => [{ title: "Canvas", items: canvasActions(centre()) }];
+  const commands = (): MenuGroup[] => [
+    {
+      title: "Canvas",
+      items: [...addActions(centre()), { label: ARRANGE_LABEL, onSelect: arrangeToView }],
+    },
+  ];
 
   return (
     <>
@@ -327,23 +370,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             : frame.edges
         }
         deleteKeyCode={["Backspace", "Delete"]}
-        hint="Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
-        nodeItems={(at, node) => [
+        hint="Double-click the canvas to add a node, or use Add in the bar. A node on its own starts a new tree."
+        nodeItems={(at) => [
           {
             label: "Require a node of another category…",
-            separated: true,
-            onSelect: () => setRequiring({ node: at, name: node.name || "Untitled" }),
+            onSelect: () => setRequiring(at),
           },
-          ...[true, false].map((keeps, index) => ({
-            label: keeps
-              ? "Merge a duplicate into this node…"
-              : "Merge this node into a duplicate…",
-            separated: index === 0,
-            onSelect: () => setMerging({ node: at, name: node.name, keeps }),
-          })),
-          deleteItem(at, "Delete node"),
+          {
+            label: "Merge with a duplicate…",
+            onSelect: () => setMerging(at),
+          },
+          deleteItem({ kind: "node", ...at }, "Delete node"),
         ]}
-        referenceItems={(at) => [deleteItem(at, "Delete reference")]}
+        referenceItems={(at) => [deleteItem({ kind: "node", ...at }, "Delete reference")]}
         textItems={(textId) => {
           const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
           return [
@@ -351,12 +390,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
               label: size === "heading" ? "Make it a heading" : "Make it a note",
               onSelect: () => service.updateText(textId, { size }),
             },
-            {
-              label: "Delete text",
-              danger: true,
-              separated: true,
-              onSelect: () => service.deleteText(textId),
-            },
+            deleteItem({ kind: "text", categoryId, textId }, "Delete text"),
           ];
         }}
         commands={commands}
@@ -369,10 +403,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         onPaneContextMenu={(event) => {
           event.preventDefault();
           const { clientX, clientY } = event;
-          menu({ x: clientX, y: clientY }, [
-            ...canvasActions({ x: clientX, y: clientY }),
-            { label: "New category", separated: true, onSelect: newCategory },
-          ]);
+          menu({ x: clientX, y: clientY }, addActions({ x: clientX, y: clientY }));
         }}
         onEdgeContextMenu={(event, edge) => {
           event.preventDefault();
@@ -382,7 +413,10 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             {
               label: "Remove this line",
               danger: true,
-              onSelect: () => service.disconnect(link.categoryId, link.edgeId),
+              onSelect: () =>
+                deleteWithToast("Line removed.", () =>
+                  service.disconnect(link.categoryId, link.edgeId),
+                ),
             },
           ]);
         }}
@@ -399,23 +433,27 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             service.connect(categoryId, linkEndNodeId(source), linkEndNodeId(target)),
           );
         }}
-        onNodesDelete={(deleted) => {
-          for (const node of deleted) removeItem(node);
-        }}
-        onEdgesDelete={(deleted) => {
-          for (const { data } of deleted)
-            if (data) service.disconnect(data.categoryId, data.edgeId);
-        }}
-      >
-        <Panel position="top-left" className="canvas-actions">
-          <div className="touch-only">
-            <Button variant="outline" className={ON_CANVAS} onClick={() => addNodeAt(centre())}>
-              Add a node
+        // The lines of a deleted node go with it, so one step and one message cover both.
+        onDelete={({ nodes, edges }) =>
+          deleteWithToast(nodes.length > 0 ? "Deleted." : "Line removed.", () => {
+            for (const { data } of edges)
+              if (data) service.disconnect(data.categoryId, data.edgeId);
+            for (const node of nodes) removeItem(node.data.item);
+          })
+        }
+        actions={
+          <>
+            <Button
+              aria-haspopup="menu"
+              onClick={(event) => menu(below(event.currentTarget), addActions(centre()))}
+            >
+              <PlusIcon aria-hidden="true" />
+              Add
             </Button>
-          </div>
-          <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
-        </Panel>
-      </CanvasFrame>
+            <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
+          </>
+        }
+      />
       {referenceAt && (
         <ReferencePicker
           categoryId={categoryId}
@@ -426,24 +464,20 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       )}
       {requiring && (
         <ReferencePicker
-          categoryId={requiring.node.categoryId}
-          label={`Choose the node that “${requiring.name}” requires`}
-          prompt={`Search for the node that “${requiring.name}” requires`}
-          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, with a line that makes it a prerequisite.`}
+          categoryId={requiring.categoryId}
+          label={`Choose the node that “${nameOf(requiring)}” requires`}
+          prompt={`Search for the node that “${nameOf(requiring)}” requires`}
+          hint={`Type the name of a node in another category. A reference to it goes above “${nameOf(requiring)}”, with a line that makes it a prerequisite.`}
           onPick={requireOriginal}
           onClose={() => setRequiring(null)}
         />
       )}
       {merging && (
         <ReferencePicker
-          categoryId={merging.node.categoryId}
-          label="Choose the duplicate"
-          prompt={
-            merging.keeps
-              ? "Search for the duplicate that becomes a reference"
-              : "Search for the node that stays the original"
-          }
-          initial={merging.name}
+          categoryId={merging.categoryId}
+          label={`Choose the duplicate of “${nameOf(merging)}”`}
+          prompt={`Search for the duplicate of “${nameOf(merging)}”`}
+          initial={service.origin(merging.categoryId, merging.nodeId)?.node.name}
           onPick={mergeWith}
           onClose={() => setMerging(null)}
         />

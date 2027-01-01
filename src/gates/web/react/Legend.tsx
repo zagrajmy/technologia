@@ -33,16 +33,13 @@ export function Legend() {
   return (
     <section className="legend" aria-label="Labels">
       <h2 className="side-title">Labels</h2>
-      {editable ? <EditableLabels /> : <LabelList />}
-      {shown ? (
+      {/* Above the labels: the sheet of a phone grows up, so the labels stay under the finger. */}
+      {shown && (
         <p className="legend-note">
           Highlighted: what you can reach next from the nodes marked “{shown.name}”.
         </p>
-      ) : (
-        Object.keys(library.labels).length > 0 && (
-          <p className="legend-note">Click a label to see what comes next for it.</p>
-        )
       )}
+      {editable ? <EditableLabels /> : <LabelList />}
     </section>
   );
 }

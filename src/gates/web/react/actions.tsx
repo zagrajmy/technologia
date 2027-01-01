@@ -3,7 +3,8 @@ import { InvalidFileError, type CategoryDTO } from "../../../pacts/library";
 import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
-import { useServices, useWorkspace } from "./services";
+import { useSaveOnline } from "./SaveOnline";
+import { useLogin, useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
 import { useView } from "./view";
 
@@ -56,10 +57,27 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
   ];
 }
 
-/** The libraries and the actions of the open one, for the library menu and for the command menu. */
+/** Undo, redo and the online save of the open library, for the command menu. The bar has buttons for them. */
+export function useChangeItems(): MenuItem[] {
+  const { workspace } = useServices();
+  const { history } = useWorkspace();
+  const owner = useLogin()?.owner;
+  const save = useSaveOnline();
+
+  return [
+    { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
+    { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+    ...(owner ? [{ label: "Save online", onSelect: save }] : []),
+  ];
+}
+
+/**
+ * The library menu in two groups: the libraries, then the actions of the open
+ * one. The command menu lists these actions too.
+ */
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
-  const { libraries, currentId, library, history } = useWorkspace();
+  const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
 
@@ -74,30 +92,32 @@ export function useLibraryItems(): MenuItem[] {
   };
 
   return [
-    ...libraries.map((ref) => ({
+    ...libraries.map((ref, index) => ({
       id: ref.id,
+      heading: index === 0 ? "Libraries" : undefined,
       label: ref.name || "Untitled library",
       checked: ref.id === currentId,
       onSelect: () => workspace.openLibrary(ref.id),
     })),
     {
       label: "New library",
-      separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
         rename({ kind: "library" });
       },
     },
-    { label: "Rename", onSelect: () => rename({ kind: "library" }) },
-    { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
-    { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+    ...savedItems,
+    {
+      label: "Rename",
+      heading: library.meta.name || "Untitled library",
+      onSelect: () => rename({ kind: "library" }),
+    },
     {
       label: "Theme…",
       onSelect: () => popover(besideSidebar(), <ThemePanel />),
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
-    ...savedItems,
     {
       label: "Delete from this device",
       danger: true,
