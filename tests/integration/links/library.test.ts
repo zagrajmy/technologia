@@ -82,6 +82,50 @@ it("writes nested values, single fields and removals", () => {
   store.close();
 });
 
+it("reads again only the category that a change touches", () => {
+  const store = stores.open(crypto.randomUUID());
+  const empty = { name: "Fire", pinned: false, nodes: {}, edges: {} };
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  store.batch((w) => {
+    w.put(["categories", "c1"], { ...empty, nodes: { a: node } });
+    w.put(["categories", "c2"], { ...empty, nodes: { b: node } });
+    w.put(["categories", "c2", "nodes", "b"], reference);
+    w.put(["labels", "l1"], { name: "Hot", sign: "H", colour: "#ff0000" });
+  });
+  const before = store.read();
+
+  store.batch((w) => w.put(["categories", "c1", "nodes", "a", "labels", "l1"], true));
+  const labelled = store.read();
+  expect(labelled.categories.c1?.nodes.a).toEqual({ ...node, labels: { l1: true } });
+  expect(labelled.categories.c2).toBe(before.categories.c2);
+  expect(labelled.merged.c2).toBe(before.merged.c2);
+  expect(labelled.labels).toBe(before.labels);
+
+  store.batch((w) => w.put(["labels", "l1", "name"], "Warm"));
+  const renamed = store.read();
+  expect(renamed.labels.l1?.name).toBe("Warm");
+  expect(renamed.categories.c1).toBe(labelled.categories.c1);
+
+  store.batch((w) => w.remove(["categories", "c1"]));
+  expect(Object.keys(store.read().categories)).toEqual(["c2"]);
+  store.undo();
+  expect(store.read().categories.c1).toEqual(renamed.categories.c1);
+  store.close();
+});
+
+it("leaves out an entry that is no category, and one with the name of the prototype", () => {
+  const store = stores.open(crypto.randomUUID());
+  store.batch((w) => {
+    putRaw(w, ["categories", "bad"], "Fire");
+    putRaw(w, ["categories", "__proto__"], { name: "Fire" });
+  });
+  const { categories, merged } = store.read();
+  expect(categories).toStrictEqual({});
+  expect(Object.getPrototypeOf(categories)).toBe(Object.prototype);
+  expect(merged).toStrictEqual({});
+  store.close();
+});
+
 it("writes the shape of a node, reads no other shape, and removes it", () => {
   const store = stores.open(crypto.randomUUID());
   const shape = ["categories", "c1", "nodes", "a", "shape"] as const;
