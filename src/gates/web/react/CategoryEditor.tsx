@@ -10,6 +10,7 @@ import {
   type LibraryServiceProtocol,
 } from "../../../pacts/library";
 import { useCanvas, useEditor } from "./canvas";
+import { type CommandGroup } from "./CommandMenu";
 import {
   CanvasFrame,
   useFitViewOptions,
@@ -23,15 +24,7 @@ import {
 import { flowId, linkEndNodeId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
 import { useFreeArea } from "./freearea";
 import { originName } from "./origin";
-import {
-  below,
-  itemsOf,
-  useOverlays,
-  type MenuGroup,
-  type MenuItem,
-  type Point,
-  type TitledGroup,
-} from "./overlays";
+import { below, itemsOf, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useServices } from "./services";
 import { Button } from "./ui/button";
@@ -336,20 +329,6 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   };
 
-  /** The actions of a canvas item, then its deletion in a group of its own. */
-  const withDelete = (items: MenuItem[], item: FlowItem, label: string): MenuGroup[] => [
-    { items },
-    {
-      items: [
-        {
-          label,
-          danger: true,
-          onSelect: () => deleteWithToast("Deleted.", () => removeItem(item)),
-        },
-      ],
-    },
-  ];
-
   /** What a person can add to the canvas. Each item goes at `point`. */
   const addActions = (point: Point | null): MenuGroup[] => [
     {
@@ -366,7 +345,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     },
   ];
 
-  const commands = (): TitledGroup[] => [
+  const commands = (): CommandGroup[] => [
     {
       title: "Canvas",
       items: [...itemsOf(addActions(centre())), { label: ARRANGE_LABEL, onSelect: arrangeToView }],
@@ -394,36 +373,20 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         }
         deleteKeyCode={["Backspace", "Delete"]}
         hint="Double-click the canvas to add a node, or use Add in the bar. A node on its own starts a new tree."
-        nodeItems={(at) =>
-          withDelete(
-            [
-              {
-                label: "Require a node of another category…",
-                onSelect: () => setRequiring(at),
-              },
-              {
-                label: "Merge with a duplicate…",
-                onSelect: () => setMerging(at),
-              },
-            ],
-            { kind: "node", ...at },
-            "Delete node",
-          )
-        }
-        referenceItems={(at) => withDelete([], { kind: "node", ...at }, "Delete reference")}
+        nodeItems={(at) => [
+          { label: "Require a node of another category…", onSelect: () => setRequiring(at) },
+          { label: "Merge with a duplicate…", onSelect: () => setMerging(at) },
+        ]}
         textItems={(textId) => {
           const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
-          return withDelete(
-            [
-              {
-                label: size === "heading" ? "Make it a heading" : "Make it a note",
-                onSelect: () => service.updateText(textId, { size }),
-              },
-            ],
-            { kind: "text", categoryId, textId },
-            "Delete text",
-          );
+          return [
+            {
+              label: size === "heading" ? "Make it a heading" : "Make it a note",
+              onSelect: () => service.updateText(textId, { size }),
+            },
+          ];
         }}
+        onDeleteItem={(item) => deleteWithToast("Deleted.", () => removeItem(item))}
         commands={commands}
         onDoubleClick={(event) => {
           const { target } = event;

@@ -13,11 +13,17 @@ import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 
 import { useCategoryGroups, useChangeItems, useLibraryGroups, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
-import { itemsOf, useOverlays, type MenuItem, type TitledGroup } from "./overlays";
+import { itemsOf, useOverlays, type MenuItem } from "./overlays";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
 import { useView, type View } from "./view";
 
-type Groups = () => TitledGroup[];
+/** A group of the command menu, which shows every group under its title. */
+export interface CommandGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+type Groups = () => CommandGroup[];
 
 interface CommandsState {
   /** True while the command menu is open. */
@@ -112,11 +118,11 @@ function openBoardItem(show: (view: View) => void): MenuItem {
   return { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
 }
 
-function libraryGroup(library: LibraryDTO, items: MenuItem[]): TitledGroup {
+function libraryGroup(library: LibraryDTO, items: MenuItem[]): CommandGroup {
   return { title: `Library: ${library.meta.name || "Untitled library"}`, items };
 }
 
-function ReaderCommands({ groups }: { groups: TitledGroup[] }) {
+function ReaderCommands({ groups }: { groups: CommandGroup[] }) {
   const { library } = useCanvas();
   const { show } = useView();
   return (
@@ -129,7 +135,7 @@ function ReaderCommands({ groups }: { groups: TitledGroup[] }) {
   );
 }
 
-function EditorCommands({ groups }: { groups: TitledGroup[] }) {
+function EditorCommands({ groups }: { groups: CommandGroup[] }) {
   const { library } = useCanvas();
   const { view, show } = useView();
   const newCategory = useNewCategory();
@@ -170,15 +176,15 @@ function Commands({
   name: string;
   prompt: string;
   /** The actions that the menu opens on. */
-  opening: TitledGroup[];
+  opening: CommandGroup[];
   /** The actions that typing finds. The menu opens on them when `opening` has none to run. */
-  rest: TitledGroup[];
+  rest: CommandGroup[];
 }) {
   const { library, service } = useCanvas();
   const { show, jump, nextLabel, setNextLabel } = useView();
   const { closeCommands } = useCommands();
 
-  const allGroups: TitledGroup[] = [
+  const allGroups: CommandGroup[] = [
     ...opening,
     ...rest,
     {
@@ -253,7 +259,7 @@ function openingRows(sections: Section[]): Section[] {
 
 /** Gives the section of a group: the actions whose label holds `wanted`. */
 function sectionOf(wanted: string) {
-  return (group: TitledGroup): Section => ({
+  return (group: CommandGroup): Section => ({
     title: group.title,
     rows: group.items
       // A command that cannot run, such as Redo with nothing to redo, is no use in a list to pick from.

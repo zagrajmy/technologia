@@ -35,20 +35,13 @@ import {
   type PaletteDTO,
 } from "../../../pacts/library";
 import { useCanvas } from "./canvas";
-import { useScreenCommands } from "./CommandMenu";
+import { useScreenCommands, type CommandGroup } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
 import { useFreeArea } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
-import {
-  itemsOf,
-  useOverlays,
-  type MenuGroup,
-  type MenuItem,
-  type Point,
-  type TitledGroup,
-} from "./overlays";
+import { itemsOf, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { BarActions } from "./TopBar";
@@ -324,14 +317,14 @@ export function useFitViewOptions() {
   return options;
 }
 
-/**
- * The groups a canvas adds to the menu of a node, a reference or a text. The items of the first group
- * follow the items every canvas has, in one group.
- */
+/** What a canvas adds to the menu of a node, a reference or a text. */
 interface MenuExtras {
-  nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuGroup[];
-  referenceItems?: (at: NodeRefDTO) => MenuGroup[];
-  textItems?: (textId: Id) => MenuGroup[];
+  /** Follow the items every canvas has for a node, in one group. */
+  nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];
+  /** Follow the items every canvas has for a text, in one group. */
+  textItems?: (textId: Id) => MenuItem[];
+  /** With it, the menu ends with the deletion of the item, in a group of its own. */
+  onDeleteItem?: (item: FlowItem) => void;
 }
 
 /** The menu of a canvas item: its groups for the right-click menu, and its title for the command menu. */
@@ -340,19 +333,21 @@ interface ItemMenu {
   groups: MenuGroup[];
 }
 
-function joined(items: MenuItem[], extras: MenuGroup[] = []): MenuGroup[] {
-  const [first, ...rest] = extras;
-  return [{ items: [...items, ...(first?.items ?? [])] }, ...rest];
-}
-
 /**
  * Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable.
  * With `at`, the menu of a node holds one item for all the labels, which opens them as a menu at that point.
  */
-function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
+function useItemMenu({ nodeItems, textItems, onDeleteItem }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
   const { rename, menu } = useOverlays();
+
+  const withDelete = (items: MenuItem[], item: FlowItem, label: string): MenuGroup[] => [
+    { items },
+    ...(onDeleteItem
+      ? [{ items: [{ label, danger: true, onSelect: () => onDeleteItem(item) }] }]
+      : []),
+  ];
 
   return (item: FlowItem, at?: Point): ItemMenu | null => {
     if (!editable) return null;
@@ -361,14 +356,16 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       if (!library.texts[textId]) return null;
       return {
         title: "Text",
-        groups: joined(
+        groups: withDelete(
           [
             {
               label: "Edit text",
               onSelect: () => rename({ kind: "text", id: textFlowId(textId) }),
             },
+            ...(textItems?.(textId) ?? []),
           ],
-          textItems?.(textId),
+          item,
+          "Delete text",
         ),
       };
     }
@@ -380,9 +377,10 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       const origin = service.origin(categoryId, nodeId);
       return {
         title: `Reference: ${originName(origin)}`,
-        groups: joined(
+        groups: withDelete(
           origin ? [{ label: "Go to the original", onSelect: () => jump(origin) }] : [],
-          referenceItems?.(ref),
+          item,
+          "Delete reference",
         ),
       };
     }
@@ -397,10 +395,11 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       ...(at && labels.length > 0
         ? [{ label: "Labels…", onSelect: () => menu(at, [{ items: labels }]) }]
         : labels),
+      ...(nodeItems?.(ref, node) ?? []),
     ];
     return {
       title: `Node: ${node.name || "Untitled"}`,
-      groups: joined(items, nodeItems?.(ref, node)),
+      groups: withDelete(items, item, "Delete node"),
     };
   };
 }
@@ -413,21 +412,21 @@ interface CanvasFrameProps<N extends Node>
   /** Shown while the canvas has no node. */
   hint: string;
   /** The actions that only this canvas has, for the command menu. */
-  commands?: () => TitledGroup[];
+  commands?: () => CommandGroup[];
   /** The actions of the canvas, shown in the bar over it. */
   actions?: ReactNode;
 }
 
 /** What every canvas has: its actions in the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, ...flow } = props;
+  const { ref, hint, nodeItems, textItems, onDeleteItem, commands, actions, ...flow } = props;
   const { library, service } = useCanvas();
   const { selectedItem } = useView();
   const { menu } = useOverlays();
-  const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
+  const itemMenu = useItemMenu({ nodeItems, textItems, onDeleteItem });
   const { padding } = useFreeArea();
 
-  useScreenCommands((): TitledGroup[] => {
+  useScreenCommands((): CommandGroup[] => {
     const found = selectedItem && itemMenu(selectedItem);
     return [
       ...(found ? [{ title: found.title, items: itemsOf(found.groups) }] : []),
@@ -449,7 +448,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
             const found = itemMenu(node.data.item, at);
             if (!found) return;
             event.preventDefault();
-            if (itemsOf(found.groups).length > 0) menu(at, found.groups);
+            menu(at, found.groups);
           }}
           {...flow}
         >

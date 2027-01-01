@@ -39,9 +39,6 @@ export interface MenuGroup {
   items: MenuItem[];
 }
 
-/** A group of the command menu, which shows every group under its title. */
-export type TitledGroup = MenuGroup & { title: string };
-
 export const itemsOf = (groups: MenuGroup[]): MenuItem[] => groups.flatMap((group) => group.items);
 
 export interface Point {
@@ -165,8 +162,11 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       popover: (at: Point, content: ReactNode) => show(at, content, false),
       close,
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
-      menu: (at: Point, groups: MenuGroup[]) =>
-        show(at, <MenuList groups={groups} onDone={close} />, true),
+      menu: (at: Point, groups: MenuGroup[]) => {
+        // A group with no item would draw a line with nothing under it, and no group an empty box.
+        const filled = groups.filter((group) => group.items.length > 0);
+        if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
+      },
       holdModal: () => {
         const held = Symbol("modal");
         modals.current.add(held);
@@ -326,24 +326,21 @@ function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void 
 
   return (
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
-      {groups
-        // A group with no item would draw a line with nothing under it.
-        .filter((group) => group.items.length > 0)
-        .map((group) => (
-          <fieldset
-            // Two groups can have one title: a library can have the name "Libraries".
-            key={group.items.map(keyOf).join("\n")}
-            className="menu-group"
-            aria-label={group.title}
-          >
-            {group.title !== undefined && (
-              <p className="menu-title" aria-hidden="true">
-                {group.title}
-              </p>
-            )}
-            {group.items.map(button)}
-          </fieldset>
-        ))}
+      {groups.map((group) => (
+        <fieldset
+          // Two groups can have one title: a library can have the name "Libraries".
+          key={group.items.map(keyOf).join("\n")}
+          className="menu-group"
+          aria-label={group.title}
+        >
+          {group.title !== undefined && (
+            <p className="menu-title" aria-hidden="true">
+              {group.title}
+            </p>
+          )}
+          {group.items.map(button)}
+        </fieldset>
+      ))}
     </div>
   );
 }
