@@ -102,7 +102,7 @@ export function createApi(
   const libraryBody = bodyLimit({
     maxSize: site.libraryBytes,
     onError: () => {
-      throw new SaveLimitError("This library is too large for the save service.");
+      throw new SaveLimitError("This library is too large to save online.");
     },
   });
   // Every other request keeps the small limit, so a route added later is limited by default.

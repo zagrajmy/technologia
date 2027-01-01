@@ -58,13 +58,13 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     text: string,
   ): Promise<string> {
     if (id.length > SAVED_LIBRARY_ID_LETTERS) {
-      throw new SaveLimitError("The id of this library is too long for the save service.");
+      throw new SaveLimitError("The id of this library is too long to save online.");
     }
     // The checked file, so the service keeps nothing that the format does not name.
     const content = JSON.stringify(this.#files.parse(text));
     // The text can come out longer than the request, which is the only thing the request limit measured.
     if (new TextEncoder().encode(content).length > SAVED_LIBRARY_BYTES) {
-      throw new SaveLimitError("This library is too large for the save service.");
+      throw new SaveLimitError("This library is too large to save online.");
     }
     const revision = crypto.randomUUID();
     const outcome = await this.#store.save(ownerId, { id, name, revision, content }, seen, {
@@ -73,17 +73,17 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     });
     if (outcome === "too-many") {
       throw new SaveLimitError(
-        `You keep ${SAVED_LIBRARIES_PER_OWNER} saved libraries, and that is the most. Delete one, then save again.`,
+        `You keep ${SAVED_LIBRARIES_PER_OWNER} online copies, and that is the most. Delete one, then save again.`,
       );
     }
     if (outcome === "too-large") {
       throw new SaveLimitError(
-        `Your saved libraries can take ${SAVED_BYTES_PER_OWNER / MEGABYTE} MB together. Delete one, then save again.`,
+        `Your online copies can take ${SAVED_BYTES_PER_OWNER / MEGABYTE} MB together. Delete one, then save again.`,
       );
     }
     if (outcome === "stale") {
       throw new StaleCopyError(
-        "The saved copy changed on another device. Save again to see the changes.",
+        "The online copy changed on another device. Save again to see the changes.",
       );
     }
     return revision;

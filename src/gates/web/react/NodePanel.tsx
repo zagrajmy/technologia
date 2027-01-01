@@ -6,6 +6,7 @@ import { useFieldHistory } from "./history";
 import { originName } from "./origin";
 import { SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
+import { Button } from "./ui/button";
 import { useSelectedNode, useView } from "./view";
 
 /** The selected node: its description, its labels, what it requires and what it unlocks. */
@@ -48,9 +49,9 @@ export function NodePanel() {
               A reference to a node in “{library.categories[origin.categoryId]?.name || "Untitled"}
               ”.
             </p>
-            <button type="button" onClick={() => jump(origin)}>
+            <Button variant="outline" onClick={() => jump(origin)}>
               Go to the original
-            </button>
+            </Button>
           </>
         ) : (
           <p className="side-hint">The node of this reference is gone.</p>
@@ -125,7 +126,7 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
         </div>
       )}
       <h3>Shape</h3>
-      <div className="chips shapes">
+      <div className="chips">
         {SHAPE_CHOICES.map(({ shape, label }) => (
           <button
             key={label}

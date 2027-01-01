@@ -194,7 +194,7 @@ it("makes no change for another owner whose passkey answers the prompt, and show
   gateway.removePasskey.mockRejectedValueOnce(new StaleLoginError("stale"));
   gateway.login.mockResolvedValueOnce({ id: "owner-2" });
   await expect(service.removePasskey("passkey-a")).rejects.toThrow(
-    new PasskeyError("This passkey belongs to another owner. That owner is now logged in."),
+    new PasskeyError("This passkey belongs to another person. That person is now logged in."),
   );
   expect(gateway.removePasskey).toHaveBeenCalledOnce();
   expect(service.state()).toEqual({ owner: { id: "owner-2" } });

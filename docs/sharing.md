@@ -12,32 +12,32 @@ A library lives in the browser's IndexedDB, and in the files you export. A
 site that runs the save service can also keep a copy. Shared changes travel between browsers over WebRTC.
 
 WebRTC needs a signaling server so that two browsers can find each other. The
-server passes connection messages and stores nothing. A share link works while
+server passes connection messages and stores nothing. An invite link works while
 at least one person has the library open and shared.
 
 A site can also run the save service, which is optional. The app then shows a
 **Log in** button. The service knows an owner by a passkey and keeps no login name,
 no email and no password. An owner can take a public
 [nickname](guide.md#take-a-public-nickname), which logs nobody in. The service
-keeps the public key of each passkey in a PostgreSQL database, with the label
+keeps the public key of each passkey in a PostgreSQL database, with the name
 that the owner gives it. A new owner gets recovery codes, and one code logs the
 owner in when the passkey is lost. The service keeps only the hash of a code.
 A logged-in owner saves a library to the service and
 loads it on another device. The owner can turn on a view link, which shows the
-saved library to everyone who has the link. The service keeps a saved library
+online copy to everyone who has the link. The service keeps an online copy
 as its export file, not encrypted. Without the service the app shows no login, and everything else works.
 <!-- --8<-- [end:data] -->
 
 ## Share a library
 
 1. Click **Share** in the sidebar.
-2. Click **Make a link**.
+2. Click **Make an invite link**.
 3. Click **Copy link** and send the link to the other people.
 
 Everyone who opens the link sees the whole library and can change it. The
 button shows how many other people are connected.
 
-When you open a share link, the app asks before it joins. If you agree, the
+When you open an invite link, the app asks before it joins. If you agree, the
 app saves the library on your device next to your own libraries. You keep
 that copy when the sharing stops.
 
@@ -55,9 +55,9 @@ library.
 ## Show a library without sharing it
 
 The **Share** panel also makes a view link, when the site runs a save
-service. A view link shows a saved copy of the library, and nobody can change
+service. A view link shows the online copy of the library, and nobody can change
 the library through it. Read
-[Show a saved library with a view link](guide.md#show-a-saved-library-with-a-view-link).
+[Show an online copy with a view link](guide.md#show-an-online-copy-with-a-view-link).
 
 ## Export to a file
 

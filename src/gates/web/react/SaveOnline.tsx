@@ -8,7 +8,7 @@ const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   node: "Node",
   reference: "Reference",
   text: "Text",
-  edge: "Link",
+  edge: "Line",
   label: "Label",
 };
 
@@ -63,7 +63,7 @@ export function useSaveOnline() {
     if (!review) return false;
     const { revision, unseen, changes } = review;
     if (revision !== null && changes.length === 0) {
-      toast(`“${title}” matches the copy that is saved online. Nothing is saved.`);
+      toast(`“${title}” matches the online copy. Nothing is saved.`);
       return true;
     }
     // A first save puts nothing out of place, so it asks nothing.
@@ -71,7 +71,7 @@ export function useSaveOnline() {
       revision === null ||
       (await confirm({
         title: `Save “${title}” online?`,
-        body: `${unseen ? "Another device saved this library after this device last saw it. " : ""}The save changes this in the copy that is saved online:`,
+        body: `${unseen ? "Another device saved this library after this device last saw it. " : ""}The save changes this in the online copy:`,
         details: <Changes changes={changes} />,
         action: "Save",
       }));

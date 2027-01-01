@@ -1,4 +1,4 @@
-import { EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
+import { ChevronDownIcon, EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
 import {
   useEffect,
   useState,
@@ -22,7 +22,7 @@ import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
-import { useSignUp } from "./signup";
+import { LoginActions } from "./signup";
 import { Button } from "./ui/button";
 import {
   Sidebar as SidebarShell,
@@ -99,7 +99,7 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
       <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col">
         <SidebarHeader className="gap-2 p-3">
           <a
-            className="px-2 text-2xl font-semibold tracking-tight"
+            className="px-2 text-xl font-semibold tracking-tight"
             href={appPath() + location.search}
             onClick={(event) => {
               // The browser opens a new tab or window, or saves the link.
@@ -307,7 +307,7 @@ function LibraryButton() {
           <span className="min-w-0 flex-1 truncate text-left">
             {library.meta.name || "Untitled library"}
           </span>
-          <span aria-hidden="true">▾</span>
+          <ChevronDownIcon aria-hidden="true" />
         </Button>
       }
     />
@@ -338,12 +338,10 @@ function SharePanel() {
       <div className="panel">
         <h2>Work on this library together</h2>
         <p>
-          You get a link. Everyone who opens it sees the whole library and can change it. The link
-          works while you keep this page open.
+          You get an invite link. Everyone who opens it sees the whole library and can change it.
+          The link works while you keep this page open.
         </p>
-        <button type="button" className="primary" onClick={() => workspace.share()}>
-          Make a link
-        </button>
+        <Button onClick={() => workspace.share()}>Make an invite link</Button>
         <OpenLibraryViewLink />
       </div>
     );
@@ -355,12 +353,12 @@ function SharePanel() {
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
-      <CopyLink link={link} label="Share link">
-        <button type="button" onClick={() => workspace.stopSharing()}>
+      <CopyLink link={link} label="Invite link">
+        <Button variant="outline" onClick={() => workspace.stopSharing()}>
           Stop sharing
-        </button>
+        </Button>
       </CopyLink>
-      <p>A new link is made each time you start sharing.</p>
+      <p>Each time you start sharing, you get a new invite link.</p>
       <OpenLibraryViewLink />
     </div>
   );
@@ -386,7 +384,6 @@ function LoginButton() {
 function LoginPanel() {
   const { login } = useServices();
   const owner = useLogin()?.owner;
-  const signUp = useSignUp();
   // One flag for the whole panel, so no action starts while another runs.
   const { busy, act } = useBusy();
   const [code, setCode] = useState("");
@@ -397,9 +394,9 @@ function LoginPanel() {
         <h2>You are logged in</h2>
         <p>Your passkey logs you in on every device that holds it.</p>
         <OwnerAccess key={owner.id} busy={busy} act={act} />
-        <button type="button" disabled={busy} onClick={() => act(() => login.logout())}>
+        <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
           Log out
-        </button>
+        </Button>
       </div>
     );
   }
@@ -416,22 +413,10 @@ function LoginPanel() {
         once to make one.
       </p>
       <p>
-        The service keeps no name, no email and no password. When you sign up, you get recovery
+        Technologia keeps no name, no email and no password. When you sign up, you get recovery
         codes. A code logs you in if you lose the passkey.
       </p>
-      <div className="panel-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => act(() => login.login())}
-        >
-          Log in
-        </button>
-        <button type="button" disabled={busy} onClick={() => act(signUp)}>
-          Sign up
-        </button>
-      </div>
+      <LoginActions busy={busy} act={act} />
       <form
         className="panel-form"
         onSubmit={(event) => {
@@ -447,9 +432,9 @@ function LoginPanel() {
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
-        <button type="submit" disabled={busy}>
+        <Button variant="outline" type="submit" disabled={busy}>
           Use the code
-        </button>
+        </Button>
       </form>
     </div>
   );

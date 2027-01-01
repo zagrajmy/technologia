@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" role="img" aria-labelledby="t d">
   <title id="t">The parts of Technologia</title>
-  <desc id="d">Your browser holds the app and your libraries. It exports and imports JSON files. A share link connects it to the browsers of other people, and a signaling server helps the browsers find each other. An optional save service keeps a copy of a library, which you load on another device or show to anyone through a view link.</desc>
+  <desc id="d">Your browser holds the app and your libraries. It exports and imports JSON files. An invite link connects it to the browsers of other people, and a signaling server helps the browsers find each other. An optional save service keeps a copy of a library, which you load on another device or show to anyone through a view link.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10z" fill="#e2a868"/>
@@ -25,7 +25,7 @@
     <path d="M900 197V310H1100V366" stroke="#e2a868" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round" fill="none"/>
     <g font-size="15" fill="#e2a868" text-anchor="middle">
       <text x="380" y="178">export · import</text>
-      <text x="900" y="178">share link</text>
+      <text x="900" y="178">invite link</text>
       <text x="383" y="383">load</text>
       <text x="383" y="468">view link</text>
       <text x="654" y="320" text-anchor="start">save · load</text>
@@ -67,7 +67,7 @@
     <g fill="#fbf3e4" font-size="16">
       <text x="62" y="192">Export a library, or one</text>
       <text x="62" y="216">category. Import it back.</text>
-      <text x="982" y="192">They open your share link.</text>
+      <text x="982" y="192">They open your invite link.</text>
       <text x="982" y="216">Everyone changes the library</text>
       <text x="982" y="240">live. Each keeps a copy.</text>
       <text x="62" y="402">Log in and load the library.</text>

@@ -93,7 +93,7 @@ export class LoginService implements LoginServiceProtocol {
       if (owner.id !== before) {
         this.#show(owner);
         throw new PasskeyError(
-          "This passkey belongs to another owner. That owner is now logged in.",
+          "This passkey belongs to another person. That person is now logged in.",
         );
       }
       return change();

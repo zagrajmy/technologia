@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { EllipsisIcon } from "lucide-react";
+
 import type { Id } from "../../../pacts/common";
 
 import { DEFAULT_LABEL_COLOUR } from "../../../pacts/library";
@@ -8,6 +10,7 @@ import { useFieldHistory } from "./history";
 import { below, useOverlays, type Point } from "./overlays";
 import { useOpenLibrary } from "./services";
 import { Sign } from "./Sign";
+import { Button } from "./ui/button";
 import { useView } from "./view";
 
 const COLOURS = [
@@ -108,14 +111,15 @@ function LabelList({
             {label.name}
           </button>
           {edit && (
-            <button
-              type="button"
-              className="more"
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="more text-muted-foreground"
               aria-label={`Edit label ${label.name}`}
               onClick={(event) => edit(below(event.currentTarget), labelId)}
             >
-              ⋯
-            </button>
+              <EllipsisIcon aria-hidden="true" />
+            </Button>
           )}
         </li>
       ))}
@@ -164,16 +168,15 @@ function LabelEditor({ labelId }: { labelId: Id }) {
           />
         ))}
       </fieldset>
-      <button
-        type="button"
-        className="danger"
+      <Button
+        variant="destructive"
         onClick={() => {
           close();
           service.deleteLabel(labelId);
         }}
       >
         Delete label
-      </button>
+      </Button>
     </div>
   );
 }

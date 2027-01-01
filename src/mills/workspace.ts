@@ -262,7 +262,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   async loadSaved(id: Id, mode: LoadMode, reviewed: string | null): Promise<void> {
     const saved = await this.#stored(id);
     if (reviewed !== null && saved.revision !== reviewed) {
-      throw new StaleCopyError("The saved copy changed on another device. Load it again.");
+      throw new StaleCopyError("The online copy changed on another device. Load it again.");
     }
     if (mode === "copy") this.#loadCopy(saved);
     else await this.#loadReplace(saved, reviewed !== null);
@@ -338,7 +338,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
   }
 
   #loadCopy({ name, file }: LibraryCopyDTO): void {
-    this.#loadNew(`${name} (saved copy)`, file);
+    this.#loadNew(`${name} (copy)`, file);
   }
 
   /** Opens a new library that holds `file`. */
