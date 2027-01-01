@@ -35,6 +35,7 @@ import {
   nearLink,
   neighbours,
   nextMergeOrder,
+  owedContent,
   nodeAt,
   origin,
   search,
@@ -185,13 +186,17 @@ export class LibraryService implements LibraryServiceProtocol {
         for (const [nodeId, node] of Object.entries(category.nodes)) {
           if (!isCopy(node)) continue;
           w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
-          // What was merged into the duplicate stays after it.
-          const held = mergedAt(library.merged, categoryId, nodeId);
-          if (held) {
-            const after = order + 1 + (held.order ?? 0);
-            w.put(["categories", categoryId, "nodes", nodeId, "order"], after);
-          }
         }
+      }
+
+      // What was merged into the duplicate stays after it, in the order that the duplicate showed.
+      // From `library`, not `view`: there each reference is at distance 1.
+      const held = owedContent(library).filter(({ at }) => {
+        const node = nodeAt(categories, at.categoryId, at.nodeId);
+        return at.categoryId !== original.categoryId && node && isCopy(node);
+      });
+      for (const [index, { at }] of held.entries()) {
+        w.put(["categories", at.categoryId, "nodes", at.nodeId, "order"], order + 1 + index);
       }
 
       const copies = Object.entries(home.nodes)

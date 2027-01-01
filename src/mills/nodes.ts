@@ -265,14 +265,15 @@ export function nextMergeOrder({ categories, merged }: LibraryDTO, at: NodeRefDT
 }
 
 /** The merged content that originals miss, in the order that readers add it. */
-function owedContent({ categories, merged }: LibraryDTO) {
+export function owedContent({ categories, merged }: LibraryDTO) {
   const owed = Object.entries(merged).flatMap(([categoryId, nodes]) =>
     Object.entries(nodes).flatMap(([nodeId, missed]) => {
       const found = chain(categories, categoryId, nodeId);
       // At distance 0 the node is no reference.
       if (!found?.distance || leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
-      const place = placeKey({ categoryId, nodeId });
-      return [{ original: found.end.node, distance: found.distance, place, missed }];
+      const at = { categoryId, nodeId };
+      const place = placeKey(at);
+      return [{ at, original: found.end.node, distance: found.distance, place, missed }];
     }),
   );
   // A node merged straight into the original comes first, then the earlier merge. The place

@@ -220,7 +220,7 @@ describe("LibraryService after two merges at once", () => {
     new LibraryService(() => store).mergeNodes(x, c);
     expect(writer.put.mock.calls.filter(([path]) => path.at(-1) === "order")).toEqual([
       [[...original, "order"], 4],
-      [["categories", "c2", "nodes", "b", "order"], 7],
+      [["categories", "c2", "nodes", "b", "order"], 5],
     ]);
   });
 

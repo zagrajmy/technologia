@@ -452,6 +452,24 @@ it("leaves out a paragraph that a person removes from the original after the cle
   }
 });
 
+it("keeps the order of the paragraphs when the end of a line of merges is merged again", () => {
+  const all = mergeInLine();
+  const last = { categoryId: "c4", nodeId: "d" };
+  all[0].store.batch((w) => {
+    w.put(["categories", "c4"], { ...empty, nodes: { d: node("D", "ld") } });
+  });
+  sync(all);
+
+  all[0].library.mergeNodes(last, C);
+  sync(all);
+
+  for (const { workspace } of all) {
+    expect(workspace.state().library.categories.c4?.nodes.d).toMatchObject(
+      kept("D", "C", "B", "A"),
+    );
+  }
+});
+
 /** What each of two peers shows on C after A, B and C, which hold `texts`, merge in a line. */
 function descriptions(atOnce: boolean, texts: string[]) {
   const [first, second] = [peer(), peer()];
