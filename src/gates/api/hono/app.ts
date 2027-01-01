@@ -62,8 +62,8 @@ const REFUSALS = [
 const isSave = (context: Context): boolean =>
   context.req.method === "PUT" && /^\/api\/libraries\/[^/]+$/.test(context.req.path);
 
-/** What the limits count the browser by: its network address behind the proxies of the site, or its IPv6 network. */
-const address = (context: Context, hops: number): string =>
+/** What the limits count the browser by, behind the proxies of the site. */
+const limitKeyOf = (context: Context, hops: number): string =>
   limitKey(
     clientAddress(
       getConnInfo(context).remote.address ?? "",
@@ -146,12 +146,12 @@ export function createApi(
   });
 
   api.post("/owners/options", async (context) =>
-    context.json(await owners.beginCreation(address(context, site.hops))),
+    context.json(await owners.beginCreation(limitKeyOf(context, site.hops))),
   );
 
   api.post("/owners", async (context) => {
     const created = await owners.finishCreation(
-      address(context, site.hops),
+      limitKeyOf(context, site.hops),
       await body(context),
       sentLabel(context),
       getCookie(context, COOKIE),
@@ -161,7 +161,7 @@ export function createApi(
   });
 
   api.post("/session/options", async (context) =>
-    context.json(await owners.beginLogin(address(context, site.hops))),
+    context.json(await owners.beginLogin(limitKeyOf(context, site.hops))),
   );
 
   api.post("/session", async (context) => {
@@ -284,7 +284,9 @@ export function createApi(
 
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
-    context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
+    context.json(
+      await saved.loadViewed(limitKeyOf(context, site.hops), context.req.param("token")),
+    ),
   );
 
   return api;

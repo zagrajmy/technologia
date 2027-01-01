@@ -38,10 +38,10 @@ describe("limitKey", () => {
   });
 
   it("is the same for two spellings of one IPv6 address", () => {
-    expect(limitKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
-    expect(limitKey("2001:0DB8:0:0:0:0:0:1")).toBe("2001:db8:0:0::/64");
-    expect(limitKey("::1")).toBe("0:0:0:0::/64");
-    expect(limitKey("::")).toBe("0:0:0:0::/64");
+    expect(limitKey("2001:db8::1")).toBe("2001:db8::/64");
+    expect(limitKey("2001:0DB8:0:0:0:0:0:1")).toBe("2001:db8::/64");
+    expect(limitKey("::1")).toBe("::/64");
+    expect(limitKey("::")).toBe("::/64");
     expect(limitKey("2001:db8:1:2:3:4:5::")).toBe("2001:db8:1:2::/64");
     expect(limitKey("::2:3:4:5:6:7:8")).toBe("0:2:3:4::/64");
   });
@@ -55,14 +55,14 @@ describe("limitKey", () => {
 
   it("is the network for an IPv6 address that only ends like an IPv4 one", () => {
     expect(limitKey("2001:db8:1:2::203.0.113.1")).toBe("2001:db8:1:2::/64");
-    expect(limitKey("1::ffff:203.0.113.1")).toBe("1:0:0:0::/64");
-    expect(limitKey("0:1:0:0:0:ffff:cb00:7101")).toBe("0:1:0:0::/64");
-    expect(limitKey("::1:ffff:cb00:7101")).toBe("0:0:0:0::/64");
-    expect(limitKey("::fffe:cb00:7101")).toBe("0:0:0:0::/64");
+    expect(limitKey("1::ffff:203.0.113.1")).toBe("1::/64");
+    expect(limitKey("0:1:0:0:0:ffff:cb00:7101")).toBe("0:1::/64");
+    expect(limitKey("::1:ffff:cb00:7101")).toBe("::/64");
+    expect(limitKey("::fffe:cb00:7101")).toBe("::/64");
   });
 
   it("leaves out the zone of an IPv6 address", () => {
-    expect(limitKey("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(limitKey("fe80::1%eth0")).toBe("fe80::/64");
     expect(limitKey("::ffff:198.51.100.7%eth0")).toBe("198.51.100.7");
   });
 

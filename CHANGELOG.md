@@ -61,6 +61,10 @@ and this project adheres to [Semantic Versioning].
   status 429 and stores nothing for it. Before, anyone could make the service
   store a record for each request, with no login and no limit. If a proxy
   stands before your service, check `PROXY_HOPS`, or all users share the limit.
+- Every limit of the save service by network address now counts all the IPv6
+  addresses that share their first 64 bits as one address. Before, a client
+  with an IPv6 network could send each request from another address and meet
+  no limit. People behind one such network now share each limit.
 - The Docker image sends security headers with every answer. Another site
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the

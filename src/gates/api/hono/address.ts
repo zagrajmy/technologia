@@ -1,3 +1,10 @@
+import {
+  convertIPv4BinaryToString,
+  convertIPv4MappedIPv6ToIPv4,
+  convertIPv6BinaryToString,
+  convertIPv6ToBinary,
+  isIPv4MappedIPv6,
+} from "hono/utils/ipaddr";
 import { isIPv6 } from "node:net";
 
 /**
@@ -11,17 +18,6 @@ export function clientAddress(socket: string, forwarded: string | undefined, hop
   return heard.at(-hops) || socket;
 }
 
-/** How many groups of 16 bits name the network of an IPv6 address. A provider gives one client all the addresses of such a network. */
-const NETWORK_GROUPS = 4;
-
-/** The numbers of the groups in one side of `::`. A group written as an IPv4 address gives two. */
-const groupsOf = (side: string): number[] =>
-  side.split(":").flatMap((group) => {
-    if (!group.includes(".")) return [Number.parseInt(group, 16)];
-    const [first = 0, second = 0, third = 0, fourth = 0] = group.split(".").map(Number);
-    return [first * 256 + second, third * 256 + fourth];
-  });
-
 /**
  * What a limit counts `address` by. All the IPv6 addresses of one network give one key, in any
  * spelling. An IPv4 address gives itself, also when it arrives written as an IPv6 address. Text
@@ -29,18 +25,11 @@ const groupsOf = (side: string): number[] =>
  */
 export function limitKey(address: string): string {
   if (!isIPv6(address)) return address;
-  const sides = address
-    .replace(/%.*/, "")
-    .split("::")
-    .map((side) => (side === "" ? [] : groupsOf(side)));
-  const zeros = Array<number>(8 - sides.flat().length).fill(0);
-  const groups = sides.flatMap((side, index) => (index === 0 ? side : zeros.concat(side)));
-  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xff_ff) {
-    return groups
-      .slice(6)
-      .flatMap((group) => [group >> 8, group & 255])
-      .join(".");
+  // Hono throws on a zone that is not link-local.
+  const binary = convertIPv6ToBinary(address.replace(/%.*/, ""));
+  if (isIPv4MappedIPv6(binary)) {
+    return convertIPv4BinaryToString(convertIPv4MappedIPv6ToIPv4(binary));
   }
-  const network = groups.slice(0, NETWORK_GROUPS).map((group) => group.toString(16));
-  return `${network.join(":")}::/${NETWORK_GROUPS * 16}`;
+  // A provider gives one client all the addresses that share their first 64 bits.
+  return `${convertIPv6BinaryToString((binary >> 64n) << 64n)}/64`;
 }
