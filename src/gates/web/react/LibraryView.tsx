@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { Id } from "../../../pacts/common";
 import type { NodeRefDTO } from "../../../pacts/library";
+import type { FlowItem } from "./flowid";
 
 import { useNewCategory } from "./actions";
 import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
-import { nodeFlowId, parseFlowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -28,7 +28,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const { library, editable } = canvas;
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
-  const [selectedId, select] = useState<string | null>(null);
+  const [selectedItem, select] = useState<FlowItem | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
@@ -39,15 +39,11 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     return first === undefined ? null : { kind: "category", categoryId: first };
   }, [chosen, library.categories]);
 
-  // The canvas builds its graph again only when this object changes.
-  const selected = useMemo<NodeRefDTO | null>(() => {
-    const item = selectedId === null ? null : parseFlowId(selectedId);
-    return item?.kind === "node" ? { categoryId: item.categoryId, nodeId: item.nodeId } : null;
-  }, [selectedId]);
+  const selected = selectedItem?.kind === "node" ? selectedItem : null;
 
   const navigate = useCallback((next: View, node: NodeRefDTO | null) => {
     setChosen(next);
-    select(node && nodeFlowId(node));
+    select(node && { kind: "node", ...node });
     setFocus(node);
   }, []);
 
@@ -57,14 +53,14 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       show: (next) => navigate(next, null),
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
-      selectedId,
+      selectedItem,
       selected,
       select,
       jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
     }),
-    [view, navigate, nextLabel, selectedId, selected, focus, library.labels],
+    [view, navigate, nextLabel, selectedItem, selected, focus, library.labels],
   );
   return (
     <ViewContext value={state}>

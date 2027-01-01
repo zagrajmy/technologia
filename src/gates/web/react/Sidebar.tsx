@@ -395,7 +395,7 @@ function LoginPanel() {
       <div className="panel">
         <h2>You are logged in</h2>
         <p>Your passkey logs you in on every device that holds it.</p>
-        <OwnerAccess busy={busy} act={act} />
+        <OwnerAccess key={owner.id} busy={busy} act={act} />
         <button type="button" disabled={busy} onClick={() => act(() => login.logout())}>
           Log out
         </button>

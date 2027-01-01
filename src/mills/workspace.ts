@@ -6,7 +6,6 @@ import {
   type LibraryFileDTO,
   type LibraryStoreProtocol,
   type LibraryStoresProtocol,
-  type StorePath,
   type StoreWriterProtocol,
 } from "../pacts/library";
 import {
@@ -32,17 +31,8 @@ import {
 import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
 import { copyOf, fileOf } from "./files";
-import {
-  linksIntoReferences,
-  loopingEdges,
-  referenceRepairs,
-  replaceWithOriginals,
-  withRestored,
-  textsOf,
-  withoutLooseLinks,
-  withoutLooseItems,
-  withMerges,
-} from "./nodes";
+import { textsOf, withoutLooseItems, withMerges } from "./nodes";
+import { repair } from "./repair";
 import { writeTheme } from "./themes";
 
 type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];
@@ -421,55 +411,11 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /**
-   * Repairs what two peers can combine into a state the rules forbid, then
-   * reports the change. Imported files can break the same rules. The references
-   * get the repairs of `referenceRepairs`. The links that close a loop and the
-   * links that end on a reference go. The loop check leaves out the links that
-   * miss a node and the links into a reference, so a hidden or forbidden link
-   * removes no other link. A link into a node that stops being a reference
-   * stays.
-   */
+  /** Repairs the library when it breaks a rule, then reports the change. */
   #updated(): void {
-    const { categories } = this.#store.read();
-    const { restored, replaced } = referenceRepairs(categories);
-    const repaired = withRestored(categories, restored);
-    const removals: StorePath[] = [];
-    for (const [categoryId, category] of Object.entries(repaired)) {
-      const forbidden = linksIntoReferences(category);
-      const forbiddenIds = new Set(forbidden);
-      const { edges } = withoutLooseLinks(category);
-      const allowed = Object.fromEntries(
-        Object.entries(edges).filter(([id]) => !forbiddenIds.has(id)),
-      );
-      for (const id of new Set([...loopingEdges(allowed), ...forbidden])) {
-        removals.push(["categories", categoryId, "edges", id]);
-      }
-    }
-    for (const { categoryId, nodeId } of restored) {
-      removals.push(["categories", categoryId, "nodes", nodeId, "ref"]);
-    }
-    if (removals.length > 0 || replaced.length > 0) {
-      const removed = new Set(removals.map((path) => JSON.stringify(path)));
-      const kept = Object.fromEntries(
-        Object.entries(repaired).map(([categoryId, category]) => [
-          categoryId,
-          {
-            ...category,
-            edges: Object.fromEntries(
-              Object.entries(category.edges).filter(
-                ([id]) => !removed.has(JSON.stringify(["categories", categoryId, "edges", id])),
-              ),
-            ),
-          },
-        ]),
-      );
-      // The repair is no step of the person, and a redo must still work after it.
-      this.#store.batchUnrecorded((w) => {
-        for (const path of removals) w.remove(path);
-        replaceWithOriginals(w, kept, replaced);
-      });
-    }
+    const write = repair(this.#store.read().categories);
+    // The repair is no step of the person, and a redo must still work after it.
+    if (write) this.#store.batchUnrecorded(write);
     this.#changed();
   }
 
