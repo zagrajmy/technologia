@@ -1,0 +1,158 @@
+/* Right bar */
+
+.side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-left: 1px solid var(--line);
+}
+
+.node-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.node-title {
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.node-panel h3 {
+  margin: 8px 0 0;
+}
+
+.node-panel textarea {
+  resize: vertical;
+}
+
+.node-description {
+  white-space: pre-wrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.node-list button {
+  width: 100%;
+  padding: 4px 12px;
+  border: 1px solid;
+  border-radius: 4px 12px 4px 12px;
+  text-align: left;
+}
+
+.node-list.requires button {
+  border-color: var(--requires);
+  box-shadow: inset 4px 0 0 var(--requires);
+}
+
+.node-list.unlocks button {
+  border-color: var(--unlocks);
+  box-shadow: inset 4px 0 0 var(--unlocks);
+}
+
+.label-editor {
+  width: 240px;
+}
+
+.label-editor-row {
+  display: flex;
+  gap: 8px;
+}
+
+.label-editor-row input:last-child {
+  flex: 1;
+}
+
+.sign-input {
+  width: 2.2em;
+  padding: 0;
+  border-radius: 50%;
+  border-color: transparent;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.swatches {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.theme-colours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-colours li {
+  display: flex;
+  /* The height of the Reset button, so a row does not grow when the button shows. */
+  min-height: 32px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.theme-save,
+.panel-form {
+  display: flex;
+  gap: 8px;
+}
+
+.theme-save input,
+.panel-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-colours label,
+.theme-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-colours input {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+}
+
+.panel .chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

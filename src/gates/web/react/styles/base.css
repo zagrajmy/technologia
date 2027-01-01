@@ -1,0 +1,158 @@
+/* A drafting table: pale paper with a ruled grid, ink-blue lines, and one
+   highlighter yellow for what is on and for what comes next. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eef2f6, #0f1b30);
+  --rule: light-dark(#dbe3ec, #1a2a47);
+  --sheet: light-dark(#ffffff, #172742);
+  --ink: light-dark(#16233b, #e6ecf5);
+  --faint: light-dark(#5b6b83, #9db0cc);
+  --line: light-dark(#c5d0dd, #2c4266);
+  --blue: light-dark(#2b59c3, #8fb1ff);
+  --marker: #ffd43b;
+  /* The marker is the same in light and dark, so the text on it is always dark. */
+  --marker-foreground: #16233b;
+  /* Around a selected node: what it requires, and what it unlocks. */
+  --requires: light-dark(#7048e8, #b197fc);
+  --unlocks: light-dark(#0c8599, #66d9e8);
+  --danger: light-dark(#c92a2a, #ff8787);
+  /* What a library theme replaces on the canvas. */
+  --canvas: var(--paper);
+  --grid: var(--rule);
+  --node: var(--sheet);
+  --node-ink: var(--ink);
+  --link: var(--faint);
+  --on-canvas: var(--ink);
+  --selected: var(--blue);
+  --shadow: 0 6px 24px light-dark(rgb(22 35 59 / 16%), rgb(0 0 0 / 50%));
+  font:
+    400 16px/1.35 "Barlow Semi Condensed",
+    system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Kit components mark their parts with data-slot and style them themselves. */
+button:where(:not([data-slot])) {
+  cursor: pointer;
+}
+
+button:where(:not([data-slot])):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* The heading styles of the interface, one rule for each size. */
+.blank h2 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.panel h2,
+.confirm h2,
+.node-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.panel h3,
+.side-title,
+.node-panel h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
+  min-width: 0;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.ghost {
+  padding: 4px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--faint);
+}
+
+.ghost:hover {
+  border-color: var(--blue);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12vw;
+}
+
+.blank p {
+  max-width: 44ch;
+  color: var(--faint);
+}
+
+.more {
+  opacity: 0;
+}
+
+.legend-item:hover .more,
+.more:focus-visible {
+  opacity: 1;
+}
+
+/* A touch screen has no hover to reveal the button. */
+@media (hover: none) {
+  .more {
+    opacity: 1;
+  }
+}
+
+input.editing {
+  width: 100%;
+  background: var(--sheet);
+  border-color: var(--blue);
+}

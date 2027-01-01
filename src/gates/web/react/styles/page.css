@@ -1,0 +1,85 @@
+/* The page beside the sidebar: the bar, then the canvas with the panels over it. */
+.page {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.page > main,
+.canvas-panels {
+  grid-area: 2 / 1;
+}
+
+/* Only the panels take the pointer. The canvas gets it everywhere else. */
+.canvas-panels {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.canvas-panels > .side,
+.legend-card {
+  pointer-events: auto;
+}
+
+/* What the panel of the selected node leaves free. The left side clears the zoom buttons. */
+.legend-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px 16px 56px;
+  container-type: inline-size;
+  /* The note of the labels takes its place from this box, so the card does not clip it. */
+  position: relative;
+}
+
+/* The labels stand on the canvas, in one strip at its bottom edge. */
+.legend-card {
+  max-width: 100%;
+  max-height: min(40%, 200px);
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for a label beside the zoom buttons: the labels stand above them. */
+@container (width < 180px) {
+  .legend-card {
+    max-width: calc(100% + 40px);
+    margin: 0 0 88px -40px;
+  }
+}
+
+.legend-card .legend {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The note stands above the card and out of its flow, so a click on a label leaves every label in its place. */
+.legend-card .legend-note {
+  position: absolute;
+  align-self: flex-start;
+  transform: translateY(calc(-100% - 16px));
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.legend-note,
+.side-hint {
+  font-size: var(--text-sm);
+  color: var(--faint);
+}

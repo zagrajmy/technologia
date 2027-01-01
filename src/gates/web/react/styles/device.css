@@ -1,0 +1,36 @@
+/* A finger needs a target of 44 pixels. */
+@media (pointer: coarse) {
+  /* A button inside a node must not make the node taller. */
+  button:not(.react-flow__node *) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .swatches {
+    flex-wrap: wrap;
+  }
+
+  /* The dot keeps its size. The area around it takes the touch, and grows away from the node: a finger drags the node by its middle. */
+  .react-flow__handle::after {
+    content: "";
+    position: absolute;
+  }
+
+  .react-flow__handle-top::after {
+    inset: -34px -17px 0;
+  }
+
+  .react-flow__handle-bottom::after {
+    inset: 0 -17px -34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill {
+    transition: none;
+  }
+
+  .react-flow__edge.animated .react-flow__edge-path {
+    animation: none;
+  }
+}
