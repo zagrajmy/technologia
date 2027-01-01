@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 
+import { useOverlays } from "./overlays";
 import { Button } from "./ui/button";
 
 /**
@@ -16,6 +17,7 @@ export function CopyLink({
   label: string;
   children?: ReactNode;
 }) {
+  const { toast } = useOverlays();
   const [copied, setCopied] = useState<string | null>(null);
   return (
     <>
@@ -25,8 +27,12 @@ export function CopyLink({
       <div className="panel-actions">
         <Button
           onClick={async () => {
-            await navigator.clipboard.writeText(link);
-            setCopied(link);
+            try {
+              await navigator.clipboard.writeText(link);
+              setCopied(link);
+            } catch {
+              toast("The browser did not copy the link. Select the address and copy it.");
+            }
           }}
         >
           {copied === link ? "Link copied" : "Copy link"}

@@ -111,14 +111,15 @@ function LabelList({
             {label.name}
           </button>
           {edit && (
-            <button
-              type="button"
-              className="more"
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="more text-muted-foreground"
               aria-label={`Edit label ${label.name}`}
               onClick={(event) => edit(below(event.currentTarget), labelId)}
             >
-              <EllipsisIcon aria-hidden="true" className="size-4" />
-            </button>
+              <EllipsisIcon aria-hidden="true" />
+            </Button>
           )}
         </li>
       ))}
