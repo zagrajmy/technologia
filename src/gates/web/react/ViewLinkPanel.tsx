@@ -113,6 +113,7 @@ function ViewLinkOfLibrary() {
           >
             Save and make a view link
           </button>
+          <ViewLinkName library={null} busy={busy} change={change} />
         </>
       );
       break;
@@ -175,6 +176,7 @@ export function ViewLinkStep({
         >
           Turn on the view link
         </button>
+        <ViewLinkName library={library} busy={busy} change={change} />
         {closeButton}
       </>
     );
@@ -201,17 +203,19 @@ export function ViewLinkStep({
 /**
  * The name of a view link, for an owner who may name view links or who gave
  * this link a name: shows and copies the address with the name, and changes
- * the name. Absent for any other owner.
+ * the name. Inactive while the library has no view link that is on: `library`
+ * is null for a library that is not saved. Absent for any other owner.
  */
 function ViewLinkName({
-  library: { id, viewName },
+  library,
   busy,
   change,
 }: {
-  library: LinkedLibrary;
+  library: LinkedLibrary | null;
   busy: boolean;
   change: Change;
 }) {
+  const viewName = library?.viewName ?? null;
   const { workspace, login } = useServices();
   const run = useSaveService();
   const askName = useAskViewLinkName();
@@ -232,6 +236,17 @@ function ViewLinkName({
   if (access.nickname === null) {
     return <p>To give this link a name, first choose a nickname under “Logged in”.</p>;
   }
+  if (!library || library.viewToken === null) {
+    return (
+      <>
+        <button type="button" disabled>
+          Name the link
+        </button>
+        <p>Only a view link that is on can have a name.</p>
+      </>
+    );
+  }
+  const { id } = library;
 
   const rename = () =>
     change(() =>

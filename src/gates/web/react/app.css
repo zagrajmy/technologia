@@ -66,6 +66,12 @@ button:where(:not([data-slot])):hover {
   border-color: var(--blue);
 }
 
+button:where(:not([data-slot])):disabled {
+  cursor: default;
+  opacity: 0.5;
+  border-color: var(--line);
+}
+
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;

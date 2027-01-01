@@ -399,8 +399,8 @@ minute.
 
 A view link can have a name, and then a second address opens the library:
 `<site>/l/<nickname>/<name>`. The person who runs the service decides who may
-name view links. When you may, the panel of a view link that is on shows
-**Name the link**.
+name view links. When you may, the panel of a view link shows **Name the
+link**. The button works when the view link is on.
 
 1. Take a [nickname](#take-a-public-nickname). The address holds it.
 2. Click **Name the link**, type a name and click **Save**.
