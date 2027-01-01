@@ -69,9 +69,9 @@ and this project adheres to [Semantic Versioning].
 - A message after you delete a node, a text or a line has an **Undo**
   button. Messages now show at the top of the page.
 - The **Share** panel has two tabs, **Edit together** and **View link**.
-- The bar over the canvas says where the open library is kept, **On this
-  device** or **Has an online copy**, and holds **Save online**, which left
-  the library menu.
+- The bar over the canvas says whether this device saved or loaded an online
+  copy of the open library, **Saved or loaded online** or **On this device**.
+  It also holds **Save online**, which left the library menu.
 - **Log in** and **Account** stand at the foot of the sidebar. **Account**
   replaces **Logged in**. Its panel shows each setting as one row with its
   button, and **Log out** stands at the top.
@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning].
   dots of a node take a touch around them. On a phone a category opens at a
   zoom that keeps the names of the nodes readable, on the middle of a large
   tree, and the search is one button in the bar. The bar of a phone leaves out
-  **On this device** and **Has an online copy**.
+  **On this device** and **Saved or loaded online**.
 
 ### Fixed
 

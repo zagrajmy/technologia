@@ -1,7 +1,8 @@
 import { type ChangeDTO } from "../../../pacts/saved";
 import { useOverlays } from "./overlays";
-import { useServices, useWorkspace } from "./services";
-import { useSaveService } from "./useSaveService";
+import { useLogin, useServices, useWorkspace } from "./services";
+import { Button } from "./ui/button";
+import { useBusy, useSaveService } from "./useSaveService";
 
 const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   category: "Category",
@@ -81,4 +82,38 @@ export function useSaveOnline() {
     toast(`“${title}” is saved online.`);
     return true;
   };
+}
+
+/**
+ * What this device knows of an online copy of the open library, and the button
+ * that saves the library online. Absent while no save service answers.
+ */
+export function SaveState() {
+  const login = useLogin();
+  const { libraries, currentId } = useWorkspace();
+  const save = useSaveOnline();
+  const { busy, act } = useBusy();
+  if (!login) return null;
+
+  // The device does not keep whose copy it saw, so the words do not say who has one.
+  const sawOnlineCopy = libraries.some((ref) => ref.id === currentId && ref.revision);
+  return (
+    <>
+      <span
+        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground max-md:hidden"
+        title={
+          sawOnlineCopy
+            ? "This device saved, loaded or checked an online copy of the library."
+            : "This device knows of no online copy of the library."
+        }
+      >
+        {sawOnlineCopy ? "Saved or loaded online" : "On this device"}
+      </span>
+      {login.owner && (
+        <Button variant="outline" disabled={busy} onClick={() => act(save)}>
+          Save online
+        </Button>
+      )}
+    </>
+  );
 }
