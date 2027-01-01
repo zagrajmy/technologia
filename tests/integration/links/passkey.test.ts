@@ -111,7 +111,9 @@ it("accepts a new passkey that answers the challenge", async () => {
 
 it("accepts a new passkey whose id is 1023 bytes, and refuses one of 1024", async () => {
   expect((await verifyIdOf(1023)).credentialId).toHaveLength(1364);
-  expect(await refusal(() => verifyIdOf(1024))).toSatisfy(isRefusal);
+  const tooLong = await refusal(() => verifyIdOf(1024));
+  expect(tooLong).toSatisfy(isRefusal);
+  expect(tooLong).toHaveProperty("cause.message", "The passkey id is too long.");
 });
 
 it("refuses a new passkey that answers another challenge", async () => {

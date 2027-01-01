@@ -51,6 +51,9 @@ export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: I
 
 export const edgeId = (source: Id, target: Id) => `${source}>${target}`;
 
+/** Sorts the entries of a record by id. Two entries never share an id. */
+const byId = ([a]: [Id, unknown], [b]: [Id, unknown]) => (a < b ? -1 : 1);
+
 /**
  * The link to offer when `nodeId` is dropped at `at`: from the nearest node
  * within reach, the upper one first. Null when that link exists or would
@@ -90,7 +93,7 @@ export function nearLink(
 export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
   const successors = new Map<Id, Id[]>();
   const looping: Id[] = [];
-  for (const [id, edge] of Object.entries(edges).toSorted(([a], [b]) => (a < b ? -1 : 1))) {
+  for (const [id, edge] of Object.entries(edges).toSorted(byId)) {
     if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
     else addSuccessor(successors, edge);
   }
@@ -355,17 +358,12 @@ export function replaceWithOriginals(
     for (const [id] of touched) w.remove(["categories", categoryId, "edges", id]);
 
     const successors = new Map<Id, Id[]>();
-    for (const [, link] of links) {
-      const stays = original(link.source) === undefined && original(link.target) === undefined;
-      if (
-        stays &&
-        Object.hasOwn(category.nodes, link.source) &&
-        Object.hasOwn(category.nodes, link.target)
-      ) {
+    for (const link of Object.values(withoutLooseLinks(category).edges)) {
+      if (original(link.source) === undefined && original(link.target) === undefined) {
         addSuccessor(successors, link);
       }
     }
-    for (const [, { source, target }] of touched.toSorted(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const [, { source, target }] of touched.toSorted(byId)) {
       const from = original(source);
       if (from === undefined) continue;
       const to = original(target) ?? target;
@@ -384,7 +382,9 @@ export function replaceWithOriginals(
  */
 export function linksIntoReferences(category: LinkedCategory): Id[] {
   const references = new Set(
-    Object.entries(category.nodes).flatMap(([id, node]) => ("ref" in node ? [id] : [])),
+    Object.entries(category.nodes)
+      .filter(([, node]) => "ref" in node)
+      .map(([id]) => id),
   );
   return Object.entries(withoutLooseLinks(category).edges)
     .filter(([, edge]) => references.has(edge.target))
@@ -500,7 +500,8 @@ export function detachReferences(
 const carries = (library: LibraryDTO, categoryId: Id, nodeId: Id, labelId: Id) =>
   origin(library, categoryId, nodeId)?.node.labels[labelId] === true;
 
-export function neighbours(category: CategoryDTO, nodeId: Id): NeighboursDTO {
+/** What a node requires and what it unlocks. Nothing for no node. */
+export function neighbours(category: CategoryDTO, nodeId: Id | null): NeighboursDTO {
   const edges = Object.values(category.edges);
   return {
     requires: edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source),
@@ -518,8 +519,7 @@ export function highlights(
   if (!found) return { nodes: {}, edges: {} };
   const category = withoutLooseLinks(found);
 
-  const { requires, unlocks } =
-    selectedNodeId === null ? { requires: [], unlocks: [] } : neighbours(category, selectedNodeId);
+  const { requires, unlocks } = neighbours(category, selectedNodeId);
   const requiring = new Set(requires);
   const unlocking = new Set(unlocks);
   const relation = (id: Id): HighlightDTO["relation"] =>

@@ -94,6 +94,23 @@ export const PASSKEY_LABEL = "Technologia";
 /** The most letters of the label that an owner gives a passkey. */
 export const PASSKEY_LABEL_LETTERS = 50;
 
+/** The fewest and the most letters of a name that the public sees, such as the nickname of an owner. */
+export const PUBLIC_NAME_MIN_LETTERS = 3;
+export const PUBLIC_NAME_MAX_LETTERS = 40;
+/** The public names that nobody may take, because they read as the voice of the site. */
+export const RESERVED_PUBLIC_NAMES: readonly string[] = [
+  "admin",
+  "api",
+  "app",
+  "demo",
+  "help",
+  "join",
+  "official",
+  "support",
+  "technologia",
+  "view",
+];
+
 /** How many recovery codes an owner gets in one set. */
 export const RECOVERY_CODES = 8;
 /** The letters of a recovery code. There are 32, so 20 of them hold 100 random bits. No letter looks like another. */
