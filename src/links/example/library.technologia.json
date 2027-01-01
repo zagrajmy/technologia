@@ -103,7 +103,7 @@
     },
     "water-next": {
       "categoryId": "water",
-      "text": "Click the label ★ in the right bar. The canvas highlights every spell that the known spells unlock: the next steps.",
+      "text": "Click the label ★ at the bottom edge of the canvas. The canvas highlights every spell that the known spells unlock: the next steps.",
       "x": 1128,
       "y": 140,
       "size": "note"
@@ -145,7 +145,7 @@
     },
     "earth-empty": {
       "categoryId": "earth",
-      "text": "This mage knows no Earth spell, so no node here carries ★. Select Sense Earth and set \"Marked as\" in the right bar.",
+      "text": "This mage knows no Earth spell, so no node here carries ★. Select Sense Earth and set \"Labels\" in the right bar.",
       "x": 768,
       "y": 0,
       "size": "note"
@@ -264,7 +264,7 @@
     },
     "travel-risky": {
       "categoryId": "travel",
-      "text": "The label ! marks what can go badly wrong. A label is yours to define: click \"+ Label\" in the right bar.",
+      "text": "The label ! marks what can go badly wrong. A label is yours to define: click \"+ Label\" at the bottom edge of the canvas.",
       "x": 936,
       "y": 560,
       "size": "note"

@@ -13,7 +13,7 @@ import { useSelectedNode, useView } from "./view";
 /** The controls of the page, which stand at the end of the bar. */
 export const BarContext = createContext<ReactNode>(null);
 
-export const SIDE_PANEL_LABEL = "Labels and the selected node";
+const SIDE_PANEL_LABEL = "Labels and the selected node";
 
 /**
  * The bar over the canvas: the name of what the canvas shows, the actions of

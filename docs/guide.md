@@ -7,7 +7,9 @@ description: "Use Technologia step by step: add categories and nodes, link prere
 The window has four parts. The sidebar on the left holds the library menu,
 the pinned board and the categories. The canvas in the middle shows one
 category. The bar over the canvas names the category and holds **Add**,
-**Arrange**, the search, undo, redo and **Share**. The right bar holds the labels and the details of the selected node.
+**Arrange**, the search, undo, redo and **Share**. The labels of the
+library stand at the bottom edge of the canvas. The right bar opens when you
+select a node and shows its details.
 
 --8<-- "docs/index.md:menus"
 Press Enter to keep the new name, or Escape to keep the old one.
@@ -134,10 +136,11 @@ Click a node to select it. The canvas gives one colour to the selected node,
 a second colour to the nodes it requires and a third colour to the nodes it
 unlocks. The lines between them take the same colours.
 
-The right bar shows the details of the selected node:
+Click a node. The right bar opens and shows its details. Click an empty place
+on the canvas to close it.
 
 - **Description.** Type a description of the node.
-- **Marked as.** Set or clear each label of the library on this node.
+- **Labels.** Set or clear each label of the library on this node.
 - **Shape.** Choose the outline of the node: rectangle, pill, diamond or
   hexagon. Use a shape for a kind of node, such as a milestone, so that a
   reader finds every node of that kind. A shape changes no rule.
@@ -149,16 +152,16 @@ The right bar shows the details of the selected node:
 --8<-- "docs/index.md:labels"
 Labels belong to the library, so every category uses the same labels.
 
-- To add a label, click **+ Label** in the right bar. Then type its sign and
+- To add a label, click **+ Label** at the bottom edge of the canvas. Then type its sign and
   its name, and choose a colour.
-- To change a label, click **⋯** beside it, or right-click it.
+- To change a label, click the button with three dots beside it, or right-click it.
 - To delete a label, open it in the same way and click **Delete label**.
 - To put a label on a node, right-click the node and choose the label. You
-  can also use **Marked as** in the right bar.
+  can also use **Labels** in the right bar.
 
 ## Next steps
 
-Click a label in the right bar. The canvas highlights each node that does not
+Click a label at the bottom edge of the canvas. The canvas highlights each node that does not
 carry the label and that a node with the label unlocks. With a label named
 "owned", the highlighted nodes are the ones you can get next.
 

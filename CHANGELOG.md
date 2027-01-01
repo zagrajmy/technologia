@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning].
   keeps the library menu, the login and the categories. **Add** lists what the
   right-click menu of the canvas adds, so a touch screen can add a reference,
   a heading and a note. **Arrange** replaces **Arrange to fit**.
+- The labels of the library stand on the canvas, at its bottom edge. The
+  right bar opens only while a node is selected, and its heading **Labels**
+  replaces **Marked as**.
 
 ### Fixed
 

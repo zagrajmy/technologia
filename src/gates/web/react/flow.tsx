@@ -36,6 +36,8 @@ import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { useIsMobile } from "./hooks/use-mobile";
+import { Legend } from "./Legend";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
@@ -378,6 +380,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { selectedItem } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
+  const isMobile = useIsMobile();
 
   useScreenCommands((): MenuGroup[] => {
     const group = selectedItem && itemMenu(selectedItem);
@@ -403,6 +406,12 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         >
           {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
           <Controls showInteractive={false} />
+          {/* A phone shows the labels in the sheet of the bar. */}
+          {!isMobile && (
+            <Panel position="bottom-center" className="legend-card">
+              <Legend />
+            </Panel>
+          )}
           {children}
           {flow.nodes.length === 0 && (
             <Panel position="top-center" className="coach">

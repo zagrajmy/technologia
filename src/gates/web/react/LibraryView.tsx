@@ -10,17 +10,16 @@ import { CanvasContext, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
 import { useIsMobile } from "./hooks/use-mobile";
-import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
 import { Sidebar, type PageParts } from "./Sidebar";
-import { BarContext, SIDE_PANEL_LABEL, TopBar } from "./TopBar";
+import { BarContext, TopBar } from "./TopBar";
 import { Button } from "./ui/button";
 import { SidebarProvider } from "./ui/sidebar";
-import { ViewContext, type View, type ViewState } from "./view";
+import { useSelectedNode, ViewContext, type View, type ViewState } from "./view";
 
 /**
  * The page of one library: the sidebar, the bar over the canvas, the canvas,
- * the side panel and the search. On a canvas that is not editable the page shows no control that
+ * the panel of the selected node and the search. On a canvas that is not editable the page shows no control that
  * changes the library.
  */
 export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: PageParts }) {
@@ -96,12 +95,7 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
                   </>
                 )}
               </div>
-              {!isMobile && (
-                <aside className="side" aria-label={SIDE_PANEL_LABEL}>
-                  <Legend />
-                  <NodePanel />
-                </aside>
-              )}
+              {!isMobile && <SidePanel />}
             </SidebarProvider>
           </BarContext>
         </CommandsProvider>
@@ -114,4 +108,14 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
 function NewCategoryButton() {
   const newCategory = useNewCategory();
   return <Button onClick={newCategory}>New category</Button>;
+}
+
+/** The panel of the selected node. The page shows none while no node is selected. */
+function SidePanel() {
+  if (!useSelectedNode()) return null;
+  return (
+    <aside className="side" aria-label="Selected node">
+      <NodePanel />
+    </aside>
+  );
 }

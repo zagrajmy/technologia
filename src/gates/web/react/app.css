@@ -500,6 +500,28 @@ input.editing {
   border-radius: var(--radius-pill);
 }
 
+/* The labels stand on the canvas, in one strip at its bottom edge, between the zoom buttons and the corner. */
+.legend-card {
+  width: max-content;
+  max-width: calc(100% - 160px);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.legend-card .legend {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.legend-card .legend-note {
+  flex-basis: 100%;
+}
+
 .legend-note,
 .side-hint {
   font-size: var(--text-sm);
@@ -524,8 +546,6 @@ input.editing {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
 }
 
 .side-title {
@@ -610,7 +630,7 @@ input.editing {
 
 .swatches {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   border: 0;
