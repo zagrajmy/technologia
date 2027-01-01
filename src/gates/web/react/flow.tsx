@@ -241,7 +241,7 @@ export function useGraph(
  * React Flow owns positions and selection; the store wins on every other field.
  */
 export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]) {
-  const { selected, select, selectText } = useView();
+  const { selectedId, select } = useView();
   const [nodes, setNodes, onNodesChange] = useNodesState<N>(storeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
   useEffect(() => {
@@ -251,25 +251,21 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
     setEdges((shown) => keepSelection(shown, storeEdges));
   }, [storeEdges, setEdges]);
 
-  // The side panel and a new node can ask for a node: this selects it here.
+  // The side panel and a new item can ask for a selection: this makes it here.
   useEffect(() => {
-    if (selected === null) return;
-    const id = nodeFlowId(selected);
+    if (selectedId === null) return;
     setNodes((shown) =>
-      shown.every((node) => (node.selected === true) === (node.id === id))
+      shown.every((node) => (node.selected === true) === (node.id === selectedId))
         ? shown
-        : shown.map((node) => ({ ...node, selected: node.id === id })),
+        : shown.map((node) => ({ ...node, selected: node.id === selectedId })),
     );
-  }, [selected, setNodes]);
+  }, [selectedId, setNodes]);
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
-      const item = only && chosen.length === 1 ? parseFlowId(only.id) : null;
-      // A text has no panel and no neighbours, so it is not the selected node.
-      if (item?.kind === "text") selectText(item.textId);
-      else select(item && { categoryId: item.categoryId, nodeId: item.nodeId });
+      select(only && chosen.length === 1 ? only.id : null);
     },
-    [select, selectText],
+    [select],
   );
 
   return {
@@ -362,16 +358,12 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selected, selectedText } = useView();
+  const { selectedId } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const item: FlowItem | null =
-      selectedText === null
-        ? selected && { kind: "node", ...selected }
-        : { kind: "text", textId: selectedText };
-    const group = item && itemMenu(item);
+    const group = selectedId === null ? null : itemMenu(parseFlowId(selectedId));
     return [...(commands?.() ?? []), ...(group ? [group] : [])];
   });
 

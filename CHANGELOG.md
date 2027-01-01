@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning].
   site, so a self-hosted app shows it too.
 - The command menu lists the actions of a selected text: **Edit text**, the
   change between a heading and a note, and **Delete text**. Click a text to
-  select it.
+  select it. A new heading or note starts selected.
 
 ### Changed
 
