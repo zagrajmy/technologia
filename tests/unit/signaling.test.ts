@@ -168,6 +168,18 @@ it("refuses a connection that asks for more rooms than the limit, and keeps it i
   expect(browser.received).toHaveLength(1);
 });
 
+it("takes no room for a message that names none", () => {
+  const { connect } = setup();
+  const browser = connect();
+  browser.connection.receive(subscribe(...names(SIGNALING_ROOMS_PER_CONNECTION)));
+
+  browser.connection.receive('{"type":"subscribe"}');
+  browser.connection.receive('{"type":"unsubscribe"}');
+
+  browser.connection.receive(publish("room-0"));
+  expect(browser.received).toHaveLength(1);
+});
+
 it("does not count a room that the connection left", () => {
   const { connect } = setup();
   const browser = connect();
@@ -227,6 +239,21 @@ it("forgets a room that has no connection", () => {
     expect(forgotten.mock.calls).toEqual([["room-0"]]);
     first.connection.leave();
     expect(forgotten.mock.calls).toEqual([["room-0"], ["room-1"]]);
+  } finally {
+    forgotten.mockRestore();
+  }
+});
+
+it("forgets an address that has no open connection", () => {
+  const forgotten = vi.spyOn(Map.prototype, "delete");
+  try {
+    const { connect } = setup();
+    const [first, second] = [connect(), connect()];
+
+    first.connection.leave();
+    expect(forgotten.mock.calls).toEqual([]);
+    second.connection.leave();
+    expect(forgotten.mock.calls).toEqual([["192.0.2.1"]]);
   } finally {
     forgotten.mockRestore();
   }

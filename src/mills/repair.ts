@@ -115,11 +115,9 @@ export function referenceRepairs(categories: Record<Id, LinkedCategory>): Refere
   for (const { at, parent } of order.toReversed()) {
     const own = behind.get(placeKey(at)) ?? new Set<Id>();
     if (own.has(parent.categoryId)) back.add(placeKey(at));
-    const above = behind.get(placeKey(parent));
-    // The smaller set goes into the larger one, so a long chain stays cheap.
-    const [from, into] = above && above.size > own.size ? [own, above] : [above ?? [], own];
-    for (const categoryId of from) into.add(categoryId);
-    behind.set(placeKey(parent), into.add(at.categoryId));
+    const above = behind.get(placeKey(parent)) ?? new Set<Id>();
+    for (const categoryId of own) above.add(categoryId);
+    behind.set(placeKey(parent), above.add(at.categoryId));
   }
 
   const replaced: OwnCategoryReference[] = [];
