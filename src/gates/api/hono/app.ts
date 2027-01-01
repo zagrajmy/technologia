@@ -24,7 +24,7 @@ import {
   StaleCopyError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
-import { clientAddress } from "./address";
+import { clientAddress, limitKey } from "./address";
 
 export interface SiteOptions {
   /** The address of the app page, such as `https://example.org`. Only that page may change anything. */
@@ -62,12 +62,14 @@ const REFUSALS = [
 const isSave = (context: Context): boolean =>
   context.req.method === "PUT" && /^\/api\/libraries\/[^/]+$/.test(context.req.path);
 
-/** The network address of the browser, behind the proxies of the site. */
+/** What the limits count the browser by: its network address behind the proxies of the site, or its IPv6 network. */
 const address = (context: Context, hops: number): string =>
-  clientAddress(
-    getConnInfo(context).remote.address ?? "",
-    context.req.header("X-Forwarded-For"),
-    hops,
+  limitKey(
+    clientAddress(
+      getConnInfo(context).remote.address ?? "",
+      context.req.header("X-Forwarded-For"),
+      hops,
+    ),
   );
 
 /** A body that is not JSON reads as null, which the service refuses as a bad response. */
