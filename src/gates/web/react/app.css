@@ -126,13 +126,7 @@ textarea {
   white-space: nowrap;
 }
 
-.canvas {
-  flex: 1;
-  min-height: 0;
-}
-
 .blank {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -499,16 +493,63 @@ input.editing {
   border-radius: var(--radius-pill);
 }
 
-/* The labels stand on the canvas, in one strip at its bottom edge, between the zoom buttons and the corner. */
+/* The page beside the sidebar: the bar, then the canvas with the panels over it. */
+.page {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.page > main,
+.canvas-panels {
+  grid-area: 2 / 1;
+}
+
+/* Only the panels take the pointer. The canvas gets it everywhere else. */
+.canvas-panels {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.canvas-panels > .side,
 .legend-card {
-  width: max-content;
-  max-width: calc(100% - 160px);
+  pointer-events: auto;
+}
+
+/* What the panel of the selected node leaves free. The left side clears the zoom buttons. */
+.legend-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px 16px 56px;
+  container-type: inline-size;
+}
+
+/* The labels stand on the canvas, in one strip at its bottom edge. */
+.legend-card {
+  max-width: 100%;
+  max-height: min(40%, 200px);
+  overflow-y: auto;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--sheet);
   color: var(--ink);
   box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for a label beside the zoom buttons: the labels stand above them. */
+@container (width < 180px) {
+  .legend-card {
+    max-width: calc(100% + 40px);
+    margin: 0 0 88px -40px;
+  }
 }
 
 .legend-card .legend {
@@ -530,7 +571,6 @@ input.editing {
 /* Right bar */
 
 .side {
-  width: 300px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;

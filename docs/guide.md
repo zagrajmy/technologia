@@ -136,8 +136,8 @@ Click a node to select it. The canvas gives one colour to the selected node,
 a second colour to the nodes it requires and a third colour to the nodes it
 unlocks. The lines between them take the same colours.
 
-Click a node. The right bar opens and shows its details. Click an empty place
-on the canvas to close it.
+The right bar opens and shows the details of the selected node. Click an empty
+place on the canvas to close it.
 
 - **Description.** Type a description of the node.
 - **Labels.** Set or clear each label of the library on this node.

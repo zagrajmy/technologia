@@ -6,16 +6,12 @@ import { useFieldHistory } from "./history";
 import { originName } from "./origin";
 import { SHAPE_CHOICES } from "./shape";
 import { Sign } from "./Sign";
-import { useSelectedNode, useView } from "./view";
+import { useView, type SelectedNode } from "./view";
 
 /** The selected node: its description, its labels, what it requires and what it unlocks. */
-export function NodePanel() {
+export function NodePanel({ selection }: { selection: SelectedNode }) {
   const { library, service, editable } = useCanvas();
   const { select, jump } = useView();
-  const selection = useSelectedNode();
-  if (!selection) {
-    return <p className="side-hint">Click a node to see its details.</p>;
-  }
   const { categoryId, nodeId, node } = selection;
 
   const { requires, unlocks } = service.neighbours(categoryId, nodeId);
@@ -105,7 +101,7 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
       />
       <h3>Labels</h3>
       {labels.length === 0 ? (
-        <p className="side-hint">No labels yet. Add one with “+ Label” on the canvas.</p>
+        <p className="side-hint">No labels yet. Add one with “+ Label”.</p>
       ) : (
         <div className="chips">
           {labels.map(([labelId, label]) => (

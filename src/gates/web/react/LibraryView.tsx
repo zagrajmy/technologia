@@ -9,13 +9,12 @@ import { Board } from "./Board";
 import { CanvasContext, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
-import { useIsMobile } from "./hooks/use-mobile";
-import { NodePanel } from "./NodePanel";
+import { CanvasPanels } from "./Panels";
 import { Sidebar, type PageParts } from "./Sidebar";
 import { BarContext, TopBar } from "./TopBar";
 import { Button } from "./ui/button";
 import { SidebarProvider } from "./ui/sidebar";
-import { useSelectedNode, ViewContext, type View, type ViewState } from "./view";
+import { ViewContext, type View, type ViewState } from "./view";
 
 /**
  * The page of one library: the sidebar, the bar over the canvas, the canvas,
@@ -27,7 +26,6 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selectedItem, select] = useState<FlowItem | null>(null);
-  const isMobile = useIsMobile();
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
   const view = useMemo<View | null>(() => {
@@ -67,7 +65,7 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
           <BarContext value={parts.bar}>
             <SidebarProvider className="h-svh">
               <Sidebar {...parts} />
-              <div className="flex min-w-0 flex-1 flex-col">
+              <div className="page">
                 {view ? (
                   view.kind === "board" ? (
                     <Board />
@@ -94,8 +92,8 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
                     </main>
                   </>
                 )}
+                <CanvasPanels />
               </div>
-              {!isMobile && <SidePanel />}
             </SidebarProvider>
           </BarContext>
         </CommandsProvider>
@@ -108,14 +106,4 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
 function NewCategoryButton() {
   const newCategory = useNewCategory();
   return <Button onClick={newCategory}>New category</Button>;
-}
-
-/** The panel of the selected node. The page shows none while no node is selected. */
-function SidePanel() {
-  if (!useSelectedNode()) return null;
-  return (
-    <aside className="side" aria-label="Selected node">
-      <NodePanel />
-    </aside>
-  );
 }
