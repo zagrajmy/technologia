@@ -6,6 +6,7 @@ import {
   type LibraryCopyDTO,
   type ReviewDTO,
   type ViewedCopyDTO,
+  type ViewLink,
 } from "./saved";
 
 export interface LibraryRefDTO {
@@ -125,10 +126,16 @@ export interface WorkspaceServiceProtocol {
   /** Turns the view link of a saved library off. Rejects with `NotSavedError` or `NotLoggedInError`. */
   closeViewLink(id: Id): Promise<void>;
   /**
-   * The saved library of a view link. Null when no link has `token`. Rejects
+   * The saved library of a view link. Null when no such link exists. Rejects
    * with `TooManyRequestsError`.
    */
-  loadViewed(token: string): Promise<ViewedCopyDTO | null>;
+  loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null>;
+  /**
+   * Gives the view link of a saved library a name, or none with the empty
+   * text. Rejects with `ViewLinkNameError`, `NotNameableError`,
+   * `NotSavedError` or `NotLoggedInError`.
+   */
+  nameViewLink(id: Id, name: string): Promise<void>;
   /** Opens a new library on this device that holds the content of `copy`. */
   addCopy(copy: LibraryCopyDTO): Promise<void>;
   /** Opens a new library on this device that holds the example library. */

@@ -35,7 +35,12 @@ export interface OwnerAccessDTO {
   codes: number;
   /** The name that the public sees for the owner. Null while the owner has none. It logs nobody in. */
   nickname: string | null;
+  /** The person who runs the service lets this owner give a view link a name. */
+  namesViewLinks: boolean;
 }
+
+/** The settings of an owner that their own record holds. */
+export type OwnerProfileDTO = Pick<OwnerAccessDTO, "nickname" | "namesViewLinks">;
 
 /** What a response from a browser says about itself, before any check. */
 export interface PasskeyClaimDTO {
@@ -168,9 +173,13 @@ export interface OwnerStoreProtocol {
    */
   spendCode(hash: string, login: LoginRecordDTO, endedTokenHash: string | null): Promise<Id | null>;
   countCodes(ownerId: Id): Promise<number>;
-  /** Null while the owner has no nickname. */
-  nickname(ownerId: Id): Promise<string | null>;
-  /** Gives the owner the nickname, or none with null. False when another owner has it, and then nothing changes. */
+  /** An owner that the store does not hold has no nickname and no right. */
+  profile(ownerId: Id): Promise<OwnerProfileDTO>;
+  /**
+   * Gives the owner the nickname, or none with null. Without a nickname, the
+   * view links of the owner lose their names. False when another owner has the
+   * nickname, and then nothing changes.
+   */
   setNickname(ownerId: Id, nickname: string | null): Promise<boolean>;
   saveCounter(credentialId: string, counter: number): Promise<void>;
   /** Saves the login and ends the one with `endedTokenHash`. It does both or neither. */
@@ -281,8 +290,9 @@ export interface OwnerServiceProtocol {
   endOtherLogins(login: HeldLoginDTO): Promise<void>;
   /**
    * Gives the owner a nickname, in small letters and without the spaces
-   * around it. The empty text takes the nickname away. Raises `NicknameError`
-   * when the nickname breaks the rule of a public name or another owner has it.
+   * around it. The empty text takes the nickname away, and with it the names
+   * of the view links of the owner. Raises `NicknameError` when the nickname
+   * breaks the rule of a public name or another owner has it.
    */
   setNickname(ownerId: Id, nickname: string): Promise<void>;
   /** The login a token proves. Null when the login is unknown or ended. */

@@ -101,3 +101,29 @@ run = "mkdocs serve"
 description = "Build the documentation site into site/"
 depends = ["site:card"]
 run = "mkdocs build"
+
+[tasks."service:allow-names"]
+description = "Give an owner in .service-data the right to name view links. Refuses while the save service runs"
+usage = 'arg "<nickname>" help="The nickname of the owner"'
+run = '''
+node --input-type=module -e '
+import { PGlite } from "@electric-sql/pglite";
+const port = process.env.PORT || 4445;
+// Only one program can hold .service-data, and the service reads it only at start.
+if (await fetch(`http://127.0.0.1:${port}/api/session`).catch(() => null)) {
+  console.error(`The save service runs on port ${port}. Stop it, then run this task again.`);
+  process.exit(1);
+}
+const db = new PGlite(".service-data");
+const { rows } = await db.query(
+  "update owners set names_view_links = true where nickname = $1 returning nickname",
+  [process.env.usage_nickname],
+);
+await db.close();
+if (rows.length === 0) {
+  console.error(`No owner has the nickname ${process.env.usage_nickname}.`);
+  process.exit(1);
+}
+console.log(`${rows[0].nickname} can now name view links. Start the save service to use the right.`);
+'
+'''

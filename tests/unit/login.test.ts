@@ -16,6 +16,7 @@ const ACCESS: OwnerAccessDTO = {
   passkeys: [{ id: "passkey-a", created: new Date("2026-12-22T12:00:00Z"), label: "Phone" }],
   codes: 2,
   nickname: "calm-otter-7",
+  namesViewLinks: false,
 };
 
 /** A login service whose first question to the save service was answered. */

@@ -8,6 +8,7 @@ import {
   type LoginRecordDTO,
   type OwnerCreation,
   type OwnerPasskeyDTO,
+  type OwnerProfileDTO,
   type OwnerStoreProtocol,
   type PasskeyAddition,
   type PasskeyDTO,
@@ -64,6 +65,7 @@ const SCHEMA = `do $$ begin
   end if;
   alter table passkeys add column if not exists label text not null default '';
   alter table owners add column if not exists nickname text unique;
+  alter table owners add column if not exists names_view_links boolean not null default false;
   -- A login from before the column has no known start, so every reader takes it for an old one.
   alter table logins add column if not exists created_at timestamptz not null default 'epoch';
   create table if not exists recovery_codes (
@@ -134,7 +136,11 @@ const passkeyRows = z.array(
     })),
 );
 
-const nicknameRows = z.array(z.object({ nickname: z.string().nullable() }));
+const profileRows = z.array(
+  z
+    .object({ nickname: z.string().nullable(), names_view_links: z.boolean() })
+    .transform((row) => ({ nickname: row.nickname, namesViewLinks: row.names_view_links })),
+);
 
 const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
 
@@ -313,9 +319,12 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     return countRows.parse(rows)[0].count;
   }
 
-  async nickname(ownerId: Id): Promise<string | null> {
-    const { rows } = await this.#sql.query("select nickname from owners where id = $1", [ownerId]);
-    return nicknameRows.parse(rows)[0]?.nickname ?? null;
+  async profile(ownerId: Id): Promise<OwnerProfileDTO> {
+    const { rows } = await this.#sql.query(
+      "select nickname, names_view_links from owners where id = $1",
+      [ownerId],
+    );
+    return profileRows.parse(rows)[0] ?? { nickname: null, namesViewLinks: false };
   }
 
   async setNickname(ownerId: Id, nickname: string | null): Promise<boolean> {

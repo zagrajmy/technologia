@@ -15,6 +15,8 @@ export interface SavedLibraryRefDTO {
 export interface ListedLibraryDTO extends SavedLibraryRefDTO {
   /** The token of the view link. Null while the link is off. */
   viewToken: string | null;
+  /** The name that the owner gave the view link. Null while the link has none. */
+  viewName: string | null;
 }
 
 export interface SavedLibraryDTO extends SavedLibraryRefDTO {
@@ -32,6 +34,11 @@ export interface StoredViewDTO extends StoredLibraryDTO {
   curator: string | null;
 }
 
+/** A view link, by its token or by the name that its owner gave it. */
+export type ViewLink =
+  | { kind: "viewLink"; token: string }
+  | { kind: "namedViewLink"; nickname: string; name: string };
+
 /** The most that one owner may keep: libraries, and bytes of their content together. */
 export interface SaveLimitsDTO {
   libraries: number;
@@ -39,6 +46,8 @@ export interface SaveLimitsDTO {
 }
 
 export type SaveOutcome = "saved" | "stale" | "too-many" | "too-large";
+
+export type ViewNameOutcome = "set" | "absent" | "refused" | "taken";
 
 /** How a saved library comes to this device: in place of the copy with its id, or as a new library. */
 export type LoadMode = "replace" | "copy";
@@ -106,6 +115,12 @@ export class NotSavedError extends RefusalError {}
 /** The library is too large, or the owner keeps as much as one owner may. */
 export class SaveLimitError extends RefusalError {}
 
+/** An owner asked for a name of a view link that has a wrong shape or is reserved, or that another of their links has. */
+export class ViewLinkNameError extends RefusalError {}
+
+/** The view link can take no name: it is off, or its owner has no nickname or may not name view links. */
+export class NotNameableError extends RefusalError {}
+
 /** What the save service keeps of saved libraries. */
 export interface SavedLibraryStoreProtocol {
   /** In name order. */
@@ -127,8 +142,16 @@ export interface SavedLibraryStoreProtocol {
   delete(ownerId: Id, id: Id): Promise<void>;
   /** Sets the token of the view link, or turns the link off with null. False when the store holds no such library. */
   setViewToken(ownerId: Id, id: Id, token: string | null): Promise<boolean>;
-  /** The library whose view link has `token`, whoever owns it. */
-  viewed(token: string): Promise<StoredViewDTO | null>;
+  /**
+   * Gives the view link a name, or none with null. After any other outcome
+   * than `set`, the name stays as it was. `absent` means that the store holds
+   * no such library. `refused` means that its view link is off, or that the
+   * owner has no nickname or may not name view links. `taken` means that
+   * another library of the owner has the name.
+   */
+  setViewName(ownerId: Id, id: Id, name: string | null): Promise<ViewNameOutcome>;
+  /** The library that the view link shows, whoever owns it. Null when no such link exists. */
+  viewed(link: ViewLink): Promise<StoredViewDTO | null>;
 }
 
 /** The saved libraries of the logged-in owner, as the app reaches them. Every method but `loadViewed` rejects with `NotLoggedInError`. */
@@ -147,10 +170,15 @@ export interface SavedLibrariesGatewayProtocol {
   /** Turns the view link off. Rejects with `NotSavedError`. */
   closeViewLink(id: Id): Promise<void>;
   /**
-   * The library a view link shows. Needs no login. Null when no link has
-   * `token`. Rejects with `TooManyRequestsError`.
+   * Gives the view link a name, or none with the empty text. Rejects with
+   * `ViewLinkNameError`, `NotNameableError` or `NotSavedError`.
    */
-  loadViewed(token: string): Promise<ViewedCopyDTO | null>;
+  nameViewLink(id: Id, name: string): Promise<void>;
+  /**
+   * The library a view link shows. Needs no login. Null when no such link
+   * exists. Rejects with `TooManyRequestsError`.
+   */
+  loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null>;
 }
 
 /** The saved libraries of the save service. */
@@ -172,10 +200,19 @@ export interface SavedLibraryServiceProtocol {
   /** Turns the view link of a saved library off. Raises `NotSavedError`. */
   closeViewLink(ownerId: Id, id: Id): Promise<void>;
   /**
-   * The library a view link shows. Null when no link has `token`. Raises
+   * Gives the view link of a saved library a name, in small letters and
+   * without the spaces around it, or none with the empty text. The token of
+   * the link works as before. Raises `ViewLinkNameError` when the name has a
+   * wrong shape or is reserved, and when another library of the owner has it.
+   * Raises `NotNameableError` when the link is off, and when the owner has no
+   * nickname or may not name view links. Raises `NotSavedError`.
+   */
+  nameViewLink(ownerId: Id, id: Id, name: string): Promise<void>;
+  /**
+   * The library a view link shows. Null when no such link exists. Raises
    * `TooManyRequestsError` when `address` asked too often.
    */
-  loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null>;
+  loadViewed(address: string, link: ViewLink): Promise<ViewedCopyDTO | null>;
 }
 
 /**

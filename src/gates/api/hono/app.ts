@@ -19,9 +19,11 @@ import {
   type OwnerServiceProtocol,
 } from "../../../pacts/owners";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  ViewLinkNameError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
 import { clientAddress, limitKey } from "./address";
@@ -49,12 +51,14 @@ const REFUSALS = [
   [NotLoggedInError, 401],
   [PasskeyError, 401],
   [RecoveryCodeError, 401],
+  [NotNameableError, 403],
   [StaleLoginError, 403],
   [NotSavedError, 404],
   [LastPasskeyError, 409],
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [NicknameError, 422],
+  [ViewLinkNameError, 422],
   [TooManyRequestsError, 429],
 ] as const;
 
@@ -282,10 +286,34 @@ export function createApi(
     return context.body(null, 204);
   });
 
+  // A request with no name takes the name away.
+  api.put("/libraries/:id/view/name", async (context) => {
+    await saved.nameViewLink(
+      context.get("login").owner.id,
+      withoutNul(context.req.param("id")),
+      context.req.query("name") ?? "",
+    );
+    return context.body(null, 204);
+  });
+
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
     context.json(
-      await saved.loadViewed(limitKeyOf(context, site.hops), context.req.param("token")),
+      await saved.loadViewed(limitKeyOf(context, site.hops), {
+        kind: "viewLink",
+        token: context.req.param("token"),
+      }),
+    ),
+  );
+
+  // A nickname and a name that no link has read as null.
+  api.get("/views/:nickname/:name", async (context) =>
+    context.json(
+      await saved.loadViewed(limitKeyOf(context, site.hops), {
+        kind: "namedViewLink",
+        nickname: context.req.param("nickname"),
+        name: context.req.param("name"),
+      }),
     ),
   );
 

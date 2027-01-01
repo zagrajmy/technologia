@@ -1,10 +1,13 @@
 import { type Id } from "../pacts/common";
 import { type FilePortProtocol } from "../pacts/library";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  ViewLinkNameError,
   type ViewedCopyDTO,
+  type ViewLink,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
   type SavedLibraryStoreProtocol,
@@ -18,8 +21,11 @@ import {
   VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
 import { MinuteCount } from "./addresses";
+import { typedPublicName } from "./names";
 
 const MEGABYTE = 1024 * 1024;
+
+const NOT_SAVED = "This library is no longer saved online.";
 
 export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
@@ -104,9 +110,24 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#setViewToken(ownerId, id, null);
   }
 
-  async loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null> {
+  async nameViewLink(ownerId: Id, id: Id, name: string): Promise<void> {
+    const typed = typedPublicName(name, "name");
+    if ("problem" in typed) throw new ViewLinkNameError(typed.problem);
+    const outcome = await this.#store.setViewName(ownerId, id, typed.name);
+    if (outcome === "absent") throw new NotSavedError(NOT_SAVED);
+    if (outcome === "taken") {
+      throw new ViewLinkNameError("Another of your view links has this name. Choose another one.");
+    }
+    if (outcome === "refused") {
+      throw new NotNameableError(
+        "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
+      );
+    }
+  }
+
+  async loadViewed(address: string, link: ViewLink): Promise<ViewedCopyDTO | null> {
     this.#viewLinkRequests.count(address, this.#now());
-    const stored = await this.#store.viewed(token);
+    const stored = await this.#store.viewed(link);
     return (
       stored && {
         name: stored.name,
@@ -118,7 +139,7 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
 
   async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {
     if (!(await this.#store.setViewToken(ownerId, id, token))) {
-      throw new NotSavedError("This library is no longer saved online.");
+      throw new NotSavedError(NOT_SAVED);
     }
   }
 }

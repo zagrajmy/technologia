@@ -8,16 +8,21 @@ import {
   type LibraryFileDTO,
 } from "../../src/pacts/library";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  ViewLinkNameError,
   type SaveOutcome,
   type SavedLibraryStoreProtocol,
+  type ViewLink,
 } from "../../src/pacts/saved";
 
 const FILE: LibraryFileDTO = { version: 1, categories: {}, labels: {} };
 const CONTENT = JSON.stringify(FILE);
 const MEGABYTE = 1024 * 1024;
+const LINK: ViewLink = { kind: "viewLink", token: "token" };
+const NAMED_LINK: ViewLink = { kind: "namedViewLink", nickname: "calm-otter-7", name: "magic" };
 
 function setupSaved(outcome: SaveOutcome = "saved") {
   const store = {
@@ -26,6 +31,7 @@ function setupSaved(outcome: SaveOutcome = "saved") {
     load: vi.fn<SavedLibraryStoreProtocol["load"]>(async () => null),
     delete: vi.fn<SavedLibraryStoreProtocol["delete"]>(async () => {}),
     setViewToken: vi.fn<SavedLibraryStoreProtocol["setViewToken"]>(async () => true),
+    setViewName: vi.fn<SavedLibraryStoreProtocol["setViewName"]>(async () => "set"),
     viewed: vi.fn<SavedLibraryStoreProtocol["viewed"]>(async () => null),
   };
   const files = { parse: vi.fn<FilePortProtocol["parse"]>(() => FILE) };
@@ -35,7 +41,7 @@ function setupSaved(outcome: SaveOutcome = "saved") {
 
 it("lists the saved libraries of the owner", async () => {
   const { service, store } = setupSaved();
-  const listed = [{ id: "lib1", name: "Mine", revision: "r1", viewToken: null }];
+  const listed = [{ id: "lib1", name: "Mine", revision: "r1", viewToken: null, viewName: null }];
   store.list.mockResolvedValue(listed);
   expect(await service.list("owner")).toBe(listed);
   expect(store.list).toHaveBeenCalledExactlyOnceWith("owner");
@@ -154,7 +160,7 @@ it("deletes a saved library of the owner", async () => {
 
 /** As many views from one address as it may ask for in a minute. */
 const fill = (service: SavedLibraryService) =>
-  Promise.all(Array.from({ length: 60 }, () => service.loadViewed("203.0.113.1", "token")));
+  Promise.all(Array.from({ length: 60 }, () => service.loadViewed("203.0.113.1", LINK)));
 
 it("turns the view link on with a new token each time, and off with none", async () => {
   const { service, store } = setupSaved();
@@ -189,19 +195,83 @@ it("shows the library of a view link as a checked file, without its id or revisi
     content: "stored",
     curator: "calm-otter-7",
   });
-  expect(await service.loadViewed("203.0.113.1", "token")).toEqual({
+  expect(await service.loadViewed("203.0.113.1", LINK)).toEqual({
     name: "Mine",
     file: FILE,
     curator: "calm-otter-7",
   });
-  expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
+  expect(store.viewed).toHaveBeenCalledExactlyOnceWith(LINK);
   expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
 });
 
-it("shows nothing for a token that no view link has", async () => {
+it("shows nothing for an address that no view link has", async () => {
   const { service, files } = setupSaved();
-  expect(await service.loadViewed("203.0.113.1", "token")).toBeNull();
+  expect(await service.loadViewed("203.0.113.1", LINK)).toBeNull();
   expect(files.parse).not.toHaveBeenCalled();
+});
+
+it("counts a view by name with the views by token of one address", async () => {
+  const { service, store } = setupSaved();
+  await fill(service);
+  await expect(service.loadViewed("203.0.113.1", NAMED_LINK)).rejects.toThrow(
+    new TooManyRequestsError("Too many requests from your network. Try again in a minute."),
+  );
+  expect(store.viewed).not.toHaveBeenCalledWith(NAMED_LINK);
+});
+
+it("names a view link in small letters without the spaces around it, and takes the name away for the empty text", async () => {
+  const { service, store } = setupSaved();
+  await service.nameViewLink("owner", "lib1", "  Magic-Trees ");
+  expect(store.setViewName).toHaveBeenLastCalledWith("owner", "lib1", "magic-trees");
+  await service.nameViewLink("owner", "lib1", "  ");
+  expect(store.setViewName).toHaveBeenLastCalledWith("owner", "lib1", null);
+});
+
+it.each(["ab", "a".repeat(41), "-magic", "magic-", "ma gic", "mágic", "ma/gic"])(
+  "refuses the name %j of a view link for its shape",
+  async (name) => {
+    const { service, store } = setupSaved();
+    await expect(service.nameViewLink("owner", "lib1", name)).rejects.toThrow(
+      new ViewLinkNameError(
+        "A name has 3 to 40 characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.",
+      ),
+    );
+    expect(store.setViewName).not.toHaveBeenCalled();
+  },
+);
+
+it("refuses a reserved name of a view link, in any case of its letters", async () => {
+  const { service, store } = setupSaved();
+  await expect(service.nameViewLink("owner", "lib1", "Admin")).rejects.toThrow(
+    new ViewLinkNameError("This name is reserved. Choose another one."),
+  );
+  expect(store.setViewName).not.toHaveBeenCalled();
+});
+
+it("refuses a name that another view link of the owner has", async () => {
+  const { service, store } = setupSaved();
+  store.setViewName.mockResolvedValue("taken");
+  await expect(service.nameViewLink("owner", "lib1", "magic")).rejects.toThrow(
+    new ViewLinkNameError("Another of your view links has this name. Choose another one."),
+  );
+});
+
+it("refuses a name for a view link that cannot take one", async () => {
+  const { service, store } = setupSaved();
+  store.setViewName.mockResolvedValue("refused");
+  await expect(service.nameViewLink("owner", "lib1", "magic")).rejects.toThrow(
+    new NotNameableError(
+      "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
+    ),
+  );
+});
+
+it("refuses a name for the view link of a library that is not saved", async () => {
+  const { service, store } = setupSaved();
+  store.setViewName.mockResolvedValue("absent");
+  await expect(service.nameViewLink("owner", "gone", "magic")).rejects.toThrow(
+    new NotSavedError("This library is no longer saved online."),
+  );
 });
 
 it("answers 60 views of one address in a minute and refuses the next", async () => {
@@ -209,11 +279,11 @@ it("answers 60 views of one address in a minute and refuses the next", async () 
   await fill(service);
   // One millisecond before the minute ends.
   clock.now = new Date("2026-12-27T12:00:59.999Z");
-  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
+  await expect(service.loadViewed("203.0.113.1", LINK)).rejects.toThrow(
     new TooManyRequestsError("Too many requests from your network. Try again in a minute."),
   );
   expect(store.viewed).toHaveBeenCalledTimes(60);
-  expect(await service.loadViewed("203.0.113.2", "token")).toBeNull();
+  expect(await service.loadViewed("203.0.113.2", LINK)).toBeNull();
 });
 
 it("refuses to save a library whose id is longer than 200 letters", async () => {

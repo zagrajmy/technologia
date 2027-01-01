@@ -93,6 +93,7 @@ it("lets a logged-in owner see, add and remove passkeys and make new recovery co
     ],
     codes: 8,
     nickname: null,
+    namesViewLinks: false,
   });
 
   const removed = await service.request(`/api/owner/passkeys/${first.credentialId}`, {
@@ -278,7 +279,7 @@ it("saves a library with no name and nothing seen, and answers null for one it d
 
   const listed = await service.request("/api/libraries");
   expect(await listed.json()).toEqual({
-    libraries: [{ id: "lib", name: "", revision, viewToken: null }],
+    libraries: [{ id: "lib", name: "", revision, viewToken: null, viewName: null }],
   });
   const missing = await service.request("/api/libraries/other");
   expect(missing.status).toBe(200);
@@ -349,6 +350,88 @@ it("keeps the nickname of an owner, shows it as the curator of a view link, and 
   expect(cleared.status).toBe(204);
   expect(await nickname()).toBeNull();
   expect(await curator()).toBeNull();
+});
+
+it("names a view link for an owner with the right, shows it with no login, and answers 403 to an owner with no right and 422 to a bad name", async () => {
+  const name = (value: string) =>
+    service.request(`/api/libraries/lib/view/name?name=${value}`, { method: "PUT" });
+  // A request with no cookie, from another network address.
+  const visit = async (path: string) =>
+    (
+      await service.api.request(
+        path,
+        {},
+        { incoming: { socket: { remoteAddress: "203.0.113.9" } } },
+      )
+    ).json();
+
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
+  await service.request("/api/libraries/lib/view", { method: "PUT" });
+  await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
+
+  const noRight = await name("magic");
+  expect(noRight.status).toBe(403);
+  expect(await noRight.json()).toEqual({
+    error:
+      "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
+  });
+
+  await service.letName("calm-otter-7");
+  expect((await (await service.request("/api/owner")).json()).namesViewLinks).toBe(true);
+  expect((await name("Magic")).status).toBe(204);
+  const { libraries } = await (await service.request("/api/libraries")).json();
+  expect(libraries).toEqual([expect.objectContaining({ viewName: "magic" })]);
+  const shown = { name: "Mine", file: JSON.parse(FILE), curator: "calm-otter-7" };
+  expect(await visit("/api/views/calm-otter-7/magic")).toEqual(shown);
+  expect(await visit(`/api/views/${libraries[0].viewToken}`)).toEqual(shown);
+  expect(await visit("/api/views/calm-otter-7/other")).toBeNull();
+
+  const reserved = await name("admin");
+  expect(reserved.status).toBe(422);
+  expect(await reserved.json()).toEqual({ error: "This name is reserved. Choose another one." });
+
+  // A second owner, with no right, asks for the same name.
+  await service.request("/api/session", { method: "DELETE" });
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Theirs", { method: "PUT", body: FILE });
+  await service.request("/api/libraries/lib/view", { method: "PUT" });
+  await service.request("/api/owner/nickname?nickname=bold-heron-12", { method: "PUT" });
+  expect((await name("magic")).status).toBe(403);
+  expect(await visit("/api/views/bold-heron-12/magic")).toBeNull();
+  expect(await visit("/api/views/calm-otter-7/magic")).toEqual(shown);
+
+  const cleared = await service.request("/api/libraries/lib/view/name", { method: "PUT" });
+  expect(cleared.status).toBe(204);
+});
+
+it("takes the name away from a view link, so the named address shows nothing", async () => {
+  const visit = async () => (await service.request("/api/views/calm-otter-7/magic")).json();
+  await loginCookie(service);
+  await service.request("/api/libraries/lib?name=Mine", { method: "PUT", body: FILE });
+  await service.request("/api/libraries/lib/view", { method: "PUT" });
+  await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
+  await service.letName("calm-otter-7");
+  await service.request("/api/libraries/lib/view/name?name=magic", { method: "PUT" });
+  expect(await visit()).not.toBeNull();
+
+  const cleared = await service.request("/api/libraries/lib/view/name", { method: "PUT" });
+  expect(cleared.status).toBe(204);
+  expect(await visit()).toBeNull();
+});
+
+it("answers 401 to the name of a view link from nobody", async () => {
+  const answer = await service.request("/api/libraries/lib/view/name?name=magic", {
+    method: "PUT",
+  });
+  expect(answer.status).toBe(401);
+});
+
+it("counts a view by name against the views of one address", async () => {
+  await Promise.all(
+    Array.from({ length: 60 }, () => service.request("/api/views/calm-otter-7/magic")),
+  );
+  expect((await service.request("/api/views/calm-otter-7/magic")).status).toBe(429);
 });
 
 it("answers 401 to a nickname from nobody", async () => {

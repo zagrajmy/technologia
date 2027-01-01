@@ -19,3 +19,24 @@ export function publicNameProblem(name: string): PublicNameProblem | null {
   }
   return RESERVED_PUBLIC_NAMES.includes(name) ? "reserved" : null;
 }
+
+/**
+ * The public name that a person typed, in small letters and without the spaces
+ * around it: null for the empty text. `problem` says why nobody may take it.
+ */
+export function typedPublicName(
+  typed: string,
+  noun: "name" | "nickname",
+): { name: string | null } | { problem: string } {
+  const name = typed.trim().toLowerCase() || null;
+  switch (name === null ? null : publicNameProblem(name)) {
+    case "shape":
+      return {
+        problem: `A ${noun} has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
+      };
+    case "reserved":
+      return { problem: `This ${noun} is reserved. Choose another one.` };
+    case null:
+      return { name };
+  }
+}

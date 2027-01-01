@@ -114,9 +114,10 @@ function setupOwners() {
     countCodes: vi.fn<OwnerStoreProtocol["countCodes"]>(
       async (ownerId) => [...codes.values()].filter((owner) => owner === ownerId).length,
     ),
-    nickname: vi.fn<OwnerStoreProtocol["nickname"]>(
-      async (ownerId) => nicknames.get(ownerId) ?? null,
-    ),
+    profile: vi.fn<OwnerStoreProtocol["profile"]>(async (ownerId) => ({
+      nickname: nicknames.get(ownerId) ?? null,
+      namesViewLinks: false,
+    })),
     setNickname: vi.fn<OwnerStoreProtocol["setNickname"]>(async (ownerId, nickname) => {
       const taken = [...nicknames].some(([owner, held]) => held === nickname && owner !== ownerId);
       if (taken) return false;
@@ -425,7 +426,16 @@ describe("OwnerService", () => {
       ],
       codes: 7,
       nickname: null,
+      namesViewLinks: false,
     });
+  });
+
+  it("shows an owner that they may name view links", async () => {
+    const { service, store, create } = setup;
+    const { owner } = await create("passkey-a");
+    store.profile.mockResolvedValue({ nickname: null, namesViewLinks: true });
+    expect((await service.access(owner.id)).namesViewLinks).toBe(true);
+    expect(store.profile).toHaveBeenLastCalledWith(owner.id);
   });
 
   it("keeps a nickname in small letters without the spaces around it, and takes it away for the empty text", async () => {

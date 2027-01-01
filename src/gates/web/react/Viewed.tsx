@@ -3,7 +3,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import type { CanvasState } from "./canvas";
 
 import { RefusalError } from "../../../pacts/common";
-import { type LibraryCopyDTO, type ViewedLibraryProtocol } from "../../../pacts/saved";
+import {
+  type LibraryCopyDTO,
+  type ViewedLibraryProtocol,
+  type ViewLink,
+} from "../../../pacts/saved";
 import { clearLink } from "./address";
 import { LibraryView } from "./LibraryView";
 import { besideSidebar, useOverlays } from "./overlays";
@@ -25,7 +29,7 @@ type Step =
  * texts and change the theme, and the page keeps none of it. The one action
  * that keeps something copies the library, as the page shows it, to this device.
  */
-export function Viewed({ token }: { token: string }) {
+export function Viewed({ link }: { link: ViewLink }) {
   const services = useServices();
   const { close, toast } = useOverlays();
   const mounted = useRef(false);
@@ -36,7 +40,7 @@ export function Viewed({ token }: { token: string }) {
     // A panel that another page opened must not stay above this one, nor a panel of this page above the next.
     close();
     let current = true;
-    services.workspace.loadViewed(token).then(
+    services.workspace.loadViewed(link).then(
       (copy) => {
         if (!current) return;
         setStep(
@@ -59,7 +63,7 @@ export function Viewed({ token }: { token: string }) {
       current = false;
       close();
     };
-  }, [services, token, close]);
+  }, [services, link, close]);
 
   useEffect(() => {
     mounted.current = true;

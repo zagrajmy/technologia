@@ -31,6 +31,9 @@
 	# then shows no login.
 	reverse_proxy /api/* 127.0.0.1:4445
 
+	# A named view link is a path of the app page.
+	rewrite /l/* /index.html
+
 	root * /srv
 	file_server
 }

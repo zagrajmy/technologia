@@ -23,14 +23,12 @@ import {
   PASSKEY_PROMPTS_PER_MINUTE,
   PASSKEY_LABEL,
   PASSKEY_LABEL_LETTERS,
-  PUBLIC_NAME_MAX_LETTERS,
-  PUBLIC_NAME_MIN_LETTERS,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LETTERS,
   RECOVERY_CODES,
 } from "../specs";
 import { MinuteCount } from "./addresses";
-import { publicNameProblem, type PublicNameProblem } from "./names";
+import { typedPublicName } from "./names";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -42,11 +40,6 @@ const PASSKEY_TAKEN = "This passkey is in use already. Make a new one.";
 
 const STALE_LOGIN =
   "Log in again to change your passkeys or your recovery codes. If you have no passkey, log out, then log in with a recovery code.";
-
-const NICKNAME_PROBLEMS: Record<PublicNameProblem, string> = {
-  shape: `A nickname has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
-  reserved: "This nickname is reserved. Choose another one.",
-};
 
 /** Where the one-hour sign-up window starts. The cleanup and the limit both count from here. */
 const hourBefore = (now: Date): Date => new Date(now.getTime() - HOUR);
@@ -180,12 +173,12 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async access(ownerId: Id): Promise<OwnerAccessDTO> {
-    const [passkeys, codes, nickname] = await Promise.all([
+    const [passkeys, codes, profile] = await Promise.all([
       this.#store.passkeys(ownerId),
       this.#store.countCodes(ownerId),
-      this.#store.nickname(ownerId),
+      this.#store.profile(ownerId),
     ]);
-    return { passkeys, codes, nickname };
+    return { passkeys, codes, ...profile };
   }
 
   async beginPasskey(login: HeldLoginDTO): Promise<object> {
@@ -242,10 +235,9 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async setNickname(ownerId: Id, nickname: string): Promise<void> {
-    const kept = nickname.trim().toLowerCase() || null;
-    const problem = kept === null ? null : publicNameProblem(kept);
-    if (problem !== null) throw new NicknameError(NICKNAME_PROBLEMS[problem]);
-    if (!(await this.#store.setNickname(ownerId, kept))) {
+    const typed = typedPublicName(nickname, "nickname");
+    if ("problem" in typed) throw new NicknameError(typed.problem);
+    if (!(await this.#store.setNickname(ownerId, typed.name))) {
       throw new NicknameError("Another owner has this nickname. Choose another one.");
     }
   }

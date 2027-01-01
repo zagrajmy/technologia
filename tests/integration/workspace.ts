@@ -35,6 +35,7 @@ export function workspaceOn(
       openViewLink: async () => "",
       closeViewLink: async () => {},
       loadViewed: async () => null,
+      nameViewLink: async () => {},
       ...gateway,
     },
     {

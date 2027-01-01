@@ -14,3 +14,12 @@ The app asks `/api` on the address of the page for the save service, and the
 dev server passes that path to port 4445. With no `DATABASE_URL` the service
 keeps its data in the folder `.service-data`, so it needs no PostgreSQL on
 your machine.
+
+Only an owner with the right to name view links can give a link a name. To
+give that right to an owner in `.service-data`, stop the save service, then
+run the task with the nickname of the owner. The task refuses while the
+service runs:
+
+```sh
+mise run service:allow-names <nickname>
+```

@@ -32,6 +32,11 @@ again by itself. Behind a proxy the server sees the address of the proxy, so
 set `PROXY_HOPS`. The table of settings below describes it. If the number is
 too low, all users share the two limits.
 
+The address of a named view link is a path, `/l/<nickname>/<name>`. The host
+must answer each path under `/l/` with `index.html`. On a host that cannot,
+named view links do not open, and everything else works. The Docker image
+does this by itself.
+
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
 
@@ -61,6 +66,24 @@ client can write its own address and escape the limits.
 Each limit counts all the IPv6 addresses that share their first 64 bits as one
 address, because a provider gives one client such a network. An IPv4 address
 counts by itself.
+
+## Let an owner name view links
+
+An owner can give a view link a name only when you allow it. The app has no
+page for this. Ask the owner for their nickname, then run one statement in
+the database of the save service:
+
+```sql
+update owners set names_view_links = true where nickname = 'calm-otter-7';
+```
+
+The answer `UPDATE 1` means that the owner now has the right. `UPDATE 0`
+means that no owner has this nickname. The right stays with the owner when
+they change the nickname.
+
+To take the right back, set `false`. The names that the owner gave stay, and
+their addresses keep working. The owner can remove a name, but cannot set or
+change one.
 
 ## Docker
 

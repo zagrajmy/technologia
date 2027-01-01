@@ -4,20 +4,25 @@ import { TooManyRequestsError, type Id } from "../../pacts/common";
 import { InvalidFileError, type LibraryFileDTO } from "../../pacts/library";
 import { NotLoggedInError } from "../../pacts/owners";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
+  ViewLinkNameError,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
   type ViewedCopyDTO,
+  type ViewLink,
 } from "../../pacts/saved";
 import { fileSchema } from "../file/zod";
 import { saveService, type Call, type Refusals } from "../service/http";
 
 const ref = { id: z.string(), name: z.string(), revision: z.string() };
 const listSchema = z.object({
-  libraries: z.array(z.object({ ...ref, viewToken: z.string().nullable() })),
+  libraries: z.array(
+    z.object({ ...ref, viewToken: z.string().nullable(), viewName: z.string().nullable() }),
+  ),
 });
 const viewLinkSchema = z.object({ viewToken: z.string() });
 const viewedSchema = z
@@ -29,13 +34,19 @@ const librarySchema = z.object({ ...ref, file: fileSchema }).nullable();
 const REFUSALS: Refusals = {
   400: InvalidFileError,
   401: NotLoggedInError,
+  403: NotNameableError,
   404: NotSavedError,
   409: StaleCopyError,
   413: SaveLimitError,
+  422: ViewLinkNameError,
   429: TooManyRequestsError,
 };
 
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;
+const viewPath = (link: ViewLink) =>
+  link.kind === "viewLink"
+    ? `/api/views/${encodeURIComponent(link.token)}`
+    : `/api/views/${encodeURIComponent(link.nickname)}/${encodeURIComponent(link.name)}`;
 
 export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
   readonly #call: Call;
@@ -69,7 +80,11 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
     await this.#call("DELETE", `${libraryPath(id)}/view`);
   }
 
-  async loadViewed(token: string): Promise<ViewedCopyDTO | null> {
-    return viewedSchema.parse(await this.#call("GET", `/api/views/${encodeURIComponent(token)}`));
+  async nameViewLink(id: Id, name: string): Promise<void> {
+    await this.#call("PUT", `${libraryPath(id)}/view/name?${new URLSearchParams({ name })}`);
+  }
+
+  async loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null> {
+    return viewedSchema.parse(await this.#call("GET", viewPath(link)));
   }
 }
