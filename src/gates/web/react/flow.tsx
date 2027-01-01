@@ -27,27 +27,23 @@ import {
 import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
-import {
-  flowId,
-  nodeFlowId,
-  parseFlowId,
-  parseNodeFlowId,
-  parseTextFlowId,
-  textFlowId,
-  type FlowItem,
-} from "./flowid";
+import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
-type SkillData = HighlightDTO & Record<string, unknown>;
+type NodeItem = Extract<FlowItem, { kind: "node" }>;
+type TextItem = Extract<FlowItem, { kind: "text" }>;
+type SkillData = { item: NodeItem; marks: HighlightDTO };
 type SkillNode = Node<SkillData, "skill">;
 type ReferenceNode = Node<SkillData, "reference">;
-type TextNode = Node<Record<string, never>, "text">;
-/** A node, a reference or a text of a category, as the canvas holds it. */
+type TextNode = Node<{ item: TextItem }, "text">;
+/** A node, a reference or a text of a category, as the canvas holds it. Its data says what it names. */
 export type ItemNode = SkillNode | ReferenceNode | TextNode;
+/** A link of a category, as the canvas holds it. A link that the store does not hold has no data. */
+export type LinkEdge = Edge<{ categoryId: Id; edgeId: Id }>;
 
 const classes = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
 
@@ -68,12 +64,12 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library, service, editable } = useCanvas();
-  const { categoryId, nodeId } = parseNodeFlowId(id);
+  const { categoryId, nodeId } = data.item;
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
 
   return (
-    <NodeFrame shape={node.shape} marks={data}>
+    <NodeFrame shape={node.shape} marks={data.marks}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
       {editable ? (
         <EditableText
@@ -94,10 +90,10 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 }
 
 /** A reference shows its original, and has no top handle: nothing can be its prerequisite. */
-function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>) {
+function ReferenceNodeView({ data, isConnectable }: NodeProps<ReferenceNode>) {
   const { library, service } = useCanvas();
   const { jump } = useView();
-  const { categoryId, nodeId } = parseNodeFlowId(id);
+  const { categoryId, nodeId } = data.item;
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
@@ -105,7 +101,7 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   const shape = origin?.node.shape;
 
   return (
-    <NodeFrame shape={shape} reference marks={data}>
+    <NodeFrame shape={shape} reference marks={data.marks}>
       <span className="skill-name">{originName(origin)}</span>
       {origin && (
         <button
@@ -124,9 +120,9 @@ function ReferenceNodeView({ id, data, isConnectable }: NodeProps<ReferenceNode>
   );
 }
 
-function TextNodeView({ id }: NodeProps<TextNode>) {
+function TextNodeView({ id, data }: NodeProps<TextNode>) {
+  const { textId } = data.item;
   const canvas = useCanvas();
-  const textId = parseTextFlowId(id);
   const text = canvas.library.texts[textId];
   if (!text) return null;
   const className = `canvas-text ${text.size}`;
@@ -147,6 +143,10 @@ function TextNodeView({ id }: NodeProps<TextNode>) {
 
 export const nodeTypes = { skill: SkillNodeView, reference: ReferenceNodeView, text: TextNodeView };
 
+/** A canvas can hold a node of its own kind, whose data names no item. */
+const isItem = (node: Node): node is ItemNode =>
+  node.type !== undefined && Object.hasOwn(nodeTypes, node.type);
+
 /** The CSS variables that paint the canvas with a theme. Nothing when the canvas follows the device. */
 function themeStyle(colours: PaletteDTO["colours"]): CSSProperties | undefined {
   if (!colours) return undefined;
@@ -165,7 +165,7 @@ function themeStyle(colours: PaletteDTO["colours"]): CSSProperties | undefined {
 }
 
 /** The arrowhead takes its colour from the link, not from the style sheet. */
-export const withBlueArrow = (edge: Edge): Edge => ({
+export const withBlueArrow = (edge: LinkEdge): LinkEdge => ({
   ...edge,
   markerEnd: { type: MarkerType.ArrowClosed, color: "var(--blue)" },
 });
@@ -182,28 +182,32 @@ function keepSelection<T extends { id: string; selected?: boolean }>(shown: T[],
  */
 export function useGraph(
   items: Pick<BoardCategoryDTO, "categoryId" | "dx" | "dy">[],
-): [ItemNode[], Edge[]] {
+): [ItemNode[], LinkEdge[]] {
   const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
+  // The parts, not the object: the same item selected again must not build the graph again.
+  const selectedCategoryId = selected?.categoryId;
+  const selectedNodeId = selected?.nodeId ?? null;
   return useMemo(() => {
     const flowNodes: ItemNode[] = [];
-    const flowEdges: Edge[] = [];
+    const flowEdges: LinkEdge[] = [];
     for (const { categoryId, dx, dy } of items) {
       const category = library.categories[categoryId];
       if (!category) continue;
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        selected?.categoryId === categoryId ? selected.nodeId : null,
+        selectedCategoryId === categoryId ? selectedNodeId : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
-        const data = marks.nodes[nodeId] ?? NO_MARKS;
         flowNodes.push({
           id: flowId(categoryId, nodeId),
           type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
-          // The spread makes an object literal: an interface has no index signature, so `data` alone does not fit `SkillData`.
-          data: { ...data },
+          data: {
+            item: { kind: "node", categoryId, nodeId },
+            marks: marks.nodes[nodeId] ?? NO_MARKS,
+          },
         });
       }
       for (const [edgeId, edge] of Object.entries(category.edges)) {
@@ -212,6 +216,7 @@ export function useGraph(
           id: flowId(categoryId, edgeId),
           source: flowId(categoryId, edge.source),
           target: flowId(categoryId, edge.target),
+          data: { categoryId, edgeId },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             ...(relation && { color: `var(--${relation})` }),
@@ -229,21 +234,22 @@ export function useGraph(
         id: textFlowId(textId),
         type: "text",
         position: { x: text.x + offset.dx, y: text.y + offset.dy },
-        data: {},
+        data: { item: { kind: "text", categoryId: text.categoryId, textId } },
       });
     }
     return [flowNodes, flowEdges];
-  }, [items, library, nextLabel, service, selected]);
+  }, [items, library, nextLabel, service, selectedCategoryId, selectedNodeId]);
 }
 
 /**
  * What the canvas shows of the nodes and links from the store.
  * React Flow owns positions and selection; the store wins on every other field.
  */
-export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]) {
-  const { selectedId, select } = useView();
+export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEdge[]) {
+  const { selectedItem, select } = useView();
+  const selectedId = selectedItem && itemFlowId(selectedItem);
   const [nodes, setNodes, onNodesChange] = useNodesState<N>(storeNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>(storeEdges);
   useEffect(() => {
     setNodes((shown) => keepSelection(shown, storeNodes));
   }, [storeNodes, setNodes]);
@@ -263,7 +269,7 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
-      select(only && chosen.length === 1 ? only.id : null);
+      select(only && chosen.length === 1 && isItem(only) ? only.data.item : null);
     },
     [select],
   );
@@ -344,7 +350,7 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   };
 }
 
-interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, MenuExtras {
+interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, MenuExtras {
   ref?: Ref<HTMLElement>;
   /** The nodes shown. The hint appears while there are none. */
   nodes: N[];
@@ -358,12 +364,12 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selectedId } = useView();
+  const { selectedItem } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const group = selectedId === null ? null : itemMenu(parseFlowId(selectedId));
+    const group = selectedItem && itemMenu(selectedItem);
     return [...(commands?.() ?? []), ...(group ? [group] : [])];
   });
 
@@ -374,9 +380,8 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         minZoom={0.1}
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
-          // A canvas can hold a node of its own kind, whose id names no item.
-          if (!node.type || !Object.hasOwn(nodeTypes, node.type)) return;
-          const group = itemMenu(parseFlowId(node.id));
+          if (!isItem(node)) return;
+          const group = itemMenu(node.data.item);
           if (!group) return;
           event.preventDefault();
           if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
