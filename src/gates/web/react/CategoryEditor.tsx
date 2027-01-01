@@ -20,7 +20,7 @@ import {
   type ItemNode,
   type LinkEdge,
 } from "./flow";
-import { flowId, nodeFlowId, parseNodeFlowId, textFlowId } from "./flowid";
+import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -106,7 +106,7 @@ function moveItem(
   service: Pick<LibraryServiceProtocol, "moveNode" | "moveText">,
   item: Pick<ItemNode, "data" | "position">,
 ) {
-  const at = item.data;
+  const at = item.data.item;
   if (at.kind === "text") service.moveText(at.textId, item.position);
   else service.moveNode(at.categoryId, at.nodeId, item.position);
 }
@@ -133,8 +133,7 @@ function useCategoryCanvas(
       if (change.dragging) dragged.current.add(change.id);
       // The end of a drag reports a position too, and `onNodeDragStop` saves that one.
       else if (!dragged.current.delete(change.id) && change.position) {
-        // A change names its node only by the canvas id.
-        const moved = state.nodes.find((node) => node.id === change.id);
+        const moved = flow?.getNode(change.id);
         if (moved) moveItem(service, { data: moved.data, position: change.position });
       }
     }
@@ -203,7 +202,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (item: ItemNode) => {
-    const at = item.data;
+    const at = item.data.item;
     if (at.kind === "text") service.deleteText(at.textId);
     else service.deleteNode(at.categoryId, at.nodeId);
   };
@@ -212,7 +211,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
     if (!node || dragged.length > 1) return null;
-    const at = node.data;
+    const at = node.data.item;
     return at.kind === "node" ? service.nearLink(categoryId, at.nodeId, node.position) : null;
   };
   // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
@@ -237,7 +236,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = point && flow?.screenToFlowPosition(point);
     if (!at) return;
     const textId = service.addText(categoryId, size, at);
-    select({ kind: "text", textId });
+    select({ kind: "text", categoryId, textId });
     rename({ kind: "text", id: textFlowId(textId) });
   };
 
@@ -389,19 +388,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           if (link) service.connect(categoryId, link.source, link.target);
         }}
         isValidConnection={({ source, target }) =>
-          service.canConnect(
-            categoryId,
-            parseNodeFlowId(source).nodeId,
-            parseNodeFlowId(target).nodeId,
-          )
+          service.canConnect(categoryId, linkEndNodeId(source), linkEndNodeId(target))
         }
         onConnect={({ source, target }) => {
           toastConflict(() =>
-            service.connect(
-              categoryId,
-              parseNodeFlowId(source).nodeId,
-              parseNodeFlowId(target).nodeId,
-            ),
+            service.connect(categoryId, linkEndNodeId(source), linkEndNodeId(target)),
           );
         }}
         onNodesDelete={(deleted) => {

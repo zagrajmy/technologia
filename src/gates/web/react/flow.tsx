@@ -34,11 +34,12 @@ import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { useView } from "./view";
 
-// `HighlightDTO` is an interface, which has no index signature, so it does not fit the data of a node alone.
-type SkillData = HighlightDTO & Extract<FlowItem, { kind: "node" }> & Record<string, unknown>;
+type NodeItem = Extract<FlowItem, { kind: "node" }>;
+type TextItem = Extract<FlowItem, { kind: "text" }>;
+type SkillData = { item: NodeItem; marks: HighlightDTO };
 type SkillNode = Node<SkillData, "skill">;
 type ReferenceNode = Node<SkillData, "reference">;
-type TextNode = Node<{ kind: "text"; categoryId: Id; textId: Id }, "text">;
+type TextNode = Node<{ item: TextItem }, "text">;
 /** A node, a reference or a text of a category, as the canvas holds it. Its data says what it names. */
 export type ItemNode = SkillNode | ReferenceNode | TextNode;
 /** A link of a category, as the canvas holds it. A link that the store does not hold has no data. */
@@ -63,12 +64,12 @@ function Stickers({ categoryId, nodeId }: NodeRefDTO) {
 
 function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
   const { library, service, editable } = useCanvas();
-  const { categoryId, nodeId } = data;
+  const { categoryId, nodeId } = data.item;
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || "ref" in node) return null;
 
   return (
-    <NodeFrame shape={node.shape} marks={data}>
+    <NodeFrame shape={node.shape} marks={data.marks}>
       <Handle type="target" position={Position.Top} isConnectable={isConnectable} />
       {editable ? (
         <EditableText
@@ -92,7 +93,7 @@ function SkillNodeView({ id, data, isConnectable }: NodeProps<SkillNode>) {
 function ReferenceNodeView({ data, isConnectable }: NodeProps<ReferenceNode>) {
   const { library, service } = useCanvas();
   const { jump } = useView();
-  const { categoryId, nodeId } = data;
+  const { categoryId, nodeId } = data.item;
   const node = library.categories[categoryId]?.nodes[nodeId];
   if (!node || !("ref" in node)) return null;
   const origin = service.origin(categoryId, nodeId);
@@ -100,7 +101,7 @@ function ReferenceNodeView({ data, isConnectable }: NodeProps<ReferenceNode>) {
   const shape = origin?.node.shape;
 
   return (
-    <NodeFrame shape={shape} reference marks={data}>
+    <NodeFrame shape={shape} reference marks={data.marks}>
       <span className="skill-name">{originName(origin)}</span>
       {origin && (
         <button
@@ -119,7 +120,8 @@ function ReferenceNodeView({ data, isConnectable }: NodeProps<ReferenceNode>) {
   );
 }
 
-function TextNodeView({ id, data: { textId } }: NodeProps<TextNode>) {
+function TextNodeView({ id, data }: NodeProps<TextNode>) {
+  const { textId } = data.item;
   const canvas = useCanvas();
   const text = canvas.library.texts[textId];
   if (!text) return null;
@@ -183,6 +185,9 @@ export function useGraph(
 ): [ItemNode[], LinkEdge[]] {
   const { library, service } = useCanvas();
   const { nextLabel, selected } = useView();
+  // The parts, not the object: the same item selected again must not build the graph again.
+  const selectedCategoryId = selected?.categoryId;
+  const selectedNodeId = selected?.nodeId ?? null;
   return useMemo(() => {
     const flowNodes: ItemNode[] = [];
     const flowEdges: LinkEdge[] = [];
@@ -192,15 +197,17 @@ export function useGraph(
       const marks = service.highlights(
         categoryId,
         nextLabel,
-        selected?.categoryId === categoryId ? selected.nodeId : null,
+        selectedCategoryId === categoryId ? selectedNodeId : null,
       );
       for (const [nodeId, node] of Object.entries(category.nodes)) {
-        const data = marks.nodes[nodeId] ?? NO_MARKS;
         flowNodes.push({
           id: flowId(categoryId, nodeId),
           type: "ref" in node ? "reference" : "skill",
           position: { x: node.x + dx, y: node.y + dy },
-          data: { kind: "node", categoryId, nodeId, ...data },
+          data: {
+            item: { kind: "node", categoryId, nodeId },
+            marks: marks.nodes[nodeId] ?? NO_MARKS,
+          },
         });
       }
       for (const [edgeId, edge] of Object.entries(category.edges)) {
@@ -227,11 +234,11 @@ export function useGraph(
         id: textFlowId(textId),
         type: "text",
         position: { x: text.x + offset.dx, y: text.y + offset.dy },
-        data: { kind: "text", categoryId: text.categoryId, textId },
+        data: { item: { kind: "text", categoryId: text.categoryId, textId } },
       });
     }
     return [flowNodes, flowEdges];
-  }, [items, library, nextLabel, service, selected]);
+  }, [items, library, nextLabel, service, selectedCategoryId, selectedNodeId]);
 }
 
 /**
@@ -262,7 +269,7 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
-      select(only && chosen.length === 1 && isItem(only) ? only.data : null);
+      select(only && chosen.length === 1 && isItem(only) ? only.data.item : null);
     },
     [select],
   );
@@ -374,7 +381,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         zoomOnDoubleClick={false}
         onNodeContextMenu={(event, node) => {
           if (!isItem(node)) return;
-          const group = itemMenu(node.data);
+          const group = itemMenu(node.data.item);
           if (!group) return;
           event.preventDefault();
           if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);

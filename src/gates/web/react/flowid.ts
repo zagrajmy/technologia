@@ -11,14 +11,15 @@ export const textFlowId = (id: Id) => `${TEXT}${id}`;
 export const nodeFlowId = ({ categoryId, nodeId }: NodeRefDTO) => flowId(categoryId, nodeId);
 
 /** What a canvas node names. A reference is a node here. */
-export type FlowItem = ({ kind: "node" } & NodeRefDTO) | { kind: "text"; textId: Id };
+export type FlowItem =
+  | ({ kind: "node" } & NodeRefDTO)
+  | { kind: "text"; categoryId: Id; textId: Id };
 
 export const itemFlowId = (item: FlowItem) =>
   item.kind === "text" ? textFlowId(item.textId) : nodeFlowId(item);
 
-/** For the end of a link in a connect event, which has no data. Raises on the id of a text. */
-export function parseNodeFlowId(id: string): NodeRefDTO {
+/** The node at the end of a link in a connect event, which has no data. Raises on the id of a text. */
+export function linkEndNodeId(id: string): Id {
   if (id.startsWith(TEXT)) throw new Error(`The canvas id ${id} names no node.`);
-  const cut = id.indexOf("/");
-  return { categoryId: id.slice(0, cut), nodeId: id.slice(cut + 1) };
+  return id.slice(id.indexOf("/") + 1);
 }
