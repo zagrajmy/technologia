@@ -306,6 +306,18 @@ describe("LibraryService", () => {
       ["Turn a blade."],
     ],
     [
+      "each paragraph of the duplicate that the original lacks",
+      "Block a blow.\n\nShared.",
+      "Shared.\n\nTurn a blade.",
+      ["Block a blow.\n\nShared.\n\nTurn a blade."],
+    ],
+    [
+      "no description when the original holds each paragraph of the duplicate",
+      "Block a blow.\n\nShared.",
+      "Shared.",
+      [],
+    ],
+    [
       "each repeat of a paragraph that the duplicate holds",
       "Block a blow.",
       "Turn.\n\n---\n\nStep.\n\n---",
