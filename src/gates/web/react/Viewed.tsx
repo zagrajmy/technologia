@@ -9,10 +9,11 @@ import {
   type ViewLink,
 } from "../../../pacts/saved";
 import { clearLink } from "./address";
+import { CommandsButton } from "./barControls";
 import { LibraryView } from "./LibraryView";
 import { below, useOverlays } from "./overlays";
 import { useServices } from "./services";
-import { CategoryRow, CommandsButton } from "./Sidebar";
+import { CategoryRow } from "./Sidebar";
 import { ViewedThemePanel } from "./ThemePanel";
 import { Button } from "./ui/button";
 
@@ -149,7 +150,7 @@ function ViewedLibrary({
   return (
     <LibraryView
       canvas={canvas}
-      parts={{
+      sidebar={{
         header: (
           <>
             <p className="truncate px-2">{library.meta.name || "Untitled library"}</p>
@@ -158,23 +159,23 @@ function ViewedLibrary({
             )}
           </>
         ),
-        bar: (
-          <>
-            <CommandsButton>Search</CommandsButton>
-            <Button
-              variant="outline"
-              aria-haspopup="dialog"
-              onClick={(event) =>
-                popover(below(event.currentTarget), <ViewedThemePanel viewed={viewed} />)
-              }
-            >
-              Theme…
-            </Button>
-          </>
-        ),
         Row: CategoryRow,
         footer,
       }}
+      bar={
+        <>
+          <CommandsButton>Search</CommandsButton>
+          <Button
+            variant="outline"
+            aria-haspopup="dialog"
+            onClick={(event) =>
+              popover(below(event.currentTarget), <ViewedThemePanel viewed={viewed} />)
+            }
+          >
+            Theme…
+          </Button>
+        </>
+      }
     />
   );
 }

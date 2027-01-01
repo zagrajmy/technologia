@@ -23,6 +23,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -40,7 +41,6 @@ import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
-import { TopBar } from "./TopBar";
 import { useView } from "./view";
 
 type NodeItem = Extract<FlowItem, { kind: "node" }>;
@@ -358,7 +358,8 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   };
 }
 
-interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, MenuExtras {
+interface CanvasFrameProps<N extends Node>
+  extends Omit<ReactFlowProps<N, LinkEdge>, "children">, MenuExtras {
   ref?: Ref<HTMLElement>;
   /** The nodes shown. The hint appears while there are none. */
   nodes: N[];
@@ -370,12 +371,11 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, 
   actions?: ReactNode;
 }
 
-/** What every canvas has: the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
+/** What every canvas has: its actions in the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, children, ...flow } =
-    props;
+  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selectedItem } = useView();
+  const { selectedItem, actionsSlot } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
@@ -386,7 +386,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
 
   return (
     <>
-      <TopBar>{actions}</TopBar>
+      {actionsSlot && createPortal(actions, actionsSlot)}
       <main className="canvas" ref={ref}>
         <ReactFlow
           style={themeStyle(service.palette().colours)}
@@ -403,7 +403,6 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
         >
           {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
           <Controls showInteractive={false} />
-          {children}
           {flow.nodes.length === 0 && (
             <Panel position="top-center" className="coach">
               {hint}

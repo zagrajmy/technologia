@@ -152,7 +152,7 @@
     },
     "earth-text": {
       "categoryId": "earth",
-      "text": "This line is a note, and \"Earth\" is a heading. Right-click the canvas to add one. Double-click a text to change it.",
+      "text": "This line is a note, and \"Earth\" is a heading. To add one, click \"Add\" in the bar over the canvas, or right-click the canvas. Double-click a text to change it.",
       "x": 768,
       "y": 140,
       "size": "note"
@@ -250,7 +250,7 @@
     },
     "science-share": {
       "categoryId": "science",
-      "text": "To plan with other people, click \"Share\" in the sidebar. Everyone with the link sees each change at once.",
+      "text": "To plan with other people, click \"Share\" in the bar over the canvas. Everyone with the link sees each change at once.",
       "x": 768,
       "y": 280,
       "size": "note"
