@@ -3,7 +3,8 @@ import { InvalidFileError, type CategoryDTO } from "../../../pacts/library";
 import { useEditor } from "./canvas";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
-import { useServices, useWorkspace } from "./services";
+import { useSaveOnline } from "./SaveOnline";
+import { useLogin, useServices, useWorkspace } from "./services";
 import { ThemePanel } from "./ThemePanel";
 import { useView } from "./view";
 
@@ -56,9 +57,23 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
   ];
 }
 
+/** Undo, redo and the online save of the open library, for the command menu. The bar has buttons for them. */
+export function useChangeItems(): MenuItem[] {
+  const { workspace } = useServices();
+  const { history } = useWorkspace();
+  const owner = useLogin()?.owner;
+  const save = useSaveOnline();
+
+  return [
+    { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
+    { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+    ...(owner ? [{ label: "Save online", onSelect: save }] : []),
+  ];
+}
+
 /**
  * The library menu in two groups: the libraries, then the actions of the open
- * one. The command menu lists the same actions.
+ * one. The command menu lists these actions too.
  */
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();

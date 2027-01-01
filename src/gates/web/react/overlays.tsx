@@ -203,9 +203,10 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
         <div className="toast" role="alert">
           {toast.message}
           {toast.action && (
-            <button
-              type="button"
-              className="toast-action"
+            <Button
+              variant="outline"
+              // The message is dark on a light page and light on a dark one, so the button takes its colours from the message.
+              className="border-current bg-transparent hover:bg-current/15 hover:text-inherit dark:border-current dark:bg-transparent dark:hover:bg-current/15"
               onClick={() => {
                 // Closed first, so a message that the action shows stays.
                 setToast(null);
@@ -213,7 +214,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
               }}
             >
               {toast.action.label}
-            </button>
+            </Button>
           )}
         </div>
       )}

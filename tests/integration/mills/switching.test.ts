@@ -7,8 +7,8 @@ import { category } from "../../unit/helpers";
 import { workspaceOn } from "../workspace";
 
 /** One tab with its own list of libraries. */
-function tab() {
-  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs: 0 }));
+function tab(pauseMs = 0) {
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }));
   return { workspace, library: new LibraryService(() => workspace.store()) };
 }
 
@@ -39,23 +39,50 @@ it("takes a deletion back with its own undo only while it is the last change", (
   const nodeId = library.addNode(categoryId, { x: 1, y: 2 });
   const nodes = () => Object.keys(workspace.state().library.categories[categoryId]?.nodes ?? {});
 
-  library.deleteNode(categoryId, nodeId);
-  const undo = workspace.stepUndo();
+  const undo = workspace.stepUndo(() => library.deleteNode(categoryId, nodeId));
   workspace.createLibrary("Second");
   library.addCategory("Water");
-  undo();
+  undo?.();
   expect(Object.keys(workspace.state().library.categories)).toHaveLength(1);
 
   workspace.openLibrary(first);
-  undo();
+  undo?.();
   expect(nodes()).toEqual([nodeId]);
 
-  library.deleteNode(categoryId, nodeId);
-  const stale = workspace.stepUndo();
+  const stale = workspace.stepUndo(() => library.deleteNode(categoryId, nodeId));
   library.addCategory("Air");
-  stale();
+  stale?.();
   expect(nodes()).toEqual([]);
   expect(Object.keys(workspace.state().library.categories)).toHaveLength(2);
+});
+
+it("takes back a deletion of several items, and not the move just before it", () => {
+  const { workspace, library } = tab(60_000);
+  const categoryId = library.addCategory("Fire");
+  const first = library.addNode(categoryId, { x: 1, y: 2 });
+  const second = library.addNode(categoryId, { x: 3, y: 4 });
+  const places = () =>
+    Object.values(workspace.state().library.categories[categoryId]?.nodes ?? {}).map(({ x }) => x);
+
+  library.moveNode(categoryId, first, { x: 500, y: 500 });
+  const undo = workspace.stepUndo(() => {
+    library.deleteNode(categoryId, first);
+    library.deleteNode(categoryId, second);
+  });
+  expect(places()).toEqual([]);
+
+  undo?.();
+  expect(places().toSorted((a, b) => a - b)).toEqual([3, 500]);
+});
+
+it("gives no undo for a deletion of what is already gone", () => {
+  const { workspace, library } = tab();
+  const categoryId = library.addCategory("Fire");
+  library.addNode(categoryId, { x: 1, y: 2 });
+
+  expect(workspace.stepUndo(() => library.deleteNode(categoryId, "gone"))).toBeNull();
+  expect(workspace.stepUndo(() => library.disconnect(categoryId, "gone"))).toBeNull();
+  expect(workspace.stepUndo(() => library.deleteText("gone"))).toBeNull();
 });
 
 it("ends the history of a library that it deletes", async () => {

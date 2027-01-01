@@ -21,9 +21,9 @@ import {
   type LinkEdge,
 } from "./flow";
 import { flowId, linkEndNodeId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { useFreeArea } from "./freearea";
 import { originName } from "./origin";
 import { below, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
-import { useCoveredWidth } from "./Panels";
 import { ReferencePicker } from "./ReferencePicker";
 import { useServices } from "./services";
 import { Button } from "./ui/button";
@@ -40,7 +40,7 @@ function useCanvasFocus(
 ) {
   const { focus } = useView();
   const fitViewOptions = useFitViewOptions();
-  const covered = useCoveredWidth();
+  const { shift } = useFreeArea();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
@@ -59,7 +59,7 @@ function useCanvasFocus(
     if (!node) return;
     const { x, y } = node.internals.positionAbsolute;
     const { width = 0, height = 0 } = node.measured;
-    void flow?.setCenter(x + width / 2 + covered / 2, y + height / 2, { zoom: 1, duration });
+    void flow?.setCenter(x + width / 2 + shift, y + height / 2, { zoom: 1, duration });
   });
   // Each jump makes a new focus object.
   useEffect(() => {
@@ -79,18 +79,15 @@ function useArrange(
 ) {
   const wrapper = useRef<HTMLElement>(null);
   const { minZoom } = useFitViewOptions();
-  const covered = useCoveredWidth();
+  const { inside, padding } = useFreeArea();
 
   /** Lays the nodes out inside what the canvas shows now beside the panel, then zooms out if they still run past it. On a phone the zoom stops at the limit of the opening fit. */
   const arrangeToView = () => {
     const pane = wrapper.current?.getBoundingClientRect();
     if (!flow || !pane) return;
-    const margin = 56;
-    const from = flow.screenToFlowPosition({ x: pane.left + margin, y: pane.top + margin });
-    const to = flow.screenToFlowPosition({
-      x: pane.right - covered - margin,
-      y: pane.bottom - margin,
-    });
+    const area = inside(pane);
+    const from = flow.screenToFlowPosition({ x: area.left, y: area.top });
+    const to = flow.screenToFlowPosition({ x: area.right, y: area.bottom });
     service.arrangeNodes(categoryId, {
       x: from.x,
       y: from.y,
@@ -103,7 +100,8 @@ function useArrange(
         void flow.fitView({
           minZoom,
           maxZoom: flow.getZoom(),
-          padding: { x: 0.08, y: 0.08, right: covered },
+          // The margin of the area above, so a category that fits in it keeps its zoom.
+          padding: padding(),
         }),
     );
   };
@@ -215,22 +213,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);
   /** The node that looks for its duplicate. */
-  const [merging, setMerging] = useState<{
-    node: NodeRefDTO;
-    name: string;
-    /** The name as stored, which the search starts with. */
-    search: string;
-  } | null>(null);
+  const [merging, setMerging] = useState<NodeRefDTO | null>(null);
   /** The node that looks for a node of another category to require. */
-  const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
+  const [requiring, setRequiring] = useState<NodeRefDTO | null>(null);
   const { menu, toast, rename, confirm } = useOverlays();
   const { workspace } = useServices();
   const { flow, wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
-  const covered = useCoveredWidth();
+  const { inside } = useFreeArea();
 
-  /** Says what went, with a button that takes that deletion back. Call it right after the deletion. */
-  const toastDeleted = (message: string) =>
-    toast(message, { label: "Undo", onSelect: workspace.stepUndo() });
+  /** Runs the deletion and says what went, with a button that takes it back. A deletion of what is already gone has no button. */
+  const deleteWithToast = (message: string, remove: () => void) => {
+    const undo = workspace.stepUndo(remove);
+    toast(message, undo ? { label: "Undo", onSelect: undo } : undefined);
+  };
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (at: FlowItem) => {
@@ -296,23 +291,30 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       select({
         kind: "node",
         categoryId,
-        nodeId: service.requireOriginal(requiring.node, original),
+        nodeId: service.requireOriginal(requiring, original),
       }),
     );
   };
 
+  /** The name a node shows now: a peer can rename it while a window is open. */
+  const nameOf = (at: NodeRefDTO) => originName(service.origin(at.categoryId, at.nodeId));
+
   /** Asks first: the pick alone must not change two categories. */
   const mergeWith = async (duplicate: NodeRefDTO) => {
     if (!merging) return;
-    const { node: original, name } = merging;
-    const other = originName(service.origin(duplicate.categoryId, duplicate.nodeId));
+    const original = merging;
+    const name = nameOf(original);
+    const other = nameOf(duplicate);
     const category = library.categories[duplicate.categoryId]?.name || "Untitled";
+    const { currentId } = workspace.state();
     const agreed = await confirm({
       title: `Merge “${other}” into “${name}”?`,
       body: `“${name}” stays a node. “${other}” in “${category}” becomes a reference to it, and its description and its labels go to “${name}”. To merge the other way, start from “${other}”.`,
       action: "Merge",
     });
-    if (!agreed) return;
+    // Another tab can delete the library while the person is still being asked.
+    const same = workspace.state().currentId === currentId;
+    if (!agreed || !same) return;
     toastConflict(() => {
       service.mergeNodes(original, duplicate);
       toast(`The node in “${category}” is now a reference.`);
@@ -321,19 +323,16 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   const centre = (): Point | null => {
     const pane = wrapper.current?.getBoundingClientRect();
-    return pane
-      ? { x: pane.left + (pane.width - covered) / 2, y: pane.top + pane.height / 2 }
-      : null;
+    if (!pane) return null;
+    const area = inside(pane);
+    return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   };
 
   const deleteItem = (item: FlowItem, label: string): MenuItem => ({
     label,
     danger: true,
     separated: true,
-    onSelect: () => {
-      removeItem(item);
-      toastDeleted("Deleted.");
-    },
+    onSelect: () => deleteWithToast("Deleted.", () => removeItem(item)),
   });
 
   /** What a person can add to the canvas. Each item goes at `point`. */
@@ -372,15 +371,14 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         }
         deleteKeyCode={["Backspace", "Delete"]}
         hint="Double-click the canvas to add a node, or use Add in the bar. A node on its own starts a new tree."
-        nodeItems={(at, node) => [
+        nodeItems={(at) => [
           {
             label: "Require a node of another category…",
-            onSelect: () => setRequiring({ node: at, name: node.name || "Untitled" }),
+            onSelect: () => setRequiring(at),
           },
           {
             label: "Merge with a duplicate…",
-            onSelect: () =>
-              setMerging({ node: at, name: node.name || "Untitled", search: node.name }),
+            onSelect: () => setMerging(at),
           },
           deleteItem({ kind: "node", ...at }, "Delete node"),
         ]}
@@ -415,10 +413,10 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             {
               label: "Remove this line",
               danger: true,
-              onSelect: () => {
-                service.disconnect(link.categoryId, link.edgeId);
-                toastDeleted("Line removed.");
-              },
+              onSelect: () =>
+                deleteWithToast("Line removed.", () =>
+                  service.disconnect(link.categoryId, link.edgeId),
+                ),
             },
           ]);
         }}
@@ -435,15 +433,14 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             service.connect(categoryId, linkEndNodeId(source), linkEndNodeId(target)),
           );
         }}
-        onNodesDelete={(deleted) => {
-          for (const node of deleted) removeItem(node.data.item);
-        }}
-        onEdgesDelete={(deleted) => {
-          for (const { data } of deleted)
-            if (data) service.disconnect(data.categoryId, data.edgeId);
-        }}
-        // The lines of a deleted node go with it, so one message covers both.
-        onDelete={({ nodes }) => toastDeleted(nodes.length > 0 ? "Deleted." : "Line removed.")}
+        // The lines of a deleted node go with it, so one step and one message cover both.
+        onDelete={({ nodes, edges }) =>
+          deleteWithToast(nodes.length > 0 ? "Deleted." : "Line removed.", () => {
+            for (const { data } of edges)
+              if (data) service.disconnect(data.categoryId, data.edgeId);
+            for (const node of nodes) removeItem(node.data.item);
+          })
+        }
         actions={
           <>
             <Button
@@ -467,20 +464,20 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       )}
       {requiring && (
         <ReferencePicker
-          categoryId={requiring.node.categoryId}
-          label={`Choose the node that “${requiring.name}” requires`}
-          prompt={`Search for the node that “${requiring.name}” requires`}
-          hint={`Type the name of a node in another category. A reference to it goes above “${requiring.name}”, with a line that makes it a prerequisite.`}
+          categoryId={requiring.categoryId}
+          label={`Choose the node that “${nameOf(requiring)}” requires`}
+          prompt={`Search for the node that “${nameOf(requiring)}” requires`}
+          hint={`Type the name of a node in another category. A reference to it goes above “${nameOf(requiring)}”, with a line that makes it a prerequisite.`}
           onPick={requireOriginal}
           onClose={() => setRequiring(null)}
         />
       )}
       {merging && (
         <ReferencePicker
-          categoryId={merging.node.categoryId}
-          label={`Choose the duplicate of “${merging.name}”`}
-          prompt={`Search for the duplicate of “${merging.name}”`}
-          initial={merging.search}
+          categoryId={merging.categoryId}
+          label={`Choose the duplicate of “${nameOf(merging)}”`}
+          prompt={`Search for the duplicate of “${nameOf(merging)}”`}
+          initial={service.origin(merging.categoryId, merging.nodeId)?.node.name}
           onPick={mergeWith}
           onClose={() => setMerging(null)}
         />

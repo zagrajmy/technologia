@@ -11,12 +11,10 @@ import {
 
 import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 
-import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
+import { useCategoryItems, useChangeItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
-import { useSaveOnline } from "./SaveOnline";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
-import { useLogin, useServices, useWorkspace } from "./services";
 import { useView, type View } from "./view";
 
 type Groups = () => MenuGroup[];
@@ -136,10 +134,7 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
   const { view, show } = useView();
   const newCategory = useNewCategory();
   const libraryItems = useLibraryItems();
-  const owner = useLogin()?.owner;
-  const save = useSaveOnline();
-  const { workspace } = useServices();
-  const { history } = useWorkspace();
+  const changeItems = useChangeItems();
 
   const openId = view?.kind === "category" ? view.categoryId : "";
   // An imported category can have the id "", so the fallback id is not safe to look up.
@@ -155,9 +150,7 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
         libraryGroup(library, [
           { label: "New category", onSelect: newCategory },
           openBoardItem(show),
-          { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
-          { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
-          ...(owner ? [{ label: "Save online", onSelect: save }] : []),
+          ...changeItems,
           ...libraryItems,
         ]),
       ]}
@@ -234,11 +227,7 @@ function Commands({
       prompt={prompt}
       onClose={closeCommands}
       sections={sections}
-      message={(query, hasRows) => {
-        const wanted = query.trim();
-        if (wanted === "") return "Type to find every action, category and node.";
-        return hasRows ? null : `Nothing matches “${wanted}”.`;
-      }}
+      hint="Type to find every action, category and node."
     />
   );
 }

@@ -13,6 +13,10 @@ and once you are logged in it holds **Save online**. The labels of the
 library stand at the bottom edge of the canvas. The right bar opens when you
 select a node and shows its details.
 
+On a phone, the last button in the bar over the canvas opens the labels and the
+details of the selected node. The button reads **Labels**, or the name of the
+selected node.
+
 --8<-- "docs/index.md:menus"
 Press Enter to keep the new name, or Escape to keep the old one.
 
@@ -155,8 +159,9 @@ place on the canvas to close it.
 --8<-- "docs/index.md:labels"
 Labels belong to the library, so every category uses the same labels.
 
-- To add a label, click **+ Label** at the bottom edge of the canvas. Then type its sign and
-  its name, and choose a colour.
+- To add a label, click **+ Label** at the bottom edge of the canvas. On a
+  phone, first tap the last button in the bar over the canvas. Then type the
+  sign and the name of the label, and choose a colour.
 - To change a label, click the button with three dots beside it, or right-click it.
 - To delete a label, open it in the same way and click **Delete label**.
 - To put a label on a node, right-click the node, choose **Labels…** and
@@ -164,7 +169,8 @@ Labels belong to the library, so every category uses the same labels.
 
 ## Next steps
 
-Click a label at the bottom edge of the canvas. The canvas highlights each node that does not
+Click a label at the bottom edge of the canvas. On a phone, first tap the last
+button in the bar over the canvas. The canvas highlights each node that does not
 carry the label and that a node with the label unlocks. With a label named
 "owned", the highlighted nodes are the ones you can get next.
 

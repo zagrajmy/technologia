@@ -44,8 +44,9 @@ leads to the next.
   A label has a name, a sign and a colour: "owned by Rahul", a green star. A
   node shows the sign of each label it carries.
   <!-- --8<-- [end:labels] -->
-- **Next steps.** Click a label at the bottom edge of the canvas. The canvas highlights
-  every node you can reach next from the nodes that carry the label.
+- **Next steps.** Click a label at the bottom edge of the canvas. On a phone,
+  the last button in the bar over the canvas opens the labels. The canvas
+  highlights every node you can reach next from the nodes that carry the label.
 - **Search and actions.** Ctrl+K opens one menu. It finds the actions of the
   canvas, the selected node or text, the open category and the library, and
   the label highlights. It also finds categories and nodes by name or description.

@@ -103,7 +103,7 @@
     },
     "water-next": {
       "categoryId": "water",
-      "text": "Click the label ★ at the bottom edge of the canvas. The canvas highlights every spell that the known spells unlock: the next steps.",
+      "text": "Click the label ★ at the bottom edge of the canvas. On a phone, first tap the last button in the bar over the canvas. The canvas highlights every spell that the known spells unlock: the next steps.",
       "x": 1128,
       "y": 140,
       "size": "note"
@@ -264,7 +264,7 @@
     },
     "travel-risky": {
       "categoryId": "travel",
-      "text": "The label ! marks what can go badly wrong. A label is yours to define: click \"+ Label\" at the bottom edge of the canvas.",
+      "text": "The label ! marks what can go badly wrong. A label is yours to define: click \"+ Label\" at the bottom edge of the canvas. On a phone, first tap the last button in the bar over the canvas.",
       "x": 936,
       "y": 560,
       "size": "note"

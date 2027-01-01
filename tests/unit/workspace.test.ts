@@ -1377,9 +1377,9 @@ describe("WorkspaceService", () => {
   it("takes back the last step with the undo made for it, and no older one", () => {
     const { service, opened } = setupWorkspace();
     const fake = opened.get("lib1");
-    fake?.store.endStep.mockReturnValue(7);
+    fake?.store.endStep.mockReturnValueOnce(6).mockReturnValue(7);
 
-    service.stepUndo()();
+    service.stepUndo(() => {})?.();
     // A step that a peer left with no effect must not pass the undo on to the step under it.
     expect(fake?.store.undo).toHaveBeenCalledExactlyOnceWith(6);
   });
@@ -1390,11 +1390,11 @@ describe("WorkspaceService", () => {
   ])("leaves the undo of a step without effect after %s", (_, after) => {
     const { service, opened } = setupWorkspace(TWO_LIBRARIES);
     const fake = opened.get("lib1");
-    fake?.store.endStep.mockReturnValue(7);
-    const undo = service.stepUndo();
+    fake?.store.endStep.mockReturnValueOnce(6).mockReturnValue(7);
+    const undo = service.stepUndo(() => {});
 
     after(service, () => fake?.store.endStep.mockReturnValue(8));
-    undo();
+    undo?.();
     expect(fake?.store.undo).not.toHaveBeenCalled();
     expect(opened.get("lib2")?.store.undo.mock.calls ?? []).toEqual([]);
   });

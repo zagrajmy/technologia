@@ -109,6 +109,9 @@ and this project adheres to [Semantic Versioning].
   delete it.
 - **Copy link** shows a message when the browser refuses to copy the link.
   Before, nothing changed on the screen.
+- A category and the pinned board open with space around a large tree, and
+  **Arrange** leaves space around it too. Before, the tree touched the edges
+  of the canvas.
 
 ### Security
 

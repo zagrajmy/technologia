@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useCanvas } from "./canvas";
+import { NODE_PANEL_WIDTH } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -8,15 +9,6 @@ import { originName } from "./origin";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { useSelectedNode } from "./view";
-
-const NODE_PANEL_WIDTH = 300;
-
-/** How many pixels at the right edge of the canvas the panel of the selected node covers now. */
-export function useCoveredWidth(): number {
-  const isMobile = useIsMobile();
-  const selection = useSelectedNode();
-  return !isMobile && selection ? NODE_PANEL_WIDTH : 0;
-}
 
 /**
  * The labels and the panel of the selected node, over the canvas. They take no

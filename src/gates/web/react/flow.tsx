@@ -25,7 +25,6 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { createPortal } from "react-dom";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -39,12 +38,13 @@ import { useCanvas } from "./canvas";
 import { useScreenCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { useFreeArea } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
-import { useCoveredWidth } from "./Panels";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
+import { BarActions } from "./TopBar";
 import { useView } from "./view";
 
 type NodeItem = Extract<FlowItem, { kind: "node" }>;
@@ -295,16 +295,16 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
   };
 }
 
-const fitViewOptions: FitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
+// React Flow reads a plain number as pixels.
+const fitViewOptions: FitViewOptions = Object.freeze({ maxZoom: 1, padding: "10%" });
 
 /**
  * On a phone the fit stops at a zoom that keeps the name of a node 12 pixels tall, and shows the middle of a larger tree.
  * The Fit View control has no such limit: it shows the whole tree.
  */
 const phoneFitViewOptions: FitViewOptions = Object.freeze({
+  ...fitViewOptions,
   minZoom: 0.7,
-  maxZoom: 1,
-  padding: 0.1,
 });
 
 /**
@@ -402,10 +402,10 @@ interface CanvasFrameProps<N extends Node>
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selectedItem, actionsSlot } = useView();
+  const { selectedItem } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
-  const covered = useCoveredWidth();
+  const { padding } = useFreeArea();
 
   useScreenCommands((): MenuGroup[] => {
     const group = selectedItem && itemMenu(selectedItem);
@@ -414,7 +414,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
 
   return (
     <>
-      {actionsSlot && createPortal(actions, actionsSlot)}
+      <BarActions>{actions}</BarActions>
       <main className="canvas" ref={ref}>
         <ReactFlow
           style={themeStyle(service.palette().colours)}
@@ -431,10 +431,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           {...flow}
         >
           {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
-          <Controls
-            showInteractive={false}
-            fitViewOptions={{ padding: { x: "5%", y: "5%", right: covered || "5%" } }}
-          />
+          <Controls showInteractive={false} fitViewOptions={{ padding: padding("5%") }} />
           {flow.nodes.length === 0 && (
             <Panel position="top-center" className="coach">
               {hint}

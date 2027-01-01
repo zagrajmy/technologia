@@ -477,10 +477,12 @@ input.editing {
   white-space: pre-wrap;
 }
 
-.toast .toast-action {
-  border-color: currentcolor;
-  padding: 0 8px;
-  font-weight: 600;
+/* The bar of a phone has two rows of buttons or more, so the message goes below its real edge. The fixed value is for a browser with no anchor positioning. */
+@media (width < 48rem) {
+  .toast {
+    top: 120px;
+    top: calc(anchor(--top-bar bottom, 112px) + 8px);
+  }
 }
 
 /* Labels */
