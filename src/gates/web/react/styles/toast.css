@@ -1,0 +1,27 @@
+/* The toast: the short message at the top of the page */
+
+/* At the top, so it does not cover the labels at the bottom edge of the canvas. */
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  translate: -50%;
+  max-width: min(560px, 90vw);
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--sheet);
+  box-shadow: var(--shadow);
+  white-space: pre-wrap;
+}
+
+/* The bar of a phone has two rows of buttons or more, so the message goes below its real edge. The fixed value is for a browser with no anchor positioning. */
+@media (width < 48rem) {
+  .toast {
+    top: 120px;
+    top: calc(anchor(--top-bar bottom, 112px) + 8px);
+  }
+}

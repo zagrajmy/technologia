@@ -1,0 +1,52 @@
+/* The theme panel. `.panel-form` shares rules with `.theme-save` here. It is
+   not part of the theme panel: the text question of the confirm dialog uses it,
+   and so does the recovery code form of the login panel, which opens beside the
+   sidebar. */
+
+.theme-colours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-colours li {
+  display: flex;
+  /* The height of the Reset button, so a row does not grow when the button shows. */
+  min-height: 32px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.theme-save,
+.panel-form {
+  display: flex;
+  gap: 8px;
+}
+
+.theme-save input,
+.panel-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-colours label,
+.theme-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-colours input {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+}
+
+.panel .chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

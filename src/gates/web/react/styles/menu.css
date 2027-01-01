@@ -1,0 +1,80 @@
+/* Menus, and the box of every pop-up layer. A row of the search window
+   (`.command`) shares rules with a menu button here. dialogs.css has the rest
+   of its rules. */
+
+.layer {
+  position: fixed;
+  inset: auto;
+  /* A long menu or panel scrolls inside the page. */
+  max-height: calc(100svh - 16px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+}
+
+.menu button,
+.command {
+  display: flex;
+  gap: 8px;
+  border-radius: var(--radius-md);
+  padding: 8px 12px 8px 4px;
+  text-align: left;
+}
+
+.menu button:hover,
+.menu button:focus-visible,
+.command:hover,
+.command[aria-current="true"] {
+  background: var(--paper);
+}
+
+.menu button:focus-visible {
+  outline: none;
+}
+
+.menu button[aria-disabled="true"],
+.command[aria-disabled="true"] {
+  color: var(--faint);
+  cursor: default;
+}
+
+.menu-title {
+  padding: 8px 12px 4px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-group:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* A group with no title starts at a button, which needs the space that a title brings. */
+.menu-group:not(:first-child) > button:first-child {
+  margin-top: 3px;
+}
+
+.check {
+  flex: none;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+}

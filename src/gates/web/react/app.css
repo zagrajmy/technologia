@@ -1,10 +1,15 @@
 /* One style sheet for each part of the interface. The order is the order of
-   the cascade: a later file wins over an earlier one. */
+   the cascade: between selectors of equal specificity, the later file wins. */
 @import "./styles/base.css";
-@import "./styles/layers.css";
+@import "./styles/menu.css";
+@import "./styles/panel.css";
+@import "./styles/dialogs.css";
+@import "./styles/toast.css";
 @import "./styles/labels.css";
 @import "./styles/page.css";
 @import "./styles/right-bar.css";
+@import "./styles/label-editor.css";
+@import "./styles/theme.css";
 @import "./styles/canvas.css";
 /* Last, because its rules change parts from several of the files above. */
 @import "./styles/device.css";
