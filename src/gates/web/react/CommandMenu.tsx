@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { CategoryHitDTO } from "../../../pacts/library";
+import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
@@ -114,14 +114,19 @@ function openBoardItem(show: (view: View) => void): MenuItem {
   return { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
 }
 
+function libraryGroup(library: LibraryDTO, items: MenuItem[]): MenuGroup {
+  return { title: `Library: ${library.meta.name || "Untitled library"}`, items };
+}
+
 function ReaderCommands({ groups }: { groups: MenuGroup[] }) {
+  const { library } = useCanvas();
   const { show } = useView();
   return (
     <Commands
       name="Search"
       prompt="Search the library"
-      groups={groups}
-      libraryItems={[openBoardItem(show)]}
+      opening={groups}
+      rest={[libraryGroup(library, [openBoardItem(show)])]}
     />
   );
 }
@@ -143,52 +148,43 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
     <Commands
       name="Search and actions"
       prompt="Search the library, or name an action"
-      groups={groups}
-      categoryGroups={
-        open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []
-      }
-      libraryItems={[
-        { label: "New category", onSelect: newCategory },
-        openBoardItem(show),
-        { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
-        { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
-        ...savedItems.save,
-        ...libraryItems,
+      opening={groups}
+      rest={[
+        ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
+        libraryGroup(library, [
+          { label: "New category", onSelect: newCategory },
+          openBoardItem(show),
+          { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
+          { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+          ...savedItems.save,
+          ...libraryItems,
+        ]),
       ]}
     />
   );
 }
 
-const NO_GROUPS: MenuGroup[] = [];
-
 function Commands({
   name,
   prompt,
-  groups,
-  categoryGroups = NO_GROUPS,
-  libraryItems,
+  opening,
+  rest,
 }: {
   /** What a screen reader calls the menu. */
   name: string;
   prompt: string;
-  /** The actions of the screen: the menu opens on them. */
-  groups: MenuGroup[];
-  /** The actions of the open category. */
-  categoryGroups?: MenuGroup[];
-  /** The actions of the library. */
-  libraryItems: MenuItem[];
+  /** The actions that the menu opens on. */
+  opening: MenuGroup[];
+  /** The actions that typing finds. The menu opens on them when `opening` has none to run. */
+  rest: MenuGroup[];
 }) {
   const { library, service } = useCanvas();
   const { show, jump, nextLabel, setNextLabel } = useView();
   const { closeCommands } = useCommands();
 
   const allGroups: MenuGroup[] = [
-    ...groups,
-    ...categoryGroups,
-    {
-      title: `Library: ${library.meta.name || "Untitled library"}`,
-      items: libraryItems,
-    },
+    ...opening,
+    ...rest,
     {
       title: "Highlight the next steps",
       items: Object.entries(library.labels).map(([labelId, label]) => ({
@@ -211,8 +207,10 @@ function Commands({
 
   const sections = (query: string): Section[] => {
     const wanted = query.trim().toLowerCase();
-    // Before the person types, the menu shows only what the screen does: the selection first.
-    if (wanted === "") return opening(groups.toReversed().map(sectionOf("")));
+    if (wanted === "") {
+      const own = openingRows(opening.map(sectionOf("")));
+      return own.length > 0 ? own : openingRows(rest.map(sectionOf("")));
+    }
     const hits = service.search(query);
     return [
       ...allGroups.map(sectionOf(wanted)),
@@ -235,10 +233,11 @@ function Commands({
       prompt={prompt}
       onClose={closeCommands}
       sections={sections}
-      note={(query) =>
-        query.trim() === "" ? "Type to find every action, category and node." : null
-      }
-      empty={(query) => `Nothing matches “${query.trim()}”.`}
+      message={(query, hasRows) => {
+        const wanted = query.trim();
+        if (wanted === "") return "Type to find every action, category and node.";
+        return hasRows ? null : `Nothing matches “${wanted}”.`;
+      }}
     />
   );
 }
@@ -246,14 +245,18 @@ function Commands({
 /** How many actions the menu shows before the person types. */
 const OPENING_ROWS = 5;
 
-/** The first rows of the sections, up to `OPENING_ROWS` in all. */
-function opening(sections: Section[]): Section[] {
-  let left = OPENING_ROWS;
-  return sections.map((section) => {
-    const rows = section.rows.slice(0, left);
-    left -= rows.length;
-    return { ...section, rows };
-  });
+/** Cuts the sections to `OPENING_ROWS` rows in all. A switch, such as a label, gets only a place that other rows leave. */
+function openingRows(sections: Section[]): Section[] {
+  const rows = sections.flatMap((section) => section.rows);
+  const picked = new Set(
+    [
+      ...rows.filter((row) => row.checked === undefined),
+      ...rows.filter((row) => row.checked !== undefined),
+    ].slice(0, OPENING_ROWS),
+  );
+  return sections
+    .map((section) => ({ ...section, rows: section.rows.filter((row) => picked.has(row)) }))
+    .filter((section) => section.rows.length > 0);
 }
 
 /** Gives the section of a group: the actions whose label holds `wanted`. */

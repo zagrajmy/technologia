@@ -398,7 +398,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
 
   useScreenCommands((): MenuGroup[] => {
     const group = selectedItem && itemMenu(selectedItem);
-    return [...(commands?.() ?? []), ...(group ? [group] : [])];
+    return [...(group ? [group] : []), ...(commands?.() ?? [])];
   });
 
   return (

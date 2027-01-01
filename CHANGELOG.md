@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
-- An owner can take a public nickname under **Logged in**. The page of a view
+- An owner can take a public nickname under **Account**. The page of a view
   link shows it as the curator. The app suggests a random nickname.
 - An owner whom the person who runs the service allows can give a view link a
   name. The library then also opens at `<site>/l/<nickname>/<name>`, and the
@@ -103,6 +103,8 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- **Copy link** shows a message when the browser refuses to copy the link.
+  Before, nothing changed on the screen.
 
 ### Security
 

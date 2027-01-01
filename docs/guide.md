@@ -181,9 +181,11 @@ open the category.
 ## Search and actions
 
 Press Ctrl+K, or click **Search and actions** in the bar over the canvas. The menu
-opens on five actions of the selected node or text and of the canvas. When
-you type, it searches the actions of the canvas, the selected node or text,
-the open category and the library, and the label highlights.
+opens on up to five actions of the selected node or text and of the canvas.
+Labels show there only when the other actions leave room. Where the page has no
+such actions, the menu opens on actions of the library. When you type, it
+searches the actions of the selected node or text, the canvas, the open
+category and the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of

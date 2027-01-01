@@ -28,7 +28,7 @@ import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { useIsMobile } from "./hooks/use-mobile";
-import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { below, besideSidebar, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
@@ -72,11 +72,7 @@ export interface PageParts {
 
 /** The parts of the page that changes the open library. */
 export const EDITOR_PARTS: PageParts = {
-  header: (
-    <>
-      <LibraryButton />
-    </>
-  ),
+  header: <LibraryButton />,
   Row: CategoryItem,
   footer: (
     <>
@@ -468,7 +464,7 @@ function LoginButton() {
       variant="ghost"
       className="justify-start"
       aria-haspopup="dialog"
-      onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
+      onClick={() => popover(besideSidebar(), <LoginPanel />)}
     >
       <CircleUserIcon aria-hidden="true" />
       {login.owner ? "Account" : "Log in"}
