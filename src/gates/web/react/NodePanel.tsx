@@ -2,6 +2,7 @@ import type { Id } from "../../../pacts/common";
 import type { LabelDTO, NodeDTO } from "../../../pacts/library";
 
 import { useCanvas, useEditor } from "./canvas";
+import { flowId } from "./flowid";
 import { useFieldHistory } from "./history";
 import { originName } from "./origin";
 import { SHAPE_CHOICES } from "./shape";
@@ -28,7 +29,7 @@ export function NodePanel() {
       <ul className={`node-list ${relation}`}>
         {ids.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => select({ categoryId, nodeId: id })}>
+            <button type="button" onClick={() => select(flowId(categoryId, id))}>
               {originName(service.origin(categoryId, id))}
             </button>
           </li>

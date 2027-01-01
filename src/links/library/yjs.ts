@@ -176,21 +176,34 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
   for (const [key, child] of Object.entries(value)) assign(map, key, child);
 }
 
-const withLabels = (node: unknown): unknown =>
-  isRecord(node) ? { [LABELS_KEY]: {}, ...node } : node;
-
 /**
- * `value` with a labels map in each node that it makes. Two devices that each
- * made the map of one node later would keep one map and lose the label in the other.
+ * `node` as a write over `held` stores it. A new node gets a labels map: two
+ * devices that each made the map later would keep one and lose a label. A
+ * reference over a node keeps what the node holds, so removing `ref` shows it
+ * again. All of it counts as carried: the original that arrives is complete.
  */
-function withLabelMaps(
+function overHeld(node: unknown, held: unknown): unknown {
+  if (!isRecord(node)) return node;
+  if (!("ref" in node) || !(held instanceof Y.Map)) return { [LABELS_KEY]: {}, ...node };
+  const kept = held.toJSON();
+  const carried = { description: kept["description"] ?? "", labels: kept[LABELS_KEY] ?? {} };
+  return { ...kept, ...carried, carried, ...node };
+}
+
+/** `value` with each node that it makes as the write over `held` stores it. */
+function withNodes(
   [root, ...keys]: readonly [string, string, ...string[]],
   value: unknown,
+  held: unknown,
 ): unknown {
-  if (isNode(root, keys)) return withLabels(value);
+  if (isNode(root, keys)) return overHeld(value, held);
   if (root !== "categories" || keys.length !== 1) return value;
   if (!isRecord(value) || !isRecord(value["nodes"])) return value;
-  const nodes = Object.entries(value["nodes"]).map(([id, node]) => [id, withLabels(node)]);
+  const heldNodes = held instanceof Y.Map ? held.get("nodes") : undefined;
+  const nodes = Object.entries(value["nodes"]).map(([id, node]) => [
+    id,
+    overHeld(node, heldNodes instanceof Y.Map ? heldNodes.get(id) : undefined),
+  ]);
   return { ...value, nodes: Object.fromEntries(nodes) };
 }
 
@@ -208,7 +221,8 @@ class YjsWriter implements StoreWriterProtocol {
   put(...[path, value]: StoreWrite): void {
     const parent = this.#parent(path, true);
     if (!parent) return;
-    assign(parent, lastKey(path), withLabelMaps(path, value));
+    const key = lastKey(path);
+    assign(parent, key, withNodes(path, value, parent.get(key)));
   }
 
   remove(path: StorePath): void {

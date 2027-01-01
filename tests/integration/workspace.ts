@@ -1,4 +1,5 @@
 import type { LibraryStoresProtocol } from "../../src/pacts/library";
+import type { SavedLibrariesGatewayProtocol } from "../../src/pacts/saved";
 import type { LibraryRefDTO } from "../../src/pacts/workspace";
 
 import { WorkspaceService } from "../../src/mills/workspace";
@@ -8,8 +9,11 @@ function noFile(): never {
   throw new Error("The test must not use the file port.");
 }
 
-/** One device: its own list of libraries, on the given stores. */
-export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
+/** One device: its own list of libraries, on the given stores. `gateway` replaces methods of a save service that holds nothing. */
+export function workspaceOn(
+  stores: LibraryStoresProtocol,
+  gateway: Partial<SavedLibrariesGatewayProtocol> = {},
+): WorkspaceService {
   let libraries: LibraryRefDTO[] = [];
   return new WorkspaceService(
     {
@@ -31,6 +35,7 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       openViewLink: async () => "",
       closeViewLink: async () => {},
       loadViewed: async () => null,
+      ...gateway,
     },
     {
       load: () => {
