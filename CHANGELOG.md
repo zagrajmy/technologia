@@ -56,6 +56,11 @@ and this project adheres to [Semantic Versioning].
 
 ### Security
 
+- The save service lets one network address start 30 passkey prompts in a
+  minute, to sign up and to log in together. It answers the next one with
+  status 429 and stores nothing for it. Before, anyone could make the service
+  store a record for each request, with no login and no limit. If a proxy
+  stands before your service, check `PROXY_HOPS`, or all users share the limit.
 - The Docker image sends security headers with every answer. Another site
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the

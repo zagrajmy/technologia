@@ -85,6 +85,8 @@ export const MIN_LINE_CONTRAST = 3;
 
 /** How many owners one network address may create in an hour. */
 export const OWNER_CREATIONS_PER_HOUR = 5;
+/** How many passkey prompts one network address may start in a minute, to sign up and to log in together. */
+export const PASSKEY_PROMPTS_PER_MINUTE = 30;
 /** How long a person has to answer a passkey prompt. */
 export const CHALLENGE_MINUTES = 5;
 /** How long a login lasts. */

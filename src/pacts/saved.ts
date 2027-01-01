@@ -106,9 +106,6 @@ export class NotSavedError extends RefusalError {}
 /** The library is too large, or the owner keeps as much as one owner may. */
 export class SaveLimitError extends RefusalError {}
 
-/** The address made as many view-link requests as one address may in a minute. */
-export class TooManyViewLinkRequestsError extends RefusalError {}
-
 /** What the save service keeps of saved libraries. */
 export interface SavedLibraryStoreProtocol {
   /** In name order. */
@@ -151,7 +148,7 @@ export interface SavedLibrariesGatewayProtocol {
   closeViewLink(id: Id): Promise<void>;
   /**
    * The library a view link shows. Needs no login. Null when no link has
-   * `token`. Rejects with `TooManyViewLinkRequestsError`.
+   * `token`. Rejects with `TooManyRequestsError`.
    */
   loadViewed(token: string): Promise<ViewedCopyDTO | null>;
 }
@@ -176,7 +173,7 @@ export interface SavedLibraryServiceProtocol {
   closeViewLink(ownerId: Id, id: Id): Promise<void>;
   /**
    * The library a view link shows. Null when no link has `token`. Raises
-   * `TooManyViewLinkRequestsError` when `address` asked too often.
+   * `TooManyRequestsError` when `address` asked too often.
    */
   loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null>;
 }
