@@ -195,26 +195,40 @@ it("shows the final original on each node when two peers merge three nodes in a 
   }
 });
 
-it.each(["one device", "two devices at once"])(
-  "keeps one copy of a paragraph that three nodes share, merged in a line by %s",
-  (who) => {
-    const [first, second] = [peer(), peer()];
-    const all: [Peer, ...Peer[]] = [first, second];
-    seed(all);
-    for (const { categoryId, nodeId } of [A, B, C]) {
-      first.library.updateNode(categoryId, nodeId, { description: `Shared\n\nAbout ${nodeId}` });
-    }
-    sync(all);
+it.each([
+  { when: "one after the other", syncBetween: true },
+  { when: "at the same time", syncBetween: false },
+])(
+  "keeps one copy of a paragraph that three nodes share, merged in a line $when",
+  ({ syncBetween }) => {
+    for (const [a, b, c, joined] of [
+      [
+        "Shared\n\nAbout a",
+        "Shared\n\nAbout b",
+        "Shared\n\nAbout c",
+        "Shared\n\nAbout c\n\nAbout b\n\nAbout a",
+      ],
+      // The stray line break at the end of A stays as typed.
+      ["A\n", "B", "A\n", "A\n\n\nB"],
+    ] as const) {
+      const [first, second] = [peer(), peer()];
+      const all: [Peer, ...Peer[]] = [first, second];
+      seed(all);
+      first.library.updateNode("c1", "a", { description: a });
+      first.library.updateNode("c2", "b", { description: b });
+      first.library.updateNode("c3", "c", { description: c });
+      sync(all);
 
-    first.library.mergeNodes(B, A);
-    if (who === "one device") sync(all);
-    second.library.mergeNodes(C, B);
-    sync(all);
+      first.library.mergeNodes(B, A);
+      if (syncBetween) sync(all);
+      second.library.mergeNodes(C, B);
+      sync(all);
 
-    for (const { workspace } of all) {
-      expect(workspace.state().library.categories.c3?.nodes.c).toMatchObject({
-        description: "Shared\n\nAbout c\n\nAbout b\n\nAbout a",
-      });
+      for (const { workspace } of all) {
+        expect(workspace.state().library.categories.c3?.nodes.c).toMatchObject({
+          description: joined,
+        });
+      }
     }
   },
 );
