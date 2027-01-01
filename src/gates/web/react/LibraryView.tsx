@@ -8,6 +8,7 @@ import { Board } from "./Board";
 import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
+import { nodeFlowId, parseFlowId } from "./flowid";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
@@ -27,7 +28,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const { library, editable } = canvas;
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
-  const [selected, setSelected] = useState<NodeRefDTO | null>(null);
+  const [selectedId, select] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
@@ -38,23 +39,17 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     return first === undefined ? null : { kind: "category", categoryId: first };
   }, [chosen, library.categories]);
 
-  // An equal pair keeps the object it replaces, so the canvas does not build its graph again.
-  const select = useCallback(
-    (node: NodeRefDTO | null) =>
-      setSelected((old) =>
-        old?.categoryId === node?.categoryId && old?.nodeId === node?.nodeId ? old : node,
-      ),
-    [],
-  );
+  // The canvas builds its graph again only when this object changes.
+  const selected = useMemo<NodeRefDTO | null>(() => {
+    const item = selectedId === null ? null : parseFlowId(selectedId);
+    return item?.kind === "node" ? { categoryId: item.categoryId, nodeId: item.nodeId } : null;
+  }, [selectedId]);
 
-  const navigate = useCallback(
-    (next: View, node: NodeRefDTO | null) => {
-      setChosen(next);
-      select(node);
-      setFocus(node);
-    },
-    [select],
-  );
+  const navigate = useCallback((next: View, node: NodeRefDTO | null) => {
+    setChosen(next);
+    select(node && nodeFlowId(node));
+    setFocus(node);
+  }, []);
 
   const state = useMemo<ViewState>(
     () => ({
@@ -62,13 +57,14 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       show: (next) => navigate(next, null),
       nextLabel: nextLabel !== null && nextLabel in library.labels ? nextLabel : null,
       setNextLabel,
+      selectedId,
       selected,
       select,
       jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
     }),
-    [view, navigate, nextLabel, selected, select, focus, library.labels],
+    [view, navigate, nextLabel, selectedId, selected, focus, library.labels],
   );
   return (
     <ViewContext value={state}>
