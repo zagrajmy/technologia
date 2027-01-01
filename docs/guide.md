@@ -393,7 +393,7 @@ that nothing is there. A link that you turn on later has a new address. The
 link also ends when you delete the saved library.
 
 The service answers 60 requests for view links from one network address in a
-minute.
+minute. All the IPv6 addresses of one network count as one address.
 
 ### Name a view link
 

@@ -466,6 +466,16 @@ it("answers 429 to an address that started too many passkey prompts", async () =
   expect((await start("/api/session/options")).status).toBe(200);
 });
 
+it("counts the IPv6 addresses of one network as one address", async () => {
+  const start = () => service.request("/api/session/options", { method: "POST" });
+  service.visitor.address = "2001:db8:1:2::1";
+  await Promise.all(Array.from({ length: 30 }, start));
+  service.visitor.address = "2001:db8:1:2:9:9:9:9";
+  expect((await start()).status).toBe(429);
+  service.visitor.address = "2001:db8:1:3::1";
+  expect((await start()).status).toBe(200);
+});
+
 it("answers 429 to an address that asked for too many views", async () => {
   const answers = await Promise.all(
     Array.from({ length: 60 }, () => service.request("/api/views/token")),

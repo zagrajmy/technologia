@@ -2,7 +2,7 @@
 	admin off
 
 	# Keep the X-Forwarded-For entry that the platform's proxy wrote, so the
-	# save service can tell one browser from another.
+	# save service and the signaling server can tell one browser from another.
 	servers {
 		trusted_proxies static private_ranges
 	}

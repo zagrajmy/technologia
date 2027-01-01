@@ -54,8 +54,8 @@ COPY docker/start.sh ./start.sh
 ARG VITE_SIGNALING_URL
 ENV VITE_SIGNALING_URL=$VITE_SIGNALING_URL
 
-# The save service finds the address of the browser behind two proxies: the
-# platform's proxy and Caddy.
+# The save service and the signaling server find the address of the browser
+# behind two proxies: the platform's proxy and Caddy.
 ENV PROXY_HOPS=2
 
 USER 1000:1000
