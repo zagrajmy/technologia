@@ -1,3 +1,4 @@
+import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LibraryDTO, MatchDTO, NodeHitDTO } from "../../../pacts/library";
@@ -167,7 +168,7 @@ export function SearchDialog({
                   onClick={() => run(row)}
                 >
                   <span className="check" aria-hidden="true">
-                    {row.checked ? "✓" : ""}
+                    {row.checked && <CheckIcon className="size-4" />}
                   </span>
                   <span className="command-text">{row.text}</span>
                   {row.detail && <span className="command-detail">{row.detail}</span>}

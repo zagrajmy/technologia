@@ -1,4 +1,5 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
+import { CheckIcon } from "lucide-react";
 import {
   createContext,
   use,
@@ -11,6 +12,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+
+import { Button } from "./ui/button";
 
 export interface MenuItem {
   label: string;
@@ -283,7 +286,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
           }}
         >
           <span className="check" aria-hidden="true">
-            {item.checked ? "✓" : ""}
+            {item.checked && <CheckIcon className="size-4" />}
           </span>
           {item.label}
         </button>
@@ -303,16 +306,15 @@ function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolea
       {question.body && <p>{question.body}</p>}
       {question.details}
       <div className="confirm-actions">
-        <button type="button" onClick={() => onSettle(false)}>
+        <Button variant="outline" onClick={() => onSettle(false)}>
           {question.cancel ?? "Cancel"}
-        </button>
-        <button
-          type="button"
-          className={question.danger ? "primary danger" : "primary"}
+        </Button>
+        <Button
+          variant={question.danger ? "destructive" : "default"}
           onClick={() => onSettle(true)}
         >
           {question.action}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

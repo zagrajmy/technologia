@@ -3,6 +3,7 @@ import { useId, useState, type InputHTMLAttributes } from "react";
 import { type RefusalError } from "../../../pacts/common";
 import { suggestNickname } from "./nickname";
 import { useOverlays } from "./overlays";
+import { Button } from "./ui/button";
 
 interface TextQuestion {
   title: string;
@@ -49,9 +50,9 @@ function TextAnswer({
           onChange={(event) => change(event.target.value)}
         />
         {suggest && (
-          <button type="button" onClick={() => change(suggest())}>
+          <Button variant="outline" onClick={() => change(suggest())}>
             Suggest
-          </button>
+          </Button>
         )}
       </div>
     </>

@@ -14,6 +14,7 @@ import {
   type NodeProps,
   type ReactFlowProps,
 } from "@xyflow/react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
 
 import { type Id } from "../../../pacts/common";
@@ -110,8 +111,7 @@ function ReferenceNodeView({ data, isConnectable }: NodeProps<ReferenceNode>) {
           title={`Go to the original in “${from}”`}
           onClick={() => jump(origin)}
         >
-          <span aria-hidden="true">↗ </span>
-          {from}
+          <ArrowUpRightIcon aria-hidden="true" className="inline size-3.5" /> {from}
         </button>
       )}
       <Stickers categoryId={categoryId} nodeId={nodeId} />

@@ -110,11 +110,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
 /** The button of a library with no category. Only an editable page shows it. */
 function NewCategoryButton() {
   const newCategory = useNewCategory();
-  return (
-    <button type="button" className="primary" onClick={newCategory}>
-      New category
-    </button>
-  );
+  return <Button onClick={newCategory}>New category</Button>;
 }
 
 const SIDE_PANEL_LABEL = "Labels and the selected node";

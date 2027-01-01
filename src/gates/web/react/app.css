@@ -58,8 +58,8 @@ button:where(:not([data-slot])) {
   cursor: pointer;
   background: none;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
 }
 
 button:where(:not([data-slot])):hover {
@@ -81,22 +81,9 @@ input,
 textarea {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
   min-width: 0;
-}
-
-.primary {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: var(--sheet);
-  font-weight: 600;
-}
-
-.primary.danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--sheet);
 }
 
 .danger {
@@ -133,7 +120,7 @@ textarea {
 }
 
 .blank h2 {
-  font-size: 2.4rem;
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 
@@ -144,7 +131,7 @@ textarea {
 
 .more {
   border-color: transparent;
-  padding: 2px 8px;
+  padding: 4px 8px;
   color: var(--faint);
   opacity: 0;
 }
@@ -175,7 +162,7 @@ input.editing {
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--sheet);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -191,9 +178,9 @@ input.editing {
 .menu button,
 .command {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   border: 0;
-  padding: 6px 10px 6px 4px;
+  padding: 8px 12px 8px 4px;
   text-align: left;
 }
 
@@ -215,43 +202,46 @@ input.editing {
 }
 
 .menu .separated {
-  margin-top: 5px;
+  margin-top: 8px;
   position: relative;
 }
 
 .menu .separated::before {
   content: "";
   position: absolute;
-  inset: -3px 0 auto;
+  inset: -4px 0 auto;
   border-top: 1px solid var(--line);
 }
 
 .check {
-  width: 1.1em;
+  flex: none;
+  align-self: center;
+  width: 16px;
+  height: 16px;
   color: var(--blue);
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 300px;
-  padding: 14px;
+  padding: 16px;
 }
 
 .panel h2 {
-  font-size: 1.1rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .panel p {
   color: var(--faint);
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
 }
 
 .panel .link {
-  padding: 6px 8px;
-  border-radius: 6px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -269,7 +259,7 @@ input.editing {
 .saved-list li {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .saved-name {
@@ -284,7 +274,7 @@ input.editing {
   max-height: min(40vh, 320px);
   margin-top: 8px;
   overflow-y: auto;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .changes li {
@@ -301,7 +291,7 @@ input.editing {
 }
 
 .panel h3 {
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -311,7 +301,7 @@ input.editing {
   gap: 4px 12px;
   margin-top: 8px;
   font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   user-select: all;
 }
 
@@ -324,7 +314,7 @@ input.editing {
 .confirm,
 .commands {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--sheet);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -333,7 +323,7 @@ input.editing {
 .confirm {
   margin: auto;
   max-width: min(420px, calc(100vw - 32px));
-  padding: 20px;
+  padding: 24px;
 }
 
 .confirm::backdrop,
@@ -342,7 +332,7 @@ input.editing {
 }
 
 .confirm h2 {
-  font-size: 1.3rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -361,7 +351,7 @@ input.editing {
 
 .confirm-actions {
   justify-content: flex-end;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 .commands {
@@ -378,12 +368,12 @@ input.editing {
 }
 
 .commands input {
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: none;
-  font-size: 1.1rem;
+  font-size: var(--text-base);
   outline: none;
 }
 
@@ -397,9 +387,9 @@ input.editing {
 }
 
 .command-title {
-  padding: 8px 10px 2px;
+  padding: 8px 12px 4px;
   color: var(--faint);
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -419,7 +409,7 @@ input.editing {
 .command-excerpt,
 .command-detail {
   color: var(--faint);
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
 }
 
 .command-excerpt {
@@ -427,13 +417,12 @@ input.editing {
 }
 
 .command mark {
-  border-radius: 2px;
   background: var(--marker);
   color: var(--marker-foreground);
 }
 
 .command-empty {
-  padding: 10px 12px;
+  padding: 8px 12px;
   color: var(--faint);
 }
 
@@ -443,8 +432,8 @@ input.editing {
   bottom: 24px;
   translate: -50%;
   max-width: min(560px, 90vw);
-  padding: 10px 16px;
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
   background: var(--ink);
   color: var(--sheet);
   box-shadow: var(--shadow);
@@ -461,7 +450,7 @@ input.editing {
   flex: none;
   border-radius: 50%;
   color: #fff;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   line-height: 1;
   text-shadow: 0 0 2px rgb(0 0 0 / 60%);
 }
@@ -469,15 +458,15 @@ input.editing {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--radius-pill);
   background: var(--sheet);
 }
 
 /* A chip with no sign has the same space on both sides. */
 .shapes .chip {
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 .chip[aria-pressed="true"] {
@@ -499,7 +488,7 @@ input.editing {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .legend-item {
@@ -508,12 +497,12 @@ input.editing {
 }
 
 .legend .ghost {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .legend-note,
 .side-hint {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--faint);
 }
 
@@ -524,7 +513,7 @@ input.editing {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   padding: 16px;
   overflow-y: auto;
   background: var(--sheet);
@@ -540,20 +529,20 @@ input.editing {
 }
 
 .side-title {
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
 .node-title {
-  font-size: 1.5rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .node-panel h3 {
-  margin: 10px 0 0;
-  font-size: 1rem;
+  margin: 8px 0 0;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -568,7 +557,7 @@ input.editing {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .node-list {
@@ -602,7 +591,7 @@ input.editing {
 
 .label-editor-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .label-editor-row input:last-child {
@@ -621,7 +610,7 @@ input.editing {
 
 .swatches {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -641,7 +630,7 @@ input.editing {
 }
 
 .theme-chip {
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 .theme-colours {
@@ -662,7 +651,7 @@ input.editing {
 .theme-save,
 .panel-form {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .theme-save input,
@@ -686,7 +675,7 @@ input.editing {
 
 .theme-colours .ghost {
   padding: 0 8px;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .panel .chips {
@@ -771,7 +760,7 @@ input.editing {
 
 .skill.pill {
   padding-inline: 20px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 /* A drawn outline replaces the border and the ring of the box, which cannot follow its corners. */
@@ -824,7 +813,7 @@ input.editing {
   border: 0;
   background: none;
   color: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-decoration: underline;
   overflow-wrap: anywhere;
   opacity: 0.75;
@@ -859,7 +848,7 @@ input.editing {
 .stickers .sign {
   margin-left: -5px;
   border: 2px solid var(--node);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
 }
 
 .react-flow__controls button {
@@ -941,7 +930,7 @@ input.editing {
   border: 0;
   padding: 0;
   color: var(--on-canvas);
-  font-size: 1.8rem;
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 
@@ -951,13 +940,13 @@ input.editing {
   width: max-content;
   max-width: 320px;
   color: var(--on-canvas);
-  font-size: 1rem;
+  font-size: var(--text-base);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .canvas-text.heading {
-  font-size: 1.8rem;
+  font-size: var(--text-xl);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -979,7 +968,7 @@ input.canvas-text.editing {
 .coach {
   margin-top: 30vh;
   max-width: 34ch;
-  font-size: 1.15rem;
+  font-size: var(--text-base);
   text-align: center;
   color: var(--link);
 }

@@ -9,6 +9,7 @@ import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildNamedViewLink, buildViewLink } from "./sharelink";
 import { useSignUp } from "./signup";
+import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 
 /** What the view link of a saved library needs to know of it. */
@@ -66,17 +67,12 @@ function ViewLinkOfLibrary() {
         <>
           <p>{VIEW_LINK} Log in with a passkey to make one.</p>
           <div className="panel-actions">
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => act(() => login.login())}
-            >
+            <Button disabled={busy} onClick={() => act(() => login.login())}>
               Log in
-            </button>
-            <button type="button" disabled={busy} onClick={() => act(signUp)}>
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => act(signUp)}>
               Sign up
-            </button>
+            </Button>
           </div>
         </>
       );
@@ -86,18 +82,16 @@ function ViewLinkOfLibrary() {
       break;
     case "failed":
       body = (
-        <button type="button" disabled={busy} onClick={() => act(refresh)}>
+        <Button variant="outline" disabled={busy} onClick={() => act(refresh)}>
           Try again
-        </button>
+        </Button>
       );
       break;
     case "unsaved":
       body = (
         <>
           <p>{VIEW_LINK} This library has no online copy yet.</p>
-          <button
-            type="button"
-            className="primary"
+          <Button
             disabled={busy}
             onClick={() =>
               change(async () => {
@@ -106,7 +100,7 @@ function ViewLinkOfLibrary() {
             }
           >
             Save and make a view link
-          </button>
+          </Button>
           <ViewLinkName library={null} busy={busy} change={change} />
         </>
       );
@@ -116,9 +110,9 @@ function ViewLinkOfLibrary() {
         <>
           <ViewLinkStep library={state.library} busy={busy} change={change} />
           {state.library.viewToken !== null && (
-            <button type="button" disabled={busy} onClick={() => act(save)}>
+            <Button variant="outline" disabled={busy} onClick={() => act(save)}>
               Save again
-            </button>
+            </Button>
           )}
         </>
       );
@@ -153,23 +147,18 @@ export function ViewLinkStep({
   const { workspace } = useServices();
   const { id, viewToken } = library;
   const closeButton = close && (
-    <button type="button" disabled={busy} onClick={close}>
+    <Button variant="outline" disabled={busy} onClick={close}>
       Close
-    </button>
+    </Button>
   );
 
   if (viewToken === null) {
     return (
       <>
         <p>{VIEW_LINK}</p>
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => change(() => workspace.openViewLink(id))}
-        >
+        <Button disabled={busy} onClick={() => change(() => workspace.openViewLink(id))}>
           Turn on the view link
-        </button>
+        </Button>
         <ViewLinkName library={library} busy={busy} change={change} />
         {closeButton}
       </>
@@ -181,14 +170,13 @@ export function ViewLinkStep({
       <CopyLink link={buildViewLink(appAddress(), viewToken)} label="View link" />
       <ViewLinkName library={library} busy={busy} change={change} />
       <p>The link shows the online copy. Turn it off, and it stops working for good.</p>
-      <button
-        type="button"
-        className="danger"
+      <Button
+        variant="destructive"
         disabled={busy}
         onClick={() => change(() => workspace.closeViewLink(id))}
       >
         Turn off the view link
-      </button>
+      </Button>
       {closeButton}
     </>
   );
@@ -233,9 +221,9 @@ function ViewLinkName({
   if (!library || library.viewToken === null) {
     return (
       <>
-        <button type="button" disabled>
+        <Button variant="outline" disabled>
           Name the link
-        </button>
+        </Button>
         <p>Only a view link that is on can have a name.</p>
       </>
     );
@@ -263,9 +251,9 @@ function ViewLinkName({
           <p>Anyone can guess this address, so the library is public. Both links work.</p>
         </>
       )}
-      <button type="button" disabled={busy} onClick={rename}>
+      <Button variant="outline" disabled={busy} onClick={rename}>
         {viewName === null ? "Name the link" : "Change the name"}
-      </button>
+      </Button>
     </>
   );
 }

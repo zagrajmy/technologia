@@ -10,6 +10,7 @@ import {
 } from "../../../pacts/library";
 import { type ViewedLibraryProtocol } from "../../../pacts/saved";
 import { useOpenLibrary } from "./services";
+import { Button } from "./ui/button";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
   device: "Device",
@@ -124,17 +125,15 @@ function ThemeForm({
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-          <button type="submit">Save theme</button>
+          <Button variant="outline" type="submit">
+            Save theme
+          </Button>
         </form>
       )}
       {currentSaved && (
-        <button
-          type="button"
-          className="danger"
-          onClick={() => service.deleteTheme(currentSaved.id)}
-        >
+        <Button variant="destructive" onClick={() => service.deleteTheme(currentSaved.id)}>
           Delete theme {currentSaved.name}
-        </button>
+        </Button>
       )}
       {colours ? (
         <ul className="theme-colours">
