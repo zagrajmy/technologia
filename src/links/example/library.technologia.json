@@ -82,7 +82,7 @@
     },
     "fire-edit": {
       "categoryId": "fire",
-      "text": "Double-click the canvas to add a node. Drag from the bottom dot of a node to the top dot of another to link them.",
+      "text": "Double-click the canvas to add a node. Drag from the bottom dot of a node to the top dot of another to draw a line between them.",
       "x": 1008,
       "y": 560,
       "size": "note"

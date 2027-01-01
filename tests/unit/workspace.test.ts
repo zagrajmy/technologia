@@ -946,14 +946,14 @@ describe("WorkspaceService", () => {
     expect(["lib1", "lib2"]).not.toContain(currentId);
     expect(stored().libraries).toEqual([
       ...TWO_LIBRARIES.libraries,
-      { id: currentId, name: "Online (saved copy)" },
+      { id: currentId, name: "Online (copy)" },
     ]);
     expect(opened.has("lib2")).toBe(false);
     const fake = opened.get(currentId);
     expect(fake?.writer.remove.mock.calls.every(([path]) => path[0] === "theme")).toBe(true);
     expect(fake?.writer.put.mock.calls).toEqual(
       expect.arrayContaining([
-        [["meta", "name"], "Online (saved copy)"],
+        [["meta", "name"], "Online (copy)"],
         [["categories", "c1"], SAVED.file.categories.c1],
         [["labels", "l1"], SAVED.file.labels.l1],
       ]),
@@ -1223,7 +1223,7 @@ describe("WorkspaceService", () => {
     const { service, saved, stores, stored } = setupWorkspace(TWO_LIBRARIES, { lib2: LOCAL });
     saved.load.mockResolvedValue(SAVED);
     await expect(service.loadSaved("lib2", "replace", "r6")).rejects.toThrow(
-      new StaleCopyError("The saved copy changed on another device. Load it again."),
+      new StaleCopyError("The online copy changed on another device. Load it again."),
     );
     expect(stored()).toEqual(TWO_LIBRARIES);
     expect(stores.open).toHaveBeenCalledExactlyOnceWith("lib1");
@@ -1302,7 +1302,7 @@ describe("WorkspaceService", () => {
     expect(["lib1", "lib2"]).not.toContain(currentId);
     expect(stored().libraries).toEqual([
       ...TWO_LIBRARIES.libraries,
-      { id: currentId, name: "Online (saved copy)" },
+      { id: currentId, name: "Online (copy)" },
     ]);
     expect(opened.get(currentId)?.writer.put.mock.calls).toEqual(
       expect.arrayContaining([
@@ -1444,7 +1444,7 @@ describe("WorkspaceService", () => {
     const fake = opened.get(service.state().currentId);
     expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
     // The one recorded batch holds the name, which the history leaves out.
-    expect(fake?.writer.put.mock.calls[0]).toEqual([["meta", "name"], "Online (saved copy)"]);
+    expect(fake?.writer.put.mock.calls[0]).toEqual([["meta", "name"], "Online (copy)"]);
     expect(fake?.store.batch).toHaveBeenCalledOnce();
   });
 });

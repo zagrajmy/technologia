@@ -108,7 +108,7 @@ export function createApi(
   const libraryBody = bodyLimit({
     maxSize: site.libraryBytes,
     onError: () => {
-      throw new SaveLimitError("This library is too large for the save service.");
+      throw new SaveLimitError("This library is too large to save online.");
     },
   });
   // Every other request keeps the small limit, so a route added later is limited by default.
@@ -128,7 +128,7 @@ export function createApi(
     // The framework made the answer already, such as the refusal of a large body.
     if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
-    return context.json({ error: "The save service failed." }, 500);
+    return context.json({ error: "The online service failed." }, 500);
   });
 
   const setLoginCookie = (context: Context, login: LoginDTO) => {

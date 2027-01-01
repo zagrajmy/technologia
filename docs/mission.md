@@ -26,7 +26,7 @@ comes next and change it.
 ## What we believe
 
 - **Any subject.** The app knows only that one node leads to another. What a
-  node is and what a link means are yours to decide: a spell that unlocks a
+  node is and what a line means are yours to decide: a spell that unlocks a
   spell, an invention that needs an invention, a parent and a child.
 - **Your way of working.** The app prescribes no method. A
   [description](guide.md#the-selected-node) is free text: one sentence, a
@@ -36,10 +36,10 @@ comes next and change it.
   you can ask. Mark some nodes with a label, and the canvas highlights the
   [next steps](guide.md#next-steps) from them.
 - **A tree stays a tree.** A dependency that leads back to itself answers
-  nothing, so the app refuses a [link](guide.md#links) that would close a
+  nothing, so the app refuses a [line](guide.md#lines) that would close a
   loop.
 - **Reading and changing are equal.** A tree is material to work on, alone or
-  together. A [share link](sharing.md#share-a-library) lets everyone change
+  together. An [invite link](sharing.md#share-a-library) lets everyone change
   the same library.
 - **Open, with a low barrier.** The app needs no account, and the library
   lives in your browser. The code is open source, and anyone can

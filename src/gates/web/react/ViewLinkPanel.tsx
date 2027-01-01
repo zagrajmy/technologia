@@ -64,10 +64,7 @@ function ViewLinkOfLibrary() {
     case "loggedOut":
       body = (
         <>
-          <p>
-            A view link shows a saved copy of the library to everyone who has the link. Nobody can
-            change the library through it. Log in with a passkey to make one.
-          </p>
+          <p>{VIEW_LINK} Log in with a passkey to make one.</p>
           <div className="panel-actions">
             <button
               type="button"
@@ -85,22 +82,19 @@ function ViewLinkOfLibrary() {
       );
       break;
     case "asking":
-      body = <p>Asking the save service…</p>;
+      body = <p>Loading…</p>;
       break;
     case "failed":
       body = (
         <button type="button" disabled={busy} onClick={() => act(refresh)}>
-          Ask the save service again
+          Try again
         </button>
       );
       break;
     case "unsaved":
       body = (
         <>
-          <p>
-            A view link shows a saved copy of the library to everyone who has the link. Nobody can
-            change the library through it. This library is not saved online yet.
-          </p>
+          <p>{VIEW_LINK} This library has no online copy yet.</p>
           <button
             type="button"
             className="primary"
@@ -134,11 +128,14 @@ function ViewLinkOfLibrary() {
   return (
     <>
       <hr />
-      <h2>Show this library to anyone</h2>
+      <h2>View link</h2>
       {body}
     </>
   );
 }
+
+const VIEW_LINK =
+  "A view link shows the online copy of the library to everyone who has the link. Nobody can change the library through it.";
 
 /** The view link of a saved library: turns it on, shows and copies it, and turns it off. */
 export function ViewLinkStep({
@@ -164,10 +161,7 @@ export function ViewLinkStep({
   if (viewToken === null) {
     return (
       <>
-        <p>
-          A view link shows the saved copy to everyone who has the link. Nobody can change the copy
-          through it.
-        </p>
+        <p>{VIEW_LINK}</p>
         <button
           type="button"
           className="primary"
@@ -186,7 +180,7 @@ export function ViewLinkStep({
     <>
       <CopyLink link={buildViewLink(appAddress(), viewToken)} label="View link" />
       <ViewLinkName library={library} busy={busy} change={change} />
-      <p>The link shows the copy of the last save. Turn it off, and it stops working for good.</p>
+      <p>The link shows the online copy. Turn it off, and it stops working for good.</p>
       <button
         type="button"
         className="danger"

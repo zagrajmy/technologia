@@ -17,7 +17,7 @@ export function useSavedItems(): MenuItem[] {
   if (!owner) return [];
   return [
     { label: "Save online", separated: true, onSelect: save },
-    { label: "Saved libraries…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
+    { label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
   ];
 }
 
@@ -53,17 +53,20 @@ export function SavedPanel() {
   if (!saved) {
     return (
       <div className="panel">
-        <h2>Saved libraries</h2>
-        <p>Asking the save service…</p>
+        <h2>Online copies</h2>
+        <p>Loading…</p>
       </div>
     );
   }
 
   return (
     <div className="panel">
-      <h2>Saved libraries</h2>
+      <h2>Online copies</h2>
       {saved.length === 0 && (
-        <p>Nothing is saved yet. Choose “Save online” in the library menu to save the open one.</p>
+        <p>
+          You have no online copy yet. Choose “Save online” in the library menu to save the open
+          library.
+        </p>
       )}
       <ul className="saved-list">
         {saved.map((library) => (
@@ -181,21 +184,21 @@ function SavedRow({
       )}
       {step.kind === "delete" && (
         <>
-          <p>The saved copy goes for good. The copy on this device stays.</p>
+          <p>The online copy goes for good. The copy on this device stays.</p>
           <button
             type="button"
             className="primary danger"
             disabled={busy}
             onClick={() => answer(remove)}
           >
-            Delete saved library
+            Delete the online copy
           </button>
           {cancel}
         </>
       )}
       {step.kind === "review" && step.found.changes.length === 0 && (
         <>
-          <p>The copy on this device matches the saved copy. Nothing is loaded.</p>
+          <p>The copy on this device matches the online copy. Nothing is loaded.</p>
           {cancel}
         </>
       )}

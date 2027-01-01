@@ -338,11 +338,11 @@ function SharePanel() {
       <div className="panel">
         <h2>Work on this library together</h2>
         <p>
-          You get a link. Everyone who opens it sees the whole library and can change it. The link
-          works while you keep this page open.
+          You get an invite link. Everyone who opens it sees the whole library and can change it.
+          The link works while you keep this page open.
         </p>
         <button type="button" className="primary" onClick={() => workspace.share()}>
-          Make a link
+          Make an invite link
         </button>
         <OpenLibraryViewLink />
       </div>
@@ -355,12 +355,12 @@ function SharePanel() {
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
-      <CopyLink link={link} label="Share link">
+      <CopyLink link={link} label="Invite link">
         <button type="button" onClick={() => workspace.stopSharing()}>
           Stop sharing
         </button>
       </CopyLink>
-      <p>A new link is made each time you start sharing.</p>
+      <p>Each time you start sharing, you get a new invite link.</p>
       <OpenLibraryViewLink />
     </div>
   );
@@ -416,7 +416,7 @@ function LoginPanel() {
         once to make one.
       </p>
       <p>
-        The service keeps no name, no email and no password. When you sign up, you get recovery
+        Technologia keeps no name, no email and no password. When you sign up, you get recovery
         codes. A code logs you in if you lose the passkey.
       </p>
       <div className="panel-actions">

@@ -23,7 +23,7 @@ const COLOUR_NAMES: Record<ThemeColour, string> = {
   background: "Canvas background",
   node: "Node fill",
   text: "Node text",
-  link: "Links",
+  link: "Lines",
   ink: "Headings, notes and next steps",
   selected: "Selected node",
   requires: "Required nodes",

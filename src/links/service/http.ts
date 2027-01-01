@@ -21,6 +21,6 @@ export function saveService(request: typeof fetch, refusals: Refusals): Call {
     if (answer.ok) return answer.status === 204 ? null : answer.json();
     const refusal = refusalSchema.safeParse(await answer.json().catch(() => {}));
     const Refusal = refusals[answer.status] ?? Error;
-    throw new Refusal(refusal.data?.error ?? `The save service answered ${answer.status}.`);
+    throw new Refusal(refusal.data?.error ?? `The online service answered ${answer.status}.`);
   };
 }

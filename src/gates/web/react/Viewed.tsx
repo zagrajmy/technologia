@@ -55,7 +55,7 @@ export function Viewed({ link }: { link: ViewLink }) {
         setStep({
           kind: "refused",
           message:
-            error instanceof RefusalError ? error.message : "The save service did not answer.",
+            error instanceof RefusalError ? error.message : "The online service did not answer.",
         });
       },
     );
@@ -92,7 +92,7 @@ export function Viewed({ link }: { link: ViewLink }) {
     case "asking":
       return (
         <main className="blank h-svh">
-          <p>Asking the save service…</p>
+          <p>Loading…</p>
         </main>
       );
     case "missing":
@@ -100,7 +100,8 @@ export function Viewed({ link }: { link: ViewLink }) {
         <main className="blank h-svh">
           <h2>Nothing is here</h2>
           <p>
-            No library has this view link. Its owner turned the link off, or the address is wrong.
+            No library has this view link. The person who made it turned it off, or the address is
+            wrong.
           </p>
         </main>
       );
@@ -119,7 +120,7 @@ export function Viewed({ link }: { link: ViewLink }) {
           curator={curator}
           footer={
             <Button disabled={copying} onClick={() => copyToDevice(viewed.copy())}>
-              Copy to my libraries
+              Copy to this device
             </Button>
           }
         />

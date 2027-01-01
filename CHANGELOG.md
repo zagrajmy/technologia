@@ -36,6 +36,13 @@ and this project adheres to [Semantic Versioning].
   again. A login from before the upgrade counts as an older one.
 - New recovery codes and a removed passkey end every other login of the owner.
 - A browser that logs in again ends the login that it held.
+- The app uses one word for each thing. A saved library is an **online
+  copy**, and the library menu shows **Online copies…**. The line between two
+  nodes is a **line**, so a link is always an address. The link of the
+  **Share** panel is an **invite link**. A passkey has a name, not a label.
+  **Copy to this device** replaces **Copy to my libraries**, and **Log out
+  every other browser** replaces **End every other login**. A copy that a
+  load or a view link adds is named "(copy)", not "(saved copy)".
 
 ### Fixed
 

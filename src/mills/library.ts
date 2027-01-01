@@ -463,13 +463,13 @@ export class LibraryService implements LibraryServiceProtocol {
   /** Why a link from `source` to `target` is refused, or null when it is allowed. */
   #linkRefusal(categoryId: Id, source: Id, target: Id): string | null {
     const category = this.#store().read().categories[categoryId];
-    if (!category) return "The category of this link is gone.";
+    if (!category) return "The category of this line is gone.";
     if (this.#isReference(categoryId, target)) {
       return "A reference cannot have prerequisites. Add them to the original.";
     }
     // Stored links, hidden ones too: their missing node can still arrive.
     if (wouldCreateCycle(Object.values(category.edges), source, target)) {
-      return "This link would make a loop of prerequisites.";
+      return "This line would make a loop of prerequisites.";
     }
     return null;
   }

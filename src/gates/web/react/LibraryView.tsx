@@ -83,7 +83,9 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
                   <h2>Nothing here yet</h2>
                   {editable ? (
                     <>
-                      <p>A category is one canvas. Each group of linked nodes on it is a tree.</p>
+                      <p>
+                        A category is one canvas. Each group of nodes that lines join is a tree.
+                      </p>
                       <NewCategoryButton />
                     </>
                   ) : (
