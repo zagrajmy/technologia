@@ -41,7 +41,7 @@ import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flo
 import { useFreeArea } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
-import { itemsOf, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { itemsOf, useOverlays, type MenuEntry, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { BarActions } from "./TopBar";
@@ -335,21 +335,21 @@ interface ItemMenu {
 
 /**
  * Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable.
- * With `at`, the menu of a node holds one item for all the labels, which opens them as a menu at that point.
+ * The labels of a node are a nested list in it.
  */
 function useItemMenu({ nodeItems, textItems, onDeleteItem }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
-  const { rename, menu } = useOverlays();
+  const { rename } = useOverlays();
 
-  const withDelete = (items: MenuItem[], item: FlowItem, label: string): MenuGroup[] => [
+  const withDelete = (items: MenuEntry[], item: FlowItem, label: string): MenuGroup[] => [
     { items },
     ...(onDeleteItem
       ? [{ items: [{ label, danger: true, onSelect: () => onDeleteItem(item) }] }]
       : []),
   ];
 
-  return (item: FlowItem, at?: Point): ItemMenu | null => {
+  return (item: FlowItem): ItemMenu | null => {
     if (!editable) return null;
     if (item.kind === "text") {
       const { textId } = item;
@@ -390,11 +390,9 @@ function useItemMenu({ nodeItems, textItems, onDeleteItem }: MenuExtras) {
       checked: node.labels[labelId] === true,
       onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
     }));
-    const items: MenuItem[] = [
+    const items: MenuEntry[] = [
       { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(ref) }) },
-      ...(at && labels.length > 0
-        ? [{ label: "Labels…", onSelect: () => menu(at, [{ items: labels }]) }]
-        : labels),
+      ...(labels.length > 0 ? [{ label: "Labels…", items: labels }] : []),
       ...(nodeItems?.(ref, node) ?? []),
     ];
     return {
@@ -444,11 +442,10 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           zoomOnDoubleClick={false}
           onNodeContextMenu={(event, node) => {
             if (!isItem(node)) return;
-            const at = { x: event.clientX, y: event.clientY };
-            const found = itemMenu(node.data.item, at);
+            const found = itemMenu(node.data.item);
             if (!found) return;
             event.preventDefault();
-            menu(at, found.groups);
+            menu({ x: event.clientX, y: event.clientY }, found.groups);
           }}
           {...flow}
         >
