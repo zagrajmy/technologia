@@ -95,12 +95,15 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
 
   return (
     <>
-      <h3>Nickname</h3>
-      <p>
-        {access.nickname === null
-          ? "You have no nickname, so your view links show no name."
-          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees it.`}
-      </p>
+      <div className="row">
+        <div>
+          <h3>Nickname</h3>
+          <p>{access.nickname ?? "None. Your view links show no name."}</p>
+        </div>
+        <Button variant="outline" disabled={busy} onClick={rename}>
+          {access.nickname === null ? "Choose" : "Change"}
+        </Button>
+      </div>
       {access.namesViewLinks && (
         <p>
           The address of a named view link holds your nickname. When you change the nickname, the
@@ -108,60 +111,59 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
           When you remove the nickname, your view links lose their names.
         </p>
       )}
-      <Button variant="outline" disabled={busy} onClick={rename}>
-        {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
-      </Button>
-      <h3>Passkeys</h3>
-      <ul className="saved-list">
-        {access.passkeys.map((passkey) => {
-          const title = `${passkey.label || "Passkey"}, made on ${passkey.created.toLocaleDateString()}`;
-          return (
-            <li key={passkey.id}>
-              <span>{title}</span>
-              <div className="panel-actions">
+      {access.passkeys.map((passkey) => {
+        const title = `${passkey.label || "Passkey"}, made on ${passkey.created.toLocaleDateString()}`;
+        return (
+          <div key={passkey.id} className="row">
+            <div>
+              <h3>{passkey.label || "Passkey"}</h3>
+              <p>Made on {passkey.created.toLocaleDateString()}</p>
+            </div>
+            <div className="panel-actions">
+              <Button
+                variant="outline"
+                disabled={busy}
+                aria-label={`Rename: ${title}`}
+                onClick={() => relabel(passkey.id, passkey.label)}
+              >
+                Rename
+              </Button>
+              {/* The last passkey stays, so it has no button to remove it. */}
+              {access.passkeys.length > 1 && (
                 <Button
-                  variant="outline"
+                  variant="destructive"
                   disabled={busy}
-                  aria-label={`Rename: ${title}`}
-                  onClick={() => relabel(passkey.id, passkey.label)}
+                  aria-label={`Remove: ${title}`}
+                  onClick={() => remove(passkey.id)}
                 >
-                  Rename
+                  Remove
                 </Button>
-                {/* The last passkey stays, so it has no button to remove it. */}
-                {access.passkeys.length > 1 && (
-                  <Button
-                    variant="destructive"
-                    disabled={busy}
-                    aria-label={`Remove: ${title}`}
-                    onClick={() => remove(passkey.id)}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              )}
+            </div>
+          </div>
+        );
+      })}
       <Button variant="outline" disabled={busy} onClick={add}>
         Add a passkey
       </Button>
-      <h3>Recovery codes</h3>
-      <p>
-        {access.codes === 1 ? "1 code still works." : `${access.codes} codes still work.`} A code
-        logs you in when you have no passkey.
-      </p>
-      <Button variant="outline" disabled={busy} onClick={renew}>
-        Make new recovery codes
-      </Button>
-      <h3>Other browsers</h3>
-      <p>
-        A login lasts 30 days in each browser. If another person can have one of your logins, log
-        out every other browser.
-      </p>
-      <Button variant="outline" disabled={busy} onClick={endOthers}>
-        Log out every other browser
-      </Button>
+      <div className="row">
+        <div>
+          <h3>Recovery codes</h3>
+          <p>{access.codes === 1 ? "1 code still works." : `${access.codes} codes still work.`}</p>
+        </div>
+        <Button variant="outline" disabled={busy} onClick={renew}>
+          Make new codes
+        </Button>
+      </div>
+      <div className="row">
+        <div>
+          <h3>Other browsers</h3>
+          <p>A login lasts 30 days in each browser.</p>
+        </div>
+        <Button variant="outline" disabled={busy} onClick={endOthers}>
+          Log them out
+        </Button>
+      </div>
     </>
   );
 }

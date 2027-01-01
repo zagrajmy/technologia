@@ -239,11 +239,18 @@ function Layer(props: {
     const element = ref.current;
     if (!element) return;
     element.showPopover();
-    const rect = element.getBoundingClientRect();
-    setAt({
-      x: Math.max(8, Math.min(props.at.x, innerWidth - rect.width - 8)),
-      y: Math.max(8, Math.min(props.at.y, innerHeight - rect.height - 8)),
-    });
+    const place = () => {
+      const rect = element.getBoundingClientRect();
+      setAt({
+        x: Math.max(8, Math.min(props.at.x, innerWidth - rect.width - 8)),
+        y: Math.max(8, Math.min(props.at.y, innerHeight - rect.height - 8)),
+      });
+    };
+    place();
+    // A panel grows when its content arrives, and must stay on the page.
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [props.at]);
 
   // The browser's own dismissal closes a popover on the pointer release that

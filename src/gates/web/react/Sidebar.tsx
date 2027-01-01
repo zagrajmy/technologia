@@ -1,4 +1,11 @@
-import { ChevronDownIcon, EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  CircleUserIcon,
+  EllipsisIcon,
+  PlusIcon,
+  Redo2Icon,
+  Undo2Icon,
+} from "lucide-react";
 import {
   useEffect,
   useState,
@@ -66,11 +73,15 @@ export const EDITOR_PARTS: PageParts = {
   header: (
     <>
       <LibraryButton />
-      <LoginButton />
     </>
   ),
   Row: CategoryItem,
-  footer: <NewCategoryButton />,
+  footer: (
+    <>
+      <NewCategoryButton />
+      <LoginButton />
+    </>
+  ),
   bar: (
     <>
       <CommandsButton>Search and actions</CommandsButton>
@@ -444,11 +455,13 @@ function LoginButton() {
   if (!login) return null;
   return (
     <Button
-      variant="outline"
-      className="justify-between"
+      variant="ghost"
+      className="justify-start"
+      aria-haspopup="dialog"
       onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
     >
-      {login.owner ? "Logged in" : "Log in"}
+      <CircleUserIcon aria-hidden="true" />
+      {login.owner ? "Account" : "Log in"}
     </Button>
   );
 }
@@ -464,12 +477,13 @@ function LoginPanel() {
   if (owner) {
     return (
       <div className="panel">
-        <h2>You are logged in</h2>
-        <p>Your passkey logs you in on every device that holds it.</p>
+        <div className="row">
+          <h2>Account</h2>
+          <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
+            Log out
+          </Button>
+        </div>
         <OwnerAccess key={owner.id} busy={busy} act={act} />
-        <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
-          Log out
-        </Button>
       </div>
     );
   }
