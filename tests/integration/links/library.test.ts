@@ -441,6 +441,16 @@ it("keeps the data of a node under its reference and shows it again when the ref
   store.close();
 });
 
+it("holds nothing under a reference that is written over a reference", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  const category = { name: "", pinned: false, nodes: { b: reference }, edges: {} };
+  store.batch((w) => w.put(["categories", "c2"], category));
+  store.batch((w) => w.put(["categories", "c2"], category));
+  expect(store.read().merged).toEqual({});
+  store.close();
+});
+
 it("keeps the data of a node when a reference is written over it", () => {
   const store = stores.open(crypto.randomUUID());
   const original = { categoryId: "c1", nodeId: "a" };
@@ -458,7 +468,13 @@ it("keeps the data of a node when a reference is written over it", () => {
   // A node that the written category does not hold goes, also beside a node with the id `ref`.
   expect(store.read().categories.c2?.nodes).toEqual({ b: reference, ref: node });
   expect(store.read().merged).toEqual({
-    c2: { b: { description: "d", labels: { l: true }, carried } },
+    c2: {
+      b: {
+        description: "d",
+        labels: { l: true },
+        carried: { description: "d", labels: { l: true } },
+      },
+    },
   });
 
   store.batch((w) => w.put(["categories", "c2", "nodes", "b"], reference));

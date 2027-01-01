@@ -106,6 +106,30 @@ it("keeps the first label of each of two devices on a reference that became a no
   }
 });
 
+it("gives a reference without a labels map one when a reference is written over it", () => {
+  const [first, second] = [peer(), peer()];
+  const reference = { x: 1, y: 2, ref: { categoryId: "c2", nodeId: "o" } };
+  first.store.batch((w) => {
+    w.put(["categories", "c1"], empty);
+    w.put(["categories", "c1", "nodes", "n1"], reference);
+    // An older copy holds a reference with no labels map.
+    Reflect.apply(w.remove, w, [["categories", "c1", "nodes", "n1", "labels"]]);
+  });
+  first.store.batch((w) => {
+    w.put(["categories", "c1", "nodes", "n1"], reference);
+    w.remove(["categories", "c1", "nodes", "n1", "ref"]);
+  });
+  sync([first, second]);
+
+  first.library.setNodeLabel("c1", "n1", "A", true);
+  second.library.setNodeLabel("c1", "n1", "B", true);
+  sync([first, second]);
+
+  for (const { store } of [first, second]) {
+    expect(store.read().categories.c1?.nodes["n1"]).toMatchObject({ labels: { A: true, B: true } });
+  }
+});
+
 it("hides a text that one peer adds to a category that another peer deletes", () => {
   const [first, second] = [peer(), peer()];
   first.store.batch((w) => w.put(["categories", "c1"], empty));
@@ -254,15 +278,20 @@ function seedSecondNodes(all: [Peer, ...Peer[]]): void {
 
 const full = (name: string, merged: string) => ({ name, x: 0, y: 0, ...kept(name, merged) });
 
-it("gives a node merged before a load of the saved copy back with its own content", async () => {
+/** A save service that holds the last saved copy. */
+function savedCopy() {
   let held: SavedLibraryDTO | null = null;
-  const first = peer(0, {
+  return {
     save: async (id, name, _seen, file) => {
-      held = { id, name, revision: "r1", file };
+      held = { id, name, revision: "r1", file: structuredClone(file) };
       return held.revision;
     },
     load: async () => held,
-  });
+  } satisfies Partial<SavedLibrariesGatewayProtocol>;
+}
+
+it("gives a node merged before a load of the saved copy back with its own content", async () => {
+  const first = peer(0, savedCopy());
   const second = peer();
   seed([first, second]);
 
@@ -278,6 +307,31 @@ it("gives a node merged before a load of the saved copy back with its own conten
     expect(categories.c1?.nodes).toEqual({ a: full("A", "B") });
     expect(categories.c2?.nodes).toEqual({ b: { x: 0, y: 0, ref: A } });
   }
+});
+
+it("adds nothing to the original that a load of the saved copy writes", async () => {
+  const saved = savedCopy();
+  const first = peer(0, saved);
+  const second = peer();
+  seed([first, second]);
+  first.library.mergeNodes(B, A);
+  second.library.mergeNodes(C, B);
+  sync([first, second]);
+  await first.workspace.saveOnline(null);
+
+  // The saved copy is the one where a person removed the merged content from C.
+  const copy = await saved.load();
+  Object.assign(copy?.file.categories["c3"]?.nodes["c"] ?? {}, kept("C"));
+  const id = first.workspace.state().currentId;
+  await first.workspace.loadSaved(id, "replace", null);
+
+  expect((await first.workspace.reviewLoad(id))?.changes).toEqual([]);
+  expect(first.workspace.state().library.categories.c3?.nodes.c).toEqual({
+    name: "C",
+    x: 0,
+    y: 0,
+    ...kept("C"),
+  });
 });
 
 it("undoes the last merge when two peers merge into the category of the first node", () => {
