@@ -14,6 +14,7 @@ const CODES = ["code-1", "code-2"];
 const ACCESS: OwnerAccessDTO = {
   passkeys: [{ id: "passkey-a", created: new Date("2026-12-22T12:00:00Z"), label: "Phone" }],
   codes: 2,
+  nickname: "calm-otter-7",
 };
 
 /** A login service whose first question to the save service was answered. */
@@ -29,6 +30,7 @@ async function setupLogin(current: () => Promise<OwnerDTO | null> = async () => 
     labelPasskey: vi.fn<OwnerGatewayProtocol["labelPasskey"]>(async () => {}),
     removePasskey: vi.fn<OwnerGatewayProtocol["removePasskey"]>(async () => {}),
     newCodes: vi.fn<OwnerGatewayProtocol["newCodes"]>(async () => CODES),
+    setNickname: vi.fn<OwnerGatewayProtocol["setNickname"]>(async () => {}),
   };
   const service = new LoginService(gateway);
   const listener = vi.fn<() => void>();
@@ -133,6 +135,8 @@ it("asks the save service about the passkeys and the recovery codes of the owner
   await service.removePasskey("passkey-a");
   expect(gateway.removePasskey).toHaveBeenCalledExactlyOnceWith("passkey-a");
   expect(await service.newCodes()).toBe(CODES);
+  await service.setNickname("Typed");
+  expect(gateway.setNickname).toHaveBeenCalledExactlyOnceWith("Typed");
   expect(service.state()).toEqual({ owner: OWNER });
 });
 

@@ -152,13 +152,19 @@ it("leaves the change of a peer in place when it undoes its own step", () => {
   store.close();
 });
 
-/** A shared store and a second document that syncs with it at once, as a peer would. */
-function meetPeer() {
+/** A shared store and its document, which meets no other until a test hands it an update. */
+function shareStore() {
   const store = stores.open(crypto.randomUUID());
   store.share("room", "key", () => {});
-  const local = providers.made.at(-1)?.doc;
+  const doc = providers.made.at(-1)?.doc;
+  if (!doc) throw new Error("The store made no provider.");
+  return { store, doc };
+}
+
+/** A shared store and a second document that syncs with it at once, as a peer would. */
+function meetPeer() {
+  const { store, doc: local } = shareStore();
   const peer = new Y.Doc();
-  if (!local) throw new Error("The store made no provider.");
   local.on("update", (update: Uint8Array, origin: unknown) => {
     if (origin !== "peer") Y.applyUpdate(peer, update, "peer");
   });
@@ -392,6 +398,32 @@ it.each<[string, (w: StoreWriterProtocol) => void]>([
     store.close();
   },
 );
+
+const send = (from: Y.Doc, to: Y.Doc) => Y.applyUpdate(to, Y.encodeStateAsUpdate(from), "peer");
+
+it("keeps what a merge carried whole when two devices write it at once", () => {
+  const [first, second] = [shareStore(), shareStore()];
+  const r = { x: 0, y: 0, name: "Merged", ref: { categoryId: "c2", nodeId: "a" } };
+  first.store.batch((w) => {
+    w.put(["categories", "c1"], { ...newCategory, nodes: { r } });
+    w.put([...refPath, "description"], "Held");
+    w.put([...refPath, "carried"], { description: "", labels: {} });
+  });
+  send(first.doc, second.doc);
+
+  const ours = { description: "Ours", labels: { l1: true as const } };
+  const theirs = { description: "Theirs", labels: { l2: true as const } };
+  first.store.batch((w) => w.put([...refPath, "carried"], ours));
+  second.store.batch((w) => w.put([...refPath, "carried"], theirs));
+  send(first.doc, second.doc);
+  send(second.doc, first.doc);
+
+  const held = first.store.read().merged["c1"]?.["r"]?.carried;
+  expect([ours, theirs]).toContainEqual(held);
+  expect(second.store.read().merged["c1"]?.["r"]?.carried).toEqual(held);
+  first.store.close();
+  second.store.close();
+});
 
 const kept = (json: unknown) => {
   const c1 = z.object({ name: z.string(), nodes: z.record(z.string(), z.unknown()) }).parse(json);

@@ -650,6 +650,9 @@ it("tells its listeners once about an undo that changes the content", () => {
   expect(listener).toHaveBeenCalledOnce();
   store.redo();
   expect(listener).toHaveBeenCalledTimes(2);
+  // A write after a move through the history reaches the listeners again.
+  store.batch((w) => w.put(["categories", "c1", "name"], "Embers"));
+  expect(listener).toHaveBeenCalledTimes(3);
   store.close();
 });
 

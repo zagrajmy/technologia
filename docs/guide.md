@@ -298,6 +298,28 @@ A passkey can be lost with its device. Two things keep your access.
 stops working. If you lose every passkey and every code, nobody can log you in
 again.
 
+### Take a public nickname
+
+A nickname is a name that the public sees for you. The page of each of your
+view links shows it as **Curated by**. You need no nickname: without one, the
+page names no curator. A nickname never logs you in.
+
+1. Click **Logged in** in the sidebar.
+2. Under **Nickname**, click **Choose a nickname**.
+3. Type a nickname, or click **Suggest** for a random one, such as
+   `calm-otter-7`.
+4. Click **Save**.
+
+Everyone who has one of your view links sees the nickname, so do not use your
+real name. A nickname has 3 to 40 characters: the letters `a` to `z`, digits
+and hyphens. It starts and ends with a letter or a digit. The service keeps
+it in small letters. The service refuses a nickname that another owner has,
+and a reserved one, such as `admin`. After a refusal, the question opens again
+with the reason and the name that you typed.
+
+To change the nickname, click **Change the nickname**. To have none, save an
+empty one. Another owner can then take the nickname that you left.
+
 ### Show a saved library with a view link
 
 A view link shows a saved library to everyone who has the link. They need no
@@ -321,7 +343,9 @@ link** beside a library. Use it for a library that is not open.
 
 The page of the link shows the library as the app shows it: the sidebar with
 the pinned board and every category, the labels, the details of a node, and
-the search. It shows no login and no **Share**. A visitor cannot add, change
+the search. Under the library name it shows your
+[nickname](#take-a-public-nickname) as the curator, when you have one. It
+shows no login and no **Share**. A visitor cannot add, change
 or delete a node, a link, a text, a label or a category.
 
 A visitor can move things on that page. They drag a node or a text, and

@@ -62,6 +62,7 @@ const SCHEMA = `do $$ begin
     alter table passkeys alter column created_at set not null;
   end if;
   alter table passkeys add column if not exists label text not null default '';
+  alter table owners add column if not exists nickname text unique;
   create table if not exists recovery_codes (
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
@@ -124,7 +125,14 @@ const passkeyRows = z.array(
     })),
 );
 
+const nicknameRows = z.array(z.object({ nickname: z.string().nullable() }));
+
 const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
+
+const takenNickname = z.object({
+  code: z.literal("23505"),
+  constraint: z.literal("owners_nickname_key"),
+});
 
 export class PostgresOwnerStore implements OwnerStoreProtocol {
   readonly #sql: SqlProtocol;
@@ -278,6 +286,21 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
       [ownerId],
     );
     return countRows.parse(rows)[0].count;
+  }
+
+  async nickname(ownerId: Id): Promise<string | null> {
+    const { rows } = await this.#sql.query("select nickname from owners where id = $1", [ownerId]);
+    return nicknameRows.parse(rows)[0]?.nickname ?? null;
+  }
+
+  async setNickname(ownerId: Id, nickname: string | null): Promise<boolean> {
+    try {
+      await this.#sql.query("update owners set nickname = $2 where id = $1", [ownerId, nickname]);
+      return true;
+    } catch (error) {
+      if (takenNickname.safeParse(error).success) return false;
+      throw error;
+    }
   }
 
   async passkey(credentialId: string): Promise<PasskeyDTO | null> {
