@@ -103,7 +103,6 @@ export function useLibraryItems(): MenuItem[] {
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
-    ...savedItems.save,
     {
       label: "Delete from this device",
       danger: true,

@@ -173,6 +173,8 @@ input.editing {
 .layer {
   position: fixed;
   inset: auto;
+  /* A long menu or panel scrolls inside the page. */
+  max-height: calc(100svh - 16px);
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
@@ -244,6 +246,27 @@ input.editing {
   border-top: 1px solid var(--line);
 }
 
+.tabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  margin-bottom: -1px;
+  padding: 4px 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--faint);
+}
+
+.tabs button[aria-selected="true"] {
+  border-bottom-color: var(--blue);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .check {
   flex: none;
   align-self: center;
@@ -258,6 +281,32 @@ input.editing {
   gap: 12px;
   width: 300px;
   padding: 16px;
+}
+
+/* A text, then its buttons. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* One setting of the account, below the line that divides it from what comes before. */
+.setting {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.setting,
+.passkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .panel p {

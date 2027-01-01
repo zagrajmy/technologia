@@ -14,6 +14,7 @@ import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { useSavedItems } from "./Saved";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
 import { useServices, useWorkspace } from "./services";
 import { useView, type View } from "./view";
@@ -135,6 +136,7 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
   const { view, show } = useView();
   const newCategory = useNewCategory();
   const libraryItems = useLibraryItems();
+  const savedItems = useSavedItems();
   const { workspace } = useServices();
   const { history } = useWorkspace();
 
@@ -154,6 +156,7 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
           openBoardItem(show),
           { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
           { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+          ...savedItems.save,
           ...libraryItems,
         ]),
       ]}
