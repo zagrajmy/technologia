@@ -80,7 +80,7 @@ its place and the links from it.
 
 The search starts with the name of the node, and shows the nodes of the other
 categories. The original keeps its name. It gains the labels of the other
-copy, and the description of that copy when the two descriptions differ.
+copy, and each paragraph of its description that the original does not have.
 Each reference to the other copy now leads to the original. A reference to
 the other copy in the category of the original goes away, and the original
 takes the links from it. A link that would close a loop is dropped.

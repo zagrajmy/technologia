@@ -195,6 +195,30 @@ it("shows the final original on each node when two peers merge three nodes in a 
   }
 });
 
+it.each(["one device", "two devices at once"])(
+  "keeps one copy of a paragraph that three nodes share, merged in a line by %s",
+  (who) => {
+    const [first, second] = [peer(), peer()];
+    const all: [Peer, ...Peer[]] = [first, second];
+    seed(all);
+    for (const { categoryId, nodeId } of [A, B, C]) {
+      first.library.updateNode(categoryId, nodeId, { description: `Shared\n\nAbout ${nodeId}` });
+    }
+    sync(all);
+
+    first.library.mergeNodes(B, A);
+    if (who === "one device") sync(all);
+    second.library.mergeNodes(C, B);
+    sync(all);
+
+    for (const { workspace } of all) {
+      expect(workspace.state().library.categories.c3?.nodes.c).toMatchObject({
+        description: "Shared\n\nAbout c\n\nAbout b\n\nAbout a",
+      });
+    }
+  },
+);
+
 it("leaves out a paragraph that a person removes from the original after the cleanup of a line of merges", () => {
   const [first, second] = [peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second];

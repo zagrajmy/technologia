@@ -391,10 +391,13 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
     .map(([id]) => id);
 }
 
-const NOTHING: ContentDTO = { description: "", labels: {} };
+export const NOTHING: ContentDTO = { description: "", labels: {} };
 
 /** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */
-function withLate(content: ContentDTO, { description, labels, carried }: MergedDTO): ContentDTO {
+export function withLate(
+  content: ContentDTO,
+  { description, labels, carried }: MergedDTO,
+): ContentDTO {
   if (!carried) return content;
   const known = new Set([carried, content].flatMap((held) => held.description.split("\n\n")));
   const late = new Set(description.split("\n\n").filter((part) => !known.has(part)));
