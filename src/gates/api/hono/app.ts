@@ -161,7 +161,9 @@ export function createApi(
     return context.json({ owner: created.owner, codes: created.codes }, 201);
   });
 
-  api.post("/session/options", async (context) => context.json(await owners.beginLogin()));
+  api.post("/session/options", async (context) =>
+    context.json(await owners.beginLogin(address(context, site.hops))),
+  );
 
   api.post("/session", async (context) => {
     const login = await owners.finishLogin(await body(context), getCookie(context, COOKIE));

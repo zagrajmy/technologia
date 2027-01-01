@@ -92,7 +92,10 @@ export type OwnerCreation = "created" | "too-many" | "taken";
 
 export type PasskeyAddition = "added" | "taken";
 
-/** The network address created as many owners as one address may in an hour. */
+/**
+ * The network address created as many owners as one address may in an hour, or started as many
+ * passkey prompts as one address may in a minute.
+ */
 export class TooManyOwnersError extends RefusalError {}
 
 /**
@@ -212,7 +215,10 @@ export interface OwnerGatewayProtocol {
    * cancel. Rejects with `TooManyOwnersError` or `PasskeyError`.
    */
   create(label: string): Promise<SignUpDTO | null>;
-  /** Asks the person for a passkey they have. Null when they cancel. Rejects with `PasskeyError`. */
+  /**
+   * Asks the person for a passkey they have. Null when they cancel. Rejects with
+   * `TooManyOwnersError` or `PasskeyError`.
+   */
   login(): Promise<OwnerDTO | null>;
   /** Logs in with a recovery code. Rejects with `RecoveryCodeError`. */
   recover(code: string): Promise<OwnerDTO>;
@@ -254,8 +260,8 @@ export interface OwnerServiceProtocol {
     label: string,
     held?: string,
   ): Promise<NewOwnerDTO>;
-  /** The options to log in with any passkey of the site. */
-  beginLogin(): Promise<object>;
+  /** The options to log in with any passkey of the site. Raises `TooManyOwnersError`. */
+  beginLogin(address: string): Promise<object>;
   /** Raises `PasskeyError`. */
   finishLogin(response: unknown, held?: string): Promise<LoginDTO>;
   /** Logs in the owner of a recovery code. The code works once. Raises `RecoveryCodeError`. */
@@ -301,7 +307,7 @@ export interface LoginServiceProtocol {
    * `TooManyOwnersError` or `PasskeyError`.
    */
   create(label: string): Promise<string[] | null>;
-  /** Rejects with `PasskeyError`. */
+  /** Rejects with `TooManyOwnersError` or `PasskeyError`. */
   login(): Promise<void>;
   /** Logs in with a recovery code. Rejects with `RecoveryCodeError`. */
   recover(code: string): Promise<void>;

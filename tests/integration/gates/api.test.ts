@@ -367,6 +367,22 @@ it("answers 404 to a view link for a library that is not saved", async () => {
   expect(await answers[0]?.json()).toEqual({ error: "This library is no longer saved online." });
 });
 
+it("answers 429 to an address that started too many passkey prompts", async () => {
+  const start = (path: string) => service.request(path, { method: "POST" });
+  const answers = await Promise.all(
+    Array.from({ length: 30 }, () => start("/api/session/options")),
+  );
+  expect(answers.every((answer) => answer.status === 200)).toBe(true);
+  const refused = await start("/api/session/options");
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({
+    error: "Too many passkey prompts from your network. Try again in a minute.",
+  });
+  expect((await start("/api/owners/options")).status).toBe(429);
+  service.visitor.address = "203.0.113.2";
+  expect((await start("/api/session/options")).status).toBe(200);
+});
+
 it("answers 429 to an address that asked for too many views", async () => {
   const answers = await Promise.all(
     Array.from({ length: 60 }, () => service.request("/api/views/token")),

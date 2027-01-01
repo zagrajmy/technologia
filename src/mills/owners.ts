@@ -21,6 +21,7 @@ import {
   FRESH_LOGIN_MINUTES,
   LOGIN_DAYS,
   OWNER_CREATIONS_PER_HOUR,
+  PASSKEY_PROMPTS_PER_MINUTE,
   PASSKEY_LABEL,
   PASSKEY_LABEL_LETTERS,
   PUBLIC_NAME_MAX_LETTERS,
@@ -29,6 +30,7 @@ import {
   RECOVERY_CODE_LETTERS,
   RECOVERY_CODES,
 } from "../specs";
+import { MinuteCount } from "./addresses";
 import { publicNameProblem, type PublicNameProblem } from "./names";
 
 const MINUTE = 60_000;
@@ -36,6 +38,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const TOO_MANY_OWNERS = "Too many people signed up from this network. Try again in an hour.";
+const TOO_MANY_PROMPTS = "Too many passkey prompts from your network. Try again in a minute.";
 const PASSKEY_TAKEN = "This passkey is in use already. Make a new one.";
 
 const STALE_LOGIN =
@@ -92,6 +95,7 @@ export class OwnerService implements OwnerServiceProtocol {
   readonly #store: OwnerStoreProtocol;
   readonly #passkeys: PasskeyPortProtocol;
   readonly #now: () => Date;
+  readonly #prompts = new MinuteCount(PASSKEY_PROMPTS_PER_MINUTE);
 
   constructor(
     store: OwnerStoreProtocol,
@@ -105,6 +109,7 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async beginCreation(address: string): Promise<object> {
     const now = this.#now();
+    this.#countPrompt(address, now);
     await this.#store.prune(now, hourBefore(now));
     // Refused here too, so the person makes no passkey that the service then turns down.
     const created = await this.#store.creationsSince(address, hourBefore(now));
@@ -140,8 +145,9 @@ export class OwnerService implements OwnerServiceProtocol {
     return { ...(await this.#login(pending.ownerId, now, held)), codes };
   }
 
-  async beginLogin(): Promise<object> {
+  async beginLogin(address: string): Promise<object> {
     const now = this.#now();
+    this.#countPrompt(address, now);
     await this.#store.prune(now, hourBefore(now));
     return this.#prompt(await this.#passkeys.loginPrompt(), null, now);
   }
@@ -255,6 +261,11 @@ export class OwnerService implements OwnerServiceProtocol {
 
   async logout(token: string): Promise<void> {
     await this.#store.deleteLogin(await hash(token));
+  }
+
+  /** Refuses the address before the service stores a challenge for it. Nobody needs a login to ask. */
+  #countPrompt(address: string, now: Date): void {
+    if (!this.#prompts.allows(address, now)) throw new TooManyOwnersError(TOO_MANY_PROMPTS);
   }
 
   async #prompt(prompt: PasskeyPromptDTO, ownerId: Id | null, now: Date): Promise<object> {
