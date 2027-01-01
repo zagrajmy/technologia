@@ -10,9 +10,12 @@ export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 export interface ViewState {
   /** The label whose next nodes the canvas highlights. */
   nextLabel: Id | null;
-  /** The one selected node. */
+  /** The canvas id of the one selected node, reference or text. */
+  selectedId: string | null;
+  /** The selected node or reference. Null while a text or nothing is selected. */
   selected: NodeRefDTO | null;
-  select(node: NodeRefDTO | null): void;
+  /** Selects the item with this canvas id, or nothing. */
+  select(id: string | null): void;
   /** Selects a node, opens its category and brings it into sight. */
   jump(node: NodeRefDTO): void;
   /** Null while the library has no category and the board is not chosen. */
