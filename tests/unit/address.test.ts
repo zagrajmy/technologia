@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientAddress, limitKey } from "../../src/gates/api/address";
+import { clientAddress, clientKey, limitKey, proxyHops } from "../../src/gates/api/address";
 
 describe("clientAddress", () => {
   it("is the address of the connection when no proxy stands in front", () => {
@@ -70,5 +70,30 @@ describe("limitKey", () => {
     expect(limitKey("")).toBe("");
     expect(limitKey("unknown")).toBe("unknown");
     expect(limitKey("2001:db8::1::2")).toBe("2001:db8::1::2");
+  });
+});
+
+describe("clientKey", () => {
+  it("is the network of the IPv6 address that the proxy heard from", () => {
+    expect(clientKey("10.0.0.1", "192.0.2.9, 2001:db8:1:2:3:4:5:6", 1)).toBe("2001:db8:1:2::/64");
+  });
+
+  it("is empty for a connection with no address", () => {
+    expect(clientKey(undefined, undefined, 0)).toBe("");
+  });
+});
+
+describe("proxyHops", () => {
+  it("is none when the setting is unset or empty", () => {
+    expect(proxyHops(undefined)).toBe(0);
+    expect(proxyHops("")).toBe(0);
+  });
+
+  it("is the number in the setting", () => {
+    expect(proxyHops("2")).toBe(2);
+  });
+
+  it.each(["-1", "1.5", "x"])("raises on %s", (value) => {
+    expect(() => proxyHops(value)).toThrow("PROXY_HOPS is not a count of proxies.");
   });
 });

@@ -1,13 +1,20 @@
+import { RefusalError } from "./common";
+
+/** A message that the signaling server cannot read. */
+export class UnreadableMessageError extends RefusalError {}
+
 /** One browser that holds a connection to the signaling server, as the rules see it. */
 export interface SignalingPeerProtocol {
   send(message: string): void;
-  /** Closes the connection of a browser that broke a rule. */
-  refuse(): void;
 }
 
 /** The connection of one browser. */
 export interface SignalingConnectionProtocol {
-  /** Handles one message that the browser sent. */
+  /**
+   * Handles one message that the browser sent. Raises `UnreadableMessageError` for a message that
+   * it cannot read, and `TooManyRequestsError` above the limit of messages or rooms. The caller
+   * then closes the connection.
+   */
   receive(message: string): void;
   /** Takes the browser out of every room that it joined, and ends the connection. Call it once. */
   leave(): void;

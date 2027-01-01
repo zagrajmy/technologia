@@ -198,10 +198,11 @@ the test process, and against a passkey made in software. The test of
 The React components have no automated tests. Unit tests cover three helpers of
 the interface: the canvas ids, the share links and the nickname suggestion. One
 integration test imports the example on the [file format](file-format.md) page, so the page and the import
-stay in step. `tests/integration/signaling.test.ts` builds the signaling server and
-runs it as a separate process. It checks that the server listens on `127.0.0.1`
-when `HOST` is not set, that it keeps its limits for one connection and for one
-network address, that it forgets a room with no connection, and that it logs its
-own faults.
+stay in step. `tests/integration/signaling.test.ts` runs the signaling server
+in the test process, on a clock that the test moves. It checks that the server
+keeps its limits for one connection and for one network address, and that it
+logs its own faults and no refusal. Three of its tests build the server and run
+it as a separate process. They check that it listens on `127.0.0.1` when `HOST`
+is not set, that it reads `PROXY_HOPS`, and that it keeps the message size limit.
 `tests/integration/card.test.ts` keeps the preview metadata of the app page and
 the docs site in step with the card drawing and `mkdocs.yml`.

@@ -1,9 +1,11 @@
 import { expect, it, vi } from "vitest";
 
-import type { SignalingConnectionProtocol } from "../../src/pacts/signaling";
-
 import { SignalingService } from "../../src/mills/signaling";
 import { TooManyRequestsError } from "../../src/pacts/common";
+import {
+  UnreadableMessageError,
+  type SignalingConnectionProtocol,
+} from "../../src/pacts/signaling";
 import {
   SIGNALING_CONNECTIONS_PER_ADDRESS,
   SIGNALING_MESSAGES_PER_MINUTE,
@@ -17,7 +19,6 @@ const PONG = '{"type":"pong"}';
 interface Browser {
   connection: SignalingConnectionProtocol;
   received: string[];
-  refusals: number;
 }
 
 function setup() {
@@ -26,12 +27,8 @@ function setup() {
   const connect = (): Browser => {
     const browser: Browser = {
       received: [],
-      refusals: 0,
       connection: service.connect("192.0.2.1", {
         send: (message) => browser.received.push(message),
-        refuse: () => {
-          browser.refusals += 1;
-        },
       }),
     };
     return browser;
@@ -54,7 +51,6 @@ it("answers a ping with a pong", () => {
   browser.connection.receive(PING);
 
   expect(browser.received).toEqual([PONG]);
-  expect(browser.refusals).toBe(0);
 });
 
 it("passes on only a message that asks for it", () => {
@@ -109,9 +105,10 @@ it.each(["not json", '{"type":"subscribe","topics":5}', '{"type":"unsubscribe","
     const { connect } = setup();
     const browser = connect();
 
-    browser.connection.receive(message);
+    const receive = () => browser.connection.receive(message);
 
-    expect(browser.refusals).toBe(1);
+    expect(receive).toThrow(UnreadableMessageError);
+    expect(receive).toThrow("Unreadable signaling message.");
     expect(browser.received).toEqual([]);
   },
 );
@@ -130,7 +127,6 @@ it.each([
 
   browser.connection.receive(message);
 
-  expect(browser.refusals).toBe(0);
   expect(browser.received).toEqual([]);
 });
 
@@ -145,16 +141,27 @@ it("joins no room whose name is not a string", () => {
   expect(browser.received).toHaveLength(1);
 });
 
+it("does not count a name that is not a string toward the room limit", () => {
+  const { connect } = setup();
+  const browser = connect();
+  const numbers = Array.from({ length: SIGNALING_ROOMS_PER_CONNECTION }, (_, index) => index);
+
+  browser.connection.receive(subscribe(...numbers, "room-0"));
+  browser.connection.receive(publish("room-0"));
+
+  expect(browser.received).toHaveLength(1);
+});
+
 it("refuses a connection that asks for more rooms than the limit, and keeps it in the rooms before", () => {
   const { connect } = setup();
   const browser = connect();
 
   browser.connection.receive(subscribe(...names(SIGNALING_ROOMS_PER_CONNECTION)));
   browser.connection.receive(subscribe(...names(SIGNALING_ROOMS_PER_CONNECTION)));
-  expect(browser.refusals).toBe(0);
-  browser.connection.receive(subscribe(...names(2, SIGNALING_ROOMS_PER_CONNECTION)));
 
-  expect(browser.refusals).toBe(1);
+  expect(() =>
+    browser.connection.receive(subscribe(...names(2, SIGNALING_ROOMS_PER_CONNECTION))),
+  ).toThrow(new TooManyRequestsError("Too many rooms for this connection."));
   browser.connection.receive(publish(`room-${SIGNALING_ROOMS_PER_CONNECTION - 1}`));
   browser.connection.receive(publish(`room-${SIGNALING_ROOMS_PER_CONNECTION}`));
   browser.connection.receive(publish(`room-${SIGNALING_ROOMS_PER_CONNECTION + 1}`));
@@ -166,10 +173,9 @@ it("does not count a room that the connection left", () => {
   const browser = connect();
   browser.connection.receive(subscribe(...names(SIGNALING_ROOMS_PER_CONNECTION)));
 
-  browser.connection.receive(unsubscribe("room-0", 5));
+  browser.connection.receive(unsubscribe("room-0", "never-joined"));
   browser.connection.receive(subscribe("later"));
 
-  expect(browser.refusals).toBe(0);
   browser.connection.receive(publish("room-0"));
   expect(browser.received).toEqual([]);
   browser.connection.receive(publish("later"));
@@ -230,14 +236,16 @@ it("refuses a connection that sends more messages in a minute than the limit, an
   const { connect } = setup();
   const [sender, other] = [connect(), connect()];
 
-  for (let sent = 0; sent <= SIGNALING_MESSAGES_PER_MINUTE; sent += 1) {
+  for (let sent = 0; sent < SIGNALING_MESSAGES_PER_MINUTE; sent += 1) {
     sender.connection.receive(PING);
   }
-  other.connection.receive(PING);
 
-  expect(sender.refusals).toBe(1);
+  expect(() => sender.connection.receive(PING)).toThrow(
+    new TooManyRequestsError("Too many messages from this connection."),
+  );
+  other.connection.receive(PING);
   expect(sender.received).toHaveLength(SIGNALING_MESSAGES_PER_MINUTE);
-  expect(other.refusals).toBe(0);
+  expect(other.received).toEqual([PONG]);
 });
 
 it("starts the count of messages again when the minute ends, and not before", () => {
@@ -252,18 +260,15 @@ it("starts the count of messages again when the minute ends, and not before", ()
 
   clock.now = new Date("2027-01-01T12:01:00Z");
   fill();
-  expect(browser.refusals).toBe(0);
   clock.now = new Date("2027-01-01T12:01:59.999Z");
-  browser.connection.receive(PING);
 
-  expect(browser.refusals).toBe(1);
+  expect(() => browser.connection.receive(PING)).toThrow(TooManyRequestsError);
 });
 
 it("reads the clock of this machine when it gets none", () => {
   const browser: string[] = [];
   const connection = new SignalingService().connect("192.0.2.1", {
     send: (message) => browser.push(message),
-    refuse: () => {},
   });
 
   connection.receive(PING);
@@ -273,7 +278,7 @@ it("reads the clock of this machine when it gets none", () => {
 
 it("admits an address again only when one of its open connections ends", () => {
   const { service } = setup();
-  const silent = { send: () => {}, refuse: () => {} };
+  const silent = { send: () => {} };
   const held = Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () => {
     service.admit("198.51.100.1");
     return service.connect("198.51.100.1", silent);
@@ -305,7 +310,7 @@ it("limits the tries of one address in a minute", () => {
 
 it("does not count a try that the open connections refuse", () => {
   const { service } = setup();
-  const silent = { send: () => {}, refuse: () => {} };
+  const silent = { send: () => {} };
   const held = Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () =>
     service.connect("198.51.100.1", silent),
   );
@@ -320,7 +325,7 @@ it("does not count a try that the open connections refuse", () => {
 
 it("admits the whole limit again after every connection of an address ended", () => {
   const { service } = setup();
-  const silent = { send: () => {}, refuse: () => {} };
+  const silent = { send: () => {} };
   const fill = () =>
     Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () =>
       service.connect("198.51.100.1", silent),

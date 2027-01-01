@@ -1,10 +1,10 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 
 import type { SignalingPeerProtocol, SignalingServiceProtocol } from "../../../pacts/signaling";
 
-import { TooManyRequestsError } from "../../../pacts/common";
-import { clientAddress, limitKey } from "../address";
+import { RefusalError, TooManyRequestsError } from "../../../pacts/common";
+import { clientKey } from "../address";
 
 export interface SignalingOptions {
   /** The most bytes one message may take. */
@@ -17,16 +17,6 @@ export interface SignalingOptions {
 const REFUSED = 1008;
 const PING_MS = 30_000;
 const TOO_MANY = "HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
-
-/** What the limits count the browser by, behind the proxies of the site. */
-const limitKeyOf = (request: IncomingMessage, hops: number): string =>
-  limitKey(
-    clientAddress(
-      request.socket.remoteAddress ?? "",
-      request.headers["x-forwarded-for"]?.toString(),
-      hops,
-    ),
-  );
 
 /** The signaling server, which does not listen yet. It answers a plain request with `okay`. */
 export function createSignaling(
@@ -45,7 +35,6 @@ export function createSignaling(
       send(message) {
         if (socket.readyState === WebSocket.OPEN) socket.send(message);
       },
-      refuse: () => socket.close(REFUSED),
     };
     const connection = signaling.connect(address, peer);
 
@@ -73,14 +62,19 @@ export function createSignaling(
       try {
         connection.receive(data.toString());
       } catch (error) {
-        console.error(error);
+        // A refusal is the fault of the browser, so the log leaves it out.
+        if (!(error instanceof RefusalError)) console.error(error);
         socket.close(REFUSED);
       }
     });
   }
 
   server.on("upgrade", (request, socket, head) => {
-    const address = limitKeyOf(request, hops);
+    const address = clientKey(
+      request.socket.remoteAddress,
+      request.headers["x-forwarded-for"]?.toString(),
+      hops,
+    );
     try {
       signaling.admit(address);
     } catch (error) {

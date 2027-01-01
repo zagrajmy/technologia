@@ -24,7 +24,7 @@ import {
   StaleCopyError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
-import { clientAddress, limitKey } from "../address";
+import { clientKey } from "../address";
 
 export interface SiteOptions {
   /** The address of the app page, such as `https://example.org`. Only that page may change anything. */
@@ -64,13 +64,7 @@ const isSave = (context: Context): boolean =>
 
 /** What the limits count the browser by, behind the proxies of the site. */
 const limitKeyOf = (context: Context, hops: number): string =>
-  limitKey(
-    clientAddress(
-      getConnInfo(context).remote.address ?? "",
-      context.req.header("X-Forwarded-For"),
-      hops,
-    ),
-  );
+  clientKey(getConnInfo(context).remote.address, context.req.header("X-Forwarded-For"), hops);
 
 /** A body that is not JSON reads as null, which the service refuses as a bad response. */
 const body = (context: Context): Promise<unknown> => context.req.json().catch(() => null);
