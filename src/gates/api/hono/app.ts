@@ -24,7 +24,7 @@ import {
   StaleCopyError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
-import { clientAddress } from "./address";
+import { clientAddress, limitKey } from "./address";
 
 export interface SiteOptions {
   /** The address of the app page, such as `https://example.org`. Only that page may change anything. */
@@ -62,12 +62,14 @@ const REFUSALS = [
 const isSave = (context: Context): boolean =>
   context.req.method === "PUT" && /^\/api\/libraries\/[^/]+$/.test(context.req.path);
 
-/** The network address of the browser, behind the proxies of the site. */
-const address = (context: Context, hops: number): string =>
-  clientAddress(
-    getConnInfo(context).remote.address ?? "",
-    context.req.header("X-Forwarded-For"),
-    hops,
+/** What the limits count the browser by, behind the proxies of the site. */
+const limitKeyOf = (context: Context, hops: number): string =>
+  limitKey(
+    clientAddress(
+      getConnInfo(context).remote.address ?? "",
+      context.req.header("X-Forwarded-For"),
+      hops,
+    ),
   );
 
 /** A body that is not JSON reads as null, which the service refuses as a bad response. */
@@ -144,12 +146,12 @@ export function createApi(
   });
 
   api.post("/owners/options", async (context) =>
-    context.json(await owners.beginCreation(address(context, site.hops))),
+    context.json(await owners.beginCreation(limitKeyOf(context, site.hops))),
   );
 
   api.post("/owners", async (context) => {
     const created = await owners.finishCreation(
-      address(context, site.hops),
+      limitKeyOf(context, site.hops),
       await body(context),
       sentLabel(context),
       getCookie(context, COOKIE),
@@ -159,7 +161,7 @@ export function createApi(
   });
 
   api.post("/session/options", async (context) =>
-    context.json(await owners.beginLogin(address(context, site.hops))),
+    context.json(await owners.beginLogin(limitKeyOf(context, site.hops))),
   );
 
   api.post("/session", async (context) => {
@@ -282,7 +284,9 @@ export function createApi(
 
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
-    context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
+    context.json(
+      await saved.loadViewed(limitKeyOf(context, site.hops), context.req.param("token")),
+    ),
   );
 
   return api;

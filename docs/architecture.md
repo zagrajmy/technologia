@@ -104,7 +104,9 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   credential id, the public key, the signature counter, the time of creation
   and the label. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
-  also keeps the network address and the time of each sign-up. It removes those
+  also keeps the network address and the time of each sign-up. Of an IPv6
+  address it keeps the first 64 bits, which name the network of the client, and
+  every limit by network address counts such a network as one address. It removes those
   records an hour later, when the next sign-up or login prompt starts. It keeps no other
   data about a person.
 - A nickname is public: the page of a view link shows it as the curator. It
@@ -188,7 +190,7 @@ the interface: the canvas ids, the share links and the nickname suggestion. One
 integration test imports the example on the [file format](file-format.md) page, so the page and the import
 stay in step. `tests/integration/signaling.test.ts` checks that the patched
 signaling server listens on `127.0.0.1` when `HOST` is not set, that it keeps
-its limits for one connection, that it forgets a room with no connection, and
-that it logs its own faults.
+its limits for one connection and for one network address, that it forgets a
+room with no connection, and that it logs its own faults.
 `tests/integration/card.test.ts` keeps the preview metadata of the app page and
 the docs site in step with the card drawing and `mkdocs.yml`.
