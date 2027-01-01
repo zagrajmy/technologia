@@ -31,7 +31,8 @@ import {
 import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
 import { copyOf, fileOf } from "./files";
-import { syncRepair, textsOf, withoutLooseItems, withMerges } from "./nodes";
+import { textsOf, withoutLooseItems, withMerges } from "./nodes";
+import { repair } from "./repair";
 import { writeTheme } from "./themes";
 
 type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];
@@ -410,11 +411,11 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#changed();
   }
 
-  /** Applies the repair of `syncRepair`, then reports the change. */
+  /** Repairs the library when it breaks a rule, then reports the change. */
   #updated(): void {
-    const repair = syncRepair(this.#store.read().categories);
+    const write = repair(this.#store.read().categories);
     // The repair is no step of the person, and a redo must still work after it.
-    if (repair) this.#store.batchUnrecorded(repair);
+    if (write) this.#store.batchUnrecorded(write);
     this.#changed();
   }
 

@@ -1,4 +1,4 @@
-import { Panel, type Edge, type ReactFlowInstance } from "@xyflow/react";
+import { Panel, type ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { type Id } from "../../../pacts/common";
@@ -18,15 +18,9 @@ import {
   useGraph,
   withBlueArrow,
   type ItemNode,
+  type LinkEdge,
 } from "./flow";
-import {
-  flowId,
-  nodeFlowId,
-  parseEdgeFlowId,
-  parseFlowId,
-  parseNodeFlowId,
-  textFlowId,
-} from "./flowid";
+import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
 import { useView } from "./view";
@@ -37,7 +31,7 @@ import { useView } from "./view";
  */
 function useCanvasFocus(
   categoryId: Id,
-  flow: ReactFlowInstance<ItemNode, Edge> | null,
+  flow: ReactFlowInstance<ItemNode, LinkEdge> | null,
   hasItems: boolean,
 ) {
   const { focus } = useView();
@@ -64,7 +58,7 @@ function useCanvasFocus(
 /** Gives the action that arranges the category, and the ref of the canvas that the action measures. */
 function useArrange(
   categoryId: Id,
-  flow: ReactFlowInstance<ItemNode, Edge> | null,
+  flow: ReactFlowInstance<ItemNode, LinkEdge> | null,
   service: Pick<LibraryServiceProtocol, "arrangeNodes">,
 ) {
   const wrapper = useRef<HTMLElement>(null);
@@ -110,9 +104,9 @@ function ArrangeButton({ categoryId, onClick }: { categoryId: Id; onClick: () =>
 /** Saves where a node or a text now sits. */
 function moveItem(
   service: Pick<LibraryServiceProtocol, "moveNode" | "moveText">,
-  item: Pick<ItemNode, "id" | "position">,
+  item: Pick<ItemNode, "data" | "position">,
 ) {
-  const at = parseFlowId(item.id);
+  const at = item.data.item;
   if (at.kind === "text") service.moveText(at.textId, item.position);
   else service.moveNode(at.categoryId, at.nodeId, item.position);
 }
@@ -122,7 +116,7 @@ function useCategoryCanvas(
   categoryId: Id,
   service: Pick<LibraryServiceProtocol, "arrangeNodes" | "moveNode" | "moveText">,
 ) {
-  const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, Edge> | null>(null);
+  const [flow, setFlow] = useState<ReactFlowInstance<ItemNode, LinkEdge> | null>(null);
   const items = useMemo(() => [{ categoryId, dx: 0, dy: 0 }], [categoryId]);
   const [storeNodes, storeEdges] = useGraph(items);
   const opening = useCanvasFocus(categoryId, flow, storeNodes.length > 0);
@@ -139,7 +133,8 @@ function useCategoryCanvas(
       if (change.dragging) dragged.current.add(change.id);
       // The end of a drag reports a position too, and `onNodeDragStop` saves that one.
       else if (!dragged.current.delete(change.id) && change.position) {
-        moveItem(service, { id: change.id, position: change.position });
+        const moved = flow?.getNode(change.id);
+        if (moved) moveItem(service, { data: moved.data, position: change.position });
       }
     }
   };
@@ -207,7 +202,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   /** Deletes a node, a reference or a text. */
   const removeItem = (item: ItemNode) => {
-    const at = parseFlowId(item.id);
+    const at = item.data.item;
     if (at.kind === "text") service.deleteText(at.textId);
     else service.deleteNode(at.categoryId, at.nodeId);
   };
@@ -216,7 +211,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const linkOnDrop = (dragged: ItemNode[]) => {
     const [node] = dragged;
     if (!node || dragged.length > 1) return null;
-    const at = parseFlowId(node.id);
+    const at = node.data.item;
     return at.kind === "node" ? service.nearLink(categoryId, at.nodeId, node.position) : null;
   };
   // React Flow clears `dragging` on a drag that is cut short too, but reports no drop then.
@@ -233,17 +228,16 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = point && nodeAt(point);
     if (!at) return;
     const nodeId = service.addNode(categoryId, at);
-    const id = flowId(categoryId, nodeId);
-    select(id);
-    rename({ kind: "node", id });
+    select({ kind: "node", categoryId, nodeId });
+    rename({ kind: "node", id: flowId(categoryId, nodeId) });
   };
 
   const addTextAt = (point: Point | null, size: TextSize) => {
     const at = point && flow?.screenToFlowPosition(point);
     if (!at) return;
-    const id = textFlowId(service.addText(categoryId, size, at));
-    select(id);
-    rename({ kind: "text", id });
+    const textId = service.addText(categoryId, size, at);
+    select({ kind: "text", categoryId, textId });
+    rename({ kind: "text", id: textFlowId(textId) });
   };
 
   /** Runs the action and shows a conflict as a message. Any other error goes on. */
@@ -260,7 +254,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     const at = nodeAt(point);
     if (!at) return;
     toastConflict(() => {
-      select(flowId(categoryId, service.addReference(categoryId, original, at)));
+      select({ kind: "node", categoryId, nodeId: service.addReference(categoryId, original, at) });
       toast("To make it a prerequisite, drag from the dot under the reference to a node.");
     });
   };
@@ -268,7 +262,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const requireOriginal = (original: NodeRefDTO) => {
     if (!requiring) return;
     toastConflict(() =>
-      select(flowId(categoryId, service.requireOriginal(requiring.node, original))),
+      select({
+        kind: "node",
+        categoryId,
+        nodeId: service.requireOriginal(requiring.node, original),
+      }),
     );
   };
 
@@ -374,11 +372,13 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         }}
         onEdgeContextMenu={(event, edge) => {
           event.preventDefault();
+          const link = edge.data;
+          if (!link) return;
           menu({ x: event.clientX, y: event.clientY }, [
             {
               label: "Remove this link",
               danger: true,
-              onSelect: () => service.disconnect(...parseEdgeFlowId(edge.id)),
+              onSelect: () => service.disconnect(link.categoryId, link.edgeId),
             },
           ]);
         }}
@@ -388,26 +388,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           if (link) service.connect(categoryId, link.source, link.target);
         }}
         isValidConnection={({ source, target }) =>
-          service.canConnect(
-            categoryId,
-            parseNodeFlowId(source).nodeId,
-            parseNodeFlowId(target).nodeId,
-          )
+          service.canConnect(categoryId, linkEndNodeId(source), linkEndNodeId(target))
         }
         onConnect={({ source, target }) => {
           toastConflict(() =>
-            service.connect(
-              categoryId,
-              parseNodeFlowId(source).nodeId,
-              parseNodeFlowId(target).nodeId,
-            ),
+            service.connect(categoryId, linkEndNodeId(source), linkEndNodeId(target)),
           );
         }}
         onNodesDelete={(deleted) => {
           for (const node of deleted) removeItem(node);
         }}
         onEdgesDelete={(deleted) => {
-          for (const edge of deleted) service.disconnect(...parseEdgeFlowId(edge.id));
+          for (const { data } of deleted)
+            if (data) service.disconnect(data.categoryId, data.edgeId);
         }}
       >
         <Panel position="top-left" className="canvas-actions">

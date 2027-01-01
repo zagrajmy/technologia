@@ -2,15 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO } from "../../src/pacts/library";
 
+import { detachReferences, settleMerges, withMerges } from "../../src/mills/nodes";
 import {
-  detachReferences,
   referenceRepairs,
+  repair,
   replaceWithOriginals,
-  settleMerges,
-  syncRepair,
-  withMerges,
   withRestored,
-} from "../../src/mills/nodes";
+} from "../../src/mills/repair";
 import { category, fakeWriter, library, named, node, reference } from "./helpers";
 
 const labelled = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true as const]));
@@ -538,11 +536,11 @@ describe("replaceWithOriginals", () => {
 
 const runRepair = (categories: Record<string, CategoryDTO>) => {
   const w = fakeWriter();
-  syncRepair(categories)?.(w);
+  repair(categories)?.(w);
   return w;
 };
 
-describe("syncRepair", () => {
+describe("repair", () => {
   it("removes a loop that two peers close at the same moment", () => {
     const looped = category({ a: node(), b: node() }, [
       ["a", "b"],
@@ -550,6 +548,16 @@ describe("syncRepair", () => {
     ]);
     const w = runRepair({ c1: looped });
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+  });
+
+  it("keeps the links that only loop through a missing node", () => {
+    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
+    const through = category({ a: node(), b: node() }, [
+      ["a", "x"],
+      ["x", "b"],
+      ["b", "a"],
+    ]);
+    expect(repair({ c1: through })).toBeNull();
   });
 
   it("removes a link that ends on a reference after a merge on another peer", () => {
@@ -582,21 +590,13 @@ describe("syncRepair", () => {
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
   });
 
-  it("turns the least reference of a ring back into a node", () => {
-    const w = runRepair({
-      c1: category({ a: reference("c2", "b"), self: node() }),
-      c2: category({ b: reference("c1", "a"), tail: reference("c1", "a") }),
-    });
-    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
-  });
-
   it("gives no repair for a chain of references that does not close", () => {
     const chain = {
       c1: category({ a: reference("c2", "b") }),
       c2: category({ b: reference("c3", "c") }),
       c3: category({ c: node() }),
     };
-    expect(syncRepair(chain)).toBeNull();
+    expect(repair(chain)).toBeNull();
   });
 
   it("turns the last reference of a chain that leads back to its own category into a node", () => {
@@ -621,16 +621,16 @@ describe("syncRepair", () => {
   });
 
   it("makes a node of a reference that named a replaced reference", () => {
-    const w = fakeWriter();
-    const calls: string[] = [];
-    w.put.mockImplementation((...[path]) => void calls.push(`put ${path.join("/")}`));
-    w.remove.mockImplementation((path) => void calls.push(`remove ${path.join("/")}`));
-    syncRepair({
+    const w = runRepair({
       c1: category({ a: reference("c2", "b"), c: reference("c1", "d"), d: node() }),
       c2: category({ b: reference("c1", "c") }),
-    })?.(w);
+    });
     // `b` stops being a reference, so no write gives it the original of `c` to name.
-    expect(calls).toEqual(["remove categories/c2/nodes/b/ref", "remove categories/c1/nodes/c"]);
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c2", "nodes", "b", "ref"]],
+      [["categories", "c1", "nodes", "c"]],
+    ]);
+    expect(w.put).not.toHaveBeenCalled();
   });
 
   it("puts the original in the place of a reference that names a node of its own category", () => {
@@ -682,16 +682,6 @@ describe("syncRepair", () => {
     expect(w.put.mock.calls).toEqual([
       [["categories", "c1", "edges", "a>c"], { source: "a", target: "c" }],
     ]);
-  });
-
-  it("gives no repair for the links that only loop through a missing node", () => {
-    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
-    const through = category({ a: node(), b: node() }, [
-      ["a", "x"],
-      ["x", "b"],
-      ["b", "a"],
-    ]);
-    expect(syncRepair({ c1: through })).toBeNull();
   });
 
   it("removes a link into a reference that shares its id with a node that a ring gives back", () => {

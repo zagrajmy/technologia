@@ -1,12 +1,8 @@
 import { expect, it } from "vitest";
 
 import { BundledExampleLibrary } from "../../../src/links/example/bundled";
-import {
-  linksIntoReferences,
-  loopingEdges,
-  referenceRepairs,
-  withoutLooseItems,
-} from "../../../src/mills/nodes";
+import { withoutLooseItems } from "../../../src/mills/nodes";
+import { linksIntoReferences, loopingEdges, referenceRepairs } from "../../../src/mills/repair";
 import { library } from "../../unit/helpers";
 
 it("loads the example library and finds the rules of the file format kept", async () => {

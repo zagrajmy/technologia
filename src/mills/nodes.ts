@@ -15,22 +15,22 @@ import type {
   OriginDTO,
   ReferenceDTO,
   SearchResultDTO,
-  StorePath,
   StoreWriterProtocol,
   TextDTO,
 } from "../pacts/library";
 
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../specs";
 
-const placeKey = ({ categoryId, nodeId }: NodeRefDTO) => JSON.stringify([categoryId, nodeId]);
+export const placeKey = ({ categoryId, nodeId }: NodeRefDTO) =>
+  JSON.stringify([categoryId, nodeId]);
 
-function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
+export function addSuccessor(successors: Map<Id, Id[]>, { source, target }: EdgeDTO): void {
   const targets = successors.get(source);
   if (targets) targets.push(target);
   else successors.set(source, [target]);
 }
 
-function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
+export function leadsTo(successors: Map<Id, Id[]>, from: Id, to: Id): boolean {
   const seen = new Set<Id>();
   const queue = [from];
   for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
@@ -51,9 +51,6 @@ export function wouldCreateCycle(edges: Iterable<EdgeDTO>, source: Id, target: I
 }
 
 export const edgeId = (source: Id, target: Id) => `${source}>${target}`;
-
-/** Sorts the entries of a record by id. Two entries never share an id. */
-const byId = ([a]: [Id, unknown], [b]: [Id, unknown]) => (a < b ? -1 : 1);
 
 /**
  * The link to offer when `nodeId` is dropped at `at`: from the nearest node
@@ -84,21 +81,6 @@ export function nearLink(
     wouldCreateCycle(Object.values(category.edges), source, target)
     ? null
     : { source, target };
-}
-
-/**
- * The edges to remove so that no loop is left. Edges are taken in id order and
- * an edge is removed when the edges kept before it already lead from its
- * target to its source. Every peer with the same edges removes the same ones.
- */
-export function loopingEdges(edges: Record<Id, EdgeDTO>): Id[] {
-  const successors = new Map<Id, Id[]>();
-  const looping: Id[] = [];
-  for (const [id, edge] of Object.entries(edges).toSorted(byId)) {
-    if (leadsTo(successors, edge.target, edge.source)) looping.push(id);
-    else addSuccessor(successors, edge);
-  }
-  return looping;
 }
 
 /**
@@ -207,239 +189,6 @@ export function origin(
 /** True when a reference at a node ends in the category of that node, on another node. */
 function leadsBackIntoOwnCategory(end: OriginDTO, categoryId: Id, nodeId: Id): boolean {
   return end.categoryId === categoryId && end.nodeId !== nodeId;
-}
-
-export type OwnCategoryReference = NodeRefDTO & { originalId: Id };
-
-export interface ReferenceRepairs {
-  /** The references that stop being one, so their own data shows again. */
-  restored: NodeRefDTO[];
-  /** The references that go, each with the node of its category that takes its place. */
-  replaced: OwnCategoryReference[];
-}
-
-/**
- * The references that break a rule, with the repair of each one. A file can
- * hold them, and so can the merges of two peers.
- * - In each ring, the reference with the least place is restored. Every peer
- *   with the same nodes picks the same one.
- * - A reference that names a node of its own category is replaced by that
- *   node, which it cannot name.
- * - A reference that names a node of another category is restored when a
- *   reference behind it is of the category of that node. The first peer merges
- *   a node into a node of another category while the second merges that node
- *   back.
- *
- * A restored reference counts as a node for the references that name it, and
- * a replaced one counts as its original. So one walk lists each reference after
- * the one it names, and one pass in that order gives the state that needs no
- * further repair. A link into a restored reference is then known to stay before
- * any link goes. A restored reference keeps its node, so a reference that a peer
- * has not sent yet still finds its original. A lost original and what leads to
- * it stay.
- */
-export function referenceRepairs(categories: LibraryDTO["categories"]): ReferenceRepairs {
-  const restored: NodeRefDTO[] = [];
-  // The node that stands at a place once the repair is done.
-  const stands = new Map<string, Id>();
-  // Each reference with the place it names, after the reference at that place.
-  const order: Array<{ at: NodeRefDTO; parent: NodeRefDTO }> = [];
-  const listed = new Set<string>();
-  const list = (start: NodeRefDTO) => {
-    const path = new Map<string, { at: NodeRefDTO; parent: NodeRefDTO }>();
-    let at = start;
-    for (let key = placeKey(at); !stands.has(key) && !listed.has(key); key = placeKey(at)) {
-      if (path.has(key)) {
-        // A ring: its least reference becomes a node, and the walk starts again to end there.
-        const ring = [...path].slice([...path.keys()].indexOf(key));
-        const [least, { at: place }] = ring.reduce((a, b) => (b[0] < a[0] ? b : a));
-        stands.set(least, place.nodeId);
-        restored.push(place);
-        path.clear();
-        at = start;
-        continue;
-      }
-      const node = nodeAt(categories, at.categoryId, at.nodeId);
-      if (!node) break;
-      if (!("ref" in node)) {
-        stands.set(key, at.nodeId);
-        break;
-      }
-      path.set(key, { at, parent: node.ref });
-      at = node.ref;
-    }
-    for (const [key, step] of [...path].toReversed()) {
-      listed.add(key);
-      order.push(step);
-    }
-  };
-  for (const [categoryId, category] of Object.entries(categories)) {
-    for (const nodeId of Object.keys(category.nodes)) list({ categoryId, nodeId });
-  }
-
-  // The categories of the references behind each place, filled from the far ends back.
-  // `back` holds each reference with a reference of the category of its original behind it.
-  const behind = new Map<string, Set<Id>>();
-  const back = new Set<string>();
-  for (const { at, parent } of order.toReversed()) {
-    const own = behind.get(placeKey(at)) ?? new Set<Id>();
-    if (own.has(parent.categoryId)) back.add(placeKey(at));
-    const above = behind.get(placeKey(parent));
-    // The smaller set goes into the larger one, so a long chain stays cheap.
-    const [from, into] = above && above.size > own.size ? [own, above] : [above ?? [], own];
-    for (const categoryId of from) into.add(categoryId);
-    behind.set(placeKey(parent), into.add(at.categoryId));
-  }
-
-  const replaced: OwnCategoryReference[] = [];
-  for (const { at, parent } of order) {
-    const original = stands.get(placeKey(parent));
-    if (original === undefined) continue;
-    if (at.categoryId === parent.categoryId) {
-      replaced.push({ ...at, originalId: original });
-      stands.set(placeKey(at), original);
-    } else if (back.has(placeKey(at))) {
-      restored.push(at);
-      stands.set(placeKey(at), at.nodeId);
-    }
-  }
-  return { restored, replaced };
-}
-
-/** `categories` with each node in `restored` no longer a reference. */
-export function withRestored(
-  categories: LibraryDTO["categories"],
-  restored: readonly NodeRefDTO[],
-): Record<Id, LinkedCategory> {
-  const places = new Set(restored.map(placeKey));
-  return Object.fromEntries(
-    Object.entries(categories).map(([categoryId, category]) => {
-      const nodes = Object.entries(category.nodes).map(([nodeId, node]) => [
-        nodeId,
-        places.has(placeKey({ categoryId, nodeId })) ? { x: node.x, y: node.y } : node,
-      ]);
-      return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }];
-    }),
-  );
-}
-
-/**
- * Puts the original in the place of each reference of its own category, which
- * cannot name it. The references go. A reference that named one of them names
- * the original instead. Each link out of one starts at the original, and ends
- * at the original when it ended on another of them. A link into one goes. The
- * loop check reads the links that stay and the links moved so far, in id
- * order. It leaves out the links that miss a node.
- */
-export function replaceWithOriginals(
-  w: StoreWriterProtocol,
-  categories: Record<Id, LinkedCategory>,
-  displaced: readonly OwnCategoryReference[],
-): void {
-  const originals = new Map(displaced.map((at) => [placeKey(at), at.originalId]));
-  for (const [categoryId, category] of Object.entries(categories)) {
-    const original = (nodeId: Id) => originals.get(placeKey({ categoryId, nodeId }));
-    for (const [nodeId, node] of Object.entries(category.nodes)) {
-      if (original(nodeId) !== undefined) {
-        w.remove(["categories", categoryId, "nodes", nodeId]);
-      } else if ("ref" in node) {
-        const end = originals.get(placeKey(node.ref));
-        if (end === undefined) continue;
-        w.put(["categories", categoryId, "nodes", nodeId, "ref"], {
-          categoryId: node.ref.categoryId,
-          nodeId: end,
-        });
-      }
-    }
-
-    const links = Object.entries(category.edges);
-    const touched = links.filter(
-      ([, { source, target }]) => original(source) !== undefined || original(target) !== undefined,
-    );
-    for (const [id] of touched) w.remove(["categories", categoryId, "edges", id]);
-
-    const successors = new Map<Id, Id[]>();
-    for (const link of Object.values(withoutLooseLinks(category).edges)) {
-      if (original(link.source) === undefined && original(link.target) === undefined) {
-        addSuccessor(successors, link);
-      }
-    }
-    for (const [, { source, target }] of touched.toSorted(byId)) {
-      const from = original(source);
-      if (from === undefined) continue;
-      const to = original(target) ?? target;
-      // A link from a node to itself counts as a loop.
-      if (leadsTo(successors, to, from)) continue;
-      const link = { source: from, target: to };
-      w.put(["categories", categoryId, "edges", edgeId(from, to)], link);
-      addSuccessor(successors, link);
-    }
-  }
-}
-
-/**
- * The links that end on a reference. A merge on another peer can leave one
- * behind.
- */
-export function linksIntoReferences(category: LinkedCategory): Id[] {
-  const references = new Set(
-    Object.entries(category.nodes)
-      .filter(([, node]) => "ref" in node)
-      .map(([id]) => id),
-  );
-  return Object.entries(withoutLooseLinks(category).edges)
-    .filter(([, edge]) => references.has(edge.target))
-    .map(([id]) => id);
-}
-
-/**
- * The write that repairs what two peers can combine into a state the rules
- * forbid, or `null` when `categories` break no rule. Imported files can break
- * the same rules. The references get the repairs of `referenceRepairs`. The
- * links that close a loop and the links that end on a reference go. The loop
- * check leaves out the links that miss a node and the links into a reference,
- * so a hidden or forbidden link removes no other link. A link into a node that
- * stops being a reference stays.
- */
-export function syncRepair(
-  categories: LibraryDTO["categories"],
-): ((w: StoreWriterProtocol) => void) | null {
-  const { restored, replaced } = referenceRepairs(categories);
-  const repaired = withRestored(categories, restored);
-  const removals: StorePath[] = [];
-  for (const [categoryId, category] of Object.entries(repaired)) {
-    const forbidden = linksIntoReferences(category);
-    const forbiddenIds = new Set(forbidden);
-    const { edges } = withoutLooseLinks(category);
-    const allowed = Object.fromEntries(
-      Object.entries(edges).filter(([id]) => !forbiddenIds.has(id)),
-    );
-    for (const id of new Set([...loopingEdges(allowed), ...forbidden])) {
-      removals.push(["categories", categoryId, "edges", id]);
-    }
-  }
-  for (const { categoryId, nodeId } of restored) {
-    removals.push(["categories", categoryId, "nodes", nodeId, "ref"]);
-  }
-  if (removals.length === 0 && replaced.length === 0) return null;
-  const removed = new Set(removals.map((path) => JSON.stringify(path)));
-  const kept = Object.fromEntries(
-    Object.entries(repaired).map(([categoryId, category]) => [
-      categoryId,
-      {
-        ...category,
-        edges: Object.fromEntries(
-          Object.entries(category.edges).filter(
-            ([id]) => !removed.has(JSON.stringify(["categories", categoryId, "edges", id])),
-          ),
-        ),
-      },
-    ]),
-  );
-  return (w) => {
-    for (const path of removals) w.remove(path);
-    replaceWithOriginals(w, kept, replaced);
-  };
 }
 
 const bare = (paragraph: string) => paragraph.replace(/^\n|\n$/g, "");

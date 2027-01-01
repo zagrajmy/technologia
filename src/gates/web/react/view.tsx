@@ -2,6 +2,7 @@ import { createContext, use } from "react";
 
 import type { Id } from "../../../pacts/common";
 import type { CategoryDTO, NodeDTO, NodeRefDTO, ReferenceDTO } from "../../../pacts/library";
+import type { FlowItem } from "./flowid";
 
 import { useCanvas } from "./canvas";
 
@@ -10,12 +11,12 @@ export type View = { kind: "category"; categoryId: Id } | { kind: "board" };
 export interface ViewState {
   /** The label whose next nodes the canvas highlights. */
   nextLabel: Id | null;
-  /** The canvas id of the one selected node, reference or text. */
-  selectedId: string | null;
+  /** The one selected node, reference or text. */
+  selectedItem: FlowItem | null;
   /** The selected node or reference. Null while a text or nothing is selected. */
   selected: NodeRefDTO | null;
-  /** Selects the item with this canvas id, or nothing. */
-  select(id: string | null): void;
+  /** Selects an item, or nothing. */
+  select(item: FlowItem | null): void;
   /** Selects a node, opens its category and brings it into sight. */
   jump(node: NodeRefDTO): void;
   /** Null while the library has no category and the board is not chosen. */
