@@ -169,11 +169,18 @@ function assign(map: Y.Map<unknown>, key: string, value: unknown): void {
   else if (held !== value) map.set(key, toShared(value));
 }
 
+/** Whether `value` is a reference. A record of nodes can hold a node under the id `ref`, which names no node. */
+const isReference = ({ ref }: Record<string, unknown>): boolean => isRecord(ref) && "nodeId" in ref;
+
 function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
+  // A reference written over a node deletes no key of the node. A repair that removes `ref` then shows the name, the description and the labels again.
+  const keeps = isReference(value);
   for (const key of map.keys()) {
-    if (!Object.hasOwn(value, key)) map.delete(key);
+    if (!keeps && !Object.hasOwn(value, key)) map.delete(key);
   }
-  for (const [key, child] of Object.entries(value)) assign(map, key, child);
+  for (const [key, child] of Object.entries(value)) {
+    if (!keeps || key !== LABELS_KEY || !map.has(key)) assign(map, key, child);
+  }
 }
 
 const withLabels = (node: unknown): unknown =>

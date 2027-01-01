@@ -321,7 +321,10 @@ export type StorePath =
   | readonly ["texts", Id];
 
 export interface StoreWriterProtocol {
-  /** Sets the value at the path. Does nothing when a parent on the path is gone. */
+  /**
+   * Sets the value at the path. Does nothing when a parent on the path is gone.
+   * A reference written over a node leaves what that node holds under it.
+   */
   put(...write: StoreWrite): void;
   remove(path: StorePath): void;
 }

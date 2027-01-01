@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
 import type { NodeDTO } from "../../../src/pacts/library";
+import type { SavedLibrariesGatewayProtocol, SavedLibraryDTO } from "../../../src/pacts/saved";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
@@ -24,8 +25,8 @@ vi.mock("y-webrtc", () => ({
 }));
 
 /** One device: its own stores, its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
-function peer(pauseMs = 0) {
-  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }));
+function peer(pauseMs = 0, saved: Partial<SavedLibrariesGatewayProtocol> = {}) {
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }), saved);
   workspace.share();
   const doc = documents.at(-1);
   if (!doc) throw new Error("The store made no provider.");
@@ -252,6 +253,32 @@ function seedSecondNodes(all: [Peer, ...Peer[]]): void {
 }
 
 const full = (name: string, merged: string) => ({ name, x: 0, y: 0, ...kept(name, merged) });
+
+it("gives a node merged before a load of the saved copy back with its own content", async () => {
+  let held: SavedLibraryDTO | null = null;
+  const first = peer(0, {
+    save: async (id, name, _seen, file) => {
+      held = { id, name, revision: "r1", file };
+      return held.revision;
+    },
+    load: async () => held,
+  });
+  const second = peer();
+  seed([first, second]);
+
+  first.library.mergeNodes(B, A);
+  await first.workspace.saveOnline(null);
+  await first.workspace.loadSaved(first.workspace.state().currentId, "replace", null);
+  second.library.mergeNodes(A, B);
+  sync([first, second]);
+
+  // The ring gives A back as a node: it is in the category with the least id.
+  for (const { workspace } of [first, second]) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes).toEqual({ a: full("A", "B") });
+    expect(categories.c2?.nodes).toEqual({ b: { x: 0, y: 0, ref: A } });
+  }
+});
 
 it("undoes the last merge when two peers merge into the category of the first node", () => {
   const [first, second] = [peer(), peer()];
