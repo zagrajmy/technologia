@@ -33,13 +33,21 @@ export interface ToastAction {
   onSelect: () => void;
 }
 
-/** A part of a menu. The menu draws the title over the group and a line between two groups. */
-export interface MenuGroup {
-  title?: string;
+/** A list of items under one label. The right-click menu opens it as a second menu, and the command menu shows each item of it. */
+export interface NestedItems {
+  label: string;
   items: MenuItem[];
 }
 
-export const itemsOf = (groups: MenuGroup[]): MenuItem[] => groups.flatMap((group) => group.items);
+/** A part of a menu. The menu draws the title over the group and a line between two groups. */
+export interface MenuGroup {
+  title?: string;
+  items: (MenuItem | NestedItems)[];
+}
+
+/** Gives every item that runs an action, with each nested list in the place of its label. */
+export const itemsOf = (groups: MenuGroup[]): MenuItem[] =>
+  groups.flatMap((group) => group.items.flatMap((item) => ("items" in item ? item.items : [item])));
 
 export interface Point {
   x: number;
@@ -165,7 +173,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       menu: (at: Point, groups: MenuGroup[]) => {
         // A group with no item would draw a line with nothing under it, and no group an empty box.
         const filled = groups.filter((group) => group.items.length > 0);
-        if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
+        if (filled.length > 0) show(at, <MenuList at={at} groups={filled} onDone={close} />, true);
       },
       holdModal: () => {
         const held = Symbol("modal");
@@ -304,7 +312,20 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
 
 const keyOf = (item: MenuItem) => item.id ?? item.label;
 
-function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void }) {
+interface MenuListProps {
+  /** Where a nested list opens, in the place of this menu. */
+  at: Point;
+  groups: MenuGroup[];
+  onDone: () => void;
+}
+
+function MenuList({ at, groups, onDone }: MenuListProps) {
+  const { menu } = useOverlays();
+  const shown = (item: MenuItem | NestedItems): MenuItem =>
+    "items" in item
+      ? { label: item.label, onSelect: () => menu(at, [{ items: item.items }]) }
+      : item;
+
   const button = (item: MenuItem) => (
     <button
       key={keyOf(item)}
@@ -329,7 +350,7 @@ function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void 
       {groups.map((group) => (
         <fieldset
           // Two groups can have one title: a library can have the name "Libraries".
-          key={group.items.map(keyOf).join("\n")}
+          key={group.items.map((item) => keyOf(shown(item))).join("\n")}
           className="menu-group"
           aria-label={group.title}
         >
@@ -338,7 +359,7 @@ function MenuList({ groups, onDone }: { groups: MenuGroup[]; onDone: () => void 
               {group.title}
             </p>
           )}
-          {group.items.map(button)}
+          {group.items.map((item) => button(shown(item)))}
         </fieldset>
       ))}
     </div>
