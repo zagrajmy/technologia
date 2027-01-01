@@ -1,6 +1,6 @@
 import { type ReactFlowInstance } from "@xyflow/react";
 import { PlusIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -23,6 +23,7 @@ import {
 import { flowId, linkEndNodeId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
 import { originName } from "./origin";
 import { below, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { useCoveredWidth } from "./Panels";
 import { ReferencePicker } from "./ReferencePicker";
 import { useServices } from "./services";
 import { Button } from "./ui/button";
@@ -39,6 +40,7 @@ function useCanvasFocus(
 ) {
   const { focus } = useView();
   const fitViewOptions = useFitViewOptions();
+  const covered = useCoveredWidth();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
@@ -51,10 +53,20 @@ function useCanvasFocus(
       nodes: jumpedTo === null ? undefined : [{ id: jumpedTo }],
     },
   }));
-  // Each jump makes a new focus object. The opening fit already shows the jump that opened the canvas.
+  /** Puts the node in the middle of the part of the canvas that the panel leaves free. */
+  const centreOn = useEffectEvent((id: string, duration: number) => {
+    const node = flow?.getInternalNode(id);
+    if (!node) return;
+    const { x, y } = node.internals.positionAbsolute;
+    const { width = 0, height = 0 } = node.measured;
+    void flow?.setCenter(x + width / 2 + covered / 2, y + height / 2, { zoom: 1, duration });
+  });
+  // Each jump makes a new focus object.
   useEffect(() => {
-    if (flow && jumpedTo !== null && focus !== opening.focus)
-      void flow.fitView({ nodes: [{ id: jumpedTo }], maxZoom: 1, duration: 300 });
+    if (!flow || jumpedTo === null) return;
+    if (focus !== opening.focus) centreOn(jumpedTo, 300);
+    // The nodes of a canvas that just opened have no size before its first fit ends.
+    else void flow.fitView(opening.fitViewOptions).then(() => centreOn(jumpedTo, 0));
   }, [flow, jumpedTo, focus, opening]);
   return opening;
 }
@@ -67,14 +79,18 @@ function useArrange(
 ) {
   const wrapper = useRef<HTMLElement>(null);
   const { minZoom } = useFitViewOptions();
+  const covered = useCoveredWidth();
 
-  /** Lays the nodes out inside what the canvas shows now, then zooms out if they still run past it. On a phone the zoom stops at the limit of the opening fit. */
+  /** Lays the nodes out inside what the canvas shows now beside the panel, then zooms out if they still run past it. On a phone the zoom stops at the limit of the opening fit. */
   const arrangeToView = () => {
     const pane = wrapper.current?.getBoundingClientRect();
     if (!flow || !pane) return;
     const margin = 56;
     const from = flow.screenToFlowPosition({ x: pane.left + margin, y: pane.top + margin });
-    const to = flow.screenToFlowPosition({ x: pane.right - margin, y: pane.bottom - margin });
+    const to = flow.screenToFlowPosition({
+      x: pane.right - covered - margin,
+      y: pane.bottom - margin,
+    });
     service.arrangeNodes(categoryId, {
       x: from.x,
       y: from.y,
@@ -83,7 +99,12 @@ function useArrange(
     });
     // React Flow has the new positions one frame after the store has them.
     requestAnimationFrame(
-      () => void flow.fitView({ minZoom, maxZoom: flow.getZoom(), padding: 0.08 }),
+      () =>
+        void flow.fitView({
+          minZoom,
+          maxZoom: flow.getZoom(),
+          padding: { x: 0.08, y: 0.08, right: covered },
+        }),
     );
   };
 
@@ -205,6 +226,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const { menu, toast, rename, confirm } = useOverlays();
   const { workspace } = useServices();
   const { flow, wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
+  const covered = useCoveredWidth();
 
   /** Says what went, with a button that takes that deletion back. Call it right after the deletion. */
   const toastDeleted = (message: string) =>
@@ -299,7 +321,9 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
 
   const centre = (): Point | null => {
     const pane = wrapper.current?.getBoundingClientRect();
-    return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
+    return pane
+      ? { x: pane.left + (pane.width - covered) / 2, y: pane.top + pane.height / 2 }
+      : null;
   };
 
   const deleteItem = (item: FlowItem, label: string): MenuItem => ({
