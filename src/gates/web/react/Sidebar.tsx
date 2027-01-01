@@ -276,7 +276,7 @@ function LoginButton() {
       variant="ghost"
       className="justify-start"
       aria-haspopup="dialog"
-      onClick={() => popover(besideSidebar(), <LoginPanel />)}
+      onClick={(event) => popover(besideSidebar(event.currentTarget), <LoginPanel />)}
     >
       <CircleUserIcon aria-hidden="true" />
       {login.owner ? "Account" : "Log in"}
