@@ -31,7 +31,8 @@ import {
 import { DEFAULT_LIBRARY_NAME, EXAMPLE_LIBRARY_NAME, JOINED_LIBRARY_NAME } from "../specs";
 import { changes } from "./changes";
 import { copyOf, fileOf } from "./files";
-import { repair, textsOf, withoutLooseItems, withMerges } from "./nodes";
+import { textsOf, withoutLooseItems, withMerges } from "./nodes";
+import { repair } from "./repair";
 import { writeTheme } from "./themes";
 
 type ListEdit = (libraries: LibraryRefDTO[]) => LibraryRefDTO[];

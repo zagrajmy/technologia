@@ -500,7 +500,7 @@ describe("WorkspaceService", () => {
     expect(service.state().currentId).toBe("lib1");
   });
 
-  it("removes a loop that two peers close at the same moment", () => {
+  it("applies the repair in one unrecorded batch", () => {
     const { opened } = setupWorkspace();
     const fake = opened.get("lib1");
     const looped = category({ a: node(), b: node() }, [
@@ -514,6 +514,8 @@ describe("WorkspaceService", () => {
     });
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+    expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
+    expect(fake?.store.batch).not.toHaveBeenCalled();
   });
 
   it("writes nothing when the library breaks no rule", () => {
@@ -538,20 +540,6 @@ describe("WorkspaceService", () => {
     fake?.store.subscribe.mock.lastCall?.[0]();
     expect(fake?.writer.remove).not.toHaveBeenCalled();
     expect(service.state().library.categories.c1?.edges).toEqual(complete.edges);
-  });
-
-  it("keeps the links that only loop through a missing node", () => {
-    const { opened } = setupWorkspace();
-    const fake = opened.get("lib1");
-    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
-    const through = category({ a: node(), b: node() }, [
-      ["a", "x"],
-      ["x", "b"],
-      ["b", "a"],
-    ]);
-    fake?.store.read.mockReturnValue(library({ categories: { c1: through } }));
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.writer.remove).not.toHaveBeenCalled();
   });
 
   it("hides a link to a missing node named like a built-in property", () => {
@@ -1421,23 +1409,6 @@ describe("WorkspaceService", () => {
     field.redo();
     field.redo();
     expect(fake?.store.redo).toHaveBeenCalledOnce();
-  });
-
-  it("keeps the repair of a loop out of the history", () => {
-    const { opened } = setupWorkspace();
-    const fake = opened.get("lib1");
-    const looped = category({ a: node(), b: node() }, [
-      ["a", "b"],
-      ["b", "a"],
-    ]);
-    fake?.store.read.mockReturnValue(library({ categories: { c1: looped } }));
-    fake?.writer.remove.mockImplementation(() => {
-      const kept = category({ a: node(), b: node() }, [["a", "b"]]);
-      fake.store.read.mockReturnValue(library({ categories: { c1: kept } }));
-    });
-    fake?.store.subscribe.mock.lastCall?.[0]();
-    expect(fake?.store.batchUnrecorded).toHaveBeenCalledOnce();
-    expect(fake?.store.batch).not.toHaveBeenCalled();
   });
 
   it("makes an import one step of the history", async () => {

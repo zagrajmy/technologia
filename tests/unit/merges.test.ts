@@ -2,15 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO } from "../../src/pacts/library";
 
+import { detachReferences, settleMerges, withMerges } from "../../src/mills/nodes";
 import {
-  detachReferences,
   referenceRepairs,
   repair,
   replaceWithOriginals,
-  settleMerges,
-  withMerges,
   withRestored,
-} from "../../src/mills/nodes";
+} from "../../src/mills/repair";
 import { category, fakeWriter, library, named, node, reference } from "./helpers";
 
 const labelled = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true as const]));
@@ -552,6 +550,16 @@ describe("repair", () => {
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
   });
 
+  it("keeps the links that only loop through a missing node", () => {
+    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
+    const through = category({ a: node(), b: node() }, [
+      ["a", "x"],
+      ["x", "b"],
+      ["b", "a"],
+    ]);
+    expect(repair({ c1: through })).toBeNull();
+  });
+
   it("removes a link that ends on a reference after a merge on another peer", () => {
     const merged = category(
       { skill: node(), spell: node(), copy: reference("c1", "skill"), other: node() },
@@ -578,14 +586,6 @@ describe("repair", () => {
     const w = runRepair({
       c1: category({ a: reference("c2", "b"), c: node() }, [["c", "a"]]),
       c2: category({ b: reference("c1", "a") }),
-    });
-    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
-  });
-
-  it("turns the least reference of a ring back into a node", () => {
-    const w = runRepair({
-      c1: category({ a: reference("c2", "b"), self: node() }),
-      c2: category({ b: reference("c1", "a"), tail: reference("c1", "a") }),
     });
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
   });
