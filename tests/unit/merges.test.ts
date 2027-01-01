@@ -47,6 +47,24 @@ describe("withMerges", () => {
     expect(withMerges(line)).toBe(view);
   });
 
+  it("walks a chain of thousands of references once", { timeout: 1000 }, () => {
+    const length = 4000;
+    const steps = Array.from({ length }, (_, i) => [
+      `c${i}`,
+      category({ r: reference(`c${i + 1}`, i + 1 < length ? "r" : "end") }),
+    ]);
+    const view = withMerges(
+      library({
+        categories: { ...Object.fromEntries(steps), [`c${length}`]: category({ end: node() }) },
+      }),
+    );
+
+    const end = { categoryId: `c${length}`, nodeId: "end" };
+    for (const at of ["c0", "c1999", "c3999"]) {
+      expect(view.categories[at]?.nodes.r).toMatchObject({ ref: end });
+    }
+  });
+
   it("adds none that the original holds or a merge took, and keeps the repeats of one node", () => {
     const view = withMerges(
       library({

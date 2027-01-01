@@ -141,19 +141,32 @@ export function nodeAt(
 /**
  * The node at the end of the references that start at a node: that node itself
  * when it is no reference. Null for a ring and for a lost original.
+ * Every reference on one walk has the same end, so `ends` takes the end of
+ * each one, and a later walk stops at the first reference that `ends` holds.
  */
-function chain(categories: LibraryDTO["categories"], categoryId: Id, nodeId: Id): OriginDTO | null {
+function chain(
+  categories: LibraryDTO["categories"],
+  categoryId: Id,
+  nodeId: Id,
+  ends?: Map<string, OriginDTO | null>,
+): OriginDTO | null {
   const walked = new Set<string>();
   let at: NodeRefDTO = { categoryId, nodeId };
   let node = nodeAt(categories, categoryId, nodeId);
+  let known: OriginDTO | null | undefined;
   while (node && "ref" in node) {
     const key = placeKey(at);
-    if (walked.has(key)) return null;
+    known = walked.has(key) ? null : ends?.get(key);
+    if (known !== undefined) break;
     walked.add(key);
     at = node.ref;
     node = nodeAt(categories, at.categoryId, at.nodeId);
   }
-  return node ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
+  const reached =
+    node && !("ref" in node) ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
+  const end = known ?? reached;
+  for (const key of walked) ends?.set(key, end);
+  return end;
 }
 
 /** The texts of one category, by id. */
@@ -234,10 +247,11 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
       { ...category, nodes: { ...category.nodes } },
     ]),
   );
+  const ends = new Map<string, OriginDTO | null>();
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (!("ref" in node)) continue;
-      const end = chain(library.categories, categoryId, nodeId);
+      const end = chain(library.categories, categoryId, nodeId, ends);
       if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
       const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
       category.nodes[nodeId] = { ...node, ref };
