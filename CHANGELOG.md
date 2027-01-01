@@ -77,6 +77,8 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- **Copy link** shows a message when the browser refuses to copy the link.
+  Before, nothing changed on the screen.
 
 ### Security
 

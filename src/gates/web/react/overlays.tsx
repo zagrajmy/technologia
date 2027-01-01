@@ -1,5 +1,4 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
-import { CheckIcon } from "lucide-react";
 import {
   createContext,
   use,
@@ -13,6 +12,7 @@ import {
   type RefObject,
 } from "react";
 
+import { CheckMark } from "./CheckMark";
 import { Button } from "./ui/button";
 
 export interface MenuItem {
@@ -285,9 +285,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
             item.onSelect();
           }}
         >
-          <span className="check" aria-hidden="true">
-            {item.checked && <CheckIcon className="size-4" />}
-          </span>
+          <CheckMark checked={item.checked} />
           {item.label}
         </button>
       ))}
