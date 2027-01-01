@@ -83,9 +83,9 @@ docker run -p 8080:8080 \
 The service makes its tables in the database when it starts. The image sets
 `PROXY_HOPS` to 2, for Caddy and one proxy in front of it. The signaling
 server reads the same setting. Change it if more proxies stand in front of
-the image. Each proxy must trust the one before it,
-or it drops the forwarded address, and then all browsers share one sign-up
-limit.
+the image. Each proxy must trust the one before it, or it drops the forwarded
+address, and then all browsers share the limits of the save service and the
+connection limits of the signaling server.
 
 Caddy sends four security headers with every answer. They forbid a frame on
 another site, keep the browser on HTTPS, forbid a guessed content type, and

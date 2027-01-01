@@ -4,8 +4,9 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { get } from "node:http";
-import { Socket } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { env, execPath } from "node:process";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import * as z from "zod";
@@ -47,10 +48,13 @@ const ROOMS = 32;
 const MESSAGES_PER_MINUTE = 300;
 const CONNECTIONS = 200;
 const NEW_CONNECTIONS_PER_MINUTE = 400;
+// Enough that some resets arrive while the server still writes its refusal.
+const DROPS = 3000;
 
 const TOO_LARGE = 1009;
 const REFUSED = 1008;
 const TOO_MANY = 429;
+const ACCEPTED = 101;
 
 const bound = z.object({ address: z.string(), port: z.number() });
 const closed = z.object({ code: z.number() });
@@ -88,9 +92,12 @@ async function connect(port: number): Promise<WebSocket> {
 /**
  * Asks for a WebSocket as a browser behind proxies does. `forwarded` is the
  * header in which each proxy adds the address that it heard from. Resolves
- * with the open connection, or with the status of the refusal.
+ * with the status of the answer and the socket that carried it.
  */
-async function dial(port: number, forwarded: string): Promise<Socket | number | undefined> {
+async function dial(
+  port: number,
+  forwarded: string,
+): Promise<{ status: number | undefined; socket: Socket }> {
   const request = get({
     port,
     host: "127.0.0.1",
@@ -103,14 +110,19 @@ async function dial(port: number, forwarded: string): Promise<Socket | number | 
     },
   });
   return new Promise((resolve) => {
-    request.on("upgrade", (_, socket) => resolve(socket.resume()));
-    request.on("response", (response) => resolve(response.resume().statusCode));
+    request.on("upgrade", (response, socket) => {
+      resolve({ status: response.statusCode, socket: socket.resume() });
+    });
+    request.on("response", (response) => {
+      resolve({ status: response.resume().statusCode, socket: response.socket });
+    });
   });
 }
 
+/** The socket of a connection that the server must accept. */
 async function open(port: number, forwarded: string): Promise<Socket> {
-  const socket = await dial(port, forwarded);
-  if (!(socket instanceof Socket)) throw new Error(`The server refused with status ${socket}.`);
+  const { status, socket } = await dial(port, forwarded);
+  expect(status).toBe(ACCEPTED);
   return socket;
 }
 
@@ -121,10 +133,20 @@ async function openAndClose(port: number, forwarded: string, count: number): Pro
   await openAndClose(port, forwarded, count - 1);
 }
 
-/** Resolves with "open", and leaves the connection open, or with the status of the refusal. */
-async function outcome(port: number, forwarded: string): Promise<number | string | undefined> {
-  const socket = await dial(port, forwarded);
-  return socket instanceof Socket ? "open" : socket;
+/** Asks for a WebSocket `count` times, and resets each connection without reading the answer. */
+async function askAndReset(child: ChildProcess, port: number, count: number): Promise<void> {
+  if (count === 0 || child.exitCode !== null) return;
+  const socket = createConnection(port, "127.0.0.1");
+  socket.on("error", () => {});
+  socket.write(
+    "GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+      "X-Forwarded-For: 10.0.0.1\r\n\r\n",
+    () => socket.resetAndDestroy(),
+  );
+  await once(socket, "close").catch(() => {});
+  // A pause lets the server keep up, so that the resets meet its writes.
+  if (count % 50 === 0) await setTimeout(5);
+  await askAndReset(child, port, count - 1);
 }
 
 /** The messages that the server sent to a connection, other than its answers to a ping. */
@@ -319,12 +341,12 @@ it("refuses a connection above the limit of one address, and keeps the other con
     Array.from({ length: CONNECTIONS }, (_, index) => open(port, `10.9.9.${index}, 10.0.0.1`)),
   );
 
-  expect(await outcome(port, "10.0.0.1")).toBe(TOO_MANY);
+  expect((await dial(port, "10.0.0.1")).status).toBe(TOO_MANY);
 
-  expect(await outcome(port, "10.0.0.2")).toBe("open");
+  expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
   expect(held.filter((socket) => socket.destroyed)).toHaveLength(0);
   held[0]?.destroy();
-  await expect.poll(() => outcome(port, "10.0.0.1")).toBe("open");
+  await expect.poll(async () => (await dial(port, "10.0.0.1")).status).toBe(ACCEPTED);
 });
 
 it("takes the address of the socket when no number of proxies is set", async () => {
@@ -333,29 +355,42 @@ it("takes the address of the socket when no number of proxies is set", async () 
     Array.from({ length: CONNECTIONS }, (_, index) => open(port, `10.0.0.${index}`)),
   );
 
-  expect(await outcome(port, "10.0.1.1")).toBe(TOO_MANY);
+  expect((await dial(port, "10.0.1.1")).status).toBe(TOO_MANY);
 });
 
 it("refuses the new connections of one address above the limit in a minute", async () => {
   const { port, child } = await listen("1");
   await openAndClose(port, "10.0.0.1", NEW_CONNECTIONS_PER_MINUTE);
 
-  expect(await outcome(port, "10.0.0.1")).toBe(TOO_MANY);
-  expect(await outcome(port, "10.0.0.2")).toBe("open");
+  expect((await dial(port, "10.0.0.1")).status).toBe(TOO_MANY);
+  expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
 
   await probed(child, "nextMinute");
-  expect(await outcome(port, "10.0.0.1")).toBe("open");
+  expect((await dial(port, "10.0.0.1")).status).toBe(ACCEPTED);
 });
 
 it("does not count a refused connection as a new one", async () => {
   const { port } = await listen("1");
   const held = await Promise.all(Array.from({ length: CONNECTIONS }, () => open(port, "10.0.0.1")));
   const refused = await Promise.all(
-    Array.from({ length: NEW_CONNECTIONS_PER_MINUTE }, () => outcome(port, "10.0.0.1")),
+    Array.from(
+      { length: NEW_CONNECTIONS_PER_MINUTE },
+      async () => (await dial(port, "10.0.0.1")).status,
+    ),
   );
   expect(new Set(refused)).toEqual(new Set([TOO_MANY]));
 
   held[0]?.destroy();
 
-  await expect.poll(() => outcome(port, "10.0.0.1")).toBe("open");
+  await expect.poll(async () => (await dial(port, "10.0.0.1")).status).toBe(ACCEPTED);
+});
+
+it("keeps running when a refused visitor resets the connection", async () => {
+  const { port, child } = await listen("1");
+  await Promise.all(Array.from({ length: CONNECTIONS }, () => open(port, "10.0.0.1")));
+
+  await askAndReset(child, port, DROPS);
+
+  expect(child.exitCode).toBeNull();
+  expect((await dial(port, "10.0.0.2")).status).toBe(ACCEPTED);
 });
