@@ -3,7 +3,13 @@ import { expect, it, vi } from "vitest";
 import type { SignalingConnectionProtocol } from "../../src/pacts/signaling";
 
 import { SignalingService } from "../../src/mills/signaling";
-import { SIGNALING_MESSAGES_PER_MINUTE, SIGNALING_ROOMS_PER_CONNECTION } from "../../src/specs";
+import { TooManyRequestsError } from "../../src/pacts/common";
+import {
+  SIGNALING_CONNECTIONS_PER_ADDRESS,
+  SIGNALING_MESSAGES_PER_MINUTE,
+  SIGNALING_NEW_CONNECTIONS_PER_MINUTE,
+  SIGNALING_ROOMS_PER_CONNECTION,
+} from "../../src/specs";
 
 const PING = '{"type":"ping"}';
 const PONG = '{"type":"pong"}';
@@ -21,7 +27,7 @@ function setup() {
     const browser: Browser = {
       received: [],
       refusals: 0,
-      connection: service.connect({
+      connection: service.connect("192.0.2.1", {
         send: (message) => browser.received.push(message),
         refuse: () => {
           browser.refusals += 1;
@@ -30,7 +36,7 @@ function setup() {
     };
     return browser;
   };
-  return { clock, connect };
+  return { clock, connect, service };
 }
 
 const names = (count: number, first = 0): string[] =>
@@ -255,7 +261,7 @@ it("starts the count of messages again when the minute ends, and not before", ()
 
 it("reads the clock of this machine when it gets none", () => {
   const browser: string[] = [];
-  const connection = new SignalingService().connect({
+  const connection = new SignalingService().connect("192.0.2.1", {
     send: (message) => browser.push(message),
     refuse: () => {},
   });
@@ -263,4 +269,65 @@ it("reads the clock of this machine when it gets none", () => {
   connection.receive(PING);
 
   expect(browser).toEqual([PONG]);
+});
+
+it("admits an address again only when one of its open connections ends", () => {
+  const { service } = setup();
+  const silent = { send: () => {}, refuse: () => {} };
+  const held = Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () => {
+    service.admit("198.51.100.1");
+    return service.connect("198.51.100.1", silent);
+  });
+  const full = () => service.admit("198.51.100.1");
+
+  expect(full).toThrow(TooManyRequestsError);
+  expect(full).toThrow("Too many connections from this network address.");
+  expect(() => service.admit("198.51.100.2")).not.toThrow();
+  held[0]?.leave();
+  expect(full).not.toThrow();
+  service.connect("198.51.100.1", silent);
+  expect(full).toThrow(TooManyRequestsError);
+});
+
+it("limits the tries of one address in a minute", () => {
+  const { service, clock } = setup();
+  for (let tried = 0; tried < SIGNALING_NEW_CONNECTIONS_PER_MINUTE; tried += 1) {
+    service.admit("198.51.100.1");
+  }
+
+  expect(() => service.admit("198.51.100.1")).toThrow(
+    "Too many connections from this network address.",
+  );
+  expect(() => service.admit("198.51.100.2")).not.toThrow();
+  clock.now = new Date("2027-01-01T12:01:00Z");
+  expect(() => service.admit("198.51.100.1")).not.toThrow();
+});
+
+it("does not count a try that the open connections refuse", () => {
+  const { service } = setup();
+  const silent = { send: () => {}, refuse: () => {} };
+  const held = Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () =>
+    service.connect("198.51.100.1", silent),
+  );
+  for (let tried = 0; tried < SIGNALING_NEW_CONNECTIONS_PER_MINUTE; tried += 1) {
+    expect(() => service.admit("198.51.100.1")).toThrow(TooManyRequestsError);
+  }
+
+  held[0]?.leave();
+
+  expect(() => service.admit("198.51.100.1")).not.toThrow();
+});
+
+it("admits the whole limit again after every connection of an address ended", () => {
+  const { service } = setup();
+  const silent = { send: () => {}, refuse: () => {} };
+  const fill = () =>
+    Array.from({ length: SIGNALING_CONNECTIONS_PER_ADDRESS }, () =>
+      service.connect("198.51.100.1", silent),
+    );
+
+  for (const connection of fill()) connection.leave();
+  fill();
+
+  expect(() => service.admit("198.51.100.1")).toThrow(TooManyRequestsError);
 });

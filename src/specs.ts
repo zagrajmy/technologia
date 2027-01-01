@@ -140,6 +140,16 @@ export const SIGNALING_MESSAGE_BYTES = 64 * 1024;
 export const SIGNALING_ROOMS_PER_CONNECTION = 32;
 /** How many messages one connection may send to the signaling server in a minute. */
 export const SIGNALING_MESSAGES_PER_MINUTE = 300;
+/**
+ * How many connections to the signaling server one network address may hold open. A tab holds one,
+ * so an office of 30 people with 3 tabs each holds 90 behind one address.
+ */
+export const SIGNALING_CONNECTIONS_PER_ADDRESS = 200;
+/**
+ * How many connections one network address may open in a minute. It leaves room for every tab of an
+ * address to connect again twice, as after a restart of the server.
+ */
+export const SIGNALING_NEW_CONNECTIONS_PER_MINUTE = 400;
 
 /** How many steps the history of a library keeps for undo. */
 export const HISTORY_STEPS = 100;

@@ -4,7 +4,14 @@ import type {
   SignalingServiceProtocol,
 } from "../pacts/signaling";
 
-import { SIGNALING_MESSAGES_PER_MINUTE, SIGNALING_ROOMS_PER_CONNECTION } from "../specs";
+import { TooManyRequestsError } from "../pacts/common";
+import {
+  SIGNALING_CONNECTIONS_PER_ADDRESS,
+  SIGNALING_MESSAGES_PER_MINUTE,
+  SIGNALING_NEW_CONNECTIONS_PER_MINUTE,
+  SIGNALING_ROOMS_PER_CONNECTION,
+} from "../specs";
+import { MinuteCount } from "./addresses";
 
 // A room name is any string of the browser, and a browser may name a room with any JSON value
 // when it leaves or publishes. Such a name finds no room.
@@ -12,21 +19,47 @@ type Rooms = Map<unknown, Set<SignalingPeerProtocol>>;
 
 const PONG = JSON.stringify({ type: "pong" });
 const MINUTE = 60_000;
+const TOO_MANY_CONNECTIONS = "Too many connections from this network address.";
 
 /**
  * Passes the messages of the y-webrtc signaling protocol between the browsers of a room. It keeps
- * the rooms in memory only, and a room only while a browser is in it.
+ * the rooms in memory only, and a room only while a browser is in it. It limits the connections of
+ * each network address.
  */
 export class SignalingService implements SignalingServiceProtocol {
   readonly #rooms: Rooms = new Map();
   readonly #now: () => Date;
+  /** The number of open connections of each address that has one. */
+  readonly #open = new Map<string, number>();
+  readonly #newConnections = new MinuteCount(
+    SIGNALING_NEW_CONNECTIONS_PER_MINUTE,
+    TOO_MANY_CONNECTIONS,
+  );
 
   constructor(now: () => Date = () => new Date()) {
     this.#now = now;
   }
 
-  connect(peer: SignalingPeerProtocol): SignalingConnectionProtocol {
-    return new SignalingConnection(this.#rooms, peer, this.#now);
+  admit(address: string): void {
+    if (this.#openOf(address) >= SIGNALING_CONNECTIONS_PER_ADDRESS) {
+      throw new TooManyRequestsError(TOO_MANY_CONNECTIONS);
+    }
+    this.#newConnections.count(address, this.#now());
+  }
+
+  connect(address: string, peer: SignalingPeerProtocol): SignalingConnectionProtocol {
+    this.#open.set(address, this.#openOf(address) + 1);
+    return new SignalingConnection(this.#rooms, peer, this.#now, () => this.#close(address));
+  }
+
+  #openOf(address: string): number {
+    return this.#open.get(address) ?? 0;
+  }
+
+  #close(address: string): void {
+    const open = this.#openOf(address) - 1;
+    if (open > 0) this.#open.set(address, open);
+    else this.#open.delete(address);
   }
 }
 
@@ -35,13 +68,15 @@ class SignalingConnection implements SignalingConnectionProtocol {
   readonly #peer: SignalingPeerProtocol;
   readonly #now: () => Date;
   readonly #joined = new Set<unknown>();
+  readonly #closed: () => void;
   #messages = 0;
   #minuteEnd = 0;
 
-  constructor(rooms: Rooms, peer: SignalingPeerProtocol, now: () => Date) {
+  constructor(rooms: Rooms, peer: SignalingPeerProtocol, now: () => Date, closed: () => void) {
     this.#rooms = rooms;
     this.#peer = peer;
     this.#now = now;
+    this.#closed = closed;
   }
 
   receive(message: string): void {
@@ -75,6 +110,7 @@ class SignalingConnection implements SignalingConnectionProtocol {
 
   leave(): void {
     for (const name of this.#joined) this.#leave(name);
+    this.#closed();
   }
 
   /** Counts one message. True when the connection sent more than the limit in the minute that runs. */
