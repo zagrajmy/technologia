@@ -1,4 +1,12 @@
-import { ChevronDownIcon, EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  CircleUserIcon,
+  EllipsisIcon,
+  PlusIcon,
+  Redo2Icon,
+  SearchIcon,
+  Undo2Icon,
+} from "lucide-react";
 import {
   useEffect,
   useState,
@@ -19,7 +27,8 @@ import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
-import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { below, besideSidebar, useOverlays, type Point, type RenameKey } from "./overlays";
+import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { LoginActions } from "./signup";
@@ -48,32 +57,39 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   text: false,
 };
 
-/** What a page puts in the sidebar around the list of categories. */
-export interface SidebarParts {
+/** What a page puts in the sidebar around the list of categories, and in the bar over the canvas. */
+export interface PageParts {
   /** Shown under the app name. */
   header: ReactNode;
   /** One category of the list. */
   Row: ComponentType<{ categoryId: Id; category: CategoryDTO }>;
   /** Shown above "About". */
   footer: ReactNode;
+  /** The controls at the end of the bar over the canvas. */
+  bar: ReactNode;
 }
 
-/** The sidebar of the page that changes the open library. */
-export const EDITOR_SIDEBAR: SidebarParts = {
-  header: (
+/** The parts of the page that changes the open library. */
+export const EDITOR_PARTS: PageParts = {
+  header: <LibraryButton />,
+  Row: CategoryItem,
+  footer: (
     <>
-      <LibraryButton />
-      <ShareButton />
+      <NewCategoryButton />
       <LoginButton />
-      <HistoryButtons />
-      <CommandsButton>Search and actions</CommandsButton>
     </>
   ),
-  Row: CategoryItem,
-  footer: <NewCategoryButton />,
+  bar: (
+    <>
+      <CommandsButton label="Search and actions" />
+      <HistoryButtons />
+      <SaveState />
+      <ShareButton />
+    </>
+  ),
 };
 
-export function Sidebar({ header, Row, footer }: SidebarParts) {
+export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
   const { library } = useCanvas();
   const { view } = useView();
   const { commandsOpen } = useCommands();
@@ -145,16 +161,19 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
 }
 
 /** Opens the menu that holds the search, and the actions of the page. */
-export function CommandsButton({ children }: { children: ReactNode }) {
+export function CommandsButton({ label }: { label: string }) {
   const { openCommands } = useCommands();
+  // A phone has no room for the field and no keyboard for the shortcut.
   return (
     <Button
       variant="outline"
-      className="justify-between text-muted-foreground"
+      className="max-md:size-8 max-md:px-0 md:w-56 md:max-w-full md:justify-between md:text-muted-foreground"
+      aria-label={label}
       onClick={openCommands}
     >
-      {children}
-      <kbd className="font-sans text-xs">Ctrl K</kbd>
+      <SearchIcon aria-hidden="true" className="md:hidden" />
+      <span className="max-md:hidden">{label}</span>
+      <kbd className="font-sans text-xs max-md:hidden">Ctrl K</kbd>
     </Button>
   );
 }
@@ -164,26 +183,28 @@ function HistoryButtons() {
   const { workspace } = useServices();
   const { history } = useWorkspace();
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <>
       <Button
         variant="outline"
-        className="justify-between"
+        size="icon"
+        aria-label="Undo"
+        title="Undo"
         disabled={!history.undo}
         onClick={() => workspace.undo()}
       >
-        Undo
-        <Undo2Icon aria-hidden="true" className="size-4" />
+        <Undo2Icon aria-hidden="true" />
       </Button>
       <Button
         variant="outline"
-        className="justify-between"
+        size="icon"
+        aria-label="Redo"
+        title="Redo"
         disabled={!history.redo}
         onClick={() => workspace.redo()}
       >
-        Redo
-        <Redo2Icon aria-hidden="true" className="size-4" />
+        <Redo2Icon aria-hidden="true" />
       </Button>
-    </div>
+    </>
   );
 }
 
@@ -321,7 +342,6 @@ function ShareButton() {
   return (
     <Button
       variant={share ? "highlighter" : "outline"}
-      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}
@@ -329,27 +349,58 @@ function ShareButton() {
   );
 }
 
+const SHARE_TABS = [
+  { id: "together", label: "Edit together" },
+  { id: "view", label: "View link" },
+] as const;
+
+/** The two ways to share, one tab each. With no save service the panel has no view link and no tabs. */
 function SharePanel() {
+  const hasViewLinks = useLogin() !== null;
+  const [tab, setTab] = useState<(typeof SHARE_TABS)[number]["id"]>("together");
+
+  return (
+    <div className="panel">
+      {hasViewLinks && (
+        <div className="tabs" role="tablist" aria-label="Ways to share">
+          {SHARE_TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "together" ? <ShareTogether /> : <OpenLibraryViewLink />}
+    </div>
+  );
+}
+
+function ShareTogether() {
   const { workspace } = useServices();
   const { share } = useWorkspace();
 
   if (!share) {
     return (
-      <div className="panel">
+      <>
         <h2>Work on this library together</h2>
         <p>
           You get an invite link. Everyone who opens it sees the whole library and can change it.
           The link works while you keep this page open.
         </p>
         <Button onClick={() => workspace.share()}>Make an invite link</Button>
-        <OpenLibraryViewLink />
-      </div>
+      </>
     );
   }
 
   const link = buildShareLink(appAddress(), share.ticket);
   return (
-    <div className="panel">
+    <>
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
@@ -359,8 +410,40 @@ function SharePanel() {
         </Button>
       </CopyLink>
       <p>Each time you start sharing, you get a new invite link.</p>
-      <OpenLibraryViewLink />
-    </div>
+    </>
+  );
+}
+
+/**
+ * Where the open library is kept, and the button that saves it online. Absent
+ * while no save service answers.
+ */
+function SaveState() {
+  const login = useLogin();
+  const { libraries, currentId } = useWorkspace();
+  const save = useSaveOnline();
+  if (!login) return null;
+
+  const hasOnlineCopy =
+    login.owner !== null && libraries.some((ref) => ref.id === currentId && ref.revision);
+  return (
+    <>
+      <span
+        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground max-md:hidden"
+        title={
+          hasOnlineCopy
+            ? "This browser keeps the library, and the save service keeps a copy."
+            : "Only this browser keeps the library."
+        }
+      >
+        {hasOnlineCopy ? "Has an online copy" : "On this device"}
+      </span>
+      {login.owner && (
+        <Button variant="outline" onClick={() => void save()}>
+          Save online
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -372,11 +455,13 @@ function LoginButton() {
   if (!login) return null;
   return (
     <Button
-      variant="outline"
-      className="justify-between"
-      onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
+      variant="ghost"
+      className="justify-start"
+      aria-haspopup="dialog"
+      onClick={() => popover(besideSidebar(), <LoginPanel />)}
     >
-      {login.owner ? "Logged in" : "Log in"}
+      <CircleUserIcon aria-hidden="true" />
+      {login.owner ? "Account" : "Log in"}
     </Button>
   );
 }
@@ -391,12 +476,13 @@ function LoginPanel() {
   if (owner) {
     return (
       <div className="panel">
-        <h2>You are logged in</h2>
-        <p>Your passkey logs you in on every device that holds it.</p>
+        <div className="row">
+          <h2>Account</h2>
+          <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
+            Log out
+          </Button>
+        </div>
         <OwnerAccess key={owner.id} busy={busy} act={act} />
-        <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
-          Log out
-        </Button>
       </div>
     );
   }

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
-- An owner can take a public nickname under **Logged in**. The page of a view
+- An owner can take a public nickname under **Account**. The page of a view
   link shows it as the curator. The app suggests a random nickname.
 - An owner whom the person who runs the service allows can give a view link a
   name. The library then also opens at `<site>/l/<nickname>/<name>`, and the
@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning].
 - The command menu lists the actions of a selected text: **Edit text**, the
   change between a heading and a note, and **Delete text**. Click a text to
   select it. A new heading or note starts selected.
-- **Log out every other browser** under **Logged in** ends every login of an
-  owner except the one in use.
+- **Log them out** beside **Other browsers**, under **Account**, ends the
+  logins of an owner in every other browser.
 
 ### Changed
 
@@ -43,11 +43,44 @@ and this project adheres to [Semantic Versioning].
   copy**, and the library menu shows **Online copies…**. The line between two
   nodes is a **line**, so a link is always an address. The link of the
   **Share** panel is an **invite link**. A passkey has a name, not a label.
-  **Copy to this device** replaces **Copy to my libraries**. A copy that a
+  **Copy to this device** replaces **Copy to my libraries**, and
+  **Account** replaces **Logged in**. A copy that a
   load or a view link adds is named "(copy)", not "(saved copy)".
 - The interface uses five text sizes, three corner radii and one spacing
   scale. Every action button has the same look, and the buttons that remove
   something are red. Small icons replace the text characters in the menus.
+- A bar over the canvas names the open category and holds **Add**,
+  **Arrange**, **Search and actions**, undo, redo and **Share**. The sidebar
+  keeps the library menu, the login and the categories. **Add** lists what the
+  right-click menu of the canvas adds, so a touch screen can add a reference,
+  a heading and a note. **Arrange** replaces **Arrange to fit**.
+- The labels of the library stand on the canvas, at its bottom edge. The
+  right bar opens only while a node is selected, and its heading **Labels**
+  replaces **Marked as**.
+- The library menu has two groups: the libraries, then the actions of the
+  open library. Undo and redo left it for the bar over the canvas.
+- The menu of a node has one entry for the labels, **Labels…**, and one
+  entry for a merge, **Merge with a duplicate…**. The node you start from
+  stays the original, and the app asks before it merges.
+- The right-click menu of the canvas holds only what it adds. **Arrange** and
+  **New category** left it.
+- The command menu opens on five actions. It lists every action when you
+  type.
+- A message after you delete a node, a text or a line has an **Undo**
+  button. Messages now show at the top of the page.
+- The **Share** panel has two tabs, **Edit together** and **View link**.
+- The bar over the canvas says where the open library is kept, **On this
+  device** or **Has an online copy**, and holds **Save online**, which left
+  the library menu.
+- **Log in** and **Account** stand at the foot of the sidebar. **Account**
+  replaces **Logged in**. Its panel shows each setting as one row with its
+  button, and **Log out** stands at the top.
+- A panel that grows after it opens stays inside the page.
+- On a touch screen each button is at least 44 pixels wide and tall, and the
+  dots of a node take a touch around them. On a phone a category opens at a
+  zoom that keeps the names of the nodes readable, on the middle of a large
+  tree, and the search is one button in the bar. The bar of a phone leaves out
+  **On this device** and **Has an online copy**.
 
 ### Fixed
 

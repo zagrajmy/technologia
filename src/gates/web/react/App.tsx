@@ -12,7 +12,7 @@ import { historyMove } from "./history";
 import { LibraryView } from "./LibraryView";
 import { OverlaysProvider, useOverlays } from "./overlays";
 import { useOpenLibrary, useServices, useWorkspace } from "./services";
-import { EDITOR_SIDEBAR } from "./Sidebar";
+import { EDITOR_PARTS } from "./Sidebar";
 import { Viewed } from "./Viewed";
 
 export function App() {
@@ -95,7 +95,7 @@ function Library() {
     <>
       <HistoryKeys />
       {/* A new key drops the view of the library that was open before. */}
-      <LibraryView key={currentId} canvas={canvas} sidebar={EDITOR_SIDEBAR} />
+      <LibraryView key={currentId} canvas={canvas} parts={EDITOR_PARTS} />
     </>
   );
 }

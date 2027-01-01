@@ -23,8 +23,9 @@ type Found =
   | { kind: "saved"; library: LinkedLibrary };
 
 /**
- * The view link of the open library, for the share panel: logs in, saves the
- * library, and turns the link on and off. Absent while no save service answers.
+ * The view link of the open library, for its tab of the share panel: logs in,
+ * saves the library, and turns the link on and off. Absent while no save
+ * service answers.
  */
 export function OpenLibraryViewLink() {
   const { currentId } = useWorkspace();
@@ -111,13 +112,7 @@ function ViewLinkOfLibrary() {
       break;
   }
 
-  return (
-    <>
-      <hr />
-      <h2>View link</h2>
-      {body}
-    </>
-  );
+  return body;
 }
 
 const VIEW_LINK =
@@ -208,7 +203,7 @@ function ViewLinkName({
   // An owner who lost the right can still take a name away.
   if (!access || (!access.namesViewLinks && viewName === null)) return null;
   if (access.nickname === null) {
-    return <p>To give this link a name, first choose a nickname under “Logged in”.</p>;
+    return <p>To give this link a name, first choose a nickname under “Account”.</p>;
   }
   if (!library || library.viewToken === null) {
     return (

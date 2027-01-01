@@ -104,9 +104,9 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
           service.updateNode(categoryId, nodeId, { description: event.target.value })
         }
       />
-      <h3>Marked as</h3>
+      <h3>Labels</h3>
       {labels.length === 0 ? (
-        <p className="side-hint">No labels yet. Add one above.</p>
+        <p className="side-hint">No labels yet. Add one with “+ Label” on the canvas.</p>
       ) : (
         <div className="chips">
           {labels.map(([labelId, label]) => (
@@ -161,7 +161,7 @@ function Marks({ marks }: { marks: [Id, LabelDTO][] }) {
   if (marks.length === 0) return null;
   return (
     <>
-      <h3>Marked as</h3>
+      <h3>Labels</h3>
       <ul className="legend-list">
         {marks.map(([labelId, label]) => (
           <li key={labelId} className="chip">

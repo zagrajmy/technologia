@@ -168,6 +168,8 @@ input.editing {
 .layer {
   position: fixed;
   inset: auto;
+  /* A long menu or panel scrolls inside the page. */
+  max-height: calc(100svh - 16px);
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
@@ -222,6 +224,44 @@ input.editing {
   border-top: 1px solid var(--line);
 }
 
+.menu-title {
+  padding: 8px 12px 4px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-group:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.tabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  margin-bottom: -1px;
+  padding: 4px 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--faint);
+}
+
+.tabs button[aria-selected="true"] {
+  border-bottom-color: var(--blue);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .check {
   flex: none;
   align-self: center;
@@ -236,6 +276,32 @@ input.editing {
   gap: 12px;
   width: 300px;
   padding: 16px;
+}
+
+/* A text, then its buttons. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* One setting of the account, below the line that divides it from what comes before. */
+.setting {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.setting,
+.passkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .panel p {
@@ -420,10 +486,14 @@ input.editing {
   color: var(--faint);
 }
 
+/* At the top, so it does not cover the labels at the bottom edge of the canvas. */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  top: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   translate: -50%;
   max-width: min(560px, 90vw);
   padding: 8px 16px;
@@ -432,6 +502,12 @@ input.editing {
   color: var(--sheet);
   box-shadow: var(--shadow);
   white-space: pre-wrap;
+}
+
+.toast .toast-action {
+  border-color: currentcolor;
+  padding: 0 8px;
+  font-weight: 600;
 }
 
 /* Labels */
@@ -499,6 +575,28 @@ button.chip:where(:hover) {
   align-items: center;
 }
 
+/* The labels stand on the canvas, in one strip at its bottom edge, between the zoom buttons and the corner. */
+.legend-card {
+  width: max-content;
+  max-width: calc(100% - 160px);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.legend-card .legend {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.legend-card .legend-note {
+  flex-basis: 100%;
+}
+
 .legend-note,
 .side-hint {
   font-size: var(--text-sm);
@@ -523,8 +621,6 @@ button.chip:where(:hover) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
 }
 
 .node-title {
@@ -602,7 +698,7 @@ button.chip:where(:hover) {
 
 .swatches {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -887,18 +983,6 @@ button.chip:where(:hover) {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--blue) 60%, transparent));
 }
 
-.canvas-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* A touch screen has no double click and no right click. */
-@media (hover: hover) and (not (any-pointer: coarse)) {
-  .touch-only {
-    display: none;
-  }
-}
-
 .board-heading,
 .canvas-text.heading {
   font-size: 1.8rem;
@@ -946,6 +1030,33 @@ input.canvas-text.editing {
   font-size: var(--text-base);
   text-align: center;
   color: var(--link);
+}
+
+/* A finger needs a target of 44 pixels. */
+@media (pointer: coarse) {
+  /* A button inside a node must not make the node taller. */
+  button:not(.react-flow__node *) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .swatches {
+    flex-wrap: wrap;
+  }
+
+  /* The dot keeps its size. The area around it takes the touch, and grows away from the node: a finger drags the node by its middle. */
+  .react-flow__handle::after {
+    content: "";
+    position: absolute;
+  }
+
+  .react-flow__handle-top::after {
+    inset: -34px -17px 0;
+  }
+
+  .react-flow__handle-bottom::after {
+    inset: 0 -17px -34px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

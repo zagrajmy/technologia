@@ -9,12 +9,14 @@ import {
   type ReactNode,
 } from "react";
 
-import type { CategoryHitDTO } from "../../../pacts/library";
+import type { CategoryHitDTO, LibraryDTO } from "../../../pacts/library";
 
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
 import { useCanvas } from "./canvas";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { useSavedItems } from "./Saved";
 import { Marked, nodeRow, SearchDialog, type Row, type Section } from "./SearchDialog";
+import { useServices, useWorkspace } from "./services";
 import { useView, type View } from "./view";
 
 type Groups = () => MenuGroup[];
@@ -112,14 +114,19 @@ function openBoardItem(show: (view: View) => void): MenuItem {
   return { label: "Open the pinned board", onSelect: () => show({ kind: "board" }) };
 }
 
+function libraryGroup(library: LibraryDTO, items: MenuItem[]): MenuGroup {
+  return { title: `Library: ${library.meta.name || "Untitled library"}`, items };
+}
+
 function ReaderCommands({ groups }: { groups: MenuGroup[] }) {
+  const { library } = useCanvas();
   const { show } = useView();
   return (
     <Commands
       name="Search"
       prompt="Search the library"
-      groups={groups}
-      libraryItems={[openBoardItem(show)]}
+      opening={groups}
+      rest={[libraryGroup(library, [openBoardItem(show)])]}
     />
   );
 }
@@ -129,6 +136,9 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
   const { view, show } = useView();
   const newCategory = useNewCategory();
   const libraryItems = useLibraryItems();
+  const savedItems = useSavedItems();
+  const { workspace } = useServices();
+  const { history } = useWorkspace();
 
   const openId = view?.kind === "category" ? view.categoryId : "";
   // An imported category can have the id "", so the fallback id is not safe to look up.
@@ -138,14 +148,17 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
     <Commands
       name="Search and actions"
       prompt="Search the library, or name an action"
-      groups={[
-        ...groups,
+      opening={groups}
+      rest={[
         ...(open ? [{ title: `Category: ${open.name || "Untitled"}`, items: categoryItems }] : []),
-      ]}
-      libraryItems={[
-        { label: "New category", onSelect: newCategory },
-        openBoardItem(show),
-        ...libraryItems,
+        libraryGroup(library, [
+          { label: "New category", onSelect: newCategory },
+          openBoardItem(show),
+          { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
+          { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+          ...savedItems.save,
+          ...libraryItems,
+        ]),
       ]}
     />
   );
@@ -154,27 +167,24 @@ function EditorCommands({ groups }: { groups: MenuGroup[] }) {
 function Commands({
   name,
   prompt,
-  groups,
-  libraryItems,
+  opening,
+  rest,
 }: {
   /** What a screen reader calls the menu. */
   name: string;
   prompt: string;
-  /** The groups before the group of the library. */
-  groups: MenuGroup[];
-  /** The actions of the library. */
-  libraryItems: MenuItem[];
+  /** The actions that the menu opens on. */
+  opening: MenuGroup[];
+  /** The actions that typing finds. The menu opens on them when `opening` has none to run. */
+  rest: MenuGroup[];
 }) {
   const { library, service } = useCanvas();
   const { show, jump, nextLabel, setNextLabel } = useView();
   const { closeCommands } = useCommands();
 
   const allGroups: MenuGroup[] = [
-    ...groups,
-    {
-      title: `Library: ${library.meta.name || "Untitled library"}`,
-      items: libraryItems,
-    },
+    ...opening,
+    ...rest,
     {
       title: "Highlight the next steps",
       items: Object.entries(library.labels).map(([labelId, label]) => ({
@@ -197,22 +207,13 @@ function Commands({
 
   const sections = (query: string): Section[] => {
     const wanted = query.trim().toLowerCase();
+    if (wanted === "") {
+      const own = openingRows(opening.map(sectionOf("")));
+      return own.length > 0 ? own : openingRows(rest.map(sectionOf("")));
+    }
     const hits = service.search(query);
     return [
-      ...allGroups.map((group) => ({
-        title: group.title,
-        rows: group.items
-          // A command that cannot run, such as Redo with nothing to redo, is no use in a list to pick from.
-          .filter((item) => !item.disabled && item.label.toLowerCase().includes(wanted))
-          // Labels can share a name with each other or with an action.
-          .map((item, position) => ({
-            key: String(position),
-            text: item.label,
-            checked: item.checked,
-            danger: item.danger,
-            run: item.onSelect,
-          })),
-      })),
+      ...allGroups.map(sectionOf(wanted)),
       {
         title: "Categories",
         rows: hits.categories.map(categoryRow).filter((row) => row !== null),
@@ -232,7 +233,46 @@ function Commands({
       prompt={prompt}
       onClose={closeCommands}
       sections={sections}
-      empty={(query) => `Nothing matches “${query.trim()}”.`}
+      message={(query, hasRows) => {
+        const wanted = query.trim();
+        if (wanted === "") return "Type to find every action, category and node.";
+        return hasRows ? null : `Nothing matches “${wanted}”.`;
+      }}
     />
   );
+}
+
+/** How many actions the menu shows before the person types. */
+const OPENING_ROWS = 5;
+
+/** Cuts the sections to `OPENING_ROWS` rows in all. A switch, such as a label, gets only a place that other rows leave. */
+function openingRows(sections: Section[]): Section[] {
+  const rows = sections.flatMap((section) => section.rows);
+  const picked = new Set(
+    [
+      ...rows.filter((row) => row.checked === undefined),
+      ...rows.filter((row) => row.checked !== undefined),
+    ].slice(0, OPENING_ROWS),
+  );
+  return sections
+    .map((section) => ({ ...section, rows: section.rows.filter((row) => picked.has(row)) }))
+    .filter((section) => section.rows.length > 0);
+}
+
+/** Gives the section of a group: the actions whose label holds `wanted`. */
+function sectionOf(wanted: string) {
+  return (group: MenuGroup): Section => ({
+    title: group.title,
+    rows: group.items
+      // A command that cannot run, such as Redo with nothing to redo, is no use in a list to pick from.
+      .filter((item) => !item.disabled && item.label.toLowerCase().includes(wanted))
+      // Labels can share a name with each other or with an action.
+      .map((item, position) => ({
+        key: String(position),
+        text: item.label,
+        checked: item.checked,
+        danger: item.danger,
+        run: item.onSelect,
+      })),
+  });
 }

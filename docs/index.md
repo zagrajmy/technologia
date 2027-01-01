@@ -29,11 +29,12 @@ leads to the next.
   original and leads to it.
 - **Text on the canvas.** A heading names a tree, and a note states a
   requirement that is not a node. Right-click the canvas to add one.
-- **Arrange.** "Arrange to fit" moves the nodes of a category.
+- **Arrange.** "Arrange" moves the nodes of a category.
   <!-- --8<-- [start:arrange] -->
   The command puts each node below what it requires, and the trees side by
   side, inside the part of the canvas you see. A row that is too long
-  continues on the next row.
+  continues on the next row. On a phone, the names stay large enough to read,
+  so a large tree can run past the edges of the screen.
   <!-- --8<-- [end:arrange] -->
 - **Node details.** Click a node. The right bar shows its description, its
   labels, its shape, the nodes it requires and the nodes it unlocks.
@@ -42,9 +43,9 @@ leads to the next.
   A label has a name, a sign and a colour: "owned by Rahul", a green star. A
   node shows the sign of each label it carries.
   <!-- --8<-- [end:labels] -->
-- **Next steps.** Click a label in the top right corner. The canvas highlights
+- **Next steps.** Click a label at the bottom edge of the canvas. The canvas highlights
   every node you can reach next from the nodes that carry the label.
-- **Search and actions.** Ctrl+K opens one menu. It lists the actions of the
+- **Search and actions.** Ctrl+K opens one menu. It finds the actions of the
   canvas, the selected node or text, the open category and the library, and
   the label highlights. It also finds categories and nodes by name or description.
 - **Undo and redo.** Ctrl+Z takes back your last change to the open library,
