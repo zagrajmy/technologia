@@ -88,11 +88,14 @@ word of the interface. There, a link is always an address.
   Instead, readers take the node at the end as the original and see on it each
   missed paragraph and label. A node merged straight into the original comes
   first, then the earlier merge, and the place of the merged node settles a tie,
-  so every device shows one order. An edit of its description stores what it
-  shows, and an edit of its labels stores the labels only. A merge of a node
+  so every device shows one order. An edit of its description records, for each
+  merged node, the paragraphs of that node that the new description lacks, and
+  an edit of its labels stores the labels only. A merge of a node
   stores what that node shows only when the merge removes a merged node. The
-  removal of a reference stores what its original shows. After that, a paragraph
-  or label that a person removes stays removed. A removal of a reference, or
+  removal of a reference stores what its original shows. Both record the
+  missing paragraphs in the same way. Readers add no recorded paragraph, so a paragraph
+  or label that a person removes stays removed. A paragraph with no record
+  shows again when the edit of another person replaces the description. A removal of a reference, or
   such a merge, writes the description, so the edit that another person makes
   to it at the same time can be lost. A merge by
   another person, or a deletion, can remove the original of a merged node. The

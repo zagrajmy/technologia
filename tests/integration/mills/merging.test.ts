@@ -337,6 +337,9 @@ it("shows one order of paragraphs on two devices that made the categories apart"
   }
 });
 
+const shownOnB = ({ workspace }: Peer) =>
+  origin(workspace.state().library, B.categoryId, B.nodeId)?.node.description;
+
 // The client id picks the winner of two writes of one value at the same time, so each test runs both ways.
 describe.each([
   [1, 2],
@@ -390,6 +393,50 @@ describe.each([
       expect(workspace.state().library.categories.c2?.nodes.b).toMatchObject({
         description: kept("B", "A", "C").description,
       });
+    }
+  });
+
+  it("keeps both merged descriptions when each merges a node and edits the description", () => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    all[0].library.updateNode("c2", "b", { description: "About B\n\nAbout A\n\nFirst" });
+    all[1].library.mergeNodes(B, C);
+    all[1].library.updateNode("c2", "b", { description: "About B\n\nAbout C\n\nSecond" });
+    sync(all);
+
+    for (const shown of all.map(shownOnB)) {
+      expect(shown).toContain("About A");
+      expect(shown).toContain("About C");
+    }
+    expect(shownOnB(all[0])).toBe(shownOnB(all[1]));
+  });
+
+  it("leaves out a merged paragraph that one removes while the other merges a node and edits", () => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    all[0].library.updateNode("c2", "b", { description: "About B" });
+    all[1].library.mergeNodes(B, C);
+    all[1].library.updateNode("c2", "b", { description: "About B\n\nAbout C\n\nSecond" });
+    sync(all);
+
+    for (const shown of all.map(shownOnB)) {
+      expect(shown).not.toContain("About A");
+      expect(shown).toContain("About C");
+    }
+  });
+
+  it("keeps both merged descriptions when one removes a reference and the other edits", () => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    all[0].library.updateNode("c2", "b", { description: "About B\n\nAbout A\n\nFirst" });
+    all[1].library.mergeNodes(B, C);
+    const added = all[1].library.addReference("c1", B, { x: 5, y: 5 });
+    all[1].library.deleteNode("c1", added);
+    sync(all);
+
+    for (const shown of all.map(shownOnB)) {
+      expect(shown).toContain("About A");
+      expect(shown).toContain("About C");
     }
   });
 });

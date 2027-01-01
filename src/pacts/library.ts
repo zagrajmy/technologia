@@ -46,11 +46,12 @@ export type ContentDTO = Pick<NodeDTO, "description" | "labels">;
 /** What a merged node holds in the store under its reference. No file holds it. */
 export interface MergedDTO extends ContentDTO {
   /**
-   * What the original has from this node. A merge records the labels and no description. An edit
-   * of the description of the original, the removal of a reference to it, a merge of it that
-   * removes a merged node, and a reference written over the node record all that the node held.
-   * An edit of the labels of the original records the labels only. Without it, the view adds
-   * nothing for this node.
+   * What the view does not add to the original for this node. A merge records the labels and
+   * no description. An edit of the description of the original, the removal of a reference to
+   * it and a merge of it that removes a merged node record the labels, and the paragraphs that
+   * the description of the original then lacks. A reference written over the node records all
+   * that the node held. An edit of the labels of the original records the labels only. Without
+   * it, the view adds nothing for this node.
    */
   carried?: ContentDTO;
   /** The place of this node among the merges into its original. Absent counts as 0. */
