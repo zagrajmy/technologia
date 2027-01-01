@@ -138,34 +138,39 @@ export function nodeAt(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
+const chainEnds = new WeakMap<LibraryDTO["categories"], Map<string, OriginDTO | null>>();
+
 /**
  * The node at the end of the references that start at a node: that node itself
  * when it is no reference. Null for a ring and for a lost original.
- * Every reference on one walk has the same end, so `ends` takes the end of
- * each one, and a later walk stops at the first reference that `ends` holds.
+ * Every reference on one walk has the same end, kept as long as `categories`
+ * lives, so `categories` must not change after its first walk.
  */
-function chain(
-  categories: LibraryDTO["categories"],
-  categoryId: Id,
-  nodeId: Id,
-  ends?: Map<string, OriginDTO | null>,
-): OriginDTO | null {
-  const walked = new Set<string>();
+function chain(categories: LibraryDTO["categories"], categoryId: Id, nodeId: Id): OriginDTO | null {
+  const ends = chainEnds.get(categories) ?? new Map<string, OriginDTO | null>();
+  chainEnds.set(categories, ends);
+  const walked: string[] = [];
   let at: NodeRefDTO = { categoryId, nodeId };
-  let node = nodeAt(categories, categoryId, nodeId);
-  let known: OriginDTO | null | undefined;
-  while (node && "ref" in node) {
+  let end: OriginDTO | null = null;
+  for (;;) {
+    const node = nodeAt(categories, at.categoryId, at.nodeId);
+    if (!node) break;
+    if (!("ref" in node)) {
+      end = { categoryId: at.categoryId, nodeId: at.nodeId, node };
+      break;
+    }
     const key = placeKey(at);
-    known = walked.has(key) ? null : ends?.get(key);
-    if (known !== undefined) break;
-    walked.add(key);
+    const known = ends.get(key);
+    if (known !== undefined) {
+      end = known;
+      break;
+    }
+    // Null until the walk ends, so a ring that comes back here ends as null.
+    ends.set(key, null);
+    walked.push(key);
     at = node.ref;
-    node = nodeAt(categories, at.categoryId, at.nodeId);
   }
-  const reached =
-    node && !("ref" in node) ? { categoryId: at.categoryId, nodeId: at.nodeId, node } : null;
-  const end = known ?? reached;
-  for (const key of walked) ends?.set(key, end);
+  for (const key of walked) ends.set(key, end);
   return end;
 }
 
@@ -247,11 +252,10 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
       { ...category, nodes: { ...category.nodes } },
     ]),
   );
-  const ends = new Map<string, OriginDTO | null>();
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (!("ref" in node)) continue;
-      const end = chain(library.categories, categoryId, nodeId, ends);
+      const end = chain(library.categories, categoryId, nodeId);
       if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
       const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
       category.nodes[nodeId] = { ...node, ref };
