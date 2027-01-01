@@ -52,7 +52,8 @@ A line says that one node is a prerequisite of another.
 A node may have several prerequisites and may unlock several nodes.
 --8<-- "docs/index.md:loops"
 The app hides a line while one of its nodes is missing. When you share a
-library, a line can arrive before its node. The line shows once the node arrives.
+library, a line can arrive before its node. The line shows once the node
+arrives.
 
 ## References
 
@@ -108,7 +109,8 @@ requirement that is not a node, such as "Requires level 5". A text belongs
 to no tree, and it changes no rule.
 
 - To add a text, click **Add** in the bar over the canvas, or right-click the
-  canvas, and choose **New heading** or **New note**. Then type the text and press Enter. Ctrl+K has the same commands.
+  canvas, and choose **New heading** or **New note**. Then type the text and
+  press Enter. Ctrl+K has the same commands.
 - To change a text, double-click it, or right-click it and choose **Edit
   text**.
 - To move a text, drag it.
@@ -197,9 +199,9 @@ category and the library, and the label highlights.
 
 ## Undo and redo
 
-Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z
-or Ctrl+Y to redo it. The bar over the canvas has an undo button and a redo button for a screen
-with no keyboard.
+Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z or
+Ctrl+Y to redo it. The bar over the canvas has an undo button and a redo button
+for a screen with no keyboard.
 
 - One action is one step. Changes that follow one another within half a
   second are one step together, so one undo takes back a burst of typing.

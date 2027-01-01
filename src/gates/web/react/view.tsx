@@ -25,6 +25,8 @@ export interface ViewState {
   setNextLabel(labelId: Id | null): void;
   /** The node the canvas brings into sight. Each jump makes a new object. */
   focus: NodeRefDTO | null;
+  /** The place in the bar for the actions of the canvas. Null until the bar is on the page. */
+  actionsSlot: HTMLElement | null;
 }
 
 export const ViewContext = createContext<ViewState | null>(null);

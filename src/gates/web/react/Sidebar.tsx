@@ -1,12 +1,4 @@
-import {
-  ChevronDownIcon,
-  CircleUserIcon,
-  EllipsisIcon,
-  PlusIcon,
-  Redo2Icon,
-  SearchIcon,
-  Undo2Icon,
-} from "lucide-react";
+import { ChevronDownIcon, CircleUserIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import {
   useEffect,
   useState,
@@ -27,9 +19,7 @@ import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { EditableText } from "./EditableText";
 import { below, besideSidebar, useOverlays, type Point, type RenameKey } from "./overlays";
-import { SaveState } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
-import { ShareButton } from "./SharePanel";
 import { LoginActions } from "./signup";
 import { Button } from "./ui/button";
 import {
@@ -55,20 +45,18 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   text: false,
 };
 
-/** What a page puts in the sidebar around the list of categories, and in the bar over the canvas. */
-export interface PageParts {
+/** What a page puts in the sidebar around the list of categories. */
+export interface SidebarParts {
   /** Shown under the app name. */
   header: ReactNode;
   /** One category of the list. */
   Row: ComponentType<{ categoryId: Id; category: CategoryDTO }>;
   /** Shown above "About". */
   footer: ReactNode;
-  /** The controls at the end of the bar over the canvas. */
-  bar: ReactNode;
 }
 
-/** The parts of the page that changes the open library. */
-export const EDITOR_PARTS: PageParts = {
+/** The sidebar of the page that changes the open library. */
+export const EDITOR_SIDEBAR: SidebarParts = {
   header: <LibraryButton />,
   Row: CategoryItem,
   footer: (
@@ -77,17 +65,9 @@ export const EDITOR_PARTS: PageParts = {
       <LoginButton />
     </>
   ),
-  bar: (
-    <>
-      <CommandsButton label="Search and actions" />
-      <HistoryButtons />
-      <SaveState />
-      <ShareButton />
-    </>
-  ),
 };
 
-export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
+export function Sidebar({ header, Row, footer }: SidebarParts) {
   const { library } = useCanvas();
   const { view } = useView();
   const { commandsOpen } = useCommands();
@@ -155,54 +135,6 @@ export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
         </SidebarFooter>
       </nav>
     </SidebarShell>
-  );
-}
-
-/** Opens the menu that holds the search, and the actions of the page. */
-export function CommandsButton({ label }: { label: string }) {
-  const { openCommands } = useCommands();
-  // A phone has no room for the field and no keyboard for the shortcut.
-  return (
-    <Button
-      variant="outline"
-      className="max-md:size-8 max-md:px-0 md:w-56 md:max-w-full md:justify-between md:text-muted-foreground"
-      aria-label={label}
-      onClick={openCommands}
-    >
-      <SearchIcon aria-hidden="true" className="md:hidden" />
-      <span className="max-md:hidden">{label}</span>
-      <kbd className="font-sans text-xs max-md:hidden">Ctrl K</kbd>
-    </Button>
-  );
-}
-
-/** Undo and redo for the open library, for a screen with no keyboard. */
-function HistoryButtons() {
-  const { workspace } = useServices();
-  const { history } = useWorkspace();
-  return (
-    <>
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Undo"
-        title="Undo"
-        disabled={!history.undo}
-        onClick={() => workspace.undo()}
-      >
-        <Undo2Icon aria-hidden="true" />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Redo"
-        title="Redo"
-        disabled={!history.redo}
-        onClick={() => workspace.redo()}
-      >
-        <Redo2Icon aria-hidden="true" />
-      </Button>
-    </>
   );
 }
 

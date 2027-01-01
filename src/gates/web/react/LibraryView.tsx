@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import type { Id } from "../../../pacts/common";
 import type { NodeRefDTO } from "../../../pacts/library";
@@ -10,8 +10,8 @@ import { CanvasContext, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
 import { CanvasPanels } from "./Panels";
-import { Sidebar, type PageParts } from "./Sidebar";
-import { BarContext, TopBar } from "./TopBar";
+import { Sidebar, type SidebarParts } from "./Sidebar";
+import { TopBar } from "./TopBar";
 import { Button } from "./ui/button";
 import { SidebarProvider } from "./ui/sidebar";
 import { ViewContext, type View, type ViewState } from "./view";
@@ -21,12 +21,22 @@ import { ViewContext, type View, type ViewState } from "./view";
  * the panel of the selected node and the search. On a canvas that is not editable the page shows no control that
  * changes the library.
  */
-export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: PageParts }) {
+export function LibraryView({
+  canvas,
+  sidebar,
+  bar,
+}: {
+  canvas: CanvasState;
+  sidebar: SidebarParts;
+  /** The controls at the end of the bar over the canvas. */
+  bar: ReactNode;
+}) {
   const { library, editable } = canvas;
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selectedItem, select] = useState<FlowItem | null>(null);
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
 
   const view = useMemo<View | null>(() => {
     if (chosen?.kind === "board") return chosen;
@@ -55,47 +65,44 @@ export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: Pag
       jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
+      actionsSlot,
     }),
-    [view, navigate, nextLabel, selectedItem, selected, focus, library.labels],
+    [view, navigate, nextLabel, selectedItem, selected, focus, actionsSlot, library.labels],
   );
   return (
     <ViewContext value={state}>
       <CanvasContext value={canvas}>
         <CommandsProvider>
-          <BarContext value={parts.bar}>
-            <SidebarProvider className="h-svh">
-              <Sidebar {...parts} />
-              <div className="page">
-                {view ? (
-                  view.kind === "board" ? (
-                    <Board />
-                  ) : editable ? (
-                    <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
-                  ) : (
-                    <ViewedCategory key={view.categoryId} categoryId={view.categoryId} />
-                  )
+          <SidebarProvider className="h-svh">
+            <Sidebar {...sidebar} />
+            <div className="page">
+              <TopBar actionsRef={setActionsSlot} controls={bar} />
+              {view ? (
+                view.kind === "board" ? (
+                  <Board />
+                ) : editable ? (
+                  <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
                 ) : (
-                  <>
-                    <TopBar />
-                    <main className="blank">
-                      <h2>Nothing here yet</h2>
-                      {editable ? (
-                        <>
-                          <p>
-                            A category is one canvas. Each group of nodes that lines join is a tree.
-                          </p>
-                          <NewCategoryButton />
-                        </>
-                      ) : (
-                        <p>This library has no category.</p>
-                      )}
-                    </main>
-                  </>
-                )}
-                <CanvasPanels />
-              </div>
-            </SidebarProvider>
-          </BarContext>
+                  <ViewedCategory key={view.categoryId} categoryId={view.categoryId} />
+                )
+              ) : (
+                <main className="blank">
+                  <h2>Nothing here yet</h2>
+                  {editable ? (
+                    <>
+                      <p>
+                        A category is one canvas. Each group of nodes that lines join is a tree.
+                      </p>
+                      <NewCategoryButton />
+                    </>
+                  ) : (
+                    <p>This library has no category.</p>
+                  )}
+                </main>
+              )}
+              <CanvasPanels />
+            </div>
+          </SidebarProvider>
         </CommandsProvider>
       </CanvasContext>
     </ViewContext>
