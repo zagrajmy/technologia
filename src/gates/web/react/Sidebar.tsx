@@ -1,4 +1,11 @@
-import { ChevronDownIcon, EllipsisIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  CircleUserIcon,
+  EllipsisIcon,
+  PlusIcon,
+  Redo2Icon,
+  Undo2Icon,
+} from "lucide-react";
 import {
   useEffect,
   useState,
@@ -19,7 +26,7 @@ import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
-import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { below, besideSidebar, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
@@ -63,14 +70,14 @@ export interface PageParts {
 
 /** The parts of the page that changes the open library. */
 export const EDITOR_PARTS: PageParts = {
-  header: (
+  header: <LibraryButton />,
+  Row: CategoryItem,
+  footer: (
     <>
-      <LibraryButton />
+      <NewCategoryButton />
       <LoginButton />
     </>
   ),
-  Row: CategoryItem,
-  footer: <NewCategoryButton />,
   bar: (
     <>
       <CommandsButton>Search and actions</CommandsButton>
@@ -444,11 +451,13 @@ function LoginButton() {
   if (!login) return null;
   return (
     <Button
-      variant="outline"
-      className="justify-between"
-      onClick={(event) => popover(below(event.currentTarget), <LoginPanel />)}
+      variant="ghost"
+      className="justify-start"
+      aria-haspopup="dialog"
+      onClick={() => popover(besideSidebar(), <LoginPanel />)}
     >
-      {login.owner ? "Logged in" : "Log in"}
+      <CircleUserIcon aria-hidden="true" />
+      {login.owner ? "Account" : "Log in"}
     </Button>
   );
 }
@@ -464,12 +473,13 @@ function LoginPanel() {
   if (owner) {
     return (
       <div className="panel">
-        <h2>You are logged in</h2>
-        <p>Your passkey logs you in on every device that holds it.</p>
+        <div className="row">
+          <h2>Account</h2>
+          <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
+            Log out
+          </Button>
+        </div>
         <OwnerAccess key={owner.id} busy={busy} act={act} />
-        <Button variant="outline" disabled={busy} onClick={() => act(() => login.logout())}>
-          Log out
-        </Button>
       </div>
     );
   }

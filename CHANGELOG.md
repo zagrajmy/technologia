@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
-- An owner can take a public nickname under **Logged in**. The page of a view
+- An owner can take a public nickname under **Account**. The page of a view
   link shows it as the curator. The app suggests a random nickname.
 - An owner whom the person who runs the service allows can give a view link a
   name. The library then also opens at `<site>/l/<nickname>/<name>`, and the
@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning].
 - The command menu lists the actions of a selected text: **Edit text**, the
   change between a heading and a note, and **Delete text**. Click a text to
   select it. A new heading or note starts selected.
-- **End every other login** under **Logged in** ends the logins of an owner in
-  every other browser.
+- **Log them out** beside **Other browsers**, under **Account**, ends the
+  logins of an owner in every other browser.
 
 ### Changed
 
@@ -40,8 +40,8 @@ and this project adheres to [Semantic Versioning].
   copy**, and the library menu shows **Online copies…**. The line between two
   nodes is a **line**, so a link is always an address. The link of the
   **Share** panel is an **invite link**. A passkey has a name, not a label.
-  **Copy to this device** replaces **Copy to my libraries**, and **Log out
-  every other browser** replaces **End every other login**. A copy that a
+  **Copy to this device** replaces **Copy to my libraries**, and
+  **Account** replaces **Logged in**. A copy that a
   load or a view link adds is named "(copy)", not "(saved copy)".
 - The interface uses five text sizes, three corner radii and one spacing
   scale. Every action button has the same look, and the buttons that remove
@@ -69,6 +69,10 @@ and this project adheres to [Semantic Versioning].
 - The bar over the canvas says where the open library is kept, **On this
   device** or **Has an online copy**, and holds **Save online**, which left
   the library menu.
+- **Log in** and **Account** stand at the foot of the sidebar. **Account**
+  replaces **Logged in**. Its panel shows each setting as one row with its
+  button, and **Log out** stands at the top.
+- A panel that grows after it opens stays inside the page.
 
 ### Fixed
 
