@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
 import type { NodeDTO } from "../../../src/pacts/library";
@@ -252,9 +252,146 @@ it("shows on one original the descriptions of four nodes that two peers merge in
 
   for (const { workspace } of all) {
     expect(workspace.state().library.categories.c2?.nodes.b).toMatchObject(
-      kept("B", "A", "C", "D", "E"),
+      // The first merge of each peer, then the second, each pair by the place of the merged node.
+      kept("B", "A", "D", "C", "E"),
     );
   }
+});
+
+it("shows the merges of one person in their order", () => {
+  const first = peer();
+  seed([first]);
+
+  first.library.mergeNodes(B, C);
+  first.library.mergeNodes(B, A);
+
+  expect(first.workspace.state().library.categories.c2?.nodes.b).toMatchObject(kept("B", "C", "A"));
+});
+
+it.each([
+  [
+    "one description when both nodes hold the same one",
+    "Block a blow.",
+    "Block a blow.",
+    "Block a blow.",
+  ],
+  [
+    "the description of the duplicate alone when the original has none",
+    "",
+    "Turn a blade.",
+    "Turn a blade.",
+  ],
+  [
+    "each paragraph of the duplicate that the original lacks",
+    "Block a blow.\n\nShared.",
+    "Shared.\n\nTurn a blade.",
+    "Block a blow.\n\nShared.\n\nTurn a blade.",
+  ],
+  [
+    "no more when the original holds each paragraph of the duplicate",
+    "Block a blow.\n\nShared.",
+    "Shared.",
+    "Block a blow.\n\nShared.",
+  ],
+  [
+    "each repeat of a paragraph that the duplicate holds",
+    "Block a blow.",
+    "Turn.\n\n---\n\nStep.\n\n---",
+    "Block a blow.\n\nTurn.\n\n---\n\nStep.\n\n---",
+  ],
+])("shows %s after a merge", (_case, original, duplicate, shown) => {
+  const first = peer();
+  seed([first]);
+  first.library.updateNode("c2", "b", { description: original });
+  first.library.updateNode("c1", "a", { description: duplicate });
+
+  first.library.mergeNodes(B, A);
+
+  expect(first.workspace.state().library.categories.c2?.nodes.b).toMatchObject({
+    description: shown,
+  });
+});
+
+it("shows one order of paragraphs on two devices that made the categories apart", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  const put = ({ store }: Peer, categoryId: string, nodeId: string, name: string) =>
+    store.batch((w) =>
+      w.put(["categories", categoryId], {
+        ...empty,
+        nodes: { [nodeId]: node(name, `l${nodeId}`) },
+      }),
+    );
+  put(first, "c2", "b", "B");
+  sync(all);
+  put(first, "c1", "a", "A");
+  put(second, "c3", "c", "C");
+  sync(all);
+
+  first.library.mergeNodes(B, A);
+  second.library.mergeNodes(B, C);
+  sync(all);
+
+  for (const { workspace } of all) {
+    expect(workspace.state().library.categories.c2?.nodes.b).toMatchObject(kept("B", "A", "C"));
+  }
+});
+
+// The client id picks the winner of two writes of one value at the same time, so each test runs both ways.
+describe.each([
+  [1, 2],
+  [2, 1],
+])("two peers with client ids %i and %i", (one, two) => {
+  function pair(): [Peer, Peer] {
+    const all: [Peer, Peer] = [peer(), peer()];
+    seed(all);
+    all[0].doc.clientID = one;
+    all[1].doc.clientID = two;
+    return all;
+  }
+
+  it.each([
+    {
+      act: "switches a label on it",
+      change: ({ library }: Peer) => library.setNodeLabel("c2", "b", "lx", true),
+      end: B,
+    },
+    {
+      act: "merges it onward",
+      change: ({ library }: Peer) => library.mergeNodes(C, B),
+      end: C,
+    },
+  ])("keeps a description that one edits while the other $act", ({ change, end }) => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    sync(all);
+
+    change(all[0]);
+    all[1].library.updateNode("c2", "b", { description: "Edited" });
+    sync(all);
+
+    for (const { workspace } of all) {
+      const { categories } = workspace.state().library;
+      expect(origin({ categories }, end.categoryId, end.nodeId)?.node.description).toContain(
+        "Edited",
+      );
+    }
+  });
+
+  it("keeps both merged descriptions when each merges a node and switches a label", () => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    all[0].library.setNodeLabel("c2", "b", "lx", true);
+    all[1].library.mergeNodes(B, C);
+    all[1].library.setNodeLabel("c2", "b", "ly", true);
+    sync(all);
+
+    for (const { workspace } of all) {
+      expect(workspace.state().library.categories.c2?.nodes.b).toMatchObject({
+        description: kept("B", "A", "C").description,
+      });
+    }
+  });
 });
 
 it.each([

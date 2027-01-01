@@ -276,6 +276,7 @@ describe("LibraryService", () => {
         ["categories", "magic", "nodes", "copy", "carried"],
         { description: "", labels: { owned: true } },
       ],
+      [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
     expect(writer.remove).not.toHaveBeenCalled();
   });
@@ -293,60 +294,8 @@ describe("LibraryService", () => {
     expect(writer.put.mock.calls).toEqual([
       [["categories", "magic", "nodes", "copy", "ref"], parry],
       [["categories", "magic", "nodes", "copy", "carried"], { description: "", labels: {} }],
+      [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
-  });
-
-  it.each([
-    [
-      "one description when both nodes hold the same one",
-      "Block a blow.",
-      "Block a blow.",
-      "Block a blow.",
-    ],
-    [
-      "the description of the duplicate alone when the original has none",
-      "",
-      "Turn a blade.",
-      "Turn a blade.",
-    ],
-    [
-      "each paragraph of the duplicate that the original lacks",
-      "Block a blow.\n\nShared.",
-      "Shared.\n\nTurn a blade.",
-      "Block a blow.\n\nShared.\n\nTurn a blade.",
-    ],
-    [
-      "no more when the original holds each paragraph of the duplicate",
-      "Block a blow.\n\nShared.",
-      "Shared.",
-      "Block a blow.\n\nShared.",
-    ],
-    [
-      "each repeat of a paragraph that the duplicate holds",
-      "Block a blow.",
-      "Turn.\n\n---\n\nStep.\n\n---",
-      "Block a blow.\n\nTurn.\n\n---\n\nStep.\n\n---",
-    ],
-  ])("shows %s after a merge", (_case, original, duplicate, shown) => {
-    const { store } = fakeStore(
-      library({
-        categories: {
-          combat: category({ skill: named("Parry", original) }),
-          magic: category({ copy: reference("combat", "skill") }),
-        },
-        merged: {
-          magic: {
-            copy: {
-              description: duplicate,
-              labels: {},
-              carried: { description: "", labels: {} },
-            },
-          },
-        },
-      }),
-    );
-    const service = new LibraryService(() => store);
-    expect(service.origin("magic", "copy")?.node.description).toBe(shown);
   });
 
   it("leaves the references to other nodes as they are", () => {

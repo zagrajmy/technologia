@@ -85,6 +85,7 @@ const documentSchema = z.object({
             name: z.string().optional().catch(undefined),
             ...content,
             carried: z.object(content).optional().catch(undefined),
+            order: z.number().optional().catch(undefined),
           }),
           z.object({
             name: text,
@@ -126,10 +127,11 @@ function separateMerged({ categories, ...library }: z.output<typeof documentSche
     const held: Array<[Id, MergedDTO]> = [];
     const nodes = Object.entries(category.nodes).map(([nodeId, node]) => {
       if (!node.ref) return [nodeId, node] as const;
-      const { name, description, labels, carried, ...reference } = node;
+      const { name, description, labels, carried, order, ...reference } = node;
       // A merged node keeps its name, also with no content. A reference that a person added has none.
       if (name !== undefined) {
-        held.push([nodeId, { description, labels, ...(carried && { carried }) }]);
+        const record = { ...(carried && { carried }), ...(order !== undefined && { order }) };
+        held.push([nodeId, { description, labels, ...record }]);
       }
       return [nodeId, reference] as const;
     });
