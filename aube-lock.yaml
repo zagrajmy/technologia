@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  y-webrtc@10.3.0: d63343f268f830809a3e4c25708c1be255817d048eb3c09ff41174a3c5563744
+  y-webrtc@10.3.0: dcc17333a55c973bdcaf88c159aa36aa911ec1f2192ca6a7a28ccdd8b5ec111b
 
 importers:
 
@@ -58,7 +58,7 @@ importers:
         version: 9.0.12(yjs@13.6.33)
       y-webrtc:
         specifier: 10.3.0
-        version: 10.3.0(patch_hash=d63343f268f830809a3e4c25708c1be255817d048eb3c09ff41174a3c5563744)(yjs@13.6.33)
+        version: 10.3.0(patch_hash=dcc17333a55c973bdcaf88c159aa36aa911ec1f2192ca6a7a28ccdd8b5ec111b)(yjs@13.6.33)
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
@@ -5479,7 +5479,7 @@ snapshots:
       lib0: 0.2.120
       yjs: 13.6.33
 
-  y-webrtc@10.3.0(patch_hash=d63343f268f830809a3e4c25708c1be255817d048eb3c09ff41174a3c5563744)(yjs@13.6.33):
+  y-webrtc@10.3.0(patch_hash=dcc17333a55c973bdcaf88c159aa36aa911ec1f2192ca6a7a28ccdd8b5ec111b)(yjs@13.6.33):
     dependencies:
       lib0: 0.2.120
       simple-peer: 9.11.1
