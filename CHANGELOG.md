@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning].
 
 ### Changed
 
+- The signaling server is code of this project, not a changed file of the
+  sync library. Its protocol, its limits and its settings stay the same.
+  `mise run signaling` now builds the server before it starts it.
 - The save service sends the token of a view link as `viewToken`, not `view`.
   After you upgrade a self-hosted app, reload each tab that was open during the
   upgrade.

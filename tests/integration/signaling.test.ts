@@ -4,10 +4,21 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { env, execPath } from "node:process";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { build } from "vite";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import * as z from "zod";
 
-const server = fileURLToPath(new URL("../../node_modules/y-webrtc/bin/server.js", import.meta.url));
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const server = `${root}dist-signaling/inits.signaling.js`;
+
+// The tests run the server that `mise run signaling:build` makes.
+beforeAll(async () => {
+  await build({
+    root,
+    logLevel: "silent",
+    build: { ssr: "src/inits.signaling.ts", outDir: "dist-signaling" },
+  });
+});
 
 // Loaded before the server. It sends the test the bound address and each error
 // that the server logs. On a command it moves the clock, and it answers each
@@ -33,7 +44,11 @@ const probe = `data:text/javascript,
   console.error = (error) => process.send(String(error));
   const { now } = Date;
   let moved = 0;
-  Date.now = () => now() + moved;
+  globalThis.Date = class extends Date {
+    constructor(...given) {
+      super(...(given.length ? given : [now() + moved]));
+    }
+  };
   process.on("message", (command) => {
     if (command === "nextMinute") moved += 60000;
     process.send(rooms.size);

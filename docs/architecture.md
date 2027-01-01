@@ -31,8 +31,10 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
 | `src/gates/web/react/`          | The interface                                      | `pacts`. No Yjs or zod.                    |
 | `src/gates/api/hono/`           | The HTTP API of the save service                   | `pacts`. No Yjs or zod.                    |
+| `src/gates/api/ws/`             | The WebSocket API of the signaling server          | `pacts`. No Yjs or zod.                    |
 | `src/inits.tsx`                 | Builds the services, renders the app and reads env | Every layer                                |
 | `src/inits.service.ts`          | Builds and starts the save service and reads env   | Every layer                                |
+| `src/inits.signaling.ts`        | Builds and starts the signaling server, reads env  | Every layer                                |
 | `src/edges/`                    | Nothing yet                                        |                                            |
 
 The interface reaches the services through `useServices()` and reads state
@@ -44,9 +46,11 @@ that change the theme. A part that changes the library takes them from `useEdito
 raises on any other page. `useServices()` does not give the service of the open
 library.
 
-The repository holds two programs that share `pacts`, `specs` and the layer
+The repository holds three programs that share `pacts`, `specs` and the layer
 rules. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
 starts the save service on Node, and Vite builds it into `dist-service/`.
+`src/inits.signaling.ts` starts the signaling server on Node, and Vite builds
+it into `dist-signaling/`.
 
 ## Model
 
@@ -149,6 +153,12 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   that logs in again ends the login that it held.
 - An owner can end every login but the one of the browser that asks. New
   recovery codes and a removed passkey do the same by themselves.
+- The signaling server speaks the protocol of the `y-webrtc` library. A
+  browser joins rooms, and the server passes each message for a room to the
+  browsers in it. The server keeps a room in memory, and only while a browser
+  is in it. It closes a connection that sends a message above 64 KiB, is in
+  more than 32 rooms at a time, sends more than 300 messages in a minute, or
+  sends a message that it cannot read.
 
 ## Adapters
 
@@ -183,8 +193,9 @@ the test process, and against a passkey made in software. The test of
 The React components have no automated tests. Unit tests cover three helpers of
 the interface: the canvas ids, the share links and the nickname suggestion. One
 integration test imports the example on the [file format](file-format.md) page, so the page and the import
-stay in step. `tests/integration/signaling.test.ts` checks that the patched
-signaling server listens on `127.0.0.1` when `HOST` is not set, that it keeps
+stay in step. `tests/integration/signaling.test.ts` builds the signaling server and
+runs it as a separate process. It checks that the
+server listens on `127.0.0.1` when `HOST` is not set, that it keeps
 its limits for one connection, that it forgets a room with no connection, and
 that it logs its own faults.
 `tests/integration/card.test.ts` keeps the preview metadata of the app page and

@@ -1,7 +1,7 @@
 # Technologia
 
 Tree manager that runs in the browser. Two optional servers stand next to it:
-the stateless `y-webrtc` signaling server and the save service, which knows
+the stateless signaling server and the save service, which knows
 owners by passkey and keeps them in PostgreSQL.
 
 ## Commands

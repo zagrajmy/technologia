@@ -24,7 +24,7 @@
 		Content-Security-Policy "default-src 'self'; connect-src 'self' {$VITE_SIGNALING_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 
-	# The y-webrtc signaling server, which listens on its default port.
+	# The signaling server, which listens on its default port.
 	reverse_proxy /signaling 127.0.0.1:4444
 
 	# The save service. With no DATABASE_URL it does not run, and the app

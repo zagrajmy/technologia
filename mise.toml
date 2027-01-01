@@ -38,8 +38,12 @@ description = "Start the Vite dev server"
 run = "aube exec vite"
 
 [tasks.signaling]
-description = "Start the WebRTC signaling server (port 4444, or $PORT)"
-run = "aube exec y-webrtc-signaling"
+description = "Build and start the WebRTC signaling server (port 4444, or $PORT)"
+run = [{ task = "signaling:build" }, "node dist-signaling/inits.signaling.js"]
+
+[tasks."signaling:build"]
+description = "Build the signaling server into dist-signaling/"
+run = "aube exec vite build --ssr src/inits.signaling.ts --outDir dist-signaling"
 
 [tasks.service]
 description = "Build and start the save service (port 4445, or $PORT)"
