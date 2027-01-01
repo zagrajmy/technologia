@@ -40,11 +40,34 @@ describe("LibraryService after two merges at once", () => {
     expect(writer.put.mock.calls).toEqual([[[...original, "name"], "Mine"]]);
   });
 
-  it("stores what the original shows before a person takes a label off it", () => {
+  it("stores the labels and no description before a person takes a label off the original", () => {
     const { store, writer } = fakeStore(line());
     new LibraryService(() => store).setNodeLabel("c3", "c", "la", false);
-    expect(writer.put.mock.calls).toEqual(settled);
+    expect(writer.put.mock.calls).toEqual([
+      [
+        ["categories", "c2", "nodes", "b", "carried"],
+        { description: "About B", labels: held.labels },
+      ],
+      [[...original, "labels", "lb"], true],
+      [[...original, "labels", "la"], true],
+    ]);
     expect(writer.remove.mock.calls).toEqual([[[...original, "labels", "la"]]]);
+  });
+
+  it("stores nothing for a label switch when a merged node owes only a paragraph", () => {
+    const content = line();
+    content.merged.c2!.b!.carried = { description: "About B", labels: held.labels };
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).setNodeLabel("c3", "c", "la", true);
+    expect(writer.put.mock.calls).toEqual([[[...original, "labels", "la"], true]]);
+  });
+
+  it("stores nothing for a merged node with no record of what its merge carried", () => {
+    const content = line();
+    delete content.merged.c2!.b!.carried;
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).updateNode("c3", "c", { description: "Mine" });
+    expect(writer.put.mock.calls).toEqual([[[...original, "description"], "Mine"]]);
   });
 
   it("stores nothing for an edit of another node", () => {
@@ -140,29 +163,64 @@ describe("LibraryService after two merges at once", () => {
   const x = { categoryId: "c4", nodeId: "x" };
   const c = { categoryId: "c3", nodeId: "c" };
 
-  it("stores what the original shows before a merge", () => {
+  it("writes nothing on the original in a merge, so a merge on another device replaces no text", () => {
     const { store, writer } = fakeStore(withX());
     new LibraryService(() => store).mergeNodes(c, x);
     expect(writer.put.mock.calls).toEqual([
-      ...settled,
       [["categories", "c4", "nodes", "x", "ref"], c],
       [["categories", "c4", "nodes", "x", "carried"], { description: "", labels: {} }],
+      [["categories", "c4", "nodes", "x", "order"], 1],
     ]);
   });
 
-  it("stores what the duplicate shows before a merge", () => {
+  it("writes no description of a duplicate, which another person can be editing", () => {
     const shown = { description: "About C\n\nAbout B\n\nAbout A", labels: { lb: true, la: true } };
     const { store, writer } = fakeStore(withX());
     new LibraryService(() => store).mergeNodes(x, c);
     expect(writer.put.mock.calls).toEqual([
-      ...settled,
-      [["categories", "c4", "nodes", "x", "description"], shown.description],
       [["categories", "c4", "nodes", "x", "labels", "lb"], true],
       [["categories", "c4", "nodes", "x", "labels", "la"], true],
       [[...original, "ref"], x],
-      [[...original, "carried"], shown],
+      [[...original, "carried"], { description: "", labels: shown.labels }],
+      [[...original, "order"], 1],
       [["categories", "c1", "nodes", "a", "ref"], x],
       [["categories", "c2", "nodes", "b", "ref"], x],
+      [["categories", "c2", "nodes", "b", "order"], 2],
+    ]);
+  });
+
+  it("stores what the duplicate shows before a merge that removes a merged node", () => {
+    const content = line();
+    content.categories.c2!.nodes.y = named("Y");
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).mergeNodes({ categoryId: "c2", nodeId: "y" }, c);
+    expect(writer.put.mock.calls.slice(0, settled.length)).toEqual(settled);
+  });
+
+  it("stores no description before a merge that removes a reference a person added", () => {
+    const content = line();
+    content.categories.c1!.nodes.z = named("Z");
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).mergeNodes({ categoryId: "c1", nodeId: "z" }, c);
+    expect(writer.put.mock.calls.filter(([path]) => path.at(-1) === "description")).toEqual([]);
+  });
+
+  it("orders a merge after each merge into the original, and what came with it after that", () => {
+    const content = withX();
+    const carried = { description: "", labels: {} };
+    content.categories.c1!.nodes.d = reference("c4", "x");
+    content.categories.c1!.nodes.far = reference("c2", "far");
+    content.categories.c2!.nodes.far = named("Far");
+    content.merged.c1 = {
+      d: { ...carried, carried, order: 3 },
+      far: { ...carried, carried, order: 9 },
+    };
+    content.merged.c2!.b!.order = 2;
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).mergeNodes(x, c);
+    expect(writer.put.mock.calls.filter(([path]) => path.at(-1) === "order")).toEqual([
+      [[...original, "order"], 4],
+      [["categories", "c2", "nodes", "b", "order"], 5],
     ]);
   });
 

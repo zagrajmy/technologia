@@ -12,6 +12,7 @@ import {
   TEXT_SIZES,
   THEME_COLOURS,
   THEME_PRESETS,
+  type CategoryDTO,
   type HistoryDTO,
   type LibraryDTO,
   type LibraryStoreProtocol,
@@ -28,6 +29,8 @@ const databaseName = (id: Id) => `technologia:${id}`;
 const PARTS = ["meta", "theme", "themes", "categories", "labels", "texts"] as const;
 /** The history records every part but the library name, which is in `meta`. */
 const RECORDED = PARTS.filter((part) => part !== "meta");
+/** The parts that a store reads together. It reads each category by itself. */
+const SMALL_PARTS = PARTS.filter((part) => part !== "categories");
 /** The key under which a step of the history holds its number. */
 const NUMBER = "number";
 /** The origin of a write that is no step of the history. */
@@ -67,39 +70,38 @@ const look = {
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional().catch(undefined)])),
 };
 const content = { description: text, labels: entries(z.literal(true)) };
-const documentSchema = z.object({
+const categorySchema = z.object({
+  name: text,
+  pinned: z.boolean().catch(false),
+  nodes: entries(
+    z.union([
+      z.object({
+        x: position,
+        y: position,
+        ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+        // Not `text`: only a merged node has a name, which can be empty.
+        name: z.string().optional().catch(undefined),
+        ...content,
+        carried: z.object(content).optional().catch(undefined),
+        order: z.number().optional().catch(undefined),
+      }),
+      z.object({
+        name: text,
+        ...content,
+        x: position,
+        y: position,
+        shape: z.enum(NODE_SHAPES).optional().catch(undefined),
+        // A reference that names no original fails both shapes: it has nothing to show, so it is left out.
+        ref: z.never().optional(),
+      }),
+    ]),
+  ),
+  edges: entries(z.object({ source: z.string(), target: z.string() })),
+});
+const smallPartsSchema = z.object({
   meta: z.object({ name: text }),
   theme: z.object({ ...look, grid: z.boolean().catch(DEFAULT_THEME.grid) }),
   themes: entries(z.object({ ...look, name: text })),
-  categories: entries(
-    z.object({
-      name: text,
-      pinned: z.boolean().catch(false),
-      nodes: entries(
-        z.union([
-          z.object({
-            x: position,
-            y: position,
-            ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
-            // Not `text`: only a merged node has a name, which can be empty.
-            name: z.string().optional().catch(undefined),
-            ...content,
-            carried: z.object(content).optional().catch(undefined),
-          }),
-          z.object({
-            name: text,
-            ...content,
-            x: position,
-            y: position,
-            shape: z.enum(NODE_SHAPES).optional().catch(undefined),
-            // A reference that names no original fails both shapes: it has nothing to show, so it is left out.
-            ref: z.never().optional(),
-          }),
-        ]),
-      ),
-      edges: entries(z.object({ source: z.string(), target: z.string() })),
-    }),
-  ),
   labels: entries(
     z.object({
       name: text,
@@ -119,27 +121,32 @@ const documentSchema = z.object({
   ),
 });
 
-/** Takes what each reference holds from a merge out of its node. */
-function separateMerged({ categories, ...library }: z.output<typeof documentSchema>): LibraryDTO {
-  const merged: Array<[Id, Record<Id, MergedDTO>]> = [];
-  const shown = Object.entries(categories).map(([categoryId, category]) => {
-    const held: Array<[Id, MergedDTO]> = [];
-    const nodes = Object.entries(category.nodes).map(([nodeId, node]) => {
-      if (!node.ref) return [nodeId, node] as const;
-      const { name, description, labels, carried, ...reference } = node;
-      // A merged node keeps its name, also with no content. A reference that a person added has none.
-      if (name !== undefined) {
-        held.push([nodeId, { description, labels, ...(carried && { carried }) }]);
-      }
-      return [nodeId, reference] as const;
-    });
-    if (held.length > 0) merged.push([categoryId, Object.fromEntries(held)]);
-    return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }] as const;
+interface ReadCategory {
+  category: CategoryDTO;
+  /** What the references of the category hold from a merge, by node id. */
+  merged: Record<Id, MergedDTO>;
+}
+
+/** Reads a stored category and takes what each reference holds from a merge out of its node. Null for an entry that is no category. */
+function readCategory(stored: unknown): ReadCategory | null {
+  const { data } = categorySchema.safeParse(
+    stored instanceof Y.AbstractType ? stored.toJSON() : stored,
+  );
+  if (!data) return null;
+  const held: Array<[Id, MergedDTO]> = [];
+  const nodes = Object.entries(data.nodes).map(([nodeId, node]) => {
+    if (!node.ref) return [nodeId, node] as const;
+    const { name, description, labels, carried, order, ...reference } = node;
+    // A merged node keeps its name, also with no content. A reference that a person added has none.
+    if (name !== undefined) {
+      const record = { ...(carried && { carried }), ...(order !== undefined && { order }) };
+      held.push([nodeId, { description, labels, ...record }]);
+    }
+    return [nodeId, reference] as const;
   });
   return {
-    ...library,
-    categories: Object.fromEntries(shown),
-    merged: Object.fromEntries(merged),
+    category: { ...data, nodes: Object.fromEntries(nodes) },
+    merged: Object.fromEntries(held),
   };
 }
 
@@ -276,6 +283,9 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   readonly #listeners = new Set<() => void>();
   #provider: WebrtcProvider | null = null;
   #snapshot: LibraryDTO | null = null;
+  /** What the store read and no write has changed since, so a change reads only its own category again. */
+  readonly #categories = new Map<Id, ReadCategory | null>();
+  #smallParts: z.output<typeof smallPartsSchema> | null = null;
   #peerHolders: Set<unknown> | null = null;
   /** The step that a move is taking back. What it brought in belongs to this device, not to a peer. */
   #moving: Y.UndoManager["undoStack"][number] | undefined;
@@ -309,6 +319,19 @@ class YjsLibraryStore implements LibraryStoreProtocol {
       // The document holds what a dropped step deleted until a reload. Yjs frees it no sooner for a history that it clears itself.
       if (this.#history.undoStack.length > steps) this.#history.undoStack.shift();
     });
+    this.#doc.getMap("categories").observeDeep((events) => {
+      for (const event of events) {
+        // The path is empty when a category itself is added, replaced or removed.
+        const [inside] = event.path;
+        const changed = inside === undefined ? event.keys.keys() : [String(inside)];
+        for (const categoryId of changed) this.#categories.delete(categoryId);
+      }
+    });
+    for (const part of SMALL_PARTS) {
+      this.#doc.getMap(part).observeDeep(() => {
+        this.#smallParts = null;
+      });
+    }
     this.#doc.on("update", () => {
       this.#updates += 1;
       this.#snapshot = null;
@@ -402,14 +425,29 @@ class YjsLibraryStore implements LibraryStoreProtocol {
   }
 
   read(): LibraryDTO {
-    // shortcut: serializes the whole library on each change; read per-category
-    // once a library is large enough for typing to lag.
-    this.#snapshot ??= separateMerged(
-      documentSchema.parse(
-        Object.fromEntries(PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
-      ),
-    );
+    this.#snapshot ??= this.#assemble();
     return this.#snapshot;
+  }
+
+  #assemble(): LibraryDTO {
+    this.#smallParts ??= smallPartsSchema.parse(
+      Object.fromEntries(SMALL_PARTS.map((part) => [part, this.#doc.getMap(part).toJSON()])),
+    );
+    const categories: LibraryDTO["categories"] = {};
+    const merged: LibraryDTO["merged"] = {};
+    for (const [id, stored] of this.#doc.getMap("categories")) {
+      // An assignment to this key would replace the prototype of the record.
+      if (id === "__proto__") continue;
+      let read = this.#categories.get(id);
+      if (read === undefined) {
+        read = readCategory(stored);
+        this.#categories.set(id, read);
+      }
+      if (!read) continue;
+      categories[id] = read.category;
+      if (Object.keys(read.merged).length > 0) merged[id] = read.merged;
+    }
+    return { ...this.#smallParts, categories, merged };
   }
 
   subscribe(listener: () => void): () => void {
