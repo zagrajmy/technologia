@@ -15,7 +15,14 @@ import {
   type ReactFlowProps,
 } from "@xyflow/react";
 import { ArrowUpRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -33,6 +40,7 @@ import { originName } from "./origin";
 import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
+import { TopBar } from "./TopBar";
 import { useView } from "./view";
 
 type NodeItem = Extract<FlowItem, { kind: "node" }>;
@@ -358,11 +366,14 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, 
   hint: string;
   /** The actions that only this canvas has, for the command menu. */
   commands?: () => MenuGroup[];
+  /** The actions of the canvas, shown in the bar over it. */
+  actions?: ReactNode;
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
+/** What every canvas has: the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
+  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, children, ...flow } =
+    props;
   const { library, service } = useCanvas();
   const { selectedItem } = useView();
   const { menu } = useOverlays();
@@ -374,29 +385,32 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   });
 
   return (
-    <main className="canvas" ref={ref}>
-      <ReactFlow
-        style={themeStyle(service.palette().colours)}
-        minZoom={0.1}
-        zoomOnDoubleClick={false}
-        onNodeContextMenu={(event, node) => {
-          if (!isItem(node)) return;
-          const group = itemMenu(node.data.item);
-          if (!group) return;
-          event.preventDefault();
-          if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
-        }}
-        {...flow}
-      >
-        {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
-        <Controls showInteractive={false} />
-        {children}
-        {flow.nodes.length === 0 && (
-          <Panel position="top-center" className="coach">
-            {hint}
-          </Panel>
-        )}
-      </ReactFlow>
-    </main>
+    <>
+      <TopBar>{actions}</TopBar>
+      <main className="canvas" ref={ref}>
+        <ReactFlow
+          style={themeStyle(service.palette().colours)}
+          minZoom={0.1}
+          zoomOnDoubleClick={false}
+          onNodeContextMenu={(event, node) => {
+            if (!isItem(node)) return;
+            const group = itemMenu(node.data.item);
+            if (!group) return;
+            event.preventDefault();
+            if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
+          }}
+          {...flow}
+        >
+          {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
+          <Controls showInteractive={false} />
+          {children}
+          {flow.nodes.length === 0 && (
+            <Panel position="top-center" className="coach">
+              {hint}
+            </Panel>
+          )}
+        </ReactFlow>
+      </main>
+    </>
   );
 }

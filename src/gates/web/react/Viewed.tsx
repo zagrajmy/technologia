@@ -10,7 +10,7 @@ import {
 } from "../../../pacts/saved";
 import { clearLink } from "./address";
 import { LibraryView } from "./LibraryView";
-import { besideSidebar, useOverlays } from "./overlays";
+import { below, useOverlays } from "./overlays";
 import { useServices } from "./services";
 import { CategoryRow, CommandsButton } from "./Sidebar";
 import { ViewedThemePanel } from "./ThemePanel";
@@ -149,19 +149,24 @@ function ViewedLibrary({
   return (
     <LibraryView
       canvas={canvas}
-      sidebar={{
+      parts={{
         header: (
           <>
             <p className="truncate px-2">{library.meta.name || "Untitled library"}</p>
             {curator !== null && (
               <p className="truncate px-2 text-sm text-muted-foreground">Curated by {curator}</p>
             )}
+          </>
+        ),
+        bar: (
+          <>
             <CommandsButton>Search</CommandsButton>
             <Button
               variant="outline"
-              className="justify-start"
               aria-haspopup="dialog"
-              onClick={() => popover(besideSidebar(), <ViewedThemePanel viewed={viewed} />)}
+              onClick={(event) =>
+                popover(below(event.currentTarget), <ViewedThemePanel viewed={viewed} />)
+              }
             >
               Theme…
             </Button>

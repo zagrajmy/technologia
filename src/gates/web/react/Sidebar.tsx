@@ -48,32 +48,38 @@ const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   text: false,
 };
 
-/** What a page puts in the sidebar around the list of categories. */
-export interface SidebarParts {
+/** What a page puts in the sidebar around the list of categories, and in the bar over the canvas. */
+export interface PageParts {
   /** Shown under the app name. */
   header: ReactNode;
   /** One category of the list. */
   Row: ComponentType<{ categoryId: Id; category: CategoryDTO }>;
   /** Shown above "About". */
   footer: ReactNode;
+  /** The controls at the end of the bar over the canvas. */
+  bar: ReactNode;
 }
 
-/** The sidebar of the page that changes the open library. */
-export const EDITOR_SIDEBAR: SidebarParts = {
+/** The parts of the page that changes the open library. */
+export const EDITOR_PARTS: PageParts = {
   header: (
     <>
       <LibraryButton />
-      <ShareButton />
       <LoginButton />
-      <HistoryButtons />
-      <CommandsButton>Search and actions</CommandsButton>
     </>
   ),
   Row: CategoryItem,
   footer: <NewCategoryButton />,
+  bar: (
+    <>
+      <CommandsButton>Search and actions</CommandsButton>
+      <HistoryButtons />
+      <ShareButton />
+    </>
+  ),
 };
 
-export function Sidebar({ header, Row, footer }: SidebarParts) {
+export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
   const { library } = useCanvas();
   const { view } = useView();
   const { commandsOpen } = useCommands();
@@ -150,7 +156,7 @@ export function CommandsButton({ children }: { children: ReactNode }) {
   return (
     <Button
       variant="outline"
-      className="justify-between text-muted-foreground"
+      className="w-56 max-w-full justify-between text-muted-foreground"
       onClick={openCommands}
     >
       {children}
@@ -164,26 +170,28 @@ function HistoryButtons() {
   const { workspace } = useServices();
   const { history } = useWorkspace();
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <>
       <Button
         variant="outline"
-        className="justify-between"
+        size="icon"
+        aria-label="Undo"
+        title="Undo"
         disabled={!history.undo}
         onClick={() => workspace.undo()}
       >
-        Undo
-        <Undo2Icon aria-hidden="true" className="size-4" />
+        <Undo2Icon aria-hidden="true" />
       </Button>
       <Button
         variant="outline"
-        className="justify-between"
+        size="icon"
+        aria-label="Redo"
+        title="Redo"
         disabled={!history.redo}
         onClick={() => workspace.redo()}
       >
-        Redo
-        <Redo2Icon aria-hidden="true" className="size-4" />
+        <Redo2Icon aria-hidden="true" />
       </Button>
-    </div>
+    </>
   );
 }
 
@@ -321,7 +329,6 @@ function ShareButton() {
   return (
     <Button
       variant={share ? "highlighter" : "outline"}
-      className="justify-between"
       onClick={(event) => popover(below(event.currentTarget), <SharePanel />)}
     >
       {share ? `Sharing with ${share.peers}` : "Share"}

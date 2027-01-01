@@ -6,25 +6,24 @@ import type { FlowItem } from "./flowid";
 
 import { useNewCategory } from "./actions";
 import { Board } from "./Board";
-import { CanvasContext, useCanvas, type CanvasState } from "./canvas";
+import { CanvasContext, type CanvasState } from "./canvas";
 import { CategoryEditor, ViewedCategory } from "./CategoryEditor";
 import { CommandsProvider } from "./CommandMenu";
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { NodePanel } from "./NodePanel";
-import { originName } from "./origin";
-import { Sidebar, type SidebarParts } from "./Sidebar";
+import { Sidebar, type PageParts } from "./Sidebar";
+import { BarContext, SIDE_PANEL_LABEL, TopBar } from "./TopBar";
 import { Button } from "./ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
-import { SidebarProvider, SidebarTrigger } from "./ui/sidebar";
-import { useSelectedNode, useView, ViewContext, type View, type ViewState } from "./view";
+import { SidebarProvider } from "./ui/sidebar";
+import { ViewContext, type View, type ViewState } from "./view";
 
 /**
- * The page of one library: the sidebar, the canvas, the side panel and the
- * search. On a canvas that is not editable the page shows no control that
+ * The page of one library: the sidebar, the bar over the canvas, the canvas,
+ * the side panel and the search. On a canvas that is not editable the page shows no control that
  * changes the library.
  */
-export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar: SidebarParts }) {
+export function LibraryView({ canvas, parts }: { canvas: CanvasState; parts: PageParts }) {
   const { library, editable } = canvas;
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
@@ -66,41 +65,45 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
     <ViewContext value={state}>
       <CanvasContext value={canvas}>
         <CommandsProvider>
-          <SidebarProvider className="h-svh">
-            <Sidebar {...sidebar} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <PhoneHeader />
-              {view ? (
-                view.kind === "board" ? (
-                  <Board />
-                ) : editable ? (
-                  <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
-                ) : (
-                  <ViewedCategory key={view.categoryId} categoryId={view.categoryId} />
-                )
-              ) : (
-                <main className="blank">
-                  <h2>Nothing here yet</h2>
-                  {editable ? (
-                    <>
-                      <p>
-                        A category is one canvas. Each group of nodes that lines join is a tree.
-                      </p>
-                      <NewCategoryButton />
-                    </>
+          <BarContext value={parts.bar}>
+            <SidebarProvider className="h-svh">
+              <Sidebar {...parts} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                {view ? (
+                  view.kind === "board" ? (
+                    <Board />
+                  ) : editable ? (
+                    <CategoryEditor key={view.categoryId} categoryId={view.categoryId} />
                   ) : (
-                    <p>This library has no category.</p>
-                  )}
-                </main>
+                    <ViewedCategory key={view.categoryId} categoryId={view.categoryId} />
+                  )
+                ) : (
+                  <>
+                    <TopBar />
+                    <main className="blank">
+                      <h2>Nothing here yet</h2>
+                      {editable ? (
+                        <>
+                          <p>
+                            A category is one canvas. Each group of nodes that lines join is a tree.
+                          </p>
+                          <NewCategoryButton />
+                        </>
+                      ) : (
+                        <p>This library has no category.</p>
+                      )}
+                    </main>
+                  </>
+                )}
+              </div>
+              {!isMobile && (
+                <aside className="side" aria-label={SIDE_PANEL_LABEL}>
+                  <Legend />
+                  <NodePanel />
+                </aside>
               )}
-            </div>
-            {!isMobile && (
-              <aside className="side" aria-label={SIDE_PANEL_LABEL}>
-                <Legend />
-                <NodePanel />
-              </aside>
-            )}
-          </SidebarProvider>
+            </SidebarProvider>
+          </BarContext>
         </CommandsProvider>
       </CanvasContext>
     </ViewContext>
@@ -111,51 +114,4 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
 function NewCategoryButton() {
   const newCategory = useNewCategory();
   return <Button onClick={newCategory}>New category</Button>;
-}
-
-const SIDE_PANEL_LABEL = "Labels and the selected node";
-
-/** The bar above the canvas on a phone. Its button opens the side panel as a sheet. */
-function PhoneHeader() {
-  const { library, service } = useCanvas();
-  const { view } = useView();
-  const selection = useSelectedNode();
-  const isMobile = useIsMobile();
-  const [panelOpen, setPanelOpen] = useState(false);
-  if (!isMobile) return null;
-
-  const title =
-    view?.kind === "category"
-      ? library.categories[view.categoryId]?.name || "Untitled"
-      : view
-        ? "Pinned board"
-        : library.meta.name;
-
-  return (
-    <header className="flex items-center gap-2 border-b bg-card p-2">
-      <SidebarTrigger size="icon" />
-      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
-      <Button
-        variant="outline"
-        className="max-w-[45%]"
-        aria-haspopup="dialog"
-        onClick={() => setPanelOpen(true)}
-      >
-        <span className="truncate">
-          {selection
-            ? originName(service.origin(selection.categoryId, selection.nodeId))
-            : "Labels"}
-        </span>
-      </Button>
-      <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-        <SheetContent side="bottom" className="max-h-[80svh] gap-5 overflow-y-auto p-4 text-base">
-          <SheetHeader className="sr-only">
-            <SheetTitle>{SIDE_PANEL_LABEL}</SheetTitle>
-          </SheetHeader>
-          <Legend />
-          <NodePanel />
-        </SheetContent>
-      </Sheet>
-    </header>
-  );
 }

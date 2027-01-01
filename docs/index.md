@@ -29,7 +29,7 @@ leads to the next.
   original and leads to it.
 - **Text on the canvas.** A heading names a tree, and a note states a
   requirement that is not a node. Right-click the canvas to add one.
-- **Arrange.** "Arrange to fit" moves the nodes of a category.
+- **Arrange.** "Arrange" moves the nodes of a category.
   <!-- --8<-- [start:arrange] -->
   The command puts each node below what it requires, and the trees side by
   side, inside the part of the canvas you see. A row that is too long

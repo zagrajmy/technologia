@@ -131,7 +131,7 @@
     },
     "air-arrange": {
       "categoryId": "air",
-      "text": "Drag the nodes out of place, then click \"Arrange to fit\" in the top left corner. Ctrl+Z takes a change back.",
+      "text": "Drag the nodes out of place, then click \"Arrange\" in the bar over the canvas. Ctrl+Z takes a change back.",
       "x": 768,
       "y": 140,
       "size": "note"
