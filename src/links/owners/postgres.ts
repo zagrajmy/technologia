@@ -350,7 +350,8 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
   ): Promise<void> {
     // One statement, so the old login ends only when the new one is saved.
     await this.#sql.query(
-      `with ended as (delete from logins where token_hash = $5)
+      `with ended as
+        (delete from logins where token_hash = $5)
       insert into logins (token_hash, owner_id, expires_at, created_at) values ($1, $2, $3, $4)`,
       [tokenHash, ownerId, expires, started, endedTokenHash],
     );
