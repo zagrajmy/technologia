@@ -10,8 +10,8 @@ import { useBusy, useSaveService, type Change } from "./useSaveService";
 import { ViewLinkStep } from "./ViewLinkPanel";
 
 /**
- * The actions of the library menu that use the save service: `list` goes with
- * the libraries, `save` with the open library. A person with no login gets none.
+ * The actions that use the save service: `list` goes in the library menu, and
+ * `save` is a command of the open library. A person with no login gets none.
  */
 export function useSavedItems(): { list: MenuItem[]; save: MenuItem[] } {
   const { popover } = useOverlays();

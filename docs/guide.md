@@ -267,14 +267,16 @@ The same menu exports and imports files. Read
 
 ### Save a library online
 
-A site can run a save service. The sidebar then shows **Log in**, and the
-library menu shows two more commands once you are logged in.
+A site can run a save service. The sidebar then shows **Log in**. The bar
+over the canvas says where the open library is kept: **On this device**, or
+**Has an online copy** when this device saved or loaded one. Once you are
+logged in, the bar also shows **Save online**.
 
-- To save the open library, choose **Save online**. When a copy is already
+- To save the open library, click **Save online**. When a copy is already
   saved online, the save puts the whole library in its place. The app first
   lists what the save changes in the online copy, and you confirm or cancel.
   Nothing is saved in the background: you start every save.
-- To see what is saved, choose **Online copies…**. Each online copy has
+- To see what is saved, open the library menu and choose **Online copies…**. Each online copy has
   **Load**, **View link** and **Delete**. The button reads **View link: on**
   while the link is on.
 - **Load** opens the online copy. When your device holds a copy of that
@@ -361,7 +363,7 @@ A view link shows the online copy of a library to everyone who has the link.
 They need no login, and they cannot change the online copy.
 
 1. Open the library and click **Share** in the bar over the canvas.
-2. Under **View link**, click **Save and make a view
+2. Open the **View link** tab and click **Save and make a view
    link**. The button saves the library online and turns the link on.
 3. Click **Copy link** and send the link.
 

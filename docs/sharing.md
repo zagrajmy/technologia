@@ -54,7 +54,7 @@ library.
 
 ## Show a library without sharing it
 
-The **Share** panel also makes a view link, when the site runs a save
+The **Share** panel has a **View link** tab when the site runs a save
 service. A view link shows the online copy of the library, and nobody can change
 the library through it. Read
 [Show an online copy with a view link](guide.md#show-an-online-copy-with-a-view-link).

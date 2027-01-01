@@ -20,6 +20,7 @@ import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
+import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { useSignUp } from "./signup";
@@ -74,6 +75,7 @@ export const EDITOR_PARTS: PageParts = {
     <>
       <CommandsButton>Search and actions</CommandsButton>
       <HistoryButtons />
+      <SaveState />
       <ShareButton />
     </>
   ),
@@ -336,27 +338,58 @@ function ShareButton() {
   );
 }
 
+const SHARE_TABS = [
+  { id: "together", label: "Edit together" },
+  { id: "view", label: "View link" },
+] as const;
+
+/** The two ways to share, one tab each. With no save service the panel has no view link and no tabs. */
 function SharePanel() {
+  const hasViewLinks = useLogin() !== null;
+  const [tab, setTab] = useState<(typeof SHARE_TABS)[number]["id"]>("together");
+
+  return (
+    <div className="panel">
+      {hasViewLinks && (
+        <div className="tabs" role="tablist" aria-label="Ways to share">
+          {SHARE_TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "together" ? <ShareTogether /> : <OpenLibraryViewLink />}
+    </div>
+  );
+}
+
+function ShareTogether() {
   const { workspace } = useServices();
   const { share } = useWorkspace();
 
   if (!share) {
     return (
-      <div className="panel">
+      <>
         <h2>Work on this library together</h2>
         <p>
           You get an invite link. Everyone who opens it sees the whole library and can change it.
           The link works while you keep this page open.
         </p>
         <Button onClick={() => workspace.share()}>Make an invite link</Button>
-        <OpenLibraryViewLink />
-      </div>
+      </>
     );
   }
 
   const link = buildShareLink(appAddress(), share.ticket);
   return (
-    <div className="panel">
+    <>
       <h2>
         {share.peers === 1 ? "1 other person is here" : `${share.peers} other people are here`}
       </h2>
@@ -366,8 +399,40 @@ function SharePanel() {
         </Button>
       </CopyLink>
       <p>Each time you start sharing, you get a new invite link.</p>
-      <OpenLibraryViewLink />
-    </div>
+    </>
+  );
+}
+
+/**
+ * Where the open library is kept, and the button that saves it online. Absent
+ * while no save service answers.
+ */
+function SaveState() {
+  const login = useLogin();
+  const { libraries, currentId } = useWorkspace();
+  const save = useSaveOnline();
+  if (!login) return null;
+
+  const hasOnlineCopy =
+    login.owner !== null && libraries.some((ref) => ref.id === currentId && ref.revision);
+  return (
+    <>
+      <span
+        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground"
+        title={
+          hasOnlineCopy
+            ? "This browser keeps the library, and the save service keeps a copy."
+            : "Only this browser keeps the library."
+        }
+      >
+        {hasOnlineCopy ? "Has an online copy" : "On this device"}
+      </span>
+      {login.owner && (
+        <Button variant="outline" onClick={() => void save()}>
+          Save online
+        </Button>
+      )}
+    </>
   );
 }
 
