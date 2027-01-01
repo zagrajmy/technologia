@@ -140,11 +140,10 @@ describe("LibraryService after two merges at once", () => {
   const x = { categoryId: "c4", nodeId: "x" };
   const c = { categoryId: "c3", nodeId: "c" };
 
-  it("stores what the original shows before a merge", () => {
+  it("writes nothing on the original in a merge, so a merge on another device replaces no text", () => {
     const { store, writer } = fakeStore(withX());
     new LibraryService(() => store).mergeNodes(c, x);
     expect(writer.put.mock.calls).toEqual([
-      ...settled,
       [["categories", "c4", "nodes", "x", "ref"], c],
       [["categories", "c4", "nodes", "x", "carried"], { description: "", labels: {} }],
     ]);
@@ -156,11 +155,10 @@ describe("LibraryService after two merges at once", () => {
     new LibraryService(() => store).mergeNodes(x, c);
     expect(writer.put.mock.calls).toEqual([
       ...settled,
-      [["categories", "c4", "nodes", "x", "description"], shown.description],
       [["categories", "c4", "nodes", "x", "labels", "lb"], true],
       [["categories", "c4", "nodes", "x", "labels", "la"], true],
       [[...original, "ref"], x],
-      [[...original, "carried"], shown],
+      [[...original, "carried"], { description: "", labels: shown.labels }],
       [["categories", "c1", "nodes", "a", "ref"], x],
       [["categories", "c2", "nodes", "b", "ref"], x],
     ]);

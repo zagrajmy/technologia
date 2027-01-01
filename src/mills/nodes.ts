@@ -8,6 +8,7 @@ import type {
   HighlightsDTO,
   LibraryDTO,
   MergedDTO,
+  NodeDTO,
   NeighboursDTO,
   NodeHitDTO,
   NodeRefDTO,
@@ -234,6 +235,17 @@ function withLate(content: ContentDTO, { description, labels, carried }: MergedD
   };
 }
 
+/** The count of references from `node` to the node at the end. Call only for a chain that ends. */
+function hops(categories: LibraryDTO["categories"], node: ReferenceDTO): number {
+  let count = 1;
+  let next = nodeAt(categories, node.ref.categoryId, node.ref.nodeId);
+  while (next && "ref" in next) {
+    count += 1;
+    next = nodeAt(categories, next.ref.categoryId, next.ref.nodeId);
+  }
+  return count;
+}
+
 const mergedViews = new WeakMap<LibraryDTO, LibraryDTO>();
 
 /**
@@ -252,6 +264,8 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
       { ...category, nodes: { ...category.nodes } },
     ]),
   );
+  // What each original is owed, by its place.
+  const late = new Map<string, { original: NodeDTO; owed: Array<[number, MergedDTO]> }>();
   for (const [categoryId, category] of Object.entries(categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       if (!("ref" in node)) continue;
@@ -261,10 +275,21 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
       category.nodes[nodeId] = { ...node, ref };
       const merged = Object.hasOwn(library.merged, categoryId) ? library.merged[categoryId] : null;
       const missed = merged && Object.hasOwn(merged, nodeId) ? merged[nodeId] : null;
-      const target = categories[end.categoryId];
-      const original = target?.nodes[end.nodeId];
-      if (!missed || !target || !original || "ref" in original) continue;
-      target.nodes[end.nodeId] = { ...original, ...withLate(original, missed) };
+      if (!missed) continue;
+      const entry = late.get(placeKey(ref)) ?? { original: end.node, owed: [] };
+      late.set(placeKey(ref), entry);
+      entry.owed.push([hops(library.categories, node), missed]);
+    }
+  }
+  for (const [categoryId, category] of Object.entries(categories)) {
+    for (const nodeId of Object.keys(category.nodes)) {
+      const entry = late.get(placeKey({ categoryId, nodeId }));
+      if (!entry) continue;
+      // The node merged straight into the original comes first, as when one person merges a line.
+      entry.owed.sort(([a], [b]) => a - b);
+      let content: ContentDTO = entry.original;
+      for (const [, missed] of entry.owed) content = withLate(content, missed);
+      category.nodes[nodeId] = { ...entry.original, ...content };
     }
   }
   const view = { ...library, categories };

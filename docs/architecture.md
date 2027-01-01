@@ -76,16 +76,19 @@ word of the interface. There, a link is always an address.
   the other would be lost.
   A node that a merge turns into a reference keeps its name, its description
   and its labels in the store, under the reference, with a record of what the
-  merge copied to the original. No file holds them. A load of a saved copy and
-  an import of a file leave them in place on the device, and a library loaded on
-  a new device has none. Such a write marks all that the node holds as copied,
+  original has from it. A merge writes the labels to the original and no
+  description: the description is one value, and the merge of another person at
+  the same time would replace it. Readers add to the original each paragraph of
+  a merged node that it lacks. No file holds what a merged node keeps. A load
+  of a saved copy and an import of a file leave it in place on the device, and
+  a library loaded on a new device has none. Such a write marks all that the node holds as copied,
   so readers add none of it to the original. When two people merge at the same
   time, a reference can name another reference, and a merge can miss content.
   The app writes no repair for this, so undo can still take a merge back.
   Instead, readers take the node at the end as the original and see on it each
   missed paragraph and label. An edit of its description or labels stores what
-  it shows, and so does a merge or the removal of a reference on the way. After
-  that, a paragraph or label that a person removes stays removed. A merge by
+  it shows. A merge of a node stores what that node shows, and the removal of a
+  reference stores what its original shows. After that, a paragraph or label that a person removes stays removed. A merge by
   another person, or a deletion, can remove the original of a merged node. The
   merged node then becomes a node again and shows its own content. A reference
   that a person added holds no content and shows "Missing node".

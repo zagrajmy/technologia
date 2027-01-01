@@ -36,7 +36,6 @@ import {
   nodeAt,
   origin,
   search,
-  joinParagraphs,
   settleMerges,
   textsByCategory,
   textsOf,
@@ -159,18 +158,14 @@ export class LibraryService implements LibraryServiceProtocol {
     const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
     const duplicatePath = ["categories", duplicate.categoryId, "nodes", duplicate.nodeId] as const;
     store.batch((w) => {
-      settleMerges(w, library, original);
       settleMerges(w, library, duplicate);
-      const description = joinParagraphs(kept.description, merged.description);
-      if (description !== kept.description) w.put([...path, "description"], description);
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
       w.put([...duplicatePath, "ref"], ref);
-      // Content that another peer adds to the duplicate at the same time is absent from this record.
-      w.put([...duplicatePath, "carried"], {
-        description: merged.description,
-        labels: merged.labels,
-      });
+      // No write to the description of the original: it is one value, and the merge of another
+      // peer at the same time would replace it. The view adds the paragraphs of the duplicate.
+      // Labels that another peer adds to the duplicate at the same time are absent from this record.
+      w.put([...duplicatePath, "carried"], { description: "", labels: merged.labels });
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
