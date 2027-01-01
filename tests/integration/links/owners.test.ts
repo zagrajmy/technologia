@@ -178,7 +178,7 @@ it("deletes one login", async () => {
 it("keeps the day a passkey was made, and lists the passkeys of one owner from the oldest", async () => {
   await create(passkey("b"), "203.0.113.1", later(SECOND), []);
   await create(passkey("other", OTHER_OWNER), "203.0.113.1", NOON, []);
-  await store.addPasskey(passkey("c"), later(2 * SECOND));
+  expect(await store.addPasskey(passkey("c"), later(2 * SECOND))).toBe("added");
   await store.addPasskey(passkey("a"), later(2 * SECOND));
   expect(await store.passkeys(OWNER)).toEqual([
     { id: "b", created: later(SECOND), label: "" },
