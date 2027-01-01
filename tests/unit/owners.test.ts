@@ -7,6 +7,7 @@ import {
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
   type OwnerStoreProtocol,
   type PasskeyDTO,
@@ -26,7 +27,7 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/;
 function setupOwners() {
   let now = NOON;
   const challenges = new Map<string, { ownerId: Id | null; expires: Date }>();
-  const logins = new Map<string, { ownerId: Id; expires: Date }>();
+  const logins = new Map<string, { ownerId: Id; expires: Date; started: Date }>();
   const stored = new Map<string, PasskeyDTO>();
   const madeAt = new Map<string, Date>();
   const codes = new Map<string, Id>();
@@ -36,6 +37,12 @@ function setupOwners() {
     [...stored.values()].filter((passkey) => passkey.ownerId === ownerId);
   const createdSince = (address: string, since: Date) =>
     creations.filter((made) => made.address === address && made.at >= since).length;
+
+  const endOthers = (ownerId: Id, kept: string) => {
+    for (const [hash, login] of logins) {
+      if (login.ownerId === ownerId && hash !== kept) logins.delete(hash);
+    }
+  };
 
   const store = {
     prune: vi.fn<OwnerStoreProtocol["prune"]>(async () => {}),
@@ -80,24 +87,31 @@ function setupOwners() {
         if (held?.ownerId === ownerId) stored.set(credentialId, { ...held, label });
       },
     ),
-    deletePasskey: vi.fn<OwnerStoreProtocol["deletePasskey"]>(async (ownerId, credentialId) => {
-      const own = ownPasskeys(ownerId);
-      if (!own.some((passkey) => passkey.credentialId === credentialId)) return "absent";
-      if (own.length < 2) return "last";
-      stored.delete(credentialId);
-      return "removed";
-    }),
-    replaceCodes: vi.fn<OwnerStoreProtocol["replaceCodes"]>(async (ownerId, hashes) => {
+    deletePasskey: vi.fn<OwnerStoreProtocol["deletePasskey"]>(
+      async (ownerId, credentialId, kept) => {
+        const own = ownPasskeys(ownerId);
+        if (!own.some((passkey) => passkey.credentialId === credentialId)) return "absent";
+        if (own.length < 2) return "last";
+        stored.delete(credentialId);
+        endOthers(ownerId, kept);
+        return "removed";
+      },
+    ),
+    replaceCodes: vi.fn<OwnerStoreProtocol["replaceCodes"]>(async (ownerId, hashes, kept) => {
       for (const [hash, owner] of codes) if (owner === ownerId) codes.delete(hash);
       for (const hash of hashes) codes.set(hash, ownerId);
+      endOthers(ownerId, kept);
     }),
-    spendCode: vi.fn<OwnerStoreProtocol["spendCode"]>(async (hash, tokenHash, expires) => {
-      const owner = codes.get(hash) ?? null;
-      if (owner === null) return null;
-      codes.delete(hash);
-      logins.set(tokenHash, { ownerId: owner, expires });
-      return owner;
-    }),
+    spendCode: vi.fn<OwnerStoreProtocol["spendCode"]>(
+      async (hash, { tokenHash, expires, started }, ended) => {
+        const owner = codes.get(hash) ?? null;
+        if (owner === null) return null;
+        codes.delete(hash);
+        if (ended !== null) logins.delete(ended);
+        logins.set(tokenHash, { ownerId: owner, expires, started });
+        return owner;
+      },
+    ),
     countCodes: vi.fn<OwnerStoreProtocol["countCodes"]>(
       async (ownerId) => [...codes.values()].filter((owner) => owner === ownerId).length,
     ),
@@ -116,16 +130,24 @@ function setupOwners() {
       async (credentialId) => stored.get(credentialId) ?? null,
     ),
     saveCounter: vi.fn<OwnerStoreProtocol["saveCounter"]>(async () => {}),
-    saveLogin: vi.fn<OwnerStoreProtocol["saveLogin"]>(async (tokenHash, ownerId, expires) => {
-      logins.set(tokenHash, { ownerId, expires });
-    }),
-    loginOwner: vi.fn<OwnerStoreProtocol["loginOwner"]>(async (tokenHash, at) => {
+    saveLogin: vi.fn<OwnerStoreProtocol["saveLogin"]>(
+      async ({ tokenHash, expires, started }, ownerId, ended) => {
+        if (ended !== null) logins.delete(ended);
+        logins.set(tokenHash, { ownerId, expires, started });
+      },
+    ),
+    heldLogin: vi.fn<OwnerStoreProtocol["heldLogin"]>(async (tokenHash, at) => {
       const login = logins.get(tokenHash);
-      return login && login.expires > at ? login.ownerId : null;
+      return login && login.expires > at
+        ? { ownerId: login.ownerId, started: login.started }
+        : null;
     }),
     deleteLogin: vi.fn<OwnerStoreProtocol["deleteLogin"]>(async (tokenHash) => {
       logins.delete(tokenHash);
     }),
+    deleteOtherLogins: vi.fn<OwnerStoreProtocol["deleteOtherLogins"]>(async (ownerId, kept) =>
+      endOthers(ownerId, kept),
+    ),
   };
 
   let prompts = 0;
@@ -158,14 +180,21 @@ function setupOwners() {
   };
   /** Attaches the passkey `credentialId` to the owner. */
   const attach = async (ownerId: Id, credentialId: string, label = "") => {
-    await service.beginPasskey(ownerId);
+    await service.beginPasskey(freshLogin(ownerId));
     const response = { challenge: `challenge-${prompts}`, credentialId };
     await service.finishPasskey(ownerId, response, label);
+  };
+  /** The held login of a token that works. */
+  const held = async (token: string) => {
+    const login = await service.heldLogin(token);
+    if (!login) throw new Error("no login");
+    return login;
   };
   return {
     service,
     store,
     passkeys,
+    held,
     create,
     attach,
     creations,
@@ -174,6 +203,9 @@ function setupOwners() {
     },
   };
 }
+
+/** A fresh login of the owner, for a change that needs one. */
+const freshLogin = (ownerId: Id) => ({ owner: { id: ownerId }, tokenHash: "kept", fresh: true });
 
 function isClaim(response: unknown): response is { challenge: string; credentialId: string } {
   return typeof response === "object" && response !== null && "challenge" in response;
@@ -241,7 +273,7 @@ describe("OwnerService", () => {
       expires: new Date(NOON.getTime() + 30 * DAY),
       codes: expect.any(Array),
     });
-    expect(await service.owner(login.token)).toEqual({ id: ownerId });
+    expect((await service.heldLogin(login.token))?.owner).toEqual({ id: ownerId });
   });
 
   it("gives a new owner eight recovery codes and keeps only their hashes", async () => {
@@ -282,7 +314,9 @@ describe("OwnerService", () => {
   it("uses every letter of the alphabet in recovery codes", async () => {
     const { service } = setup;
     // 100 sets hold 16 000 letters, so a letter that the codes can hold is in them.
-    const sets = await Promise.all(Array.from({ length: 100 }, () => service.newCodes("owner")));
+    const sets = await Promise.all(
+      Array.from({ length: 100 }, () => service.newCodes(freshLogin("owner"))),
+    );
     const letters = new Set(sets.flat().join("").replaceAll("-", ""));
     expect([...letters].toSorted().join("")).toBe("23456789ABCDEFGHJKLMNPQRSTUVWXYZ");
   });
@@ -297,7 +331,7 @@ describe("OwnerService", () => {
       token: expect.stringMatching(/^[\da-f-]{72}$/),
       expires: new Date(NOON.getTime() + 31 * DAY),
     });
-    expect(await service.owner(login.token)).toEqual(owner);
+    expect((await service.heldLogin(login.token))?.owner).toEqual(owner);
   });
 
   it("reads a recovery code that a person typed with small letters, spaces and no hyphens", async () => {
@@ -330,8 +364,8 @@ describe("OwnerService", () => {
     expect(store.saveLogin).not.toHaveBeenCalled();
     expect(store.spendCode).toHaveBeenLastCalledWith(
       expect.stringMatching(HASH),
-      expect.stringMatching(HASH),
-      login.expires,
+      { tokenHash: expect.stringMatching(HASH), expires: login.expires, started: NOON },
+      null,
     );
   });
 
@@ -368,10 +402,10 @@ describe("OwnerService", () => {
   });
 
   it("cancels the old recovery codes when it makes a new set", async () => {
-    const { service, create } = setup;
+    const { service, create, held } = setup;
     const first = await create("passkey-a");
     const other = await create("passkey-b");
-    const renewed = await service.newCodes(first.owner.id);
+    const renewed = await service.newCodes(await held(first.token));
     expect(renewed).toHaveLength(8);
     for (const code of renewed) expect(code).toMatch(CODE);
     await expect(service.loginWithCode(first.codes[0] ?? "")).rejects.toThrow(RecoveryCodeError);
@@ -485,7 +519,7 @@ describe("OwnerService", () => {
     passkeys.creationPrompt.mockClear();
     store.saveChallenge.mockClear();
     passTime(DAY);
-    expect(await service.beginPasskey(owner.id)).toEqual({ prompt: 2 });
+    expect(await service.beginPasskey(freshLogin(owner.id))).toEqual({ prompt: 2 });
     expect(passkeys.creationPrompt).toHaveBeenCalledExactlyOnceWith(
       owner.id,
       "Technologia 2026-12-23",
@@ -532,7 +566,7 @@ describe("OwnerService", () => {
     const first = await create("passkey-a");
     const second = await create("passkey-b");
     passkeys.verifyCreation.mockClear();
-    await service.beginPasskey(second.owner.id);
+    await service.beginPasskey(freshLogin(second.owner.id));
     await service.beginLogin();
     await Promise.all(
       ["challenge-3", "challenge-4", "unknown"].map((challenge) =>
@@ -548,7 +582,7 @@ describe("OwnerService", () => {
   it("attaches no passkey once the challenge ended", async () => {
     const { service, store, create, passTime } = setup;
     const { owner } = await create("passkey-a");
-    await service.beginPasskey(owner.id);
+    await service.beginPasskey(freshLogin(owner.id));
     passTime(5 * MINUTE);
     await expect(
       service.finishPasskey(owner.id, { challenge: "challenge-2", credentialId: "passkey-b" }, ""),
@@ -557,30 +591,30 @@ describe("OwnerService", () => {
   });
 
   it("removes a passkey of an owner who has another one", async () => {
-    const { service, create, attach } = setup;
-    const { owner } = await create("passkey-a");
+    const { service, create, attach, held } = setup;
+    const { owner, token } = await create("passkey-a");
     await attach(owner.id, "passkey-b");
-    await service.removePasskey(owner.id, "passkey-a");
+    await service.removePasskey(await held(token), "passkey-a");
     expect((await service.access(owner.id)).passkeys).toEqual([
       { id: "passkey-b", created: NOON, label: "" },
     ]);
   });
 
   it("keeps the last passkey of an owner", async () => {
-    const { service, create } = setup;
-    const { owner } = await create("passkey-a");
-    await expect(service.removePasskey(owner.id, "passkey-a")).rejects.toThrow(
+    const { service, create, held } = setup;
+    const { owner, token } = await create("passkey-a");
+    await expect(service.removePasskey(await held(token), "passkey-a")).rejects.toThrow(
       new LastPasskeyError("This is your only passkey. Add another one, then remove this one."),
     );
     expect((await service.access(owner.id)).passkeys).toHaveLength(1);
   });
 
   it("removes nothing for a passkey that the owner does not have", async () => {
-    const { service, create } = setup;
+    const { service, create, held } = setup;
     const first = await create("passkey-a");
     const second = await create("passkey-b");
-    await service.removePasskey(first.owner.id, "passkey-b");
-    await service.removePasskey(first.owner.id, "unknown");
+    await service.removePasskey(await held(first.token), "passkey-b");
+    await service.removePasskey(await held(first.token), "unknown");
     expect((await service.access(first.owner.id)).passkeys).toHaveLength(1);
     expect((await service.access(second.owner.id)).passkeys).toHaveLength(1);
   });
@@ -589,11 +623,11 @@ describe("OwnerService", () => {
     const { store, create } = setup;
     const login = await create("passkey-a");
     expect(store.saveLogin).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^[\da-f]{64}$/),
+      { tokenHash: expect.stringMatching(HASH), expires: login.expires, started: NOON },
       login.owner.id,
-      login.expires,
+      null,
     );
-    expect(store.saveLogin.mock.calls[0]?.[0]).not.toBe(login.token);
+    expect(store.saveLogin.mock.calls[0]?.[0].tokenHash).not.toBe(login.token);
   });
 
   it("gives every login a token of its own", async () => {
@@ -707,7 +741,7 @@ describe("OwnerService", () => {
     });
     expect(store.saveCounter).toHaveBeenCalledExactlyOnceWith("passkey-a", 8);
     expect(login).toMatchObject({ owner, expires: new Date(NOON.getTime() + 30 * DAY) });
-    expect(await service.owner(login.token)).toEqual(owner);
+    expect((await service.heldLogin(login.token))?.owner).toEqual(owner);
   });
 
   it("logs nobody in for a challenge it did not give", async () => {
@@ -753,16 +787,16 @@ describe("OwnerService", () => {
   });
 
   it("knows no owner for an unknown token", async () => {
-    expect(await setup.service.owner("unknown")).toBeNull();
+    expect(await setup.service.heldLogin("unknown")).toBeNull();
   });
 
   it("knows no owner once the login ended", async () => {
     const { service, create, passTime } = setup;
     const login = await create("passkey-a");
     passTime(30 * DAY - 1);
-    expect(await service.owner(login.token)).toEqual(login.owner);
+    expect((await service.heldLogin(login.token))?.owner).toEqual(login.owner);
     passTime(1);
-    expect(await service.owner(login.token)).toBeNull();
+    expect(await service.heldLogin(login.token)).toBeNull();
   });
 
   it("ends one login on logout", async () => {
@@ -770,8 +804,103 @@ describe("OwnerService", () => {
     const first = await create("passkey-a");
     const second = await create("passkey-b");
     await service.logout(first.token);
-    expect(await service.owner(first.token)).toBeNull();
-    expect(await service.owner(second.token)).toEqual(second.owner);
+    expect(await service.heldLogin(first.token)).toBeNull();
+    expect((await service.heldLogin(second.token))?.owner).toEqual(second.owner);
+  });
+
+  it("takes a login as fresh for ten minutes, by passkey or by recovery code", async () => {
+    const { service, create, passTime } = setup;
+    const created = await create("passkey-a");
+    passTime(MINUTE);
+    const recovered = await service.loginWithCode(created.codes[0] ?? "");
+    passTime(9 * MINUTE);
+    expect(await service.heldLogin(created.token)).toMatchObject({
+      owner: created.owner,
+      fresh: true,
+    });
+    passTime(1);
+    expect(await service.heldLogin(created.token)).toMatchObject({
+      owner: created.owner,
+      fresh: false,
+    });
+    passTime(MINUTE - 1);
+    expect((await service.heldLogin(recovered.token))?.fresh).toBe(true);
+    passTime(1);
+    expect((await service.heldLogin(recovered.token))?.fresh).toBe(false);
+  });
+
+  it("ends every other login of one owner", async () => {
+    const { service, create, held } = setup;
+    const first = await create("passkey-a");
+    const other = await create("passkey-b");
+    const second = await service.loginWithCode(first.codes[0] ?? "");
+    const third = await service.loginWithCode(first.codes[1] ?? "");
+    await service.endOtherLogins(await held(second.token));
+    expect(await service.heldLogin(first.token)).toBeNull();
+    expect(await service.heldLogin(third.token)).toBeNull();
+    expect((await service.heldLogin(second.token))?.owner).toEqual(first.owner);
+    expect((await service.heldLogin(other.token))?.owner).toEqual(other.owner);
+  });
+
+  it("ends the other logins of the owner when it makes new recovery codes", async () => {
+    const { service, create, held } = setup;
+    const first = await create("passkey-a");
+    const second = await service.loginWithCode(first.codes[0] ?? "");
+    await service.newCodes(await held(second.token));
+    expect(await service.heldLogin(first.token)).toBeNull();
+    expect((await service.heldLogin(second.token))?.owner).toEqual(first.owner);
+  });
+
+  it("ends the other logins of the owner when it removes a passkey, and none when it removes nothing", async () => {
+    const { service, create, attach, held } = setup;
+    const first = await create("passkey-a");
+    const second = await service.loginWithCode(first.codes[0] ?? "");
+    await service.removePasskey(await held(second.token), "unknown");
+    await expect(service.removePasskey(await held(second.token), "passkey-a")).rejects.toThrow(
+      LastPasskeyError,
+    );
+    expect((await service.heldLogin(first.token))?.owner).toEqual(first.owner);
+    await attach(first.owner.id, "passkey-b");
+    await service.removePasskey(await held(second.token), "passkey-a");
+    expect(await service.heldLogin(first.token)).toBeNull();
+    expect((await service.heldLogin(second.token))?.owner).toEqual(first.owner);
+  });
+
+  it("ends the login that the browser held as it saves the new one, for each way to log in", async () => {
+    const { service, create } = setup;
+    const first = await create("passkey-a");
+    const recovered = await service.loginWithCode(first.codes[0] ?? "", first.token);
+    expect(await service.heldLogin(first.token)).toBeNull();
+
+    await service.beginLogin();
+    const passkeyLogin = await service.finishLogin(
+      { challenge: "challenge-2", credentialId: "passkey-a" },
+      recovered.token,
+    );
+    expect(await service.heldLogin(recovered.token)).toBeNull();
+
+    await service.beginCreation(ADDRESS);
+    const response = { challenge: "challenge-3", credentialId: "passkey-b" };
+    await service.finishCreation(ADDRESS, response, "", passkeyLogin.token);
+    expect(await service.heldLogin(passkeyLogin.token)).toBeNull();
+  });
+
+  it("refuses a change of the passkeys or the recovery codes from a stale login", async () => {
+    const { service, store, create, held, passTime } = setup;
+    const { token } = await create("passkey-a");
+    passTime(10 * MINUTE + 1);
+    const stale = await held(token);
+    await Promise.all(
+      [
+        service.beginPasskey(stale),
+        service.removePasskey(stale, "passkey-a"),
+        service.newCodes(stale),
+      ].map((change) => expect(change).rejects.toThrow(StaleLoginError)),
+    );
+    expect(store.deletePasskey).not.toHaveBeenCalled();
+    expect(store.replaceCodes).not.toHaveBeenCalled();
+    await service.endOtherLogins(stale);
+    expect(store.deleteOtherLogins).toHaveBeenCalledOnce();
   });
 
   it("reads the clock when none is given", async () => {

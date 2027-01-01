@@ -315,6 +315,18 @@ A passkey can be lost with its device. Two things keep your access.
 stops working. If you lose every passkey and every code, nobody can log you in
 again.
 
+### End the logins of another person
+
+A login lasts 30 days in each browser. If another person can have one of your
+logins, click **Logged in**, then **End every other login**. Only the browser
+that you use stays logged in. New recovery codes and a removed passkey also end
+every other login.
+
+To add a passkey, remove a passkey or make new recovery codes, you need a
+login that started in the last ten minutes. With an older login, the app asks
+for your passkey first. If you have no passkey, log out, then log in with a
+recovery code. That login spends the code.
+
 ### Take a public nickname
 
 A nickname is a name that the public sees for you. The page of each of your

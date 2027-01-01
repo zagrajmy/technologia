@@ -6,6 +6,7 @@ import {
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
   type OwnerAccessDTO,
   type OwnerDTO,
@@ -41,6 +42,7 @@ const loginOptionsSchema = z.custom<Options<"login">>();
 
 const REFUSALS: Refusals = {
   401: PasskeyError,
+  403: StaleLoginError,
   409: LastPasskeyError,
   422: NicknameError,
   429: TooManyOwnersError,
@@ -125,6 +127,10 @@ export class HttpOwnerGateway implements OwnerGatewayProtocol {
 
   async newCodes(): Promise<string[]> {
     return codesSchema.parse(await this.#call("POST", "/api/owner/codes")).codes;
+  }
+
+  async endOtherLogins(): Promise<void> {
+    await this.#call("DELETE", "/api/owner/logins");
   }
 
   async setNickname(nickname: string): Promise<void> {

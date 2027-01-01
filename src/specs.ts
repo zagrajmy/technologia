@@ -89,6 +89,8 @@ export const OWNER_CREATIONS_PER_HOUR = 5;
 export const CHALLENGE_MINUTES = 5;
 /** How long a login lasts. */
 export const LOGIN_DAYS = 30;
+/** How long after its start a login may change the passkeys and the recovery codes of its owner. */
+export const FRESH_LOGIN_MINUTES = 10;
 /** The start of the name a device shows for a passkey. The day of the passkey prompt follows it. */
 export const PASSKEY_LABEL = "Technologia";
 /** The most letters of the label that an owner gives a passkey. */

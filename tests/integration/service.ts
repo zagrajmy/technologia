@@ -18,11 +18,17 @@ await database.waitReady;
 /**
  * The save service and a browser that keeps its cookie. The database is empty
  * unless `keep` is set, which gives a second browser at the same owners.
+ * `passTime` moves the clock of the service ahead.
  */
 export async function startService(origin = ORIGIN, keep = false) {
   const store = await PostgresOwnerStore.open(database);
   if (!keep) await database.query("truncate owners, challenges, owner_creations cascade");
-  const owners = new OwnerService(store, new SimpleWebAuthnPasskeys("Technologia", origin));
+  let ahead = 0;
+  const owners = new OwnerService(
+    store,
+    new SimpleWebAuthnPasskeys("Technologia", origin),
+    () => new Date(Date.now() + ahead),
+  );
   const visitor = { address: "203.0.113.1" };
   const saved = new SavedLibraryService(
     await PostgresSavedLibraryStore.open(database),
@@ -44,5 +50,8 @@ export async function startService(origin = ORIGIN, keep = false) {
   /** What the person who runs the service does for a chosen owner. */
   const letName = (nickname: string) =>
     database.query("update owners set names_view_links = true where nickname = $1", [nickname]);
-  return { api, request, visitor, letName };
+  const passTime = (ms: number) => {
+    ahead += ms;
+  };
+  return { api, request, visitor, letName, passTime };
 }

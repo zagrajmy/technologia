@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { arrange } from "../../src/mills/layout";
 import {
   highlights,
-  loopingEdges,
   nearLink,
   neighbours,
   origin,
@@ -12,6 +11,7 @@ import {
   textsOf,
   wouldCreateCycle,
 } from "../../src/mills/nodes";
+import { loopingEdges } from "../../src/mills/repair";
 import { LINK_OFFER_GAP, NODE_HEIGHT, NODE_WIDTH } from "../../src/specs";
 import { category, library, many, named, node, reference, text, withReference } from "./helpers";
 

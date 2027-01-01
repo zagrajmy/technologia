@@ -35,7 +35,6 @@ import {
   neighbours,
   nodeAt,
   origin,
-  replaceWithOriginals,
   search,
   joinParagraphs,
   settleMerges,
@@ -45,6 +44,7 @@ import {
   withoutLooseLinks,
   wouldCreateCycle,
 } from "./nodes";
+import { replaceWithOriginals } from "./repair";
 import { keepUnsaved, palette, themeChoices, writeTheme } from "./themes";
 
 export class LibraryService implements LibraryServiceProtocol {

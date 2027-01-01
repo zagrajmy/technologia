@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 
-import { AddressError, type Id } from "../../../pacts/common";
+import { AddressError } from "../../../pacts/common";
 import { InvalidFileError } from "../../../pacts/library";
 import {
   LastPasskeyError,
@@ -13,7 +13,9 @@ import {
   NotLoggedInError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
+  type HeldLoginDTO,
   type LoginDTO,
   type OwnerServiceProtocol,
 } from "../../../pacts/owners";
@@ -38,7 +40,7 @@ export interface SiteOptions {
 }
 
 /** What the middleware of a logged-in owner tells the handlers. */
-type Env = { Variables: { ownerId: Id } };
+type Env = { Variables: { login: HeldLoginDTO } };
 
 const COOKIE = "login";
 const PATH = "/api";
@@ -52,6 +54,7 @@ const REFUSALS = [
   [PasskeyError, 401],
   [RecoveryCodeError, 401],
   [NotNameableError, 403],
+  [StaleLoginError, 403],
   [NotSavedError, 404],
   [LastPasskeyError, 409],
   [StaleCopyError, 409],
@@ -143,7 +146,8 @@ export function createApi(
 
   api.get("/session", async (context) => {
     const token = getCookie(context, COOKIE);
-    return context.json({ owner: token ? await owners.owner(token) : null });
+    const login = token ? await owners.heldLogin(token) : null;
+    return context.json({ owner: login?.owner ?? null });
   });
 
   api.post("/owners/options", async (context) =>
@@ -155,6 +159,7 @@ export function createApi(
       address(context, site.hops),
       await body(context),
       sentLabel(context),
+      getCookie(context, COOKIE),
     );
     setLoginCookie(context, created);
     return context.json({ owner: created.owner, codes: created.codes }, 201);
@@ -163,13 +168,16 @@ export function createApi(
   api.post("/session/options", async (context) => context.json(await owners.beginLogin()));
 
   api.post("/session", async (context) => {
-    const login = await owners.finishLogin(await body(context));
+    const login = await owners.finishLogin(await body(context), getCookie(context, COOKIE));
     setLoginCookie(context, login);
     return context.json({ owner: login.owner }, 200);
   });
 
   api.post("/session/code", async (context) => {
-    const login = await owners.loginWithCode(sentCode(await body(context)));
+    const login = await owners.loginWithCode(
+      sentCode(await body(context)),
+      getCookie(context, COOKIE),
+    );
     setLoginCookie(context, login);
     return context.json({ owner: login.owner }, 200);
   });
@@ -184,58 +192,72 @@ export function createApi(
   // Every route of the saved libraries, and of the access of an owner, is for a logged-in owner.
   const requireOwner: MiddlewareHandler<Env> = async (context, next) => {
     const token = getCookie(context, COOKIE);
-    const owner = token ? await owners.owner(token) : null;
-    if (!owner) throw new NotLoggedInError("Log in to continue.");
-    context.set("ownerId", owner.id);
+    const login = token ? await owners.heldLogin(token) : null;
+    if (!login) throw new NotLoggedInError("Log in to continue.");
+    context.set("login", login);
     await next();
   };
   api.use("/libraries/*", requireOwner);
   api.use("/owner/*", requireOwner);
 
-  api.get("/owner", async (context) => context.json(await owners.access(context.get("ownerId"))));
-
-  api.post("/owner/passkeys/options", async (context) =>
-    context.json(await owners.beginPasskey(context.get("ownerId"))),
+  api.get("/owner", async (context) =>
+    context.json(await owners.access(context.get("login").owner.id)),
   );
 
+  api.post("/owner/passkeys/options", async (context) =>
+    context.json(await owners.beginPasskey(context.get("login"))),
+  );
+
+  // Only a fresh login gets the challenge that this request answers, so it needs no second check.
   api.post("/owner/passkeys", async (context) => {
-    await owners.finishPasskey(context.get("ownerId"), await body(context), sentLabel(context));
+    await owners.finishPasskey(
+      context.get("login").owner.id,
+      await body(context),
+      sentLabel(context),
+    );
     return context.body(null, 204);
   });
 
   api.put("/owner/passkeys/:id", async (context) => {
     const id = withoutNul(context.req.param("id"));
-    await owners.labelPasskey(context.get("ownerId"), id, sentLabel(context));
+    await owners.labelPasskey(context.get("login").owner.id, id, sentLabel(context));
     return context.body(null, 204);
   });
 
   api.delete("/owner/passkeys/:id", async (context) => {
-    await owners.removePasskey(context.get("ownerId"), withoutNul(context.req.param("id")));
+    await owners.removePasskey(context.get("login"), withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
   api.post("/owner/codes", async (context) =>
-    context.json({ codes: await owners.newCodes(context.get("ownerId")) }),
+    context.json({ codes: await owners.newCodes(context.get("login")) }),
   );
+
+  api.delete("/owner/logins", async (context) => {
+    await owners.endOtherLogins(context.get("login"));
+    return context.body(null, 204);
+  });
 
   // A request with no nickname takes the nickname away.
   api.put("/owner/nickname", async (context) => {
-    await owners.setNickname(context.get("ownerId"), context.req.query("nickname") ?? "");
+    await owners.setNickname(context.get("login").owner.id, context.req.query("nickname") ?? "");
     return context.body(null, 204);
   });
 
   api.get("/libraries", async (context) =>
-    context.json({ libraries: await saved.list(context.get("ownerId")) }),
+    context.json({ libraries: await saved.list(context.get("login").owner.id) }),
   );
 
   // A library that the service does not hold reads as null.
   api.get("/libraries/:id", async (context) =>
-    context.json(await saved.load(context.get("ownerId"), withoutNul(context.req.param("id")))),
+    context.json(
+      await saved.load(context.get("login").owner.id, withoutNul(context.req.param("id"))),
+    ),
   );
 
   api.put("/libraries/:id", async (context) => {
     const revision = await saved.save(
-      context.get("ownerId"),
+      context.get("login").owner.id,
       withoutNul(context.req.param("id")),
       withoutNul(context.req.query("name") ?? ""),
       withoutNul(context.req.query("seen") ?? null),
@@ -245,28 +267,28 @@ export function createApi(
   });
 
   api.delete("/libraries/:id", async (context) => {
-    await saved.delete(context.get("ownerId"), withoutNul(context.req.param("id")));
+    await saved.delete(context.get("login").owner.id, withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
   api.put("/libraries/:id/view", async (context) =>
     context.json({
       viewToken: await saved.openViewLink(
-        context.get("ownerId"),
+        context.get("login").owner.id,
         withoutNul(context.req.param("id")),
       ),
     }),
   );
 
   api.delete("/libraries/:id/view", async (context) => {
-    await saved.closeViewLink(context.get("ownerId"), withoutNul(context.req.param("id")));
+    await saved.closeViewLink(context.get("login").owner.id, withoutNul(context.req.param("id")));
     return context.body(null, 204);
   });
 
   // A request with no name takes the name away.
   api.put("/libraries/:id/view/name", async (context) => {
     await saved.nameViewLink(
-      context.get("ownerId"),
+      context.get("login").owner.id,
       withoutNul(context.req.param("id")),
       context.req.query("name") ?? "",
     );

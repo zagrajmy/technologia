@@ -6,6 +6,7 @@ import {
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
 } from "../../../src/pacts/owners";
 import { Device } from "../passkeys";
@@ -193,6 +194,26 @@ it("names a passkey in the address so that no letter of it reads as a part of th
   expect(asked).toHaveBeenLastCalledWith("/api/owner/passkeys/a%2Fb%3Fc?label=", {
     method: "PUT",
   });
+});
+
+it("ends the login of every other browser of the owner", async () => {
+  const first = browser();
+  const created = await first.gateway.create("");
+  await freshBrowser();
+  const second = browser();
+  await second.gateway.recover(created?.codes[0] ?? "");
+  await second.gateway.endOtherLogins();
+  expect(request).toHaveBeenLastCalledWith("/api/owner/logins", { method: "DELETE" });
+  expect(await second.gateway.current()).toEqual(created?.owner);
+  await expect(first.gateway.access()).rejects.toThrow("Log in to continue.");
+});
+
+it("tells when the service refuses a stale login", async () => {
+  const { gateway } = browser();
+  await gateway.create("");
+  service.passTime(11 * 60_000);
+  await expect(gateway.newCodes()).rejects.toBeInstanceOf(StaleLoginError);
+  await expect(gateway.addPasskey("")).rejects.toBeInstanceOf(StaleLoginError);
 });
 
 it("makes a new set of recovery codes that cancels the old set", async () => {

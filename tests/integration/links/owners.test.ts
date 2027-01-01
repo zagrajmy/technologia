@@ -18,6 +18,13 @@ const passkey = (credentialId: string, ownerId = OWNER): PasskeyDTO => ({
   label: "",
 });
 
+/** A login that starts at `NOON` and works for a second, unless the times say otherwise. */
+const login = (tokenHash: string, expires = later(SECOND), started = NOON) => ({
+  tokenHash,
+  expires,
+  started,
+});
+
 // One database for the file: a new one takes seconds to start. The wait
 // happens here, outside the time limit of a test.
 const database = new PGlite();
@@ -67,8 +74,8 @@ it("forgets the challenges that ended and keeps the others", async () => {
 
 it("forgets the logins that ended and keeps the others", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
-  await store.saveLogin("ended", OWNER, NOON);
-  await store.saveLogin("open", OWNER, later(1));
+  await store.saveLogin(login("ended", NOON), OWNER, null);
+  await store.saveLogin(login("open", later(1)), OWNER, null);
   await store.prune(NOON, NOON);
   const { rows } = await database.query("select token_hash from logins");
   expect(rows).toEqual([{ token_hash: "open" }]);
@@ -126,13 +133,13 @@ it("saves an owner with the passkey", async () => {
 it("saves the recovery codes of a new owner with the owner", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, ["one", "two"]);
   expect(await store.countCodes(OWNER)).toBe(2);
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBe(OWNER);
+  expect(await store.spendCode("one", login("login-one"), null)).toBe(OWNER);
 });
 
 it("saves no owner and counts no creation when the passkey has an owner already", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
   expect(await create(passkey("a", OTHER_OWNER), "203.0.113.1", NOON, ["two"])).toBe("taken");
-  expect(await store.spendCode("two", "login-two", later(SECOND))).toBeNull();
+  expect(await store.spendCode("two", login("login-two"), null)).toBeNull();
   expect(await store.passkey("a")).toEqual(passkey("a"));
   expect(await store.creationsSince("203.0.113.1", NOON)).toBe(1);
   expect((await database.query("select id from owners")).rows).toEqual([{ id: OWNER }]);
@@ -160,19 +167,52 @@ it("keeps the higher counter when a lower one arrives later", async () => {
 
 it("gives the owner of a login until the login ends", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
-  await store.saveLogin("hash", OWNER, later(SECOND));
-  expect(await store.loginOwner("hash", later(SECOND - 1))).toBe(OWNER);
-  expect(await store.loginOwner("hash", later(SECOND))).toBeNull();
-  expect(await store.loginOwner("unknown", NOON)).toBeNull();
+  await store.saveLogin(login("hash"), OWNER, null);
+  expect((await store.heldLogin("hash", later(SECOND - 1)))?.ownerId).toBe(OWNER);
+  expect(await store.heldLogin("hash", later(SECOND))).toBeNull();
+  expect(await store.heldLogin("unknown", NOON)).toBeNull();
+});
+
+it("gives the start of a login, and takes a login from before the column as an old one", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
+  await store.saveLogin(login("saved"), OWNER, null);
+  await store.spendCode("one", login("spent", later(SECOND), later(1)), null);
+  await database.query(
+    "insert into logins (token_hash, owner_id, expires_at) values ('before', $1, $2)",
+    [OWNER, later(SECOND)],
+  );
+  expect(await store.heldLogin("saved", NOON)).toEqual({ ownerId: OWNER, started: NOON });
+  expect(await store.heldLogin("spent", NOON)).toEqual({ ownerId: OWNER, started: later(1) });
+  expect(await store.heldLogin("before", NOON)).toEqual({ ownerId: OWNER, started: new Date(0) });
+});
+
+it("adds the start of a login to a database from before the column, and keeps its logins", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await store.saveLogin(login("held"), OWNER, null);
+  await database.query("alter table logins drop column created_at");
+  const again = await PostgresOwnerStore.open(database);
+  expect(await again.heldLogin("held", NOON)).toEqual({ ownerId: OWNER, started: new Date(0) });
+});
+
+it("deletes every login of one owner but the given one", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
+  await store.saveLogin(login("first"), OWNER, null);
+  await store.saveLogin(login("second"), OWNER, null);
+  await store.saveLogin(login("third"), OWNER, null);
+  await store.saveLogin(login("other"), OTHER_OWNER, null);
+  await store.deleteOtherLogins(OWNER, "second");
+  const { rows } = await database.query("select token_hash from logins order by token_hash");
+  expect(rows).toEqual([{ token_hash: "other" }, { token_hash: "second" }]);
 });
 
 it("deletes one login", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
-  await store.saveLogin("first", OWNER, later(SECOND));
-  await store.saveLogin("second", OWNER, later(SECOND));
+  await store.saveLogin(login("first"), OWNER, null);
+  await store.saveLogin(login("second"), OWNER, null);
   await store.deleteLogin("first");
-  expect(await store.loginOwner("first", NOON)).toBeNull();
-  expect(await store.loginOwner("second", NOON)).toBe(OWNER);
+  expect(await store.heldLogin("first", NOON)).toBeNull();
+  expect((await store.heldLogin("second", NOON))?.ownerId).toBe(OWNER);
 });
 
 it("keeps the day a passkey was made, and lists the passkeys of one owner from the oldest", async () => {
@@ -241,14 +281,14 @@ it("gives a passkey from before the label column the empty label", async () => {
 it("deletes a passkey of an owner who has another one, and never the last", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("other", OTHER_OWNER), "203.0.113.1", NOON, []);
-  expect(await store.deletePasskey(OWNER, "a")).toBe("last");
+  expect(await store.deletePasskey(OWNER, "a", "kept")).toBe("last");
   await store.addPasskey(passkey("b"), NOON);
-  expect(await store.deletePasskey(OWNER, "other")).toBe("absent");
-  expect(await store.deletePasskey(OTHER_OWNER, "a")).toBe("absent");
-  expect(await store.deletePasskey(OWNER, "unknown")).toBe("absent");
-  expect(await store.deletePasskey(OWNER, "a")).toBe("removed");
-  expect(await store.deletePasskey(OWNER, "a")).toBe("absent");
-  expect(await store.deletePasskey(OWNER, "b")).toBe("last");
+  expect(await store.deletePasskey(OWNER, "other", "kept")).toBe("absent");
+  expect(await store.deletePasskey(OTHER_OWNER, "a", "kept")).toBe("absent");
+  expect(await store.deletePasskey(OWNER, "unknown", "kept")).toBe("absent");
+  expect(await store.deletePasskey(OWNER, "a", "kept")).toBe("removed");
+  expect(await store.deletePasskey(OWNER, "a", "kept")).toBe("absent");
+  expect(await store.deletePasskey(OWNER, "b", "kept")).toBe("last");
   expect(await store.passkeys(OWNER)).toEqual([{ id: "b", created: NOON, label: "" }]);
   expect(await store.passkeys(OTHER_OWNER)).toHaveLength(1);
 });
@@ -256,13 +296,13 @@ it("deletes a passkey of an owner who has another one, and never the last", asyn
 it("gives the owner of a recovery code once", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
-  await store.replaceCodes(OWNER, ["one", "two"]);
-  await store.replaceCodes(OTHER_OWNER, ["three"]);
+  await store.replaceCodes(OWNER, ["one", "two"], "kept");
+  await store.replaceCodes(OTHER_OWNER, ["three"], "kept");
   expect(await store.countCodes(OWNER)).toBe(2);
-  expect(await store.spendCode("three", "login-three", later(SECOND))).toBe(OTHER_OWNER);
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBe(OWNER);
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBeNull();
-  expect(await store.spendCode("unknown", "login-unknown", later(SECOND))).toBeNull();
+  expect(await store.spendCode("three", login("login-three"), null)).toBe(OTHER_OWNER);
+  expect(await store.spendCode("one", login("login-one"), null)).toBe(OWNER);
+  expect(await store.spendCode("one", login("login-one"), null)).toBeNull();
+  expect(await store.spendCode("unknown", login("login-unknown"), null)).toBeNull();
   expect(await store.countCodes(OWNER)).toBe(1);
   expect(await store.countCodes(OTHER_OWNER)).toBe(0);
 });
@@ -270,38 +310,40 @@ it("gives the owner of a recovery code once", async () => {
 it("puts a new set of recovery codes in place of the old set of one owner", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
-  await store.replaceCodes(OWNER, ["one", "two"]);
-  await store.replaceCodes(OTHER_OWNER, ["three"]);
-  await store.replaceCodes(OWNER, ["four", "five", "six"]);
+  await store.replaceCodes(OWNER, ["one", "two"], "kept");
+  await store.replaceCodes(OTHER_OWNER, ["three"], "kept");
+  await store.replaceCodes(OWNER, ["four", "five", "six"], "kept");
   expect(await store.countCodes(OWNER)).toBe(3);
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBeNull();
-  expect(await store.spendCode("four", "login-four", later(SECOND))).toBe(OWNER);
-  expect(await store.spendCode("three", "login-three", later(SECOND))).toBe(OTHER_OWNER);
+  expect(await store.spendCode("one", login("login-one"), null)).toBeNull();
+  expect(await store.spendCode("four", login("login-four"), null)).toBe(OWNER);
+  expect(await store.spendCode("three", login("login-three"), null)).toBe(OTHER_OWNER);
 });
 
 it("keeps the old set when a code of the new set belongs to another owner", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
-  await store.replaceCodes(OWNER, ["one"]);
-  await store.replaceCodes(OTHER_OWNER, ["three"]);
-  await expect(store.replaceCodes(OWNER, ["four", "three"])).rejects.toThrow(/duplicate key/);
-  expect(await store.spendCode("four", "login-four", later(SECOND))).toBeNull();
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBe(OWNER);
+  await store.replaceCodes(OWNER, ["one"], "kept");
+  await store.replaceCodes(OTHER_OWNER, ["three"], "kept");
+  await expect(store.replaceCodes(OWNER, ["four", "three"], "kept")).rejects.toThrow(
+    /duplicate key/,
+  );
+  expect(await store.spendCode("four", login("login-four"), null)).toBeNull();
+  expect(await store.spendCode("one", login("login-one"), null)).toBe(OWNER);
 });
 
 it("saves a login with the recovery code that it spends, and none for a code it does not hold", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
-  expect(await store.spendCode("unknown", "login-unknown", later(SECOND))).toBeNull();
-  expect(await store.loginOwner("login-unknown", NOON)).toBeNull();
-  expect(await store.spendCode("one", "login-one", later(SECOND))).toBe(OWNER);
-  expect(await store.loginOwner("login-one", NOON)).toBe(OWNER);
+  expect(await store.spendCode("unknown", login("login-unknown"), null)).toBeNull();
+  expect(await store.heldLogin("login-unknown", NOON)).toBeNull();
+  expect(await store.spendCode("one", login("login-one"), null)).toBe(OWNER);
+  expect((await store.heldLogin("login-one", NOON))?.ownerId).toBe(OWNER);
   expect(await store.countCodes(OWNER)).toBe(0);
 });
 
 it("keeps the recovery code when the login cannot be saved", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
-  await store.saveLogin("taken", OWNER, later(SECOND));
-  await expect(store.spendCode("one", "taken", later(SECOND))).rejects.toThrow(/duplicate key/);
+  await store.saveLogin(login("taken"), OWNER, null);
+  await expect(store.spendCode("one", login("taken"), null)).rejects.toThrow(/duplicate key/);
   expect(await store.countCodes(OWNER)).toBe(1);
 });
 
@@ -353,4 +395,45 @@ it("lets no owner name view links until the database says so", async () => {
 
 it("lets an owner that it does not hold name no view links", async () => {
   expect(await mayName(OWNER)).toBe(false);
+});
+
+/** An owner with two passkeys, one recovery code and two logins, and one login of another owner. */
+async function twoLogins() {
+  await create(passkey("a"), "203.0.113.1", NOON, ["one"]);
+  await create(passkey("other", OTHER_OWNER), "203.0.113.1", NOON, []);
+  await store.addPasskey(passkey("b"), NOON);
+  await store.saveLogin(login("kept"), OWNER, null);
+  await store.saveLogin(login("held"), OWNER, null);
+  await store.saveLogin(login("other"), OTHER_OWNER, null);
+}
+
+const tokenHashes = async () =>
+  (
+    await database.query<{ token_hash: string }>("select token_hash from logins order by 1")
+  ).rows.map((row) => row.token_hash);
+
+it("ends the other logins of the owner with a removed passkey, and none with no removal", async () => {
+  await twoLogins();
+  await store.deletePasskey(OWNER, "unknown", "kept");
+  expect(await tokenHashes()).toEqual(["held", "kept", "other"]);
+  await store.deletePasskey(OWNER, "a", "kept");
+  expect(await tokenHashes()).toEqual(["kept", "other"]);
+});
+
+it("ends the other logins of the owner with a new set of codes", async () => {
+  await twoLogins();
+  await store.replaceCodes(OWNER, ["two"], "kept");
+  expect(await tokenHashes()).toEqual(["kept", "other"]);
+});
+
+it("ends the held login only when the new one is saved, with a passkey or a code", async () => {
+  await twoLogins();
+  await expect(store.saveLogin(login("kept"), OWNER, "held")).rejects.toThrow(/duplicate key/);
+  await expect(store.spendCode("one", login("kept"), "held")).rejects.toThrow(/duplicate key/);
+  await store.spendCode("unknown", login("new"), "held");
+  expect(await tokenHashes()).toEqual(["held", "kept", "other"]);
+  await store.saveLogin(login("new"), OWNER, "held");
+  expect(await tokenHashes()).toEqual(["kept", "new", "other"]);
+  await store.spendCode("one", login("newer"), "new");
+  expect(await tokenHashes()).toEqual(["kept", "newer", "other"]);
 });
