@@ -4,7 +4,7 @@
 trap 'exit 0' TERM INT
 
 caddy run --config /etc/caddy/Caddyfile &
-HOST=127.0.0.1 PORT=4444 node_modules/.bin/y-webrtc-signaling &
+HOST=127.0.0.1 PORT=4444 node dist-signaling/inits.signaling.js &
 
 # The save service runs only with a database. It restarts alone, so a database
 # that is down does not stop the app.

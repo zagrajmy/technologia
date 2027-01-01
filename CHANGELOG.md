@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning].
 
 ### Changed
 
+- The signaling server is code of this project, not a changed file of the
+  sync library. Its protocol, its limits and its settings stay the same.
+  `mise run signaling` now builds the server before it starts it.
 - The save service sends the token of a view link as `viewToken`, not `view`.
   After you upgrade a self-hosted app, reload each tab that was open during the
   upgrade.
@@ -70,7 +73,8 @@ and this project adheres to [Semantic Versioning].
   status 429 and stores nothing for it. Before, anyone could make the service
   store a record for each request, with no login and no limit. If a proxy
   stands before your service, check `PROXY_HOPS`, or all users share the limit.
-- Every limit of the save service by network address now counts all the IPv6
+- Every limit of the save service and of the signaling server by network
+  address now counts all the IPv6
   addresses that share their first 64 bits as one address. Before, a client
   with an IPv6 network could send each request from another address and meet
   no limit. People behind one such network now share each limit.

@@ -31,8 +31,10 @@ layer imports only the layers named here. `.oxlintrc.json` holds the rules, so
 | `src/links/{port}/{adapter}.ts` | The [adapters](#adapters)                          | `pacts`. No React.                         |
 | `src/gates/web/react/`          | The interface                                      | `pacts`. No Yjs or zod.                    |
 | `src/gates/api/hono/`           | The HTTP API of the save service                   | `pacts`. No Yjs or zod.                    |
+| `src/gates/api/ws/`             | The WebSocket API of the signaling server          | `pacts`. No Yjs or zod.                    |
 | `src/inits.tsx`                 | Builds the services, renders the app and reads env | Every layer                                |
 | `src/inits.service.ts`          | Builds and starts the save service and reads env   | Every layer                                |
+| `src/inits.signaling.ts`        | Builds and starts the signaling server, reads env  | Every layer                                |
 | `src/edges/`                    | Nothing yet                                        |                                            |
 
 The interface reaches the services through `useServices()` and reads state
@@ -44,9 +46,12 @@ that change the theme. A part that changes the library takes them from `useEdito
 raises on any other page. `useServices()` does not give the service of the open
 library.
 
-The repository holds two programs that share `pacts`, `specs` and the layer
-rules. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
+The repository holds three programs that share `pacts`, `specs` and the layer
+rules. The two APIs share `src/gates/api/address.ts`, which reads the network
+address of a client. `src/inits.tsx` starts the app in the browser. `src/inits.service.ts`
 starts the save service on Node, and Vite builds it into `dist-service/`.
+`src/inits.signaling.ts` starts the signaling server on Node, and Vite builds
+it into `dist-signaling/`.
 
 ## Model
 
@@ -165,6 +170,14 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   that logs in again ends the login that it held.
 - An owner can end every login but the one of the browser that asks. New
   recovery codes and a removed passkey do the same by themselves.
+- The signaling server speaks the protocol of the `y-webrtc` library. A
+  browser joins rooms, and the server passes each message for a room to the
+  browsers in it. The server keeps a room in memory, and only while a browser
+  is in it. It closes a connection that sends a message above 64 KiB, is in
+  more than 32 rooms at a time, sends more than 300 messages in a minute, or
+  sends a message that it cannot read. One network address holds at most 200
+  open connections and opens at most 400 in a minute. The server answers the
+  next one with status 429, before the WebSocket opens.
 
 ## Adapters
 
@@ -199,9 +212,11 @@ the test process, and against a passkey made in software. The test of
 The React components have no automated tests. Unit tests cover three helpers of
 the interface: the canvas ids, the share links and the nickname suggestion. One
 integration test imports the example on the [file format](file-format.md) page, so the page and the import
-stay in step. `tests/integration/signaling.test.ts` checks that the patched
-signaling server listens on `127.0.0.1` when `HOST` is not set, that it keeps
-its limits for one connection and for one network address, that it forgets a
-room with no connection, and that it logs its own faults.
+stay in step. `tests/integration/signaling.test.ts` runs the signaling server
+in the test process, on a clock that the test moves. It checks that the server
+keeps its limits for one connection and for one network address, and that it
+logs its own faults and no refusal. Three of its tests build the server and run
+it as a separate process. They check that it listens on `127.0.0.1` when `HOST`
+is not set, that it reads `PROXY_HOPS`, and that it keeps the message size limit.
 `tests/integration/card.test.ts` keeps the preview metadata of the app page and
 the docs site in step with the card drawing and `mkdocs.yml`.

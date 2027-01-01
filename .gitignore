@@ -170,3 +170,6 @@ vite.config.ts.timestamp-*
 # Built by `mise run service`, and the local database it uses when DATABASE_URL is unset
 /dist-service
 /.service-data
+
+# Built by `mise run signaling`, and by its tests
+/dist-signaling

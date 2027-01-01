@@ -33,3 +33,19 @@ export function limitKey(address: string): string {
   // A provider gives one client all the addresses that share their first 64 bits.
   return `${convertIPv6BinaryToString((binary >> 64n) << 64n)}/64`;
 }
+
+/** What the limits count a browser by, behind `hops` proxies. */
+export function clientKey(
+  socket: string | undefined,
+  forwarded: string | undefined,
+  hops: number,
+): string {
+  return limitKey(clientAddress(socket ?? "", forwarded, hops));
+}
+
+/** The number of proxies in the `PROXY_HOPS` setting. Unset or empty means none. */
+export function proxyHops(value: string | undefined): number {
+  const hops = Number(value || 0);
+  if (!Number.isInteger(hops) || hops < 0) throw new Error("PROXY_HOPS is not a count of proxies.");
+  return hops;
+}
