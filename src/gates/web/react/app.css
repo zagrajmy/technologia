@@ -206,18 +206,6 @@ input.editing {
   cursor: default;
 }
 
-.menu .separated {
-  margin-top: 8px;
-  position: relative;
-}
-
-.menu .separated::before {
-  content: "";
-  position: absolute;
-  inset: -4px 0 auto;
-  border-top: 1px solid var(--line);
-}
-
 .menu-title {
   padding: 8px 12px 4px;
   color: var(--faint);
@@ -233,6 +221,11 @@ input.editing {
 .menu-group:not(:first-child) {
   margin-top: 4px;
   border-top: 1px solid var(--line);
+}
+
+/* A group with no title starts at a button, which needs the space that a title brings. */
+.menu-group:not(:first-child) > button:first-child {
+  margin-top: 3px;
 }
 
 .check {

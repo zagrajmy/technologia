@@ -1,7 +1,7 @@
 import { type Id } from "../../../pacts/common";
 import { InvalidFileError, type CategoryDTO } from "../../../pacts/library";
 import { useEditor } from "./canvas";
-import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
+import { besideSidebar, useOverlays, type MenuGroup, type MenuItem } from "./overlays";
 import { useSavedItems } from "./Saved";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
@@ -21,7 +21,7 @@ export function useNewCategory(): () => void {
 }
 
 /** The actions of a category, for its menu in the sidebar and for the command menu. */
-export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefined): MenuItem[] {
+export function useCategoryGroups(categoryId: Id, category: CategoryDTO | undefined): MenuGroup[] {
   const { service } = useEditor();
   const { workspace } = useServices();
   const { confirm, rename } = useOverlays();
@@ -30,29 +30,36 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
 
   const nodeCount = Object.keys(category.nodes).length;
   return [
-    { label: "Rename", onSelect: () => rename({ kind: "category", id: categoryId }) },
     {
-      label: "Pinned to the board",
-      checked: category.pinned,
-      onSelect: () => service.setPinned(categoryId, !category.pinned),
+      items: [
+        { label: "Rename", onSelect: () => rename({ kind: "category", id: categoryId }) },
+        {
+          label: "Pinned to the board",
+          checked: category.pinned,
+          onSelect: () => service.setPinned(categoryId, !category.pinned),
+        },
+        { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
+      ],
     },
-    { label: "Export to a file", onSelect: () => workspace.exportCategory(categoryId) },
     {
-      label: "Delete",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${category.name}”?`,
-          body:
-            nodeCount > 0
-              ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
-              : undefined,
-          action: "Delete category",
+      items: [
+        {
+          label: "Delete",
           danger: true,
-        });
-        if (agreed) service.deleteCategory(categoryId);
-      },
+          onSelect: async () => {
+            const agreed = await confirm({
+              title: `Delete “${category.name}”?`,
+              body:
+                nodeCount > 0
+                  ? `Its ${nodeCount} ${nodeCount === 1 ? "node goes" : "nodes go"} with it, for everyone who shares this library.`
+                  : undefined,
+              action: "Delete category",
+              danger: true,
+            });
+            if (agreed) service.deleteCategory(categoryId);
+          },
+        },
+      ],
     },
   ];
 }
@@ -72,10 +79,10 @@ export function useChangeItems(): MenuItem[] {
 }
 
 /**
- * The library menu in two groups: the libraries, then the actions of the open
- * one. The command menu lists these actions too.
+ * The library menu: the libraries, the actions of the open one, then its
+ * deletion. The command menu lists these actions too.
  */
-export function useLibraryItems(): MenuItem[] {
+export function useLibraryGroups(): MenuGroup[] {
   const { workspace } = useServices();
   const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover, toast } = useOverlays();
@@ -92,45 +99,50 @@ export function useLibraryItems(): MenuItem[] {
   };
 
   return [
-    ...libraries.map((ref, index) => ({
-      id: ref.id,
-      heading: index === 0 ? "Libraries" : undefined,
-      label: ref.name || "Untitled library",
-      checked: ref.id === currentId,
-      onSelect: () => workspace.openLibrary(ref.id),
-    })),
     {
-      label: "New library",
-      onSelect: () => {
-        workspace.createLibrary("New library");
-        rename({ kind: "library" });
-      },
+      title: "Libraries",
+      items: [
+        ...libraries.map((ref) => ({
+          id: ref.id,
+          label: ref.name || "Untitled library",
+          checked: ref.id === currentId,
+          onSelect: () => workspace.openLibrary(ref.id),
+        })),
+        {
+          label: "New library",
+          onSelect: () => {
+            workspace.createLibrary("New library");
+            rename({ kind: "library" });
+          },
+        },
+        ...savedItems,
+      ],
     },
-    ...savedItems,
     {
-      label: "Rename",
-      heading: library.meta.name || "Untitled library",
-      onSelect: () => rename({ kind: "library" }),
+      title: library.meta.name || "Untitled library",
+      items: [
+        { label: "Rename", onSelect: () => rename({ kind: "library" }) },
+        { label: "Theme…", onSelect: () => popover(besideSidebar(), <ThemePanel />) },
+        { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
+        { label: "Import from a file…", onSelect: importFile },
+      ],
     },
     {
-      label: "Theme…",
-      onSelect: () => popover(besideSidebar(), <ThemePanel />),
-    },
-    { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
-    { label: "Import from a file…", onSelect: importFile },
-    {
-      label: "Delete from this device",
-      danger: true,
-      separated: true,
-      onSelect: async () => {
-        const agreed = await confirm({
-          title: `Delete “${library.meta.name}” from this device?`,
-          body: "People you shared it with keep their copies.",
-          action: "Delete library",
+      items: [
+        {
+          label: "Delete from this device",
           danger: true,
-        });
-        if (agreed) await workspace.deleteLibrary(currentId);
-      },
+          onSelect: async () => {
+            const agreed = await confirm({
+              title: `Delete “${library.meta.name}” from this device?`,
+              body: "People you shared it with keep their copies.",
+              action: "Delete library",
+              danger: true,
+            });
+            if (agreed) await workspace.deleteLibrary(currentId);
+          },
+        },
+      ],
     },
   ];
 }

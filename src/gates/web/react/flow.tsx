@@ -41,7 +41,14 @@ import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flo
 import { useFreeArea } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
-import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import {
+  itemsOf,
+  useOverlays,
+  type MenuGroup,
+  type MenuItem,
+  type Point,
+  type TitledGroup,
+} from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { BarActions } from "./TopBar";
@@ -317,11 +324,25 @@ export function useFitViewOptions() {
   return options;
 }
 
-/** The items a canvas adds to the menu of a node, a reference or a text, after the items every canvas has. */
+/**
+ * The groups a canvas adds to the menu of a node, a reference or a text. The items of the first group
+ * follow the items every canvas has, in one group.
+ */
 interface MenuExtras {
-  nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];
-  referenceItems?: (at: NodeRefDTO) => MenuItem[];
-  textItems?: (textId: Id) => MenuItem[];
+  nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuGroup[];
+  referenceItems?: (at: NodeRefDTO) => MenuGroup[];
+  textItems?: (textId: Id) => MenuGroup[];
+}
+
+/** The menu of a canvas item: its groups for the right-click menu, and its title for the command menu. */
+interface ItemMenu {
+  title: string;
+  groups: MenuGroup[];
+}
+
+function joined(items: MenuItem[], extras: MenuGroup[] = []): MenuGroup[] {
+  const [first, ...rest] = extras;
+  return [{ items: [...items, ...(first?.items ?? [])] }, ...rest];
 }
 
 /**
@@ -333,17 +354,22 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   const { jump } = useView();
   const { rename, menu } = useOverlays();
 
-  return (item: FlowItem, at?: Point): MenuGroup | null => {
+  return (item: FlowItem, at?: Point): ItemMenu | null => {
     if (!editable) return null;
     if (item.kind === "text") {
       const { textId } = item;
       if (!library.texts[textId]) return null;
       return {
         title: "Text",
-        items: [
-          { label: "Edit text", onSelect: () => rename({ kind: "text", id: textFlowId(textId) }) },
-          ...(textItems?.(textId) ?? []),
-        ],
+        groups: joined(
+          [
+            {
+              label: "Edit text",
+              onSelect: () => rename({ kind: "text", id: textFlowId(textId) }),
+            },
+          ],
+          textItems?.(textId),
+        ),
       };
     }
     const { categoryId, nodeId } = item;
@@ -354,34 +380,28 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       const origin = service.origin(categoryId, nodeId);
       return {
         title: `Reference: ${originName(origin)}`,
-        items: [
-          ...(origin
-            ? [
-                {
-                  label: "Go to the original",
-                  onSelect: () => jump(origin),
-                },
-              ]
-            : []),
-          ...(referenceItems?.(ref) ?? []),
-        ],
+        groups: joined(
+          origin ? [{ label: "Go to the original", onSelect: () => jump(origin) }] : [],
+          referenceItems?.(ref),
+        ),
       };
     }
-    const labels: MenuItem[] = Object.entries(library.labels).map(([labelId, label], index) => ({
+    const labels: MenuItem[] = Object.entries(library.labels).map(([labelId, label]) => ({
       id: labelId,
       label: label.name,
       checked: node.labels[labelId] === true,
-      separated: index === 0 && !at,
       onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
     }));
     const items: MenuItem[] = [
       { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(ref) }) },
       ...(at && labels.length > 0
-        ? [{ label: "Labels…", onSelect: () => menu(at, labels) }]
+        ? [{ label: "Labels…", onSelect: () => menu(at, [{ items: labels }]) }]
         : labels),
-      ...(nodeItems?.(ref, node) ?? []),
     ];
-    return { title: `Node: ${node.name || "Untitled"}`, items };
+    return {
+      title: `Node: ${node.name || "Untitled"}`,
+      groups: joined(items, nodeItems?.(ref, node)),
+    };
   };
 }
 
@@ -393,7 +413,7 @@ interface CanvasFrameProps<N extends Node>
   /** Shown while the canvas has no node. */
   hint: string;
   /** The actions that only this canvas has, for the command menu. */
-  commands?: () => MenuGroup[];
+  commands?: () => TitledGroup[];
   /** The actions of the canvas, shown in the bar over it. */
   actions?: ReactNode;
 }
@@ -407,9 +427,12 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
   const { padding } = useFreeArea();
 
-  useScreenCommands((): MenuGroup[] => {
-    const group = selectedItem && itemMenu(selectedItem);
-    return [...(group ? [group] : []), ...(commands?.() ?? [])];
+  useScreenCommands((): TitledGroup[] => {
+    const found = selectedItem && itemMenu(selectedItem);
+    return [
+      ...(found ? [{ title: found.title, items: itemsOf(found.groups) }] : []),
+      ...(commands?.() ?? []),
+    ];
   });
 
   return (
@@ -423,10 +446,10 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           onNodeContextMenu={(event, node) => {
             if (!isItem(node)) return;
             const at = { x: event.clientX, y: event.clientY };
-            const group = itemMenu(node.data.item, at);
-            if (!group) return;
+            const found = itemMenu(node.data.item, at);
+            if (!found) return;
             event.preventDefault();
-            if (group.items.length > 0) menu(at, group.items);
+            if (itemsOf(found.groups).length > 0) menu(at, found.groups);
           }}
           {...flow}
         >
