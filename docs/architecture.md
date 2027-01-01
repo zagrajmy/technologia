@@ -93,13 +93,19 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   changes of a peer. The history ends when the page reloads, and when the
   library is deleted, in this tab or in another one.
 - An owner is a person who owns saved libraries. The save service keeps an id
-  and the time of creation for each owner. For each passkey it keeps the
+  and the time of creation for each owner, and the nickname of an owner who
+  took one. For each passkey it keeps the
   credential id, the public key, the signature counter, the time of creation
   and the label. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
   also keeps the network address and the time of each sign-up. It removes those
   records an hour later, when the next sign-up or login prompt starts. It keeps no other
   data about a person.
+- A nickname is public: the page of a view link shows it as the curator. It
+  logs nobody in. No two owners have the same nickname, and a nickname that an
+  owner leaves is free for another owner at once. One rule checks every name
+  that the public sees: 3 to 40 characters of `a` to `z`, digits and hyphens,
+  with no hyphen at either end, and not a reserved name.
 - A saved library is a copy of a library that the save service keeps for one
   owner, as an export file with the library name. The owner and the library
   id name it together, so two owners can save the library of one share link.
@@ -122,7 +128,7 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   as the page shows it. The service
   counts the view requests of each network address in memory, for one minute.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
-  logs its owner in once, with no passkey. No username exists, so a code is
+  logs its owner in once, with no passkey. No login name exists, so a code is
   100 random bits and finds its owner by its hash, which is all that the
   service keeps of it. A new set replaces the old one. The service removes any
   passkey of an owner but the last.
@@ -160,9 +166,9 @@ The adapters of the save service run against PGlite, which is PostgreSQL in
 the test process, and against a passkey made in software. The test of
 `src/links/login/http.ts` sends its requests through the whole save service.
 
-The React components have no automated tests. Unit tests cover two helpers of
-the interface: the canvas ids and the share links. One integration test imports the
-example on the [file format](file-format.md) page, so the page and the import
+The React components have no automated tests. Unit tests cover three helpers of
+the interface: the canvas ids, the share links and the nickname suggestion. One
+integration test imports the example on the [file format](file-format.md) page, so the page and the import
 stay in step. `tests/integration/signaling.test.ts` checks that the patched
 signaling server listens on `127.0.0.1` when `HOST` is not set.
 `tests/integration/card.test.ts` keeps the preview metadata of the app page and

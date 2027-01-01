@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { OwnerAccessDTO } from "../../../pacts/owners";
-
+import { NicknameError, type OwnerAccessDTO } from "../../../pacts/owners";
 import { useOverlays } from "./overlays";
 import { useSaveService, type Act } from "./Saved";
 import { useServices } from "./services";
-import { useAskLabel, useShowCodes } from "./signup";
+import { useAskLabel, useAskNickname, useShowCodes } from "./signup";
 
-/** The passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
+/** The nickname, the passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
 export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const { login } = useServices();
   const { confirm } = useOverlays();
   const run = useSaveService();
   const showCodes = useShowCodes();
   const askLabel = useAskLabel();
+  const askNickname = useAskNickname();
   const [access, setAccess] = useState<OwnerAccessDTO | "failed" | null>(null);
 
   const refresh = useCallback(async () => {
@@ -41,6 +41,18 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       </button>
     );
   }
+
+  // A refusal brings the question back, with the reason and the typed name.
+  const rename = async (current: string, refusal?: string): Promise<void> => {
+    const nickname = await askNickname(current, refusal);
+    if (nickname === null) return;
+    try {
+      await login.setNickname(nickname);
+    } catch (error) {
+      if (!(error instanceof NicknameError)) throw error;
+      await rename(nickname, error.message);
+    }
+  };
 
   const add = () =>
     change(async () => {
@@ -77,6 +89,19 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
 
   return (
     <>
+      <h3>Nickname</h3>
+      <p>
+        {access.nickname === null
+          ? "You have no nickname, so your view links name no curator."
+          : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees this curator name.`}
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => change(() => rename(access.nickname ?? ""))}
+      >
+        {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
+      </button>
       <h3>Passkeys</h3>
       <ul className="saved-list">
         {access.passkeys.map((passkey) => {

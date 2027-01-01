@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { HttpOwnerGateway, type PasskeyPromptsProtocol } from "../../../src/links/login/http";
 import {
   LastPasskeyError,
+  NicknameError,
   PasskeyError,
   RecoveryCodeError,
   TooManyOwnersError,
@@ -123,6 +124,7 @@ it("shows the passkeys and the count of recovery codes of the owner", async () =
   expect(access).toEqual({
     passkeys: [{ id: device.credentialId, created: expect.any(Date), label: "" }],
     codes: 8,
+    nickname: null,
   });
   expect(access.passkeys[0]?.created.getTime()).toBeGreaterThanOrEqual(before);
   expect(access.passkeys[0]?.created.getTime()).toBeLessThanOrEqual(Date.now());
@@ -286,6 +288,26 @@ it("fails when no save service answers", async () => {
   await expect(
     new HttpOwnerGateway(async () => new Response("<!doctype html>")).current(),
   ).rejects.toThrow(SyntaxError);
+});
+
+it("sets the nickname of the owner, takes it away, and tells why the service refuses one", async () => {
+  const { gateway } = browser();
+  await gateway.create("");
+  await gateway.setNickname("Calm-Otter-7");
+  expect(request).toHaveBeenLastCalledWith("/api/owner/nickname?nickname=Calm-Otter-7", {
+    method: "PUT",
+  });
+  expect((await gateway.access()).nickname).toBe("calm-otter-7");
+
+  const refusal = gateway.setNickname("a & b");
+  await expect(refusal).rejects.toThrow(/^A nickname has 3 to 40 characters/);
+  await expect(refusal).rejects.toBeInstanceOf(NicknameError);
+  expect(request).toHaveBeenLastCalledWith("/api/owner/nickname?nickname=a+%26+b", {
+    method: "PUT",
+  });
+
+  await gateway.setNickname("");
+  expect((await gateway.access()).nickname).toBeNull();
 });
 
 it("fails on an answer that is not the one it asked for", async () => {

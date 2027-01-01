@@ -129,7 +129,7 @@ it("shows a saved library through its view link to a browser that is not logged 
   expect(await saved.list()).toEqual([expect.objectContaining({ viewToken: token })]);
 
   await service.request("/api/session", { method: "DELETE" });
-  expect(await saved.loadViewed(token)).toEqual({ name: "Mine", file: FILE });
+  expect(await saved.loadViewed(token)).toEqual({ name: "Mine", file: FILE, curator: null });
   expect(request).toHaveBeenLastCalledWith(`/api/views/${token}`, { method: "GET" });
   expect(await saved.loadViewed("a/b")).toBeNull();
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });

@@ -1516,6 +1516,7 @@ describe("WorkspaceService", () => {
       categories: { c1: category({ a: node() }, [], true), c2: category({}) },
       labels: { l1: { name: "owned", sign: "★", colour: "#d9480f" } },
     },
+    curator: null,
   };
 
   it("gives the library of a view link and leaves the open library as it was", async () => {

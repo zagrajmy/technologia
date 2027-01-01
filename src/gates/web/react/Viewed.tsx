@@ -17,7 +17,7 @@ type Step =
   | { kind: "asking" }
   | { kind: "missing" }
   | { kind: "refused"; message: string }
-  | { kind: "loaded"; viewed: ViewedLibraryProtocol };
+  | { kind: "loaded"; viewed: ViewedLibraryProtocol; curator: string | null };
 
 /**
  * The page of a view link: the saved library as the app shows a library, with
@@ -39,7 +39,11 @@ export function Viewed({ token }: { token: string }) {
     services.workspace.loadViewed(token).then(
       (copy) => {
         if (!current) return;
-        setStep(copy ? { kind: "loaded", viewed: services.viewed(copy) } : { kind: "missing" });
+        setStep(
+          copy
+            ? { kind: "loaded", viewed: services.viewed(copy), curator: copy.curator }
+            : { kind: "missing" },
+        );
       },
       (error: unknown) => {
         if (!current) return;
@@ -104,10 +108,11 @@ export function Viewed({ token }: { token: string }) {
         </main>
       );
     case "loaded": {
-      const { viewed } = step;
+      const { viewed, curator } = step;
       return (
         <ViewedLibrary
           viewed={viewed}
+          curator={curator}
           footer={
             <Button disabled={copying} onClick={() => copyToDevice(viewed.copy())}>
               Copy to my libraries
@@ -120,7 +125,16 @@ export function Viewed({ token }: { token: string }) {
 }
 
 /** The library of the link, shown again after each move and each change of the theme. */
-function ViewedLibrary({ viewed, footer }: { viewed: ViewedLibraryProtocol; footer: ReactNode }) {
+function ViewedLibrary({
+  viewed,
+  curator,
+  footer,
+}: {
+  viewed: ViewedLibraryProtocol;
+  /** The nickname of the owner. Null while the owner has none. */
+  curator: string | null;
+  footer: ReactNode;
+}) {
   const { popover } = useOverlays();
   const library = useSyncExternalStore(viewed.subscribe, viewed.read);
   const canvas = useMemo<CanvasState>(
@@ -134,6 +148,9 @@ function ViewedLibrary({ viewed, footer }: { viewed: ViewedLibraryProtocol; foot
         header: (
           <>
             <p className="truncate px-2">{library.meta.name || "Untitled library"}</p>
+            {curator !== null && (
+              <p className="truncate px-2 text-sm text-muted-foreground">Curated by {curator}</p>
+            )}
             <CommandsButton>Search</CommandsButton>
             <Button
               variant="outline"
