@@ -461,6 +461,19 @@ it("holds nothing under a reference that is written over a reference", () => {
   store.close();
 });
 
+it("counts an empty description as carried when a reference is written over a node without one", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  const category = { name: "", pinned: false, nodes: { b: reference }, edges: {} };
+  store.batch((w) => w.put(["categories", "c2"], category));
+  store.batch((w) => w.put(["categories", "c2"], category));
+
+  store.batch((w) => w.put(["categories", "c2", "nodes", "b", "name"], "Spark"));
+  const held = { description: "", labels: {} };
+  expect(store.read().merged).toEqual({ c2: { b: { ...held, carried: held } } });
+  store.close();
+});
+
 it("keeps the data of a node when a reference is written over it", () => {
   const store = stores.open(crypto.randomUUID());
   const original = { categoryId: "c1", nodeId: "a" };

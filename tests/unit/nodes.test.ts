@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { arrange } from "../../src/mills/layout";
 import {
   highlights,
+  joinParagraphs,
   nearLink,
   neighbours,
   origin,
@@ -211,6 +212,16 @@ describe("origin", () => {
       nodes: { s: dim, toCategory: dim, toNode: dim },
       edges: {},
     });
+  });
+});
+
+describe("joinParagraphs", () => {
+  it("adds a paragraph that differs from a held one only by a line break inside", () => {
+    expect(joinParagraphs("a\nb", "ab")).toBe("a\nb\n\nab");
+  });
+
+  it("adds no paragraph that is only a line break", () => {
+    expect(joinParagraphs("held", "\n", "taken")).toBe("held");
   });
 });
 

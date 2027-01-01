@@ -216,8 +216,8 @@ const bare = (paragraph: string) => paragraph.replace(/^\n|\n$/g, "");
  * Repeats inside `added` stay. A line break around a paragraph does not count:
  * the description box saves a stray one as typed.
  */
-export function joinParagraphs(description: string, added: string, taken = ""): string {
-  const known = new Set([taken, description].flatMap((held) => held.split("\n\n").map(bare)));
+export function joinParagraphs(description: string, added: string, ...taken: string[]): string {
+  const known = new Set([...taken, description].flatMap((held) => held.split("\n\n").map(bare)));
   const late = added.split("\n\n").filter((part) => bare(part) !== "" && !known.has(bare(part)));
   return [description, ...late].filter(Boolean).join("\n\n");
 }
