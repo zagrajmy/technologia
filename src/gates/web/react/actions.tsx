@@ -91,7 +91,7 @@ export function useLibraryItems(): MenuItem[] {
         rename({ kind: "library" });
       },
     },
-    ...savedItems.list,
+    ...savedItems,
     {
       label: "Rename",
       heading: library.meta.name || "Untitled library",

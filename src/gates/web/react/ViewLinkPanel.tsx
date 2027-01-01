@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { type OwnerAccessDTO } from "../../../pacts/owners";
 import { ViewLinkNameError, type ListedLibraryDTO } from "../../../pacts/saved";
@@ -24,8 +24,7 @@ type Found =
 
 /**
  * The view link of the open library, for its tab of the share panel: logs in,
- * saves the library, and turns the link on and off. Absent while no save
- * service answers.
+ * saves the library, and turns the link on and off.
  */
 export function OpenLibraryViewLink() {
   const { currentId } = useWorkspace();
@@ -36,8 +35,7 @@ export function OpenLibraryViewLink() {
 function ViewLinkOfLibrary() {
   const { workspace, login } = useServices();
   const { currentId } = useWorkspace();
-  const loginState = useLogin();
-  const loggedIn = Boolean(loginState?.owner);
+  const loggedIn = Boolean(useLogin()?.owner);
   const run = useSaveService();
   const save = useSaveOnline();
   const signUp = useSignUp();
@@ -58,13 +56,11 @@ function ViewLinkOfLibrary() {
 
   const { busy, act, change } = useBusy(refresh);
 
-  if (!loginState) return null;
   const state: Found | { kind: "loggedOut" } = loggedIn ? found : { kind: "loggedOut" };
 
-  let body: ReactNode;
   switch (state.kind) {
     case "loggedOut":
-      body = (
+      return (
         <>
           <p>{VIEW_LINK} Log in with a passkey to make one.</p>
           <div className="panel-actions">
@@ -77,19 +73,16 @@ function ViewLinkOfLibrary() {
           </div>
         </>
       );
-      break;
     case "asking":
-      body = <p>Loading…</p>;
-      break;
+      return <p>Loading…</p>;
     case "failed":
-      body = (
+      return (
         <Button variant="outline" disabled={busy} onClick={() => act(refresh)}>
           Try again
         </Button>
       );
-      break;
     case "unsaved":
-      body = (
+      return (
         <>
           <p>{VIEW_LINK} This library has no online copy yet.</p>
           <Button
@@ -105,9 +98,8 @@ function ViewLinkOfLibrary() {
           <ViewLinkName library={null} busy={busy} change={change} />
         </>
       );
-      break;
     case "saved":
-      body = (
+      return (
         <>
           <ViewLinkStep library={state.library} busy={busy} change={change} />
           {state.library.viewToken !== null && (
@@ -117,10 +109,7 @@ function ViewLinkOfLibrary() {
           )}
         </>
       );
-      break;
   }
-
-  return body;
 }
 
 const VIEW_LINK =

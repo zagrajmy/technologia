@@ -7,7 +7,9 @@ description: "Use Technologia step by step: add categories and nodes, link prere
 The window has four parts. The sidebar on the left holds the library menu,
 the pinned board and the categories. The canvas in the middle shows one
 category. The bar over the canvas names the category and holds **Add**,
-**Arrange**, the search, undo, redo and **Share**. The labels of the
+**Arrange**, the search, undo, redo and **Share**. On a site with a save
+service, the bar also says whether this device saved or loaded an online copy,
+and once you are logged in it holds **Save online**. The labels of the
 library stand at the bottom edge of the canvas. The right bar opens when you
 select a node and shows its details.
 
@@ -270,9 +272,10 @@ The same menu exports and imports files. Read
 ### Save a library online
 
 A site can run a save service. The sidebar then shows **Log in**. The bar
-over the canvas says where the open library is kept: **On this device**, or
-**Has an online copy** when this device saved or loaded one. Once you are
-logged in, the bar also shows **Save online**.
+over the canvas says **Saved or loaded online** when this device saved or
+loaded an online copy of the open library, and **On this device** when it
+knows of none. The words stay when you log out or use another login. Once you
+are logged in, the bar also shows **Save online**.
 
 - To save the open library, click **Save online**. When a copy is already
   saved online, the save puts the whole library in its place. The app first

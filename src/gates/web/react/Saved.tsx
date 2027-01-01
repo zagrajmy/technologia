@@ -3,26 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 import { type Id } from "../../../pacts/common";
 import { type LoadMode, type ListedLibraryDTO, type ReviewDTO } from "../../../pacts/saved";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
-import { Changes, useSaveOnline } from "./SaveOnline";
+import { Changes } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 import { ViewLinkStep } from "./ViewLinkPanel";
 
-/**
- * The actions that use the save service: `list` goes in the library menu, and
- * `save` is a command of the open library. A person with no login gets none.
- */
-export function useSavedItems(): { list: MenuItem[]; save: MenuItem[] } {
+/** The action of the library menu that uses the save service. A person with no login gets none. */
+export function useSavedItems(): MenuItem[] {
   const { popover } = useOverlays();
   const owner = useLogin()?.owner;
-  const save = useSaveOnline();
 
-  if (!owner) return { list: [], save: [] };
-  return {
-    list: [{ label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) }],
-    save: [{ label: "Save online", onSelect: save }],
-  };
+  if (!owner) return [];
+  return [{ label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) }];
 }
 
 /** The libraries the save service keeps for the owner, each with its actions. */
@@ -68,8 +61,8 @@ export function SavedPanel() {
       <h2>Online copies</h2>
       {saved.length === 0 && (
         <p>
-          You have no online copy yet. Choose “Save online” in the library menu to save the open
-          library.
+          You have no online copy yet. Click “Save online” in the bar over the canvas to save the
+          open library.
         </p>
       )}
       <ul className="saved-list">

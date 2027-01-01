@@ -244,27 +244,6 @@ input.editing {
   border-top: 1px solid var(--line);
 }
 
-.tabs {
-  display: flex;
-  gap: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tabs button {
-  margin-bottom: -1px;
-  padding: 4px 0 8px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--faint);
-}
-
-.tabs button[aria-selected="true"] {
-  border-bottom-color: var(--blue);
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .check {
   flex: none;
   align-self: center;
