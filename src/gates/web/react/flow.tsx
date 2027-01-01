@@ -41,7 +41,7 @@ import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flo
 import { useFreeArea } from "./freearea";
 import { useIsMobile } from "./hooks/use-mobile";
 import { originName } from "./origin";
-import { itemsOf, useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { itemsOf, useOverlays, type MenuEntry, type MenuGroup, type MenuItem } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { BarActions } from "./TopBar";
@@ -342,7 +342,7 @@ function useItemMenu({ nodeItems, textItems, onDeleteItem }: MenuExtras) {
   const { jump } = useView();
   const { rename } = useOverlays();
 
-  const withDelete = (items: MenuGroup["items"], item: FlowItem, label: string): MenuGroup[] => [
+  const withDelete = (items: MenuEntry[], item: FlowItem, label: string): MenuGroup[] => [
     { items },
     ...(onDeleteItem
       ? [{ items: [{ label, danger: true, onSelect: () => onDeleteItem(item) }] }]
@@ -390,7 +390,7 @@ function useItemMenu({ nodeItems, textItems, onDeleteItem }: MenuExtras) {
       checked: node.labels[labelId] === true,
       onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
     }));
-    const items: MenuGroup["items"] = [
+    const items: MenuEntry[] = [
       { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(ref) }) },
       ...(labels.length > 0 ? [{ label: "Labels…", items: labels }] : []),
       ...(nodeItems?.(ref, node) ?? []),

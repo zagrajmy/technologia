@@ -39,10 +39,18 @@ export interface NestedItems {
   items: MenuItem[];
 }
 
+export type MenuEntry = MenuItem | NestedItems;
+
 /** A part of a menu. The menu draws the title over the group and a line between two groups. */
 export interface MenuGroup {
   title?: string;
-  items: (MenuItem | NestedItems)[];
+  items: MenuEntry[];
+}
+
+/** A group as the menu draws it, with no nested list. */
+interface ItemGroup {
+  title?: string;
+  items: MenuItem[];
 }
 
 /** Gives every item that runs an action, with each nested list in the place of its label. */
@@ -166,15 +174,27 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       setLayer({ id: nextId.current, at, content, isMenu });
     };
     const close = () => setLayer(null);
+    const showItems = (at: Point, groups: ItemGroup[]) => {
+      // A group with no item would draw a line with nothing under it, and no group an empty box.
+      const filled = groups.filter((group) => group.items.length > 0);
+      if (filled.length > 0) show(at, <MenuList groups={filled} onDone={close} />, true);
+    };
     return {
       popover: (at: Point, content: ReactNode) => show(at, content, false),
       close,
       closeMenu: () => setLayer((open) => (open?.isMenu ? null : open)),
-      menu: (at: Point, groups: MenuGroup[]) => {
-        // A group with no item would draw a line with nothing under it, and no group an empty box.
-        const filled = groups.filter((group) => group.items.length > 0);
-        if (filled.length > 0) show(at, <MenuList at={at} groups={filled} onDone={close} />, true);
-      },
+      menu: (at: Point, groups: MenuGroup[]) =>
+        showItems(
+          at,
+          groups.map(({ title, items }) => ({
+            title,
+            items: items.map((item): MenuItem =>
+              "items" in item
+                ? { label: item.label, onSelect: () => showItems(at, [{ items: item.items }]) }
+                : item,
+            ),
+          })),
+        ),
       holdModal: () => {
         const held = Symbol("modal");
         modals.current.add(held);
@@ -312,20 +332,7 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
 
 const keyOf = (item: MenuItem) => item.id ?? item.label;
 
-interface MenuListProps {
-  /** Where a nested list opens, in the place of this menu. */
-  at: Point;
-  groups: MenuGroup[];
-  onDone: () => void;
-}
-
-function MenuList({ at, groups, onDone }: MenuListProps) {
-  const { menu } = useOverlays();
-  const shown = (item: MenuItem | NestedItems): MenuItem =>
-    "items" in item
-      ? { label: item.label, onSelect: () => menu(at, [{ items: item.items }]) }
-      : item;
-
+function MenuList({ groups, onDone }: { groups: ItemGroup[]; onDone: () => void }) {
   const button = (item: MenuItem) => (
     <button
       key={keyOf(item)}
@@ -350,7 +357,7 @@ function MenuList({ at, groups, onDone }: MenuListProps) {
       {groups.map((group) => (
         <fieldset
           // Two groups can have one title: a library can have the name "Libraries".
-          key={group.items.map((item) => keyOf(shown(item))).join("\n")}
+          key={group.items.map(keyOf).join("\n")}
           className="menu-group"
           aria-label={group.title}
         >
@@ -359,7 +366,7 @@ function MenuList({ at, groups, onDone }: MenuListProps) {
               {group.title}
             </p>
           )}
-          {group.items.map((item) => button(shown(item)))}
+          {group.items.map(button)}
         </fieldset>
       ))}
     </div>
