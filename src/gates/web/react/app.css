@@ -213,6 +213,18 @@ input.editing {
   border-top: 1px solid var(--line);
 }
 
+.menu-title {
+  padding: 8px 12px 4px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.menu-title:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
 .check {
   flex: none;
   align-self: center;
@@ -426,10 +438,14 @@ input.editing {
   color: var(--faint);
 }
 
+/* At the top, so it does not cover the labels at the bottom edge of the canvas. */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  top: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   translate: -50%;
   max-width: min(560px, 90vw);
   padding: 8px 16px;
@@ -438,6 +454,12 @@ input.editing {
   color: var(--sheet);
   box-shadow: var(--shadow);
   white-space: pre-wrap;
+}
+
+.toast .toast-action {
+  border-color: currentcolor;
+  padding: 0 8px;
+  font-weight: 600;
 }
 
 /* Labels */

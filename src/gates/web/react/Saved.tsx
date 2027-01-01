@@ -9,17 +9,20 @@ import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 import { ViewLinkStep } from "./ViewLinkPanel";
 
-/** The actions of the library menu that use the save service. A person with no login sees none. */
-export function useSavedItems(): MenuItem[] {
+/**
+ * The actions of the library menu that use the save service: `list` goes with
+ * the libraries, `save` with the open library. A person with no login gets none.
+ */
+export function useSavedItems(): { list: MenuItem[]; save: MenuItem[] } {
   const { popover } = useOverlays();
   const owner = useLogin()?.owner;
   const save = useSaveOnline();
 
-  if (!owner) return [];
-  return [
-    { label: "Save online", separated: true, onSelect: save },
-    { label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) },
-  ];
+  if (!owner) return { list: [], save: [] };
+  return {
+    list: [{ label: "Online copies…", onSelect: () => popover(besideSidebar(), <SavedPanel />) }],
+    save: [{ label: "Save online", onSelect: save }],
+  };
 }
 
 /** The libraries the save service keeps for the owner, each with its actions. */

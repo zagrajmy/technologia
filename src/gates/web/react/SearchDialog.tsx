@@ -73,6 +73,7 @@ export function SearchDialog({
   onClose,
   sections,
   empty,
+  note,
 }: {
   label: string;
   prompt: string;
@@ -83,6 +84,8 @@ export function SearchDialog({
   sections(query: string): Section[];
   /** What the list says when no row matches the text in the search box. */
   empty(query: string): string;
+  /** What the list says under its rows. */
+  note?(query: string): string | null;
 }) {
   const [query, setQuery] = useState(initial);
   const [active, setActive] = useState(0);
@@ -177,7 +180,11 @@ export function SearchDialog({
             })}
           </section>
         ))}
-        {rows.length === 0 && <p className="command-empty">{empty(query)}</p>}
+        {rows.length === 0 ? (
+          <p className="command-empty">{empty(query)}</p>
+        ) : (
+          note?.(query) && <p className="command-empty">{note(query)}</p>
+        )}
       </div>
     </dialog>
   );

@@ -18,7 +18,7 @@ Press Enter to keep the new name, or Escape to keep the old one.
 
 A category is one canvas. Click a category in the sidebar to open it.
 
-- To add a category, right-click the canvas and choose **New category**.
+- To add a category, click **New category** at the bottom of the sidebar.
 - To rename a category, double-click its name in the sidebar.
 - To delete a category, open its menu and choose **Delete**. Its nodes go
   with it, for everyone who shares the library.
@@ -77,10 +77,9 @@ When two categories each hold a copy of the same node, merge the copies. One
 copy stays the original. The other copy becomes a reference to it and keeps
 its place and the lines from it.
 
-- Right-click the copy that stays and choose **Merge a duplicate into this
-  node…**. Then choose the other copy.
-- Or right-click the copy that becomes a reference and choose **Merge this
-  node into a duplicate…**. Then choose the copy that stays.
+1. Right-click the copy that stays and choose **Merge with a duplicate…**.
+2. Choose the other copy.
+3. Read the question, which says what the merge changes, and click **Merge**.
 
 The search starts with the name of the node, and shows the nodes of the other
 categories. The original keeps its name. It gains the labels of the other
@@ -125,8 +124,8 @@ exported files. The search does not find it.
 **Arrange** in the bar over the canvas moves the nodes of the open category.
 Each text moves with the node nearest to it, so a heading stays above its tree
 and a note stays beside its node. The button appears when the category has
-two or more nodes. The
-canvas menu has the same command: **Arrange nodes to fit the view**.
+two or more nodes. Ctrl+K
+has the same command: **Arrange nodes to fit the view**.
 
 --8<-- "docs/index.md:arrange"
 
@@ -156,8 +155,8 @@ Labels belong to the library, so every category uses the same labels.
   its name, and choose a colour.
 - To change a label, click the button with three dots beside it, or right-click it.
 - To delete a label, open it in the same way and click **Delete label**.
-- To put a label on a node, right-click the node and choose the label. You
-  can also use **Labels** in the right bar.
+- To put a label on a node, right-click the node, choose **Labels…** and
+  choose the label. You can also use **Labels** in the right bar.
 
 ## Next steps
 
@@ -181,9 +180,10 @@ open the category.
 
 ## Search and actions
 
-Press Ctrl+K, or click **Search and actions** in the bar over the canvas. The menu lists
-the actions of the canvas, the selected node or text, the open category and
-the library, and the label highlights.
+Press Ctrl+K, or click **Search and actions** in the bar over the canvas. The menu
+opens on five actions of the selected node or text and of the canvas. When
+you type, it searches the actions of the canvas, the selected node or text,
+the open category and the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of
