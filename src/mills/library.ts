@@ -221,7 +221,8 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const library = store.read();
     store.batch((w) => {
-      if (data.description !== undefined) settleMerges(w, library, { categoryId, nodeId });
+      if (data.description !== undefined)
+        settleMerges(w, library, { categoryId, nodeId }, false, data.description);
       for (const field of ["name", "description"] as const) {
         const value = data[field];
         if (value !== undefined) w.put([...path, field], value);

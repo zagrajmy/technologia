@@ -21,17 +21,26 @@ describe("LibraryService after two merges at once", () => {
         c2: { b: { ...held, carried: { description: "About B", labels: { lb: true } } } },
       },
     });
-  const settled = [
-    [["categories", "c2", "nodes", "b", "carried"], held],
-    [[...original, "description"], "About C\n\nAbout B\n\nAbout A"],
+  /** B records its paragraphs that the description of the original lacks. */
+  const record = (removed: string) => [
+    ["categories", "c2", "nodes", "b", "carried"],
+    { ...held, description: removed },
+  ];
+  const labels = [
     [[...original, "labels", "lb"], true],
     [[...original, "labels", "la"], true],
   ];
+  const settled = [
+    record(""),
+    [[...original, "description"], "About C\n\nAbout B\n\nAbout A"],
+    ...labels,
+  ];
+  const edited = [record(held.description), ...labels, [[...original, "description"], "Mine"]];
 
-  it("stores what the original shows before a person writes its description", () => {
+  it("records the merged paragraphs that the description of a person lacks", () => {
     const { store, writer } = fakeStore(line());
     new LibraryService(() => store).updateNode("c3", "c", { description: "Mine" });
-    expect(writer.put.mock.calls).toEqual([...settled, [[...original, "description"], "Mine"]]);
+    expect(writer.put.mock.calls).toEqual(edited);
   });
 
   it("stores nothing more for a new name", () => {
@@ -129,7 +138,7 @@ describe("LibraryService after two merges at once", () => {
     };
     const { store, writer } = fakeStore(content);
     new LibraryService(() => store).updateNode("c3", "c", { description: "Mine" });
-    expect(writer.put.mock.calls).toEqual([...settled, [[...original, "description"], "Mine"]]);
+    expect(writer.put.mock.calls).toEqual(edited);
   });
 
   it("stores nothing for an edit of a reference that another one names", () => {
