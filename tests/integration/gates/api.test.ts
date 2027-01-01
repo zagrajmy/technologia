@@ -572,3 +572,106 @@ describe("bad input", () => {
     expect(await added.json()).toEqual(refusal);
   });
 });
+
+const MINUTE = 60_000;
+const STALE = {
+  error:
+    "Log in again to change your passkeys or your recovery codes. If you have no passkey, log out, then log in with a recovery code.",
+};
+
+it("answers 403 to a change of the passkeys or the recovery codes from a login older than ten minutes", async () => {
+  const device = new Device();
+  await created(service, device);
+  service.passTime(10 * MINUTE + 1);
+  const changes = [
+    ["POST", "/api/owner/passkeys/options"],
+    ["DELETE", `/api/owner/passkeys/${device.credentialId}`],
+    ["POST", "/api/owner/codes"],
+  ] as const;
+  await Promise.all(
+    changes.map(async ([method, path]) => {
+      const refused = await service.request(path, { method });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toEqual(STALE);
+    }),
+  );
+  const access = await (await service.request("/api/owner")).json();
+  expect(access).toMatchObject({ passkeys: [{ id: device.credentialId }], codes: 8 });
+
+  const options = await service.request("/api/session/options", { method: "POST" });
+  await service.request("/api/session", {
+    method: "POST",
+    body: JSON.stringify(device.login(await options.json())),
+  });
+  expect((await service.request("/api/owner/codes", { method: "POST" })).status).toBe(200);
+});
+
+it("takes the passkey of a prompt that a fresh login started, after the login stopped being fresh", async () => {
+  await created(service);
+  service.passTime(8 * MINUTE);
+  const options = await service.request("/api/owner/passkeys/options", { method: "POST" });
+  service.passTime(3 * MINUTE);
+  const added = await service.request("/api/owner/passkeys", {
+    method: "POST",
+    body: JSON.stringify(new Device().create(await options.json())),
+  });
+  expect(added.status).toBe(204);
+});
+
+it("refuses the cookie of every other login after the owner ends the other logins", async () => {
+  const { codes } = await (await created(service)).json();
+  const other = await startService(ORIGIN, true);
+  const recovered = await other.request("/api/session/code", {
+    method: "POST",
+    body: JSON.stringify({ code: codes[0] }),
+  });
+  expect(recovered.status).toBe(200);
+  expect((await other.request("/api/owner")).status).toBe(200);
+
+  const ended = await service.request("/api/owner/logins", { method: "DELETE" });
+  expect(ended.status).toBe(204);
+  expect((await other.request("/api/owner")).status).toBe(401);
+  expect((await service.request("/api/owner")).status).toBe(200);
+});
+
+it("answers 401 to a request from nobody that ends the other logins", async () => {
+  expect((await service.request("/api/owner/logins", { method: "DELETE" })).status).toBe(401);
+});
+
+it.each([
+  ["new recovery codes", "POST", "/api/owner/codes"],
+  ["a removed passkey", "DELETE", "/api/owner/passkeys/"],
+] as const)("ends every other login with %s", async (_change, method, path) => {
+  const first = new Device();
+  const { codes } = await (await created(service, first)).json();
+  const options = await service.request("/api/owner/passkeys/options", { method: "POST" });
+  await service.request("/api/owner/passkeys", {
+    method: "POST",
+    body: JSON.stringify(new Device().create(await options.json())),
+  });
+  const other = await startService(ORIGIN, true);
+  await other.request("/api/session/code", {
+    method: "POST",
+    body: JSON.stringify({ code: codes[0] }),
+  });
+
+  const target = path.endsWith("/") ? path + first.credentialId : path;
+  expect((await service.request(target, { method })).ok).toBe(true);
+  expect((await other.request("/api/owner")).status).toBe(401);
+  expect((await service.request("/api/owner")).status).toBe(200);
+});
+
+it("ends the login that a browser held when the browser logs in again", async () => {
+  const device = new Device();
+  const held = await loginCookie(service, device);
+  const options = await service.request("/api/session/options", { method: "POST" });
+  await service.request("/api/session", {
+    method: "POST",
+    body: JSON.stringify(device.login(await options.json())),
+  });
+  const old = await service.api.request("/api/owner", {
+    headers: { Cookie: held.slice(0, held.indexOf(";")), Origin: ORIGIN },
+  });
+  expect(old.status).toBe(401);
+  expect((await service.request("/api/owner")).status).toBe(200);
+});

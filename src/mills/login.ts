@@ -1,9 +1,11 @@
-import type {
-  LoginStateDTO,
-  OwnerAccessDTO,
-  OwnerDTO,
-  OwnerGatewayProtocol,
-  LoginServiceProtocol,
+import {
+  PasskeyError,
+  StaleLoginError,
+  type LoginStateDTO,
+  type OwnerAccessDTO,
+  type OwnerDTO,
+  type OwnerGatewayProtocol,
+  type LoginServiceProtocol,
 } from "../pacts/owners";
 
 export class LoginService implements LoginServiceProtocol {
@@ -50,7 +52,7 @@ export class LoginService implements LoginServiceProtocol {
   }
 
   addPasskey(label: string): Promise<boolean> {
-    return this.#gateway.addPasskey(label);
+    return this.#fresh(() => this.#gateway.addPasskey(label));
   }
 
   labelPasskey(id: string, label: string): Promise<void> {
@@ -58,11 +60,15 @@ export class LoginService implements LoginServiceProtocol {
   }
 
   removePasskey(id: string): Promise<void> {
-    return this.#gateway.removePasskey(id);
+    return this.#fresh(() => this.#gateway.removePasskey(id));
   }
 
   newCodes(): Promise<string[]> {
-    return this.#gateway.newCodes();
+    return this.#fresh(() => this.#gateway.newCodes());
+  }
+
+  endOtherLogins(): Promise<void> {
+    return this.#gateway.endOtherLogins();
   }
 
   setNickname(nickname: string): Promise<void> {
@@ -72,6 +78,26 @@ export class LoginService implements LoginServiceProtocol {
   async logout(): Promise<void> {
     await this.#gateway.logout();
     this.#show(null);
+  }
+
+  /** Makes a change that needs a fresh login. After the refusal of a stale login, it logs in again and tries once more. */
+  async #fresh<Result>(change: () => Promise<Result>): Promise<Result> {
+    try {
+      return await change();
+    } catch (stale) {
+      if (!(stale instanceof StaleLoginError)) throw stale;
+      const before = this.#state?.owner?.id;
+      const owner = await this.#gateway.login();
+      // The person closed the prompt. The refusal tells them how to go on.
+      if (!owner) throw stale;
+      if (owner.id !== before) {
+        this.#show(owner);
+        throw new PasskeyError(
+          "This passkey belongs to another owner. That owner is now logged in.",
+        );
+      }
+      return change();
+    }
   }
 
   #show(owner: OwnerDTO | null): void {

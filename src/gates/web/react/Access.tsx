@@ -9,7 +9,7 @@ import { useAskLabel, useAskNickname, useShowCodes } from "./signup";
 /** The nickname, the passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
 export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
   const { login } = useServices();
-  const { confirm } = useOverlays();
+  const { confirm, toast } = useOverlays();
   const run = useSaveService();
   const showCodes = useShowCodes();
   const askLabel = useAskLabel();
@@ -70,7 +70,7 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     change(async () => {
       const agreed = await confirm({
         title: "Remove this passkey?",
-        body: "The device that holds it can no longer log you in.",
+        body: "The device that holds it can no longer log you in. Every other login of yours ends.",
         action: "Remove",
         danger: true,
       });
@@ -81,10 +81,16 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     change(async () => {
       const agreed = await confirm({
         title: "Make new recovery codes?",
-        body: "The codes that you have now stop working.",
+        body: "The codes that you have now stop working. Every other login of yours ends.",
         action: "Make new codes",
       });
       if (agreed) await showCodes(await login.newCodes());
+    });
+
+  const endOthers = () =>
+    change(async () => {
+      await login.endOtherLogins();
+      toast("Every other login ended.");
     });
 
   return (
@@ -145,6 +151,14 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
       </p>
       <button type="button" disabled={busy} onClick={renew}>
         Make new recovery codes
+      </button>
+      <h3>Other logins</h3>
+      <p>
+        A login lasts 30 days in each browser. If another person can have one of your logins, end
+        every login but this one.
+      </p>
+      <button type="button" disabled={busy} onClick={endOthers}>
+        End every other login
       </button>
     </>
   );
