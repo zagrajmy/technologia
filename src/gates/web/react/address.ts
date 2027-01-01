@@ -13,15 +13,14 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** The link in the address right now, which can be newer than the last render. A link in the hash comes first. */
-export const currentLink = (): AppLink | null =>
-  parseLink(location.hash) ?? parseNamedViewLink(location.pathname);
+/** The link in the address right now, which can be newer than the last render. */
+export const currentLink = (): AppLink | null => parseLink(location);
 
 /** The link in the address. Null when the address holds none. */
 export function useLink(): AppLink | null {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   const path = useSyncExternalStore(subscribe, () => location.pathname);
-  return useMemo(() => parseLink(hash) ?? parseNamedViewLink(path), [hash, path]);
+  return useMemo(() => parseLink({ hash, pathname: path }), [hash, path]);
 }
 
 /** The path of the app. The path of a named view link is a path of the app page too. */

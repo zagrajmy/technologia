@@ -20,7 +20,6 @@ import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
-import { OpenLibraryViewLink, useBusy } from "./Saved";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
 import { useSignUp } from "./signup";
@@ -38,7 +37,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "./ui/sidebar";
+import { useBusy } from "./useSaveService";
 import { useView, type View } from "./view";
+import { OpenLibraryViewLink } from "./ViewLinkPanel";
 
 const RENAMED_IN_SIDEBAR: Record<RenameKey["kind"], boolean> = {
   library: true,

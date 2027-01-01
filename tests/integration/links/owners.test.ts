@@ -305,19 +305,22 @@ it("keeps the recovery code when the login cannot be saved", async () => {
   expect(await store.countCodes(OWNER)).toBe(1);
 });
 
+const nicknameOf = async (ownerId: string) => (await store.profile(ownerId)).nickname;
+const mayName = async (ownerId: string) => (await store.profile(ownerId)).namesViewLinks;
+
 it("keeps the nickname of one owner, and takes it away", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
-  expect(await store.nickname(OWNER)).toBeNull();
+  expect(await nicknameOf(OWNER)).toBeNull();
   expect(await store.setNickname(OWNER, "calm-otter-7")).toBe(true);
-  expect(await store.nickname(OWNER)).toBe("calm-otter-7");
-  expect(await store.nickname(OTHER_OWNER)).toBeNull();
+  expect(await nicknameOf(OWNER)).toBe("calm-otter-7");
+  expect(await nicknameOf(OTHER_OWNER)).toBeNull();
   expect(await store.setNickname(OWNER, null)).toBe(true);
-  expect(await store.nickname(OWNER)).toBeNull();
+  expect(await nicknameOf(OWNER)).toBeNull();
 });
 
 it("gives no nickname for an owner it does not hold", async () => {
-  expect(await store.nickname(OWNER)).toBeNull();
+  expect(await nicknameOf(OWNER)).toBeNull();
 });
 
 it("refuses the nickname that another owner has, and frees a nickname that its owner left", async () => {
@@ -325,7 +328,7 @@ it("refuses the nickname that another owner has, and frees a nickname that its o
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
   await store.setNickname(OWNER, "calm-otter-7");
   expect(await store.setNickname(OTHER_OWNER, "calm-otter-7")).toBe(false);
-  expect(await store.nickname(OTHER_OWNER)).toBeNull();
+  expect(await nicknameOf(OTHER_OWNER)).toBeNull();
   expect(await store.setNickname(OWNER, "calm-otter-7")).toBe(true);
 
   await store.setNickname(OWNER, "bold-heron-12");
@@ -341,13 +344,13 @@ it("fails on an error of the database that is no taken nickname", async () => {
 it("lets no owner name view links until the database says so", async () => {
   await create(passkey("a"), "203.0.113.1", NOON, []);
   await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
-  expect(await store.namesViewLinks(OWNER)).toBe(false);
+  expect(await mayName(OWNER)).toBe(false);
   await store.setNickname(OWNER, "calm-otter-7");
   await database.query("update owners set names_view_links = true where nickname = 'calm-otter-7'");
-  expect(await store.namesViewLinks(OWNER)).toBe(true);
-  expect(await store.namesViewLinks(OTHER_OWNER)).toBe(false);
+  expect(await mayName(OWNER)).toBe(true);
+  expect(await mayName(OTHER_OWNER)).toBe(false);
 });
 
 it("lets an owner that it does not hold name no view links", async () => {
-  expect(await store.namesViewLinks(OWNER)).toBe(false);
+  expect(await mayName(OWNER)).toBe(false);
 });

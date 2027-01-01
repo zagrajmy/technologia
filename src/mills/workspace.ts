@@ -14,6 +14,7 @@ import {
   StaleCopyError,
   type LibraryCopyDTO,
   type ViewedCopyDTO,
+  type ViewLink,
   type ListedLibraryDTO,
   type LoadMode,
   type ReviewDTO,
@@ -324,16 +325,12 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#saved.closeViewLink(id);
   }
 
-  loadViewed(token: string): Promise<ViewedCopyDTO | null> {
-    return this.#saved.loadViewed(token);
+  loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null> {
+    return this.#saved.loadViewed(link);
   }
 
   nameViewLink(id: Id, name: string): Promise<void> {
     return this.#saved.nameViewLink(id, name);
-  }
-
-  loadNamed(nickname: string, name: string): Promise<ViewedCopyDTO | null> {
-    return this.#saved.loadNamed(nickname, name);
   }
 
   async addCopy(copy: LibraryCopyDTO): Promise<void> {

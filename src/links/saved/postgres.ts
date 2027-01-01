@@ -9,6 +9,7 @@ import type {
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
   StoredViewDTO,
+  ViewLink,
 } from "../../pacts/saved";
 import type { SqlProtocol } from "../sql/postgres";
 
@@ -20,6 +21,10 @@ import type { SqlProtocol } from "../sql/postgres";
  * and then counts, so two saves of one owner cannot pass the limits together.
  * The function body is a string inside a `do` block, because the driver
  * accepts one statement without parameters.
+ *
+ * `forget_view_names` runs in the transaction that takes the nickname of an
+ * owner away. A name that stayed would open the library to anyone who guesses
+ * the address as soon as the owner takes another nickname.
  */
 const SCHEMA = `do $$ begin
   create table if not exists saved_libraries (
@@ -57,6 +62,14 @@ const SCHEMA = `do $$ begin
       return 'stale';
     end $body$
   $function$;
+  create or replace function forget_view_names() returns trigger language plpgsql as $body$
+  begin
+    update saved_libraries set view_name = null
+      where owner_id = new.id and view_name is not null;
+    return null;
+  end $body$;
+  create or replace trigger forget_view_names after update of nickname on owners
+    for each row when (new.nickname is null) execute function forget_view_names();
 end $$`;
 
 const OUTCOMES = ["saved", "stale", "too-many", "too-large"] as const;
@@ -149,44 +162,41 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
 
   async setViewName(ownerId: Id, id: Id, name: string | null): Promise<ViewNameOutcome> {
     try {
-      // One statement checks and writes, so no name lands after the right or the nickname is gone.
+      // The lock on the owner makes a change of the nickname or the right wait, so no name lands after either is gone.
       const { rows } = await this.#sql.query(
         `update saved_libraries library set view_name = $3
-        from owners
-        where owners.id = library.owner_id and library.owner_id = $1 and library.id = $2
+        from (select id, nickname, names_view_links from owners where id = $1 for share) owner
+        where library.owner_id = owner.id and library.id = $2
           and library.view_token is not null
-          and ($3::text is null or (owners.names_view_links and owners.nickname is not null))
+          and ($3::text is null or (owner.names_view_links and owner.nickname is not null))
         returning library.id`,
         [ownerId, id, name],
       );
-      return rows.length > 0 ? "set" : "refused";
+      if (rows.length > 0) return "set";
+      const held = await this.#sql.query(
+        "select id from saved_libraries where owner_id = $1 and id = $2",
+        [ownerId, id],
+      );
+      return held.rows.length > 0 ? "refused" : "absent";
     } catch (error) {
       if (takenViewName.safeParse(error).success) return "taken";
       throw error;
     }
   }
 
-  async viewed(token: string): Promise<StoredViewDTO | null> {
-    // PostgreSQL keeps no NUL character in a text, so no link has such a token.
-    if (token.includes("\0")) return null;
+  async viewed(link: ViewLink): Promise<StoredViewDTO | null> {
+    const [condition, values]: [string, string[]] =
+      link.kind === "viewLink"
+        ? ["library.view_token = $1", [link.token]]
+        : ["owners.nickname = $1 and library.view_name = $2", [link.nickname, link.name]];
+    // PostgreSQL keeps no NUL character in a text, so no link has such an address.
+    if (values.some((value) => value.includes("\0"))) return null;
     const { rows } = await this.#sql.query(
       `select library.id, library.name, library.revision, library.content,
         owners.nickname curator
       from saved_libraries library join owners on owners.id = library.owner_id
-      where library.view_token = $1`,
-      [token],
-    );
-    return viewRows.parse(rows)[0] ?? null;
-  }
-
-  async viewedByName(nickname: string, name: string): Promise<StoredViewDTO | null> {
-    if (nickname.includes("\0") || name.includes("\0")) return null;
-    const { rows } = await this.#sql.query(
-      `select library.id, library.name, library.revision, library.content,
-        owners.nickname curator
-      from saved_libraries library join owners on owners.id = library.owner_id
-      where owners.nickname = $1 and library.view_name = $2`,
-      [nickname, name],
+      where ${condition}`,
+      values,
     );
     return viewRows.parse(rows)[0] ?? null;
   }

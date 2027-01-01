@@ -7,6 +7,7 @@ import {
   type LibraryFileDTO,
 } from "../../src/pacts/library";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
@@ -14,11 +15,14 @@ import {
   ViewLinkNameError,
   type SaveOutcome,
   type SavedLibraryStoreProtocol,
+  type ViewLink,
 } from "../../src/pacts/saved";
 
 const FILE: LibraryFileDTO = { version: 1, categories: {}, labels: {} };
 const CONTENT = JSON.stringify(FILE);
 const MEGABYTE = 1024 * 1024;
+const LINK: ViewLink = { kind: "viewLink", token: "token" };
+const NAMED_LINK: ViewLink = { kind: "namedViewLink", nickname: "calm-otter-7", name: "magic" };
 
 function setupSaved(outcome: SaveOutcome = "saved") {
   const store = {
@@ -29,7 +33,6 @@ function setupSaved(outcome: SaveOutcome = "saved") {
     setViewToken: vi.fn<SavedLibraryStoreProtocol["setViewToken"]>(async () => true),
     setViewName: vi.fn<SavedLibraryStoreProtocol["setViewName"]>(async () => "set"),
     viewed: vi.fn<SavedLibraryStoreProtocol["viewed"]>(async () => null),
-    viewedByName: vi.fn<SavedLibraryStoreProtocol["viewedByName"]>(async () => null),
   };
   const files = { parse: vi.fn<FilePortProtocol["parse"]>(() => FILE) };
   const clock = { now: new Date("2026-12-27T12:00:00Z") };
@@ -157,7 +160,7 @@ it("deletes a saved library of the owner", async () => {
 
 /** As many views from one address as it may ask for in a minute. */
 const fill = (service: SavedLibraryService) =>
-  Promise.all(Array.from({ length: 60 }, () => service.loadViewed("203.0.113.1", "token")));
+  Promise.all(Array.from({ length: 60 }, () => service.loadViewed("203.0.113.1", LINK)));
 
 it("turns the view link on with a new token each time, and off with none", async () => {
   const { service, store } = setupSaved();
@@ -192,52 +195,28 @@ it("shows the library of a view link as a checked file, without its id or revisi
     content: "stored",
     curator: "calm-otter-7",
   });
-  expect(await service.loadViewed("203.0.113.1", "token")).toEqual({
+  expect(await service.loadViewed("203.0.113.1", LINK)).toEqual({
     name: "Mine",
     file: FILE,
     curator: "calm-otter-7",
   });
-  expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
+  expect(store.viewed).toHaveBeenCalledExactlyOnceWith(LINK);
   expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
 });
 
-it("shows nothing for a token that no view link has", async () => {
+it("shows nothing for an address that no view link has", async () => {
   const { service, files } = setupSaved();
-  expect(await service.loadViewed("203.0.113.1", "token")).toBeNull();
-  expect(files.parse).not.toHaveBeenCalled();
-});
-
-it("shows the library of a named view link as a checked file", async () => {
-  const { service, store, files } = setupSaved();
-  store.viewedByName.mockResolvedValue({
-    id: "lib1",
-    name: "Mine",
-    revision: "r1",
-    content: "stored",
-    curator: "calm-otter-7",
-  });
-  expect(await service.loadNamed("203.0.113.1", "calm-otter-7", "magic")).toEqual({
-    name: "Mine",
-    file: FILE,
-    curator: "calm-otter-7",
-  });
-  expect(store.viewedByName).toHaveBeenCalledExactlyOnceWith("calm-otter-7", "magic");
-  expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
-});
-
-it("shows nothing for a name that no view link has", async () => {
-  const { service, files } = setupSaved();
-  expect(await service.loadNamed("203.0.113.1", "calm-otter-7", "magic")).toBeNull();
+  expect(await service.loadViewed("203.0.113.1", LINK)).toBeNull();
   expect(files.parse).not.toHaveBeenCalled();
 });
 
 it("counts a view by name with the views by token of one address", async () => {
   const { service, store } = setupSaved();
   await fill(service);
-  await expect(service.loadNamed("203.0.113.1", "calm-otter-7", "magic")).rejects.toThrow(
+  await expect(service.loadViewed("203.0.113.1", NAMED_LINK)).rejects.toThrow(
     new TooManyViewLinkRequestsError("Too many requests from your network. Try again in a minute."),
   );
-  expect(store.viewedByName).not.toHaveBeenCalled();
+  expect(store.viewed).not.toHaveBeenCalledWith(NAMED_LINK);
 });
 
 it("names a view link in small letters without the spaces around it, and takes the name away for the empty text", async () => {
@@ -281,9 +260,17 @@ it("refuses a name for a view link that cannot take one", async () => {
   const { service, store } = setupSaved();
   store.setViewName.mockResolvedValue("refused");
   await expect(service.nameViewLink("owner", "lib1", "magic")).rejects.toThrow(
-    new ViewLinkNameError(
+    new NotNameableError(
       "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
     ),
+  );
+});
+
+it("refuses a name for the view link of a library that is not saved", async () => {
+  const { service, store } = setupSaved();
+  store.setViewName.mockResolvedValue("absent");
+  await expect(service.nameViewLink("owner", "gone", "magic")).rejects.toThrow(
+    new NotSavedError("This library is no longer saved online."),
   );
 });
 
@@ -292,11 +279,11 @@ it("answers 60 views of one address in a minute and refuses the next", async () 
   await fill(service);
   // One millisecond before the minute ends.
   clock.now = new Date("2026-12-27T12:00:59.999Z");
-  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
+  await expect(service.loadViewed("203.0.113.1", LINK)).rejects.toThrow(
     new TooManyViewLinkRequestsError("Too many requests from your network. Try again in a minute."),
   );
   expect(store.viewed).toHaveBeenCalledTimes(60);
-  expect(await service.loadViewed("203.0.113.2", "token")).toBeNull();
+  expect(await service.loadViewed("203.0.113.2", LINK)).toBeNull();
 });
 
 it("counts the views of an address again when the minute ends", async () => {
@@ -304,7 +291,7 @@ it("counts the views of an address again when the minute ends", async () => {
   await fill(service);
   clock.now = new Date("2026-12-27T12:01:00Z");
   await fill(service);
-  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
+  await expect(service.loadViewed("203.0.113.1", LINK)).rejects.toThrow(
     TooManyViewLinkRequestsError,
   );
 });

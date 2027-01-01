@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { CanvasState } from "./canvas";
-import type { ViewLink } from "./sharelink";
 
 import { RefusalError } from "../../../pacts/common";
-import { type LibraryCopyDTO, type ViewedLibraryProtocol } from "../../../pacts/saved";
+import {
+  type LibraryCopyDTO,
+  type ViewedLibraryProtocol,
+  type ViewLink,
+} from "../../../pacts/saved";
 import { clearLink } from "./address";
 import { LibraryView } from "./LibraryView";
 import { besideSidebar, useOverlays } from "./overlays";
@@ -37,11 +40,7 @@ export function Viewed({ link }: { link: ViewLink }) {
     // A panel that another page opened must not stay above this one, nor a panel of this page above the next.
     close();
     let current = true;
-    const asked =
-      link.kind === "viewLink"
-        ? services.workspace.loadViewed(link.token)
-        : services.workspace.loadNamed(link.nickname, link.name);
-    asked.then(
+    services.workspace.loadViewed(link).then(
       (copy) => {
         if (!current) return;
         setStep(

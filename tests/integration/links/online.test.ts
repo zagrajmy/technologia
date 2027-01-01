@@ -5,6 +5,7 @@ import { HttpSavedLibraries } from "../../../src/links/online/http";
 import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts/library";
 import { NotLoggedInError } from "../../../src/pacts/owners";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
@@ -134,9 +135,13 @@ it("shows a saved library through its view link to a browser that is not logged 
   expect(await saved.list()).toEqual([expect.objectContaining({ viewToken: token })]);
 
   await service.request("/api/session", { method: "DELETE" });
-  expect(await saved.loadViewed(token)).toEqual({ name: "Mine", file: FILE, curator: null });
+  expect(await saved.loadViewed({ kind: "viewLink", token })).toEqual({
+    name: "Mine",
+    file: FILE,
+    curator: null,
+  });
   expect(request).toHaveBeenLastCalledWith(`/api/views/${token}`, { method: "GET" });
-  expect(await saved.loadViewed("a/b")).toBeNull();
+  expect(await saved.loadViewed({ kind: "viewLink", token: "a/b" })).toBeNull();
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });
 });
 
@@ -155,7 +160,13 @@ it("names a view link and shows the library by the nickname and the name with no
   expect(await saved.list()).toEqual([expect.objectContaining({ viewName: "magic-trees" })]);
 
   await service.request("/api/session", { method: "DELETE" });
-  expect(await saved.loadNamed("calm-otter-7", "magic-trees")).toEqual({
+  expect(
+    await saved.loadViewed({
+      kind: "namedViewLink",
+      nickname: "calm-otter-7",
+      name: "magic-trees",
+    }),
+  ).toEqual({
     name: "Mine",
     file: FILE,
     curator: "calm-otter-7",
@@ -163,7 +174,9 @@ it("names a view link and shows the library by the nickname and the name with no
   expect(request).toHaveBeenLastCalledWith("/api/views/calm-otter-7/magic-trees", {
     method: "GET",
   });
-  expect(await saved.loadNamed("a/b", "c d")).toBeNull();
+  expect(
+    await saved.loadViewed({ kind: "namedViewLink", nickname: "a/b", name: "c d" }),
+  ).toBeNull();
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb/c%20d", { method: "GET" });
 });
 
@@ -176,9 +189,9 @@ it("tells why the service refuses the name of a view link, and takes a name away
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view/name?name=a+%26+b", {
     method: "PUT",
   });
-  await expect(saved.nameViewLink("lib", "magic")).rejects.toThrow(
-    /^This view link cannot take a name/,
-  );
+  const unable = saved.nameViewLink("lib", "magic");
+  await expect(unable).rejects.toThrow(/^This view link cannot take a name/);
+  await expect(unable).rejects.toBeInstanceOf(NotNameableError);
   await saved.nameViewLink("lib", "");
   expect(await saved.list()).toEqual([expect.objectContaining({ viewName: null })]);
 });
@@ -188,7 +201,7 @@ it("shows nothing through a view link that the owner turned off", async () => {
   const token = await saved.openViewLink("lib");
   await saved.closeViewLink("lib");
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view", { method: "DELETE" });
-  expect(await saved.loadViewed(token)).toBeNull();
+  expect(await saved.loadViewed({ kind: "viewLink", token })).toBeNull();
   expect(await saved.list()).toEqual([
     expect.objectContaining({ viewToken: null, viewName: null }),
   ]);
@@ -197,6 +210,7 @@ it("shows nothing through a view link that the owner turned off", async () => {
 it.each([
   ["a view link", () => saved.openViewLink("gone")],
   ["the end of a view link", () => saved.closeViewLink("gone")],
+  ["a name of a view link", () => saved.nameViewLink("gone", "magic")],
 ])("refuses %s for a library that is not saved", async (_, ask) => {
   const refusal = ask();
   await expect(refusal).rejects.toThrow(
@@ -234,7 +248,9 @@ it("fails on an answer that is not the one it asked for", async () => {
   await expect(odd.save("lib", "Mine", null, FILE)).rejects.toThrow(/expected string/);
   await expect(odd.load("lib")).rejects.toThrow(/expected string/);
   await expect(odd.openViewLink("lib")).rejects.toThrow(/expected string/);
-  await expect(odd.loadViewed("token")).rejects.toThrow(/expected string/);
+  await expect(odd.loadViewed({ kind: "viewLink", token: "token" })).rejects.toThrow(
+    /expected string/,
+  );
 });
 
 it("asks the browser when it is given no other way to send", async () => {

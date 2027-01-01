@@ -18,6 +18,7 @@ import {
   type OwnerServiceProtocol,
 } from "../../../pacts/owners";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
@@ -50,6 +51,7 @@ const REFUSALS = [
   [NotLoggedInError, 401],
   [PasskeyError, 401],
   [RecoveryCodeError, 401],
+  [NotNameableError, 403],
   [NotSavedError, 404],
   [LastPasskeyError, 409],
   [StaleCopyError, 409],
@@ -273,17 +275,22 @@ export function createApi(
 
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
-    context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
+    context.json(
+      await saved.loadViewed(address(context, site.hops), {
+        kind: "viewLink",
+        token: context.req.param("token"),
+      }),
+    ),
   );
 
   // A nickname and a name that no link has read as null.
   api.get("/views/:nickname/:name", async (context) =>
     context.json(
-      await saved.loadNamed(
-        address(context, site.hops),
-        context.req.param("nickname"),
-        context.req.param("name"),
-      ),
+      await saved.loadViewed(address(context, site.hops), {
+        kind: "namedViewLink",
+        nickname: context.req.param("nickname"),
+        name: context.req.param("name"),
+      }),
     ),
   );
 

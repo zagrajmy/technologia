@@ -102,7 +102,6 @@ function setupWorkspace(
     closeViewLink: vi.fn<SavedLibrariesGatewayProtocol["closeViewLink"]>(async () => {}),
     loadViewed: vi.fn<SavedLibrariesGatewayProtocol["loadViewed"]>(async () => null),
     nameViewLink: vi.fn<SavedLibrariesGatewayProtocol["nameViewLink"]>(async () => {}),
-    loadNamed: vi.fn<SavedLibrariesGatewayProtocol["loadNamed"]>(async () => null),
   };
   const example = {
     load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
@@ -1523,17 +1522,6 @@ describe("WorkspaceService", () => {
     curator: null,
   };
 
-  it("gives the library of a named view link and leaves the open library as it was", async () => {
-    const { service, saved, opened } = setupWorkspace();
-    saved.loadNamed.mockResolvedValue(VIEWED);
-    const listener = vi.fn<() => void>();
-    service.subscribe(listener);
-    expect(await service.loadNamed("calm-otter-7", "magic")).toBe(VIEWED);
-    expect(saved.loadNamed).toHaveBeenCalledExactlyOnceWith("calm-otter-7", "magic");
-    expect(listener).not.toHaveBeenCalled();
-    expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();
-  });
-
   it("gives a view link the name that the owner asks for", async () => {
     const { service, saved } = setupWorkspace();
     await service.nameViewLink("lib1", "magic");
@@ -1545,8 +1533,9 @@ describe("WorkspaceService", () => {
     saved.loadViewed.mockResolvedValue(VIEWED);
     const listener = vi.fn<() => void>();
     service.subscribe(listener);
-    expect(await service.loadViewed("token")).toBe(VIEWED);
-    expect(saved.loadViewed).toHaveBeenCalledExactlyOnceWith("token");
+    const link = { kind: "viewLink" as const, token: "token" };
+    expect(await service.loadViewed(link)).toBe(VIEWED);
+    expect(saved.loadViewed).toHaveBeenCalledExactlyOnceWith(link);
     expect(listener).not.toHaveBeenCalled();
     expect(service.state().library.meta.name).toBe("Mine");
     expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();

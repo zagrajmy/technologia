@@ -1,13 +1,14 @@
 import { type Id } from "../pacts/common";
 import { type FilePortProtocol } from "../pacts/library";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
   TooManyViewLinkRequestsError,
   ViewLinkNameError,
-  type StoredViewDTO,
   type ViewedCopyDTO,
+  type ViewLink,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
   type SavedLibraryStoreProtocol,
@@ -18,19 +19,14 @@ import {
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
   SAVED_LIBRARY_ID_LETTERS,
-  PUBLIC_NAME_MAX_LETTERS,
-  PUBLIC_NAME_MIN_LETTERS,
   VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
-import { publicNameProblem, type PublicNameProblem } from "./names";
+import { typedPublicName } from "./names";
 
 const MEGABYTE = 1024 * 1024;
 const MINUTE = 60_000;
 
-const VIEW_NAME_PROBLEMS: Record<PublicNameProblem, string> = {
-  shape: `A name has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
-  reserved: "This name is reserved. Choose another one.",
-};
+const NOT_SAVED = "This library is no longer saved online.";
 
 export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
@@ -118,31 +114,23 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   }
 
   async nameViewLink(ownerId: Id, id: Id, name: string): Promise<void> {
-    const kept = name.trim().toLowerCase() || null;
-    const problem = kept === null ? null : publicNameProblem(kept);
-    if (problem !== null) throw new ViewLinkNameError(VIEW_NAME_PROBLEMS[problem]);
-    const outcome = await this.#store.setViewName(ownerId, id, kept);
+    const typed = typedPublicName(name, "name");
+    if ("problem" in typed) throw new ViewLinkNameError(typed.problem);
+    const outcome = await this.#store.setViewName(ownerId, id, typed.name);
+    if (outcome === "absent") throw new NotSavedError(NOT_SAVED);
     if (outcome === "taken") {
       throw new ViewLinkNameError("Another of your view links has this name. Choose another one.");
     }
     if (outcome === "refused") {
-      throw new ViewLinkNameError(
+      throw new NotNameableError(
         "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
       );
     }
   }
 
-  async loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null> {
+  async loadViewed(address: string, link: ViewLink): Promise<ViewedCopyDTO | null> {
     this.#countViewLinkRequest(address);
-    return this.#shown(await this.#store.viewed(token));
-  }
-
-  async loadNamed(address: string, nickname: string, name: string): Promise<ViewedCopyDTO | null> {
-    this.#countViewLinkRequest(address);
-    return this.#shown(await this.#store.viewedByName(nickname, name));
-  }
-
-  #shown(stored: StoredViewDTO | null): ViewedCopyDTO | null {
+    const stored = await this.#store.viewed(link);
     return (
       stored && {
         name: stored.name,
@@ -154,7 +142,7 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
 
   async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {
     if (!(await this.#store.setViewToken(ownerId, id, token))) {
-      throw new NotSavedError("This library is no longer saved online.");
+      throw new NotSavedError(NOT_SAVED);
     }
   }
 

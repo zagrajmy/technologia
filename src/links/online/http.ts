@@ -4,6 +4,7 @@ import { type Id } from "../../pacts/common";
 import { InvalidFileError, type LibraryFileDTO } from "../../pacts/library";
 import { NotLoggedInError } from "../../pacts/owners";
 import {
+  NotNameableError,
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
@@ -13,6 +14,7 @@ import {
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
   type ViewedCopyDTO,
+  type ViewLink,
 } from "../../pacts/saved";
 import { fileSchema } from "../file/zod";
 import { saveService, type Call, type Refusals } from "../service/http";
@@ -33,6 +35,7 @@ const librarySchema = z.object({ ...ref, file: fileSchema }).nullable();
 const REFUSALS: Refusals = {
   400: InvalidFileError,
   401: NotLoggedInError,
+  403: NotNameableError,
   404: NotSavedError,
   409: StaleCopyError,
   413: SaveLimitError,
@@ -41,6 +44,10 @@ const REFUSALS: Refusals = {
 };
 
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;
+const viewPath = (link: ViewLink) =>
+  link.kind === "viewLink"
+    ? `/api/views/${encodeURIComponent(link.token)}`
+    : `/api/views/${encodeURIComponent(link.nickname)}/${encodeURIComponent(link.name)}`;
 
 export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
   readonly #call: Call;
@@ -78,12 +85,7 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
     await this.#call("PUT", `${libraryPath(id)}/view/name?${new URLSearchParams({ name })}`);
   }
 
-  async loadViewed(token: string): Promise<ViewedCopyDTO | null> {
-    return viewedSchema.parse(await this.#call("GET", `/api/views/${encodeURIComponent(token)}`));
-  }
-
-  async loadNamed(nickname: string, name: string): Promise<ViewedCopyDTO | null> {
-    const path = `/api/views/${encodeURIComponent(nickname)}/${encodeURIComponent(name)}`;
-    return viewedSchema.parse(await this.#call("GET", path));
+  async loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null> {
+    return viewedSchema.parse(await this.#call("GET", viewPath(link)));
   }
 }

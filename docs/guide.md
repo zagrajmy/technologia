@@ -278,6 +278,22 @@ library menu shows two more commands once you are logged in.
   new one another name.
 - **Delete** removes the saved copy. The copy on your device stays.
 
+The list shows the library name, the theme, and each category, node,
+reference, text, link and label that is added, changed or removed. A change
+to a saved theme shows as the theme. A category that
+only one copy holds is one line. When the two copies are the same, the app
+says so and replaces nothing.
+
+When another device saved the library after your device last saved or loaded
+it, the list of a save says so. The save then replaces the work from that
+device. The app refuses a save or a load when the saved copy changes
+after it made the list. It also refuses when the copy on your device changes
+after the list. Start again to see the new list. The app does
+not merge two copies.
+
+One saved library can take 1 MB. One owner can keep 100 saved libraries, and
+10 MB in total.
+
 Log in with the same passkey on a second device, and load the library there.
 
 ### Keep your access
@@ -318,7 +334,8 @@ and a reserved one, such as `admin`. After a refusal, the question opens again
 with the reason and the name that you typed.
 
 To change the nickname, click **Change the nickname**. To have none, save an
-empty one. Another owner can then take the nickname that you left.
+empty one. Another owner can then take the nickname that you left. Without a
+nickname, your [named view links](#name-a-view-link) lose their names.
 
 ### Show a saved library with a view link
 
@@ -387,22 +404,11 @@ The link with the random address works as before.
 To change the name, click **Change the name**. To have none, save an empty
 one. The name also goes when you turn the link off.
 
-When you change your nickname, the old addresses of your named links stop
-working. Another owner can then take the old nickname, and with the right to
-name view links they can put a library of their own at an old address.
+When you change your nickname, your links keep their names, and their
+addresses hold the new nickname. The old addresses stop working. Another
+owner can then take the old nickname, and with the right to name view links
+they can put a library of their own at an old address.
 
-The list shows the library name, the theme, and each category, node,
-reference, text, link and label that is added, changed or removed. A change
-to a saved theme shows as the theme. A category that
-only one copy holds is one line. When the two copies are the same, the app
-says so and replaces nothing.
-
-When another device saved the library after your device last saved or loaded
-it, the list of a save says so. The save then replaces the work from that
-device. The app refuses a save or a load when the saved copy changes
-after it made the list. It also refuses when the copy on your device changes
-after the list. Start again to see the new list. The app does
-not merge two copies.
-
-One saved library can take 1 MB. One owner can keep 100 saved libraries, and
-10 MB in total.
+When you remove your nickname, all your view links lose their names. The links
+with the random addresses work as before. The names do not come back with a new
+nickname: name each link again.

@@ -7,6 +7,7 @@ import {
   type CreationLimitDTO,
   type OwnerCreation,
   type OwnerPasskeyDTO,
+  type OwnerProfileDTO,
   type OwnerStoreProtocol,
   type PasskeyAddition,
   type PasskeyDTO,
@@ -126,8 +127,11 @@ const passkeyRows = z.array(
     })),
 );
 
-const nicknameRows = z.array(z.object({ nickname: z.string().nullable() }));
-const namesViewLinksRows = z.array(z.object({ names_view_links: z.boolean() }));
+const profileRows = z.array(
+  z
+    .object({ nickname: z.string().nullable(), names_view_links: z.boolean() })
+    .transform((row) => ({ nickname: row.nickname, namesViewLinks: row.names_view_links })),
+);
 
 const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
 
@@ -290,9 +294,12 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     return countRows.parse(rows)[0].count;
   }
 
-  async nickname(ownerId: Id): Promise<string | null> {
-    const { rows } = await this.#sql.query("select nickname from owners where id = $1", [ownerId]);
-    return nicknameRows.parse(rows)[0]?.nickname ?? null;
+  async profile(ownerId: Id): Promise<OwnerProfileDTO> {
+    const { rows } = await this.#sql.query(
+      "select nickname, names_view_links from owners where id = $1",
+      [ownerId],
+    );
+    return profileRows.parse(rows)[0] ?? { nickname: null, namesViewLinks: false };
   }
 
   async setNickname(ownerId: Id, nickname: string | null): Promise<boolean> {
@@ -303,13 +310,6 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
       if (takenNickname.safeParse(error).success) return false;
       throw error;
     }
-  }
-
-  async namesViewLinks(ownerId: Id): Promise<boolean> {
-    const { rows } = await this.#sql.query("select names_view_links from owners where id = $1", [
-      ownerId,
-    ]);
-    return namesViewLinksRows.parse(rows)[0]?.names_view_links ?? false;
   }
 
   async passkey(credentialId: string): Promise<PasskeyDTO | null> {

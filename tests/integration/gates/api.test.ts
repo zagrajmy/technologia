@@ -352,7 +352,7 @@ it("keeps the nickname of an owner, shows it as the curator of a view link, and 
   expect(await curator()).toBeNull();
 });
 
-it("names a view link for an owner with the right, shows it with no login, and answers 422 to the next owner and to a bad name", async () => {
+it("names a view link for an owner with the right, shows it with no login, and answers 403 to an owner with no right and 422 to a bad name", async () => {
   const name = (value: string) =>
     service.request(`/api/libraries/lib/view/name?name=${value}`, { method: "PUT" });
   // A request with no cookie, from another network address.
@@ -371,7 +371,7 @@ it("names a view link for an owner with the right, shows it with no login, and a
   await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
 
   const noRight = await name("magic");
-  expect(noRight.status).toBe(422);
+  expect(noRight.status).toBe(403);
   expect(await noRight.json()).toEqual({
     error:
       "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
@@ -397,7 +397,7 @@ it("names a view link for an owner with the right, shows it with no login, and a
   await service.request("/api/libraries/lib?name=Theirs", { method: "PUT", body: FILE });
   await service.request("/api/libraries/lib/view", { method: "PUT" });
   await service.request("/api/owner/nickname?nickname=bold-heron-12", { method: "PUT" });
-  expect((await name("magic")).status).toBe(422);
+  expect((await name("magic")).status).toBe(403);
   expect(await visit("/api/views/bold-heron-12/magic")).toBeNull();
   expect(await visit("/api/views/calm-otter-7/magic")).toEqual(shown);
 

@@ -135,7 +135,9 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   flag on the owner, and only a person with access to the database changes
   it. A link that goes off loses its name. The address follows the nickname:
   when the owner changes it, the old address names no link, and the owner
-  who takes the old nickname can name a link of their own there.
+  who takes the old nickname can name a link of their own there. When the
+  owner removes the nickname, all their links lose their names, so a later
+  nickname opens no library by an old name.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
   logs its owner in once, with no passkey. No login name exists, so a code is
   100 random bits and finds its owner by its hash, which is all that the

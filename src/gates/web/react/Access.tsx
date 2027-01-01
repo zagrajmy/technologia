@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { NicknameError, type OwnerAccessDTO } from "../../../pacts/owners";
 import { useOverlays } from "./overlays";
-import { useSaveService, type Act } from "./Saved";
+import { askUntilTaken, useAskLabel, useAskNickname } from "./questions";
 import { useServices } from "./services";
-import { useAskLabel, useAskNickname, useShowCodes } from "./signup";
+import { useShowCodes } from "./signup";
+import { useSaveService, type Act } from "./useSaveService";
 
 /** The nickname, the passkeys and the recovery codes of the logged-in owner, with the actions that change them. */
 export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
@@ -42,17 +43,15 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
     );
   }
 
-  // A refusal brings the question back, with the reason and the typed name.
-  const rename = async (current: string, refusal?: string): Promise<void> => {
-    const nickname = await askNickname(current, refusal);
-    if (nickname === null) return;
-    try {
-      await login.setNickname(nickname);
-    } catch (error) {
-      if (!(error instanceof NicknameError)) throw error;
-      await rename(nickname, error.message);
-    }
-  };
+  const rename = () =>
+    change(() =>
+      askUntilTaken(
+        askNickname,
+        (nickname) => login.setNickname(nickname),
+        NicknameError,
+        access.nickname ?? "",
+      ),
+    );
 
   const add = () =>
     change(async () => {
@@ -99,13 +98,10 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
         <p>
           The address of a named view link holds your nickname. When you change the nickname, the
           old address stops working, and another owner can take the old nickname and the address.
+          When you remove the nickname, your view links lose their names.
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => change(() => rename(access.nickname ?? ""))}
-      >
+      <button type="button" disabled={busy} onClick={rename}>
         {access.nickname === null ? "Choose a nickname" : "Change the nickname"}
       </button>
       <h3>Passkeys</h3>

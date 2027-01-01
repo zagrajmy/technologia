@@ -1,3 +1,4 @@
+import type { ViewLink } from "../../../pacts/saved";
 import type { ShareTicketDTO } from "../../../pacts/workspace";
 
 const PREFIX = "#join?";
@@ -7,13 +8,11 @@ const DEMO_HASH = "#demo";
 /** The path of a view link that has a name: the nickname of the owner, then the name. */
 const NAMED_VIEW_LINK = /^\/l\/([\da-z-]+)\/([\da-z-]+)\/?$/;
 
-/** A view link, by its token or by the name that its owner gave it. */
-export type ViewLink =
-  | { kind: "viewLink"; token: string }
-  | { kind: "namedViewLink"; nickname: string; name: string };
-
 /** What the address asks the app to do. */
-export type AppLink = { kind: "join"; ticket: ShareTicketDTO } | ViewLink | { kind: "demo" };
+export type AppLink =
+  | { kind: "join"; ticket: ShareTicketDTO }
+  | { kind: "view"; link: ViewLink }
+  | { kind: "demo" };
 
 export function buildShareLink(base: string, ticket: ShareTicketDTO): string {
   return `${base}${PREFIX}${new URLSearchParams({ ...ticket })}`;
@@ -50,11 +49,13 @@ function parseViewLinkHash(hash: string): string | null {
   }
 }
 
-/** Null when the hash is no link of the app, or a malformed one. */
-export function parseLink(hash: string): AppLink | null {
+/** The link in an address. One in the hash comes first. Null when neither part holds a link of the app. */
+export function parseLink({ hash, pathname }: { hash: string; pathname: string }): AppLink | null {
   if (hash === DEMO_HASH) return { kind: "demo" };
   const ticket = parseShareHash(hash);
   if (ticket) return { kind: "join", ticket };
   const token = parseViewLinkHash(hash);
-  return token === null ? null : { kind: "viewLink", token };
+  const link: ViewLink | null =
+    token === null ? parseNamedViewLink(pathname) : { kind: "viewLink", token };
+  return link && { kind: "view", link };
 }
