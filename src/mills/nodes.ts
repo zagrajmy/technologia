@@ -229,8 +229,6 @@ export function joinParagraphs(description: string, added: string, ...taken: str
   return [description, ...late].filter(Boolean).join("\n\n");
 }
 
-const NOTHING: ContentDTO = { description: "", labels: {} };
-
 /** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */
 function withLate(content: ContentDTO, { description, labels, carried }: MergedDTO): ContentDTO {
   if (!carried) return content;
@@ -325,8 +323,11 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
 }
 
 /**
- * Stores on the node `at` what the view adds to it, and marks it carried.
- * Without this, content that a person removes would come back from the view.
+ * Stores on the node `at` what the view adds to it. Each merged node records its labels, and
+ * those of its paragraphs that `written` lacks: a person removed them, and the view would add
+ * them again. A paragraph that `written` holds gets no record, so the view adds it again when
+ * the write of another person replaces `written`.
+ * `written` is the description that the caller writes to `at`. Without it, `at` gets what it shows.
  * `labelsOnly` leaves the description: it is one value, and a write of it would
  * replace the edit that another person makes at the same time.
  */
@@ -335,30 +336,37 @@ export function settleMerges(
   library: LibraryDTO,
   at: NodeRefDTO,
   labelsOnly = false,
+  written?: string,
 ): void {
   const { categories } = withMerges(library);
-  const original = nodeAt(categories, at.categoryId, at.nodeId);
-  if (!original || "ref" in original) return;
-  let owed = false;
+  const stored = nodeAt(library.categories, at.categoryId, at.nodeId);
+  if (!stored || "ref" in stored) return;
+  const original = { ...stored, ...nodeAt(categories, at.categoryId, at.nodeId) };
+  const text = written ?? original.description;
+  let labelsOwed = false;
   for (const [categoryId, nodes] of Object.entries(library.merged)) {
     for (const [nodeId, { description, labels, carried }] of Object.entries(nodes)) {
       const node = nodeAt(categories, categoryId, nodeId);
       if (!node || !("ref" in node)) continue;
       if (node.ref.categoryId !== at.categoryId || node.ref.nodeId !== at.nodeId) continue;
       if (!carried) continue;
-      const late = withLate(NOTHING, { description, labels, carried });
-      if ((labelsOnly || late.description === "") && Object.keys(late.labels).length === 0)
-        continue;
-      owed = true;
+      const owesLabels = Object.keys(labels).some((id) => !Object.hasOwn(carried.labels, id));
+      const removed = labelsOnly ? carried.description : joinParagraphs("", description, text);
+      if (!owesLabels && removed === carried.description) continue;
+      labelsOwed ||= owesLabels;
       w.put(["categories", categoryId, "nodes", nodeId, "carried"], {
-        description: labelsOnly ? carried.description : description,
+        description: removed,
         labels,
       });
     }
   }
-  if (!owed) return;
   const path = ["categories", at.categoryId, "nodes", at.nodeId] as const;
-  if (!labelsOnly) w.put([...path, "description"], original.description);
+  // A write of the description that the node holds already would replace the edit that
+  // another person makes at the same time.
+  if (!labelsOnly && written === undefined && text !== stored.description) {
+    w.put([...path, "description"], text);
+  }
+  if (!labelsOwed) return;
   for (const labelId of Object.keys(original.labels)) w.put([...path, "labels", labelId], true);
 }
 
