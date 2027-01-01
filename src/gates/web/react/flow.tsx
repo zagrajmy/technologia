@@ -39,7 +39,7 @@ import { flowId, itemFlowId, nodeFlowId, textFlowId, type FlowItem } from "./flo
 import { useIsMobile } from "./hooks/use-mobile";
 import { Legend } from "./Legend";
 import { originName } from "./origin";
-import { useOverlays, type MenuGroup, type MenuItem } from "./overlays";
+import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { NodeFrame } from "./shape";
 import { Sign } from "./Sign";
 import { TopBar } from "./TopBar";
@@ -306,13 +306,16 @@ interface MenuExtras {
   textItems?: (textId: Id) => MenuItem[];
 }
 
-/** Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable. */
+/**
+ * Gives the menu of a canvas item. The menu is null when the item is gone, and on a canvas that is not editable.
+ * With `at`, the menu of a node holds one item for all the labels, which opens them as a menu at that point.
+ */
 function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   const { library, service, editable } = useCanvas();
   const { jump } = useView();
-  const { rename } = useOverlays();
+  const { rename, menu } = useOverlays();
 
-  return (item: FlowItem): MenuGroup | null => {
+  return (item: FlowItem, at?: Point): MenuGroup | null => {
     if (!editable) return null;
     if (item.kind === "text") {
       const { textId } = item;
@@ -326,7 +329,7 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
       };
     }
     const { categoryId, nodeId } = item;
-    const at = { categoryId, nodeId };
+    const ref = { categoryId, nodeId };
     const node = library.categories[categoryId]?.nodes[nodeId];
     if (!node) return null;
     if ("ref" in node) {
@@ -342,19 +345,23 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
                 },
               ]
             : []),
-          ...(referenceItems?.(at) ?? []),
+          ...(referenceItems?.(ref) ?? []),
         ],
       };
     }
+    const labels: MenuItem[] = Object.entries(library.labels).map(([labelId, label], index) => ({
+      id: labelId,
+      label: label.name,
+      checked: node.labels[labelId] === true,
+      separated: index === 0 && !at,
+      onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
+    }));
     const items: MenuItem[] = [
-      { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(at) }) },
-      ...Object.entries(library.labels).map(([labelId, label], index) => ({
-        label: label.name,
-        checked: node.labels[labelId] === true,
-        separated: index === 0,
-        onSelect: () => service.setNodeLabel(categoryId, nodeId, labelId, !node.labels[labelId]),
-      })),
-      ...(nodeItems?.(at, node) ?? []),
+      { label: "Rename", onSelect: () => rename({ kind: "node", id: nodeFlowId(ref) }) },
+      ...(at && labels.length > 0
+        ? [{ label: "Labels…", onSelect: () => menu(at, labels) }]
+        : labels),
+      ...(nodeItems?.(ref, node) ?? []),
     ];
     return { title: `Node: ${node.name || "Untitled"}`, items };
   };
@@ -384,7 +391,7 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
 
   useScreenCommands((): MenuGroup[] => {
     const group = selectedItem && itemMenu(selectedItem);
-    return [...(commands?.() ?? []), ...(group ? [group] : [])];
+    return [...(group ? [group] : []), ...(commands?.() ?? [])];
   });
 
   return (
@@ -397,10 +404,11 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
           zoomOnDoubleClick={false}
           onNodeContextMenu={(event, node) => {
             if (!isItem(node)) return;
-            const group = itemMenu(node.data.item);
+            const at = { x: event.clientX, y: event.clientY };
+            const group = itemMenu(node.data.item, at);
             if (!group) return;
             event.preventDefault();
-            if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
+            if (group.items.length > 0) menu(at, group.items);
           }}
           {...flow}
         >

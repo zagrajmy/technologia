@@ -1,5 +1,6 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
 import {
+  Fragment,
   createContext,
   use,
   useEffect,
@@ -27,6 +28,14 @@ export interface MenuItem {
   disabled?: boolean;
   /** Draws a line above the item. */
   separated?: boolean;
+  /** The title of the group that the item starts. */
+  heading?: string;
+}
+
+/** The button of a toast. A click runs it and closes the toast. */
+export interface ToastAction {
+  label: string;
+  onSelect: () => void;
 }
 
 export interface MenuGroup {
@@ -70,7 +79,8 @@ interface Overlays {
   holdModal(): () => void;
   /** True while a question waits for its answer or a modal window is held. Reading it does not redraw the reader. */
   isModalOpen(): boolean;
-  toast(message: string): void;
+  /** Shows a message for a few seconds. `action` puts one button beside it. */
+  toast(message: string, action?: ToastAction): void;
   /** The text that is being renamed in place. */
   renaming: RenameKey | null;
   rename(key: RenameKey | null): void;
@@ -128,7 +138,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
     isMenu: boolean;
   } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; action?: ToastAction } | null>(null);
   const [renaming, setRenaming] = useState<RenameKey | null>(null);
   const answer = useRef<(confirmed: boolean) => void>(() => {});
   const modals = useRef(new Set<symbol>());
@@ -168,7 +178,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
           answer.current = resolve;
         });
       },
-      toast: setToast,
+      toast: (message: string, action?: ToastAction) => setToast({ message, action }),
       rename: setRenaming,
     };
   }, []);
@@ -191,7 +201,20 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
       {question && <ConfirmDialog question={question} onSettle={settle} />}
       {toast !== null && (
         <div className="toast" role="alert">
-          {toast}
+          {toast.message}
+          {toast.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                // Closed first, so a message that the action shows stays.
+                setToast(null);
+                toast.action?.onSelect();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </OverlaysContext>
@@ -267,28 +290,48 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+  // A heading starts a group, which runs to the next heading.
+  const groups: { first: MenuItem; items: MenuItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && item.heading === undefined) last.items.push(item);
+    else groups.push({ first: item, items: [item] });
+  }
+
+  const button = (item: MenuItem) => (
+    <button
+      key={item.id ?? item.label}
+      type="button"
+      role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-checked={item.checked}
+      aria-disabled={item.disabled || undefined}
+      className={[item.danger && "danger", item.separated && "separated"].filter(Boolean).join(" ")}
+      onClick={() => {
+        if (item.disabled) return;
+        onDone();
+        item.onSelect();
+      }}
+    >
+      <CheckMark checked={item.checked} />
+      {item.label}
+    </button>
+  );
+
   return (
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
-      {items.map((item) => (
-        <button
-          key={item.id ?? item.label}
-          type="button"
-          role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-          aria-checked={item.checked}
-          aria-disabled={item.disabled || undefined}
-          className={[item.danger && "danger", item.separated && "separated"]
-            .filter(Boolean)
-            .join(" ")}
-          onClick={() => {
-            if (item.disabled) return;
-            onDone();
-            item.onSelect();
-          }}
-        >
-          <CheckMark checked={item.checked} />
-          {item.label}
-        </button>
-      ))}
+      {groups.map((group) => {
+        const { heading, id, label } = group.first;
+        const key = id ?? label;
+        if (heading === undefined) return <Fragment key={key}>{group.items.map(button)}</Fragment>;
+        return (
+          <fieldset key={key} className="menu-group" aria-label={heading}>
+            <p className="menu-title" aria-hidden="true">
+              {heading}
+            </p>
+            {group.items.map(button)}
+          </fieldset>
+        );
+      })}
     </div>
   );
 }

@@ -54,6 +54,17 @@ and this project adheres to [Semantic Versioning].
 - The labels of the library stand on the canvas, at its bottom edge. The
   right bar opens only while a node is selected, and its heading **Labels**
   replaces **Marked as**.
+- The library menu has two groups: the libraries, then the actions of the
+  open library. Undo and redo left it for the bar over the canvas.
+- The menu of a node has one entry for the labels, **Labels…**, and one
+  entry for a merge, **Merge with a duplicate…**. The node you start from
+  stays the original, and the app asks before it merges.
+- The right-click menu of the canvas holds only what it adds. **Arrange** and
+  **New category** left it.
+- The command menu opens on five actions. It lists every action when you
+  type.
+- A message after you delete a node, a text or a line has an **Undo**
+  button. Messages now show at the top of the page.
 
 ### Fixed
 

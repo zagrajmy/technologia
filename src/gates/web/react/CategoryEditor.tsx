@@ -9,7 +9,6 @@ import {
   type TextSize,
   type LibraryServiceProtocol,
 } from "../../../pacts/library";
-import { useNewCategory } from "./actions";
 import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
@@ -21,9 +20,11 @@ import {
   type ItemNode,
   type LinkEdge,
 } from "./flow";
-import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
+import { flowId, linkEndNodeId, nodeFlowId, textFlowId, type FlowItem } from "./flowid";
+import { originName } from "./origin";
 import { below, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
+import { useServices } from "./services";
 import { Button } from "./ui/button";
 import { useView } from "./view";
 
@@ -185,22 +186,28 @@ export function ViewedCategory({ categoryId }: { categoryId: Id }) {
 /** One category to edit. */
 export function CategoryEditor({ categoryId }: { categoryId: Id }) {
   const { library, service } = useEditor();
-  const newCategory = useNewCategory();
   const { select } = useView();
   /** Where on the screen the reference goes, while the person picks its original. */
   const [referenceAt, setReferenceAt] = useState<Point | null>(null);
-  /** The node that looks for its duplicate, and whether it stays the original. */
-  const [merging, setMerging] = useState<{ node: NodeRefDTO; name: string; keeps: boolean } | null>(
-    null,
-  );
+  /** The node that looks for its duplicate. */
+  const [merging, setMerging] = useState<{
+    node: NodeRefDTO;
+    name: string;
+    /** The name as stored, which the search starts with. */
+    search: string;
+  } | null>(null);
   /** The node that looks for a node of another category to require. */
   const [requiring, setRequiring] = useState<{ node: NodeRefDTO; name: string } | null>(null);
-  const { menu, toast, rename } = useOverlays();
+  const { menu, toast, rename, confirm } = useOverlays();
+  const { workspace } = useServices();
   const { flow, wrapper, arrangeToView, frame } = useCategoryCanvas(categoryId, service);
 
+  /** Says what went, with a button that takes that deletion back. Call it right after the deletion. */
+  const toastDeleted = (message: string) =>
+    toast(message, { label: "Undo", onSelect: workspace.stepUndo() });
+
   /** Deletes a node, a reference or a text. */
-  const removeItem = (item: ItemNode) => {
-    const at = item.data.item;
+  const removeItem = (at: FlowItem) => {
     if (at.kind === "text") service.deleteText(at.textId);
     else service.deleteNode(at.categoryId, at.nodeId);
   };
@@ -268,12 +275,20 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     );
   };
 
-  const mergeWith = (other: NodeRefDTO) => {
+  /** Asks first: the pick alone must not change two categories. */
+  const mergeWith = async (duplicate: NodeRefDTO) => {
     if (!merging) return;
-    const [original, duplicate] = merging.keeps ? [merging.node, other] : [other, merging.node];
+    const { node: original, name } = merging;
+    const other = originName(service.origin(duplicate.categoryId, duplicate.nodeId));
+    const category = library.categories[duplicate.categoryId]?.name || "Untitled";
+    const agreed = await confirm({
+      title: `Merge “${other}” into “${name}”?`,
+      body: `“${name}” stays a node. “${other}” in “${category}” becomes a reference to it, and its description and its labels go to “${name}”. To merge the other way, start from “${other}”.`,
+      action: "Merge",
+    });
+    if (!agreed) return;
     toastConflict(() => {
       service.mergeNodes(original, duplicate);
-      const category = library.categories[duplicate.categoryId]?.name || "Untitled";
       toast(`The node in “${category}” is now a reference.`);
     });
   };
@@ -283,11 +298,14 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     return pane ? { x: pane.left + pane.width / 2, y: pane.top + pane.height / 2 } : null;
   };
 
-  const deleteItem = (at: NodeRefDTO, label: string): MenuItem => ({
+  const deleteItem = (item: FlowItem, label: string): MenuItem => ({
     label,
     danger: true,
     separated: true,
-    onSelect: () => service.deleteNode(at.categoryId, at.nodeId),
+    onSelect: () => {
+      removeItem(item);
+      toastDeleted("Deleted.");
+    },
   });
 
   /** What a person can add to the canvas. Each item goes at `point`. */
@@ -298,13 +316,12 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     { label: "New note", onSelect: () => addTextAt(point, "note") },
   ];
 
-  /** The actions on the canvas itself. */
-  const canvasActions = (point: Point | null): MenuItem[] => [
-    ...addActions(point),
-    { label: ARRANGE_LABEL, separated: true, onSelect: arrangeToView },
+  const commands = (): MenuGroup[] => [
+    {
+      title: "Canvas",
+      items: [...addActions(centre()), { label: ARRANGE_LABEL, onSelect: arrangeToView }],
+    },
   ];
-
-  const commands = (): MenuGroup[] => [{ title: "Canvas", items: canvasActions(centre()) }];
 
   return (
     <>
@@ -330,19 +347,16 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         nodeItems={(at, node) => [
           {
             label: "Require a node of another category…",
-            separated: true,
             onSelect: () => setRequiring({ node: at, name: node.name || "Untitled" }),
           },
-          ...[true, false].map((keeps, index) => ({
-            label: keeps
-              ? "Merge a duplicate into this node…"
-              : "Merge this node into a duplicate…",
-            separated: index === 0,
-            onSelect: () => setMerging({ node: at, name: node.name, keeps }),
-          })),
-          deleteItem(at, "Delete node"),
+          {
+            label: "Merge with a duplicate…",
+            onSelect: () =>
+              setMerging({ node: at, name: node.name || "Untitled", search: node.name }),
+          },
+          deleteItem({ kind: "node", ...at }, "Delete node"),
         ]}
-        referenceItems={(at) => [deleteItem(at, "Delete reference")]}
+        referenceItems={(at) => [deleteItem({ kind: "node", ...at }, "Delete reference")]}
         textItems={(textId) => {
           const size = library.texts[textId]?.size === "heading" ? "note" : "heading";
           return [
@@ -350,12 +364,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
               label: size === "heading" ? "Make it a heading" : "Make it a note",
               onSelect: () => service.updateText(textId, { size }),
             },
-            {
-              label: "Delete text",
-              danger: true,
-              separated: true,
-              onSelect: () => service.deleteText(textId),
-            },
+            deleteItem({ kind: "text", categoryId, textId }, "Delete text"),
           ];
         }}
         commands={commands}
@@ -368,10 +377,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         onPaneContextMenu={(event) => {
           event.preventDefault();
           const { clientX, clientY } = event;
-          menu({ x: clientX, y: clientY }, [
-            ...canvasActions({ x: clientX, y: clientY }),
-            { label: "New category", separated: true, onSelect: newCategory },
-          ]);
+          menu({ x: clientX, y: clientY }, addActions({ x: clientX, y: clientY }));
         }}
         onEdgeContextMenu={(event, edge) => {
           event.preventDefault();
@@ -381,7 +387,10 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             {
               label: "Remove this line",
               danger: true,
-              onSelect: () => service.disconnect(link.categoryId, link.edgeId),
+              onSelect: () => {
+                service.disconnect(link.categoryId, link.edgeId);
+                toastDeleted("Line removed.");
+              },
             },
           ]);
         }}
@@ -399,12 +408,14 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           );
         }}
         onNodesDelete={(deleted) => {
-          for (const node of deleted) removeItem(node);
+          for (const node of deleted) removeItem(node.data.item);
         }}
         onEdgesDelete={(deleted) => {
           for (const { data } of deleted)
             if (data) service.disconnect(data.categoryId, data.edgeId);
         }}
+        // The lines of a deleted node go with it, so one message covers both.
+        onDelete={({ nodes }) => toastDeleted(nodes.length > 0 ? "Deleted." : "Line removed.")}
         actions={
           <>
             <Button
@@ -439,13 +450,9 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
       {merging && (
         <ReferencePicker
           categoryId={merging.node.categoryId}
-          label="Choose the duplicate"
-          prompt={
-            merging.keeps
-              ? "Search for the duplicate that becomes a reference"
-              : "Search for the node that stays the original"
-          }
-          initial={merging.name}
+          label={`Choose the duplicate of “${merging.name}”`}
+          prompt={`Search for the duplicate of “${merging.name}”`}
+          initial={merging.search}
           onPick={mergeWith}
           onClose={() => setMerging(null)}
         />

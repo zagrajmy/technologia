@@ -56,10 +56,13 @@ export function useCategoryItems(categoryId: Id, category: CategoryDTO | undefin
   ];
 }
 
-/** The libraries and the actions of the open one, for the library menu and for the command menu. */
+/**
+ * The library menu in two groups: the libraries, then the actions of the open
+ * one. The command menu lists the same actions.
+ */
 export function useLibraryItems(): MenuItem[] {
   const { workspace } = useServices();
-  const { libraries, currentId, library, history } = useWorkspace();
+  const { libraries, currentId, library } = useWorkspace();
   const { confirm, rename, popover, toast } = useOverlays();
   const savedItems = useSavedItems();
 
@@ -74,30 +77,33 @@ export function useLibraryItems(): MenuItem[] {
   };
 
   return [
-    ...libraries.map((ref) => ({
+    ...libraries.map((ref, index) => ({
       id: ref.id,
+      heading: index === 0 ? "Libraries" : undefined,
       label: ref.name || "Untitled library",
       checked: ref.id === currentId,
       onSelect: () => workspace.openLibrary(ref.id),
     })),
     {
       label: "New library",
-      separated: true,
       onSelect: () => {
         workspace.createLibrary("New library");
         rename({ kind: "library" });
       },
     },
-    { label: "Rename", onSelect: () => rename({ kind: "library" }) },
-    { label: "Undo", disabled: !history.undo, onSelect: () => workspace.undo() },
-    { label: "Redo", disabled: !history.redo, onSelect: () => workspace.redo() },
+    ...savedItems.list,
+    {
+      label: "Rename",
+      heading: library.meta.name || "Untitled library",
+      onSelect: () => rename({ kind: "library" }),
+    },
     {
       label: "Theme…",
       onSelect: () => popover(besideSidebar(), <ThemePanel />),
     },
     { label: "Export to a file", onSelect: () => workspace.exportLibrary() },
     { label: "Import from a file…", onSelect: importFile },
-    ...savedItems,
+    ...savedItems.save,
     {
       label: "Delete from this device",
       danger: true,
