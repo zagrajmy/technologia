@@ -58,6 +58,10 @@ add the address it heard from to the `X-Forwarded-For` header. With a number
 that is too low, all users share each limit. With a number that is too high, a
 client can write its own address and escape the limits.
 
+Each limit counts all the IPv6 addresses that share their first 64 bits as one
+address, because a provider gives one client such a network. An IPv4 address
+counts by itself.
+
 ## Docker
 
 `docker/Dockerfile` builds one image that holds the site, the signaling
@@ -137,7 +141,7 @@ With no `DATABASE_URL`, the service keeps its data in the folder
 copy the folder.
 
 The dump holds every saved library, and the network addresses of recent
-sign-ups, in readable form. Keep each backup private. Delete old backups on a
+sign-ups (for IPv6, the first 64 bits), in readable form. Keep each backup private. Delete old backups on a
 schedule, because the service removes an address at the first sign-up or login prompt that
 starts an hour or more after the sign-up, but a backup keeps it.
 

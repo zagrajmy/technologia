@@ -101,7 +101,9 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   credential id, the public key, the signature counter, the time of creation
   and the label. The owner writes the label and can leave it empty.
   It keeps the hashes of the recovery codes. For the sign-up limit it
-  also keeps the network address and the time of each sign-up. It removes those
+  also keeps the network address and the time of each sign-up. Of an IPv6
+  address it keeps the first 64 bits, which name the network of the client, and
+  every limit by network address counts such a network as one address. It removes those
   records an hour later, when the next sign-up or login prompt starts. It keeps no other
   data about a person.
 - A nickname is public: the page of a view link shows it as the curator. It
