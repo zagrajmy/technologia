@@ -8,10 +8,10 @@ import {
   SaveLimitError,
   StaleCopyError,
   TooManyViewLinkRequestsError,
-  type LibraryCopyDTO,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
   type SavedLibraryDTO,
+  type ViewedCopyDTO,
 } from "../../pacts/saved";
 import { fileSchema } from "../file/zod";
 import { saveService, type Call, type Refusals } from "../service/http";
@@ -21,7 +21,9 @@ const listSchema = z.object({
   libraries: z.array(z.object({ ...ref, viewToken: z.string().nullable() })),
 });
 const viewLinkSchema = z.object({ viewToken: z.string() });
-const viewedSchema = z.object({ name: z.string(), file: fileSchema }).nullable();
+const viewedSchema = z
+  .object({ name: z.string(), file: fileSchema, curator: z.string().nullable() })
+  .nullable();
 const savedSchema = z.object({ revision: z.string() });
 const librarySchema = z.object({ ...ref, file: fileSchema }).nullable();
 
@@ -68,7 +70,7 @@ export class HttpSavedLibraries implements SavedLibrariesGatewayProtocol {
     await this.#call("DELETE", `${libraryPath(id)}/view`);
   }
 
-  async loadViewed(token: string): Promise<LibraryCopyDTO | null> {
+  async loadViewed(token: string): Promise<ViewedCopyDTO | null> {
     return viewedSchema.parse(await this.#call("GET", `/api/views/${encodeURIComponent(token)}`));
   }
 }

@@ -182,8 +182,18 @@ it.each([
 
 it("shows the library of a view link as a checked file, without its id or revision", async () => {
   const { service, store, files } = setupSaved();
-  store.viewed.mockResolvedValue({ id: "lib1", name: "Mine", revision: "r1", content: "stored" });
-  expect(await service.loadViewed("203.0.113.1", "token")).toEqual({ name: "Mine", file: FILE });
+  store.viewed.mockResolvedValue({
+    id: "lib1",
+    name: "Mine",
+    revision: "r1",
+    content: "stored",
+    curator: "calm-otter-7",
+  });
+  expect(await service.loadViewed("203.0.113.1", "token")).toEqual({
+    name: "Mine",
+    file: FILE,
+    curator: "calm-otter-7",
+  });
   expect(store.viewed).toHaveBeenCalledExactlyOnceWith("token");
   expect(files.parse).toHaveBeenCalledExactlyOnceWith("stored");
 });

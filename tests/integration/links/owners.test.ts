@@ -178,7 +178,7 @@ it("deletes one login", async () => {
 it("keeps the day a passkey was made, and lists the passkeys of one owner from the oldest", async () => {
   await create(passkey("b"), "203.0.113.1", later(SECOND), []);
   await create(passkey("other", OTHER_OWNER), "203.0.113.1", NOON, []);
-  await store.addPasskey(passkey("c"), later(2 * SECOND));
+  expect(await store.addPasskey(passkey("c"), later(2 * SECOND))).toBe("added");
   await store.addPasskey(passkey("a"), later(2 * SECOND));
   expect(await store.passkeys(OWNER)).toEqual([
     { id: "b", created: later(SECOND), label: "" },
@@ -303,4 +303,37 @@ it("keeps the recovery code when the login cannot be saved", async () => {
   await store.saveLogin("taken", OWNER, later(SECOND));
   await expect(store.spendCode("one", "taken", later(SECOND))).rejects.toThrow(/duplicate key/);
   expect(await store.countCodes(OWNER)).toBe(1);
+});
+
+it("keeps the nickname of one owner, and takes it away", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
+  expect(await store.nickname(OWNER)).toBeNull();
+  expect(await store.setNickname(OWNER, "calm-otter-7")).toBe(true);
+  expect(await store.nickname(OWNER)).toBe("calm-otter-7");
+  expect(await store.nickname(OTHER_OWNER)).toBeNull();
+  expect(await store.setNickname(OWNER, null)).toBe(true);
+  expect(await store.nickname(OWNER)).toBeNull();
+});
+
+it("gives no nickname for an owner it does not hold", async () => {
+  expect(await store.nickname(OWNER)).toBeNull();
+});
+
+it("refuses the nickname that another owner has, and frees a nickname that its owner left", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
+  await store.setNickname(OWNER, "calm-otter-7");
+  expect(await store.setNickname(OTHER_OWNER, "calm-otter-7")).toBe(false);
+  expect(await store.nickname(OTHER_OWNER)).toBeNull();
+  expect(await store.setNickname(OWNER, "calm-otter-7")).toBe(true);
+
+  await store.setNickname(OWNER, "bold-heron-12");
+  expect(await store.setNickname(OTHER_OWNER, "calm-otter-7")).toBe(true);
+  expect(await store.setNickname(OTHER_OWNER, null)).toBe(true);
+  expect(await store.setNickname(OWNER, null)).toBe(true);
+});
+
+it("fails on an error of the database that is no taken nickname", async () => {
+  await expect(store.setNickname("not-a-uuid", "calm-otter-7")).rejects.toThrow(/uuid/);
 });

@@ -26,6 +26,12 @@ export interface StoredLibraryDTO extends SavedLibraryRefDTO {
   content: string;
 }
 
+/** The saved library of a view link, as the save service keeps it. */
+export interface StoredViewDTO extends StoredLibraryDTO {
+  /** The nickname of the owner. Null while the owner has none. */
+  curator: string | null;
+}
+
 /** The most that one owner may keep: libraries, and bytes of their content together. */
 export interface SaveLimitsDTO {
   libraries: number;
@@ -39,6 +45,12 @@ export type LoadMode = "replace" | "copy";
 
 /** A library as a save or a load moves it: the name and the export file. */
 export type LibraryCopyDTO = Pick<SavedLibraryDTO, "name" | "file">;
+
+/** The library that a view link shows. */
+export interface ViewedCopyDTO extends LibraryCopyDTO {
+  /** The nickname of the owner. Null while the owner has none. */
+  curator: string | null;
+}
 
 export type ChangeKind = "added" | "changed" | "removed";
 
@@ -119,7 +131,7 @@ export interface SavedLibraryStoreProtocol {
   /** Sets the token of the view link, or turns the link off with null. False when the store holds no such library. */
   setViewToken(ownerId: Id, id: Id, token: string | null): Promise<boolean>;
   /** The library whose view link has `token`, whoever owns it. */
-  viewed(token: string): Promise<StoredLibraryDTO | null>;
+  viewed(token: string): Promise<StoredViewDTO | null>;
 }
 
 /** The saved libraries of the logged-in owner, as the app reaches them. Every method but `loadViewed` rejects with `NotLoggedInError`. */
@@ -141,7 +153,7 @@ export interface SavedLibrariesGatewayProtocol {
    * The library a view link shows. Needs no login. Null when no link has
    * `token`. Rejects with `TooManyViewLinkRequestsError`.
    */
-  loadViewed(token: string): Promise<LibraryCopyDTO | null>;
+  loadViewed(token: string): Promise<ViewedCopyDTO | null>;
 }
 
 /** The saved libraries of the save service. */
@@ -166,7 +178,7 @@ export interface SavedLibraryServiceProtocol {
    * The library a view link shows. Null when no link has `token`. Raises
    * `TooManyViewLinkRequestsError` when `address` asked too often.
    */
-  loadViewed(address: string, token: string): Promise<LibraryCopyDTO | null>;
+  loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null>;
 }
 
 /**

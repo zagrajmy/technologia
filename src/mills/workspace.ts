@@ -13,6 +13,7 @@ import {
   NotSavedError,
   StaleCopyError,
   type LibraryCopyDTO,
+  type ViewedCopyDTO,
   type ListedLibraryDTO,
   type LoadMode,
   type ReviewDTO,
@@ -323,7 +324,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#saved.closeViewLink(id);
   }
 
-  loadViewed(token: string): Promise<LibraryCopyDTO | null> {
+  loadViewed(token: string): Promise<ViewedCopyDTO | null> {
     return this.#saved.loadViewed(token);
   }
 
