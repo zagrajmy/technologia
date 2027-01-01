@@ -125,7 +125,7 @@ function NodeEditor({ categoryId, nodeId, node }: NodeParts) {
         </div>
       )}
       <h3>Shape</h3>
-      <div className="chips shapes">
+      <div className="chips">
         {SHAPE_CHOICES.map(({ shape, label }) => (
           <button
             key={label}

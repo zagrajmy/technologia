@@ -65,7 +65,7 @@ function SidePanelButton() {
         </span>
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[80svh] gap-4 overflow-y-auto p-4 text-base">
+        <SheetContent side="bottom" className="max-h-[80svh] gap-6 overflow-y-auto p-4 text-base">
           <SheetHeader className="sr-only">
             <SheetTitle>{SIDE_PANEL_LABEL}</SheetTitle>
           </SheetHeader>
