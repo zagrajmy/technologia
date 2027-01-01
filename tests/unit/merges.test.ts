@@ -1,15 +1,59 @@
 import { describe, expect, it } from "vitest";
 
-import type { CategoryDTO } from "../../src/pacts/library";
+import type { CategoryDTO, LibraryDTO } from "../../src/pacts/library";
 
 import { detachReferences, highlights, settleMerges, withMerges } from "../../src/mills/nodes";
 import {
   referenceRepairs,
+  referencesToLostOriginals,
   repair,
   replaceWithOriginals,
   withRestored,
 } from "../../src/mills/repair";
 import { category, fakeWriter, library, named, node, reference } from "./helpers";
+
+describe("referencesToLostOriginals", () => {
+  const held = { description: "", labels: {} };
+
+  it("gives the merged node whose original is gone", () => {
+    const categories = { c1: category({ a: reference("c2", "gone") }), c2: category({}) };
+    expect(referencesToLostOriginals({ categories, merged: { c1: { a: held } } })).toEqual([
+      { categoryId: "c1", nodeId: "a" },
+    ]);
+  });
+
+  it("gives the merged node whose original was in a category that is gone", () => {
+    const categories = { c1: category({ a: reference("c2", "b") }) };
+    expect(referencesToLostOriginals({ categories, merged: { c1: { a: held } } })).toEqual([
+      { categoryId: "c1", nodeId: "a" },
+    ]);
+  });
+
+  it("leaves a reference that holds no data of a merge", () => {
+    const categories = { c1: category({ a: reference("c2", "gone") }) };
+    expect(referencesToLostOriginals({ categories, merged: {} })).toEqual([]);
+  });
+
+  it("gives only the reference next to the gap in a chain", () => {
+    const categories = {
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "gone") }),
+    };
+    const merged = { c1: { a: held }, c2: { b: held } };
+    expect(referencesToLostOriginals({ categories, merged })).toEqual([
+      { categoryId: "c2", nodeId: "b" },
+    ]);
+  });
+
+  it("leaves a merged node that has its original, and one that is a node again", () => {
+    const categories = {
+      c1: category({ a: reference("c2", "b"), back: node() }),
+      c2: category({ b: node() }),
+    };
+    const merged = { c1: { a: held, back: held, absent: held } };
+    expect(referencesToLostOriginals({ categories, merged })).toEqual([]);
+  });
+});
 
 const labelled = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true as const]));
 /** What a node held when it was merged, and what the merge took to the original. */
@@ -576,9 +620,9 @@ describe("replaceWithOriginals", () => {
   });
 });
 
-const runRepair = (categories: Record<string, CategoryDTO>) => {
+const runRepair = (categories: Record<string, CategoryDTO>, merged: LibraryDTO["merged"] = {}) => {
   const w = fakeWriter();
-  repair(categories)?.(w);
+  repair({ categories, merged })?.(w);
   return w;
 };
 
@@ -599,7 +643,7 @@ describe("repair", () => {
       ["x", "b"],
       ["b", "a"],
     ]);
-    expect(repair({ c1: through })).toBeNull();
+    expect(repair(library({ categories: { c1: through } }))).toBeNull();
   });
 
   it("removes a link that ends on a reference after a merge on another peer", () => {
@@ -632,13 +676,22 @@ describe("repair", () => {
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
   });
 
+  it("turns a merged node whose original is gone back into a node", () => {
+    // "x>a" ends on a reference that becomes a node again, so it stays.
+    const w = runRepair(
+      { c1: category({ a: reference("c2", "gone"), x: node() }, [["x", "a"]]) },
+      { c1: { a: { description: "", labels: {} } } },
+    );
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
   it("gives no repair for a chain of references that does not close", () => {
     const chain = {
       c1: category({ a: reference("c2", "b") }),
       c2: category({ b: reference("c3", "c") }),
       c3: category({ c: node() }),
     };
-    expect(repair(chain)).toBeNull();
+    expect(repair(library({ categories: chain }))).toBeNull();
   });
 
   it("turns the last reference of a chain that leads back to its own category into a node", () => {

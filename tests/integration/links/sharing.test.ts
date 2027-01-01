@@ -403,7 +403,7 @@ const send = (from: Y.Doc, to: Y.Doc) => Y.applyUpdate(to, Y.encodeStateAsUpdate
 
 it("keeps what a merge carried whole when two devices write it at once", () => {
   const [first, second] = [shareStore(), shareStore()];
-  const r = { x: 0, y: 0, ref: { categoryId: "c2", nodeId: "a" } };
+  const r = { x: 0, y: 0, name: "Merged", ref: { categoryId: "c2", nodeId: "a" } };
   first.store.batch((w) => {
     w.put(["categories", "c1"], { ...newCategory, nodes: { r } });
     w.put([...refPath, "description"], "Held");

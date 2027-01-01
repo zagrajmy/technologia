@@ -403,8 +403,14 @@ it("keeps a reference with its original and leaves out one that names no node", 
     });
     putRaw(w, ["categories", "c2", "nodes", "full"], {
       ...reference,
+      name: "",
       description: "d",
       carried: { description: "c", labels: { l: true } },
+    });
+    putRaw(w, ["categories", "c2", "nodes", "bare"], {
+      ...reference,
+      name: "",
+      carried: { description: "", labels: {} },
     });
   });
 
@@ -415,12 +421,16 @@ it("keeps a reference with its original and leaves out one that names no node", 
     told: reference,
     marked: reference,
     full: reference,
+    bare: reference,
   });
   expect(store.read().merged).toEqual({
     c2: {
+      old: { description: "", labels: {} },
       told: { description: "d", labels: {} },
       marked: { description: "", labels: { l: true } },
       full: { description: "d", labels: {}, carried: { description: "c", labels: { l: true } } },
+      // A merged node keeps its name, so one with no content is listed too.
+      bare: { description: "", labels: {}, carried: { description: "", labels: {} } },
     },
   });
   store.close();

@@ -9,7 +9,6 @@ import type {
   LibraryDTO,
   MergedDTO,
   NeighboursDTO,
-  NodeDTO,
   NodeHitDTO,
   NodeRefDTO,
   OriginDTO,
@@ -129,11 +128,12 @@ export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
 }
 
 /** Ids come from files and peers, so a name like "constructor" must not reach a built-in property. */
-export function nodeAt(
-  categories: LibraryDTO["categories"],
+// Index signatures, not `Record`: through `Record`, TypeScript 7 with several checkers can infer `Node` as `unknown`.
+export function nodeAt<Node>(
+  categories: { [id: Id]: { nodes: { [id: Id]: Node } } },
   categoryId: Id,
   nodeId: Id,
-): NodeDTO | ReferenceDTO | undefined {
+): Node | undefined {
   const category = Object.hasOwn(categories, categoryId) ? categories[categoryId] : undefined;
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }

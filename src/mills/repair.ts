@@ -67,9 +67,9 @@ export interface ReferenceRepairs {
  * further repair. A link into a restored reference is then known to stay before
  * any link goes. A restored reference keeps its node, so a reference that a peer
  * has not sent yet still finds its original. A lost original and what leads to
- * it stay.
+ * it stay; run `referencesToLostOriginals` first to restore merged nodes.
  */
-export function referenceRepairs(categories: LibraryDTO["categories"]): ReferenceRepairs {
+export function referenceRepairs(categories: Record<Id, LinkedCategory>): ReferenceRepairs {
   const restored: NodeRefDTO[] = [];
   // The node that stands at a place once the repair is done.
   const stands = new Map<string, Id>();
@@ -224,18 +224,47 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
 }
 
 /**
+ * The merged nodes whose reference names a node that is gone. A merge on
+ * another peer can remove the original, and so can a person. A merged node
+ * keeps its own data, so it stops being a reference and its data shows again.
+ * A reference that a person added holds no data and stays as it is.
+ */
+// shortcut: an original that has not arrived yet reads as gone, so changes that
+// arrive out of order can undo a merge too early, and undoing a deletion does not
+// bring the merge back. No content is lost: the original keeps what the merge
+// copied and the merged node keeps its own data. Revisit if people report merges
+// that come apart after a sync or an undo.
+export function referencesToLostOriginals({
+  categories,
+  merged,
+}: Pick<LibraryDTO, "categories" | "merged">): NodeRefDTO[] {
+  return Object.entries(merged).flatMap(([categoryId, nodes]) =>
+    Object.keys(nodes)
+      .filter((nodeId) => {
+        const node = nodeAt(categories, categoryId, nodeId);
+        return node && "ref" in node && !nodeAt(categories, node.ref.categoryId, node.ref.nodeId);
+      })
+      .map((nodeId) => ({ categoryId, nodeId })),
+  );
+}
+
+/**
  * The writes that repair what two peers can combine into a state the rules
- * forbid, or null when `categories` break no rule. Imported files can break the
- * same rules. The references get the repairs of `referenceRepairs`. The links
+ * forbid, or null when the library breaks no rule. Imported files can break the
+ * same rules. Each merged node whose original is gone stops being a reference
+ * first. The other references get the repairs of `referenceRepairs`. The links
  * that close a loop and the links that end on a reference go. The loop check
  * leaves out the links that miss a node and the links into a reference, so a
  * hidden or forbidden link removes no other link. A link into a node that stops
  * being a reference stays.
  */
-export function repair(
-  categories: LibraryDTO["categories"],
-): ((w: StoreWriterProtocol) => void) | null {
-  const { restored, replaced } = referenceRepairs(categories);
+export function repair({
+  categories,
+  merged,
+}: Pick<LibraryDTO, "categories" | "merged">): ((w: StoreWriterProtocol) => void) | null {
+  const lost = referencesToLostOriginals({ categories, merged });
+  const { restored: broken, replaced } = referenceRepairs(withRestored(categories, lost));
+  const restored = [...lost, ...broken];
   const removals: StorePath[] = [];
   const kept: Record<Id, LinkedCategory> = {};
   for (const [categoryId, category] of Object.entries(withRestored(categories, restored))) {

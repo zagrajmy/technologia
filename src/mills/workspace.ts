@@ -418,7 +418,7 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
 
   /** Repairs the library when it breaks a rule, then reports the change. */
   #updated(): void {
-    const write = repair(this.#store.read().categories);
+    const write = repair(this.#store.read());
     // The repair is no step of the person, and a redo must still work after it.
     if (write) this.#store.batchUnrecorded(write);
     this.#changed();

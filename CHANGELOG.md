@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning].
 - Ctrl+Z in the description of a node, or in the name or the sign of a label,
   takes back a burst of typing, not one letter. It adds no step to the
   history, so a later undo on the canvas no longer puts the letters back.
+- A merged node no longer shows "Missing node" when its original is gone. It
+  becomes a node again, with its own name, description and labels. Two people
+  could remove the original with merges at the same time, and one person could
+  delete it.
 
 ### Security
 
