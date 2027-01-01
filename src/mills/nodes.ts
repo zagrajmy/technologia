@@ -15,6 +15,7 @@ import type {
   OriginDTO,
   ReferenceDTO,
   SearchResultDTO,
+  StorePath,
   StoreWriterProtocol,
   TextDTO,
 } from "../pacts/library";
@@ -389,6 +390,43 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
   return Object.entries(withoutLooseLinks(category).edges)
     .filter(([, edge]) => references.has(edge.target))
     .map(([id]) => id);
+}
+
+/**
+ * The writes that repair what two peers can combine into a state the rules
+ * forbid, or null when `categories` break no rule. Imported files can break the
+ * same rules. The references get the repairs of `referenceRepairs`. The links
+ * that close a loop and the links that end on a reference go. The loop check
+ * leaves out the links that miss a node and the links into a reference, so a
+ * hidden or forbidden link removes no other link. A link into a node that stops
+ * being a reference stays.
+ */
+export function repair(
+  categories: LibraryDTO["categories"],
+): ((w: StoreWriterProtocol) => void) | null {
+  const { restored, replaced } = referenceRepairs(categories);
+  const removals: StorePath[] = [];
+  const kept: Record<Id, LinkedCategory> = {};
+  for (const [categoryId, category] of Object.entries(withRestored(categories, restored))) {
+    const forbidden = new Set(linksIntoReferences(category));
+    const allowed = Object.fromEntries(
+      Object.entries(withoutLooseLinks(category).edges).filter(([id]) => !forbidden.has(id)),
+    );
+    const gone = new Set([...loopingEdges(allowed), ...forbidden]);
+    for (const id of gone) removals.push(["categories", categoryId, "edges", id]);
+    kept[categoryId] = {
+      ...category,
+      edges: Object.fromEntries(Object.entries(category.edges).filter(([id]) => !gone.has(id))),
+    };
+  }
+  for (const { categoryId, nodeId } of restored) {
+    removals.push(["categories", categoryId, "nodes", nodeId, "ref"]);
+  }
+  if (removals.length === 0 && replaced.length === 0) return null;
+  return (w) => {
+    for (const path of removals) w.remove(path);
+    replaceWithOriginals(w, kept, replaced);
+  };
 }
 
 const bare = (paragraph: string) => paragraph.replace(/^\n|\n$/g, "");
