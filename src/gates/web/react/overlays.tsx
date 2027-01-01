@@ -12,6 +12,9 @@ import {
   type RefObject,
 } from "react";
 
+import { CheckMark } from "./CheckMark";
+import { Button } from "./ui/button";
+
 export interface MenuItem {
   label: string;
   /** Tells the item from another one with its label. Two libraries can have one name. */
@@ -282,9 +285,7 @@ function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) 
             item.onSelect();
           }}
         >
-          <span className="check" aria-hidden="true">
-            {item.checked ? "✓" : ""}
-          </span>
+          <CheckMark checked={item.checked} />
           {item.label}
         </button>
       ))}
@@ -303,16 +304,15 @@ function ConfirmDialog(props: { question: Question; onSettle: (confirmed: boolea
       {question.body && <p>{question.body}</p>}
       {question.details}
       <div className="confirm-actions">
-        <button type="button" onClick={() => onSettle(false)}>
+        <Button variant="outline" onClick={() => onSettle(false)}>
           {question.cancel ?? "Cancel"}
-        </button>
-        <button
-          type="button"
-          className={question.danger ? "primary danger" : "primary"}
+        </Button>
+        <Button
+          variant={question.danger ? "destructive" : "default"}
           onClick={() => onSettle(true)}
         >
           {question.action}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning].
   **Copy to this device** replaces **Copy to my libraries**, and **Log out
   every other browser** replaces **End every other login**. A copy that a
   load or a view link adds is named "(copy)", not "(saved copy)".
+- The interface uses five text sizes, three corner radii and one spacing
+  scale. Every action button has the same look, and the buttons that remove
+  something are red. Small icons replace the text characters in the menus.
 
 ### Fixed
 
@@ -69,6 +72,8 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- **Copy link** shows a message when the browser refuses to copy the link.
+  Before, nothing changed on the screen.
 
 ### Security
 

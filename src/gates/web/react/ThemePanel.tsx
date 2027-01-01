@@ -10,6 +10,7 @@ import {
 } from "../../../pacts/library";
 import { type ViewedLibraryProtocol } from "../../../pacts/saved";
 import { useOpenLibrary } from "./services";
+import { Button } from "./ui/button";
 
 const PRESET_NAMES: Record<ThemePreset, string> = {
   device: "Device",
@@ -79,7 +80,7 @@ function ThemeForm({
           <button
             key={preset}
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={choices.preset === preset}
             onClick={() => service.setThemePreset(preset)}
           >
@@ -90,7 +91,7 @@ function ThemeForm({
           <button
             key={saved.id}
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={saved.current}
             onClick={() => service.setSavedTheme(saved.id)}
           >
@@ -100,7 +101,7 @@ function ThemeForm({
         {choices.unsaved && (
           <button
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={choices.unsaved === "current"}
             onClick={() => service.restoreUnsavedTheme()}
           >
@@ -124,17 +125,19 @@ function ThemeForm({
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-          <button type="submit">Save theme</button>
+          <Button variant="outline" type="submit">
+            Save theme
+          </Button>
         </form>
       )}
       {currentSaved && (
-        <button
-          type="button"
-          className="danger"
+        <Button
+          variant="destructive"
+          aria-label={`Delete theme ${currentSaved.name}`}
           onClick={() => service.deleteTheme(currentSaved.id)}
         >
-          Delete theme {currentSaved.name}
-        </button>
+          Delete theme
+        </Button>
       )}
       {colours ? (
         <ul className="theme-colours">
@@ -149,14 +152,13 @@ function ThemeForm({
                 {COLOUR_NAMES[colour]}
               </label>
               {theme[colour] !== undefined && (
-                <button
-                  type="button"
-                  className="ghost"
+                <Button
+                  variant="outline"
                   aria-label={`Take back the colour of ${PRESET_NAMES[theme.preset]}: ${COLOUR_NAMES[colour]}`}
                   onClick={() => service.setThemeColour(colour, null)}
                 >
                   Reset
-                </button>
+                </Button>
               )}
             </li>
           ))}

@@ -5,6 +5,7 @@ import { type LoadMode, type ListedLibraryDTO, type ReviewDTO } from "../../../p
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { Changes, useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
+import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 import { ViewLinkStep } from "./ViewLinkPanel";
 
@@ -130,9 +131,9 @@ function SavedRow({
   };
 
   const cancel = (
-    <button type="button" disabled={busy} onClick={() => setStep(IDLE)}>
+    <Button variant="outline" disabled={busy} onClick={() => setStep(IDLE)}>
       Cancel
-    </button>
+    </Button>
   );
 
   return (
@@ -140,42 +141,45 @@ function SavedRow({
       <span className="saved-name">{title}</span>
       {step.kind === "idle" && (
         <div className="panel-actions">
-          <button
-            type="button"
+          <Button
+            variant="outline"
             disabled={busy}
             aria-label={`Load ${title}`}
             onClick={() => (onDevice ? setStep({ kind: "load" }) : load("replace", null))}
           >
             Load
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
             disabled={busy}
             aria-label={`View link of ${title}`}
             onClick={() => setStep({ kind: "viewLink" })}
           >
             {library.viewToken === null ? "View link" : "View link: on"}
-          </button>
-          <button
-            type="button"
-            className="danger"
+          </Button>
+          <Button
+            variant="destructive"
             disabled={busy}
             aria-label={`Delete ${title}`}
             onClick={() => setStep({ kind: "delete" })}
           >
             Delete
-          </button>
+          </Button>
         </div>
       )}
       {step.kind === "load" && (
         <>
           <p>This device holds a copy of this library. What do you want to do?</p>
-          <button type="button" className="primary" disabled={busy} onClick={startReview}>
+          <Button disabled={busy} onClick={startReview}>
             Replace the copy on this device
-          </button>
-          <button type="button" disabled={busy} onClick={() => answer(() => load("copy", null))}>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => answer(() => load("copy", null))}
+          >
             Add a new library
-          </button>
+          </Button>
           {cancel}
         </>
       )}
@@ -185,14 +189,9 @@ function SavedRow({
       {step.kind === "delete" && (
         <>
           <p>The online copy goes for good. The copy on this device stays.</p>
-          <button
-            type="button"
-            className="primary danger"
-            disabled={busy}
-            onClick={() => answer(remove)}
-          >
+          <Button variant="destructive" disabled={busy} onClick={() => answer(remove)}>
             Delete the online copy
-          </button>
+          </Button>
           {cancel}
         </>
       )}
@@ -206,14 +205,12 @@ function SavedRow({
         <>
           <p>The load changes this in the copy on this device:</p>
           <Changes changes={step.found.changes} />
-          <button
-            type="button"
-            className="primary"
+          <Button
             disabled={busy}
             onClick={() => answer(() => load("replace", step.found.revision))}
           >
             Replace the copy on this device
-          </button>
+          </Button>
           {cancel}
         </>
       )}
