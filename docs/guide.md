@@ -111,6 +111,7 @@ to no tree, and it changes no rule.
   text.
 - To delete a text, right-click it and choose **Delete text**. You can also
   click it and press Delete.
+- Ctrl+K lists the commands of a text that you clicked.
 
 A text syncs with the library, shows on the pinned board and travels in
 exported files. The search does not find it.
@@ -176,8 +177,8 @@ open the category.
 ## Search and actions
 
 Press Ctrl+K, or click **Search and actions** in the sidebar. The menu lists
-the actions of the canvas, the selected node, the open category and the
-library, and the label highlights.
+the actions of the canvas, the selected node or text, the open category and
+the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of

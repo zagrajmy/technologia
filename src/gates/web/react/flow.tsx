@@ -241,7 +241,7 @@ export function useGraph(
  * React Flow owns positions and selection; the store wins on every other field.
  */
 export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]) {
-  const { selected, select } = useView();
+  const { selected, select, selectText } = useView();
   const [nodes, setNodes, onNodesChange] = useNodesState<N>(storeNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(storeEdges);
   useEffect(() => {
@@ -264,10 +264,12 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: Edge[]
   const onSelectionChange = useCallback(
     ({ nodes: chosen }: { nodes: N[] }) => {
       const [only] = chosen;
-      // The selected node is a node or a reference. A text has no panel and no neighbours.
-      select(only && chosen.length === 1 && only.type !== "text" ? parseNodeFlowId(only.id) : null);
+      const item = only && chosen.length === 1 ? parseFlowId(only.id) : null;
+      // A text has no panel and no neighbours, so it is not the selected node.
+      if (item?.kind === "text") selectText(item.textId);
+      else select(item && { categoryId: item.categoryId, nodeId: item.nodeId });
     },
-    [select],
+    [select, selectText],
   );
 
   return {
@@ -356,17 +358,21 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, Edge>, Menu
   commands?: () => MenuGroup[];
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node in the command menu. */
+/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selected } = useView();
+  const { selected, selectedText } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
   useScreenCommands((): MenuGroup[] => {
-    const node = selected && itemMenu({ kind: "node", ...selected });
-    return [...(commands?.() ?? []), ...(node ? [node] : [])];
+    const item: FlowItem | null =
+      selectedText === null
+        ? selected && { kind: "node", ...selected }
+        : { kind: "text", textId: selectedText };
+    const group = item && itemMenu(item);
+    return [...(commands?.() ?? []), ...(group ? [group] : [])];
   });
 
   return (

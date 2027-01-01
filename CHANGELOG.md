@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning].
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
+- The command menu lists the actions of a selected text: **Edit text**, the
+  change between a heading and a note, and **Delete text**. Click a text to
+  select it.
 
 ### Changed
 

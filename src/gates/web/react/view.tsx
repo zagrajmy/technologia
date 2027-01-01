@@ -12,7 +12,12 @@ export interface ViewState {
   nextLabel: Id | null;
   /** The one selected node. */
   selected: NodeRefDTO | null;
+  /** Selects a node, or nothing. The selected text goes away. */
   select(node: NodeRefDTO | null): void;
+  /** The one selected text. Null while a node is selected. */
+  selectedText: Id | null;
+  /** Selects a text in place of the selected node. */
+  selectText(textId: Id): void;
   /** Selects a node, opens its category and brings it into sight. */
   jump(node: NodeRefDTO): void;
   /** Null while the library has no category and the board is not chosen. */

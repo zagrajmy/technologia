@@ -28,6 +28,7 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   const [chosen, setChosen] = useState<View | null>(null);
   const [nextLabel, setNextLabel] = useState<Id | null>(null);
   const [selected, setSelected] = useState<NodeRefDTO | null>(null);
+  const [selectedText, setSelectedText] = useState<Id | null>(null);
   const isMobile = useIsMobile();
   const [focus, setFocus] = useState<NodeRefDTO | null>(null);
 
@@ -39,13 +40,17 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
   }, [chosen, library.categories]);
 
   // An equal pair keeps the object it replaces, so the canvas does not build its graph again.
-  const select = useCallback(
-    (node: NodeRefDTO | null) =>
-      setSelected((old) =>
-        old?.categoryId === node?.categoryId && old?.nodeId === node?.nodeId ? old : node,
-      ),
-    [],
-  );
+  const select = useCallback((node: NodeRefDTO | null) => {
+    setSelected((old) =>
+      old?.categoryId === node?.categoryId && old?.nodeId === node?.nodeId ? old : node,
+    );
+    setSelectedText(null);
+  }, []);
+
+  const selectText = useCallback((textId: Id) => {
+    setSelected(null);
+    setSelectedText(textId);
+  }, []);
 
   const navigate = useCallback(
     (next: View, node: NodeRefDTO | null) => {
@@ -64,11 +69,13 @@ export function LibraryView({ canvas, sidebar }: { canvas: CanvasState; sidebar:
       setNextLabel,
       selected,
       select,
+      selectedText,
+      selectText,
       jump: ({ categoryId, nodeId }) =>
         navigate({ kind: "category", categoryId }, { categoryId, nodeId }),
       focus,
     }),
-    [view, navigate, nextLabel, selected, select, focus, library.labels],
+    [view, navigate, nextLabel, selected, select, selectedText, selectText, focus, library.labels],
   );
   return (
     <ViewContext value={state}>
