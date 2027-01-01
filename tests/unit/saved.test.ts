@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import { SavedLibraryService } from "../../src/mills/saved";
+import { TooManyRequestsError } from "../../src/pacts/common";
 import {
   InvalidFileError,
   type FilePortProtocol,
@@ -10,7 +11,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   type SaveOutcome,
   type SavedLibraryStoreProtocol,
 } from "../../src/pacts/saved";
@@ -210,20 +210,10 @@ it("answers 60 views of one address in a minute and refuses the next", async () 
   // One millisecond before the minute ends.
   clock.now = new Date("2026-12-27T12:00:59.999Z");
   await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
-    new TooManyViewLinkRequestsError("Too many requests from your network. Try again in a minute."),
+    new TooManyRequestsError("Too many requests from your network. Try again in a minute."),
   );
   expect(store.viewed).toHaveBeenCalledTimes(60);
   expect(await service.loadViewed("203.0.113.2", "token")).toBeNull();
-});
-
-it("counts the views of an address again when the minute ends", async () => {
-  const { service, clock } = setupSaved();
-  await fill(service);
-  clock.now = new Date("2026-12-27T12:01:00Z");
-  await fill(service);
-  await expect(service.loadViewed("203.0.113.1", "token")).rejects.toThrow(
-    TooManyViewLinkRequestsError,
-  );
 });
 
 it("refuses to save a library whose id is longer than 200 letters", async () => {

@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { HttpOwnerGateway, type PasskeyPromptsProtocol } from "../../../src/links/login/http";
+import { TooManyRequestsError } from "../../../src/pacts/common";
 import {
   LastPasskeyError,
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
   StaleLoginError,
-  TooManyOwnersError,
 } from "../../../src/pacts/owners";
 import { Device } from "../passkeys";
 import { startService } from "../service";
@@ -290,9 +290,9 @@ it("refuses the sixth owner from one address in an hour", async () => {
   await Promise.all(Array.from({ length: 5 }, () => browser().gateway.create("")));
   const refusal = browser().gateway.create("");
   await expect(refusal).rejects.toThrow(
-    new TooManyOwnersError("Too many people signed up from this network. Try again in an hour."),
+    new TooManyRequestsError("Too many people signed up from this network. Try again in an hour."),
   );
-  await expect(refusal).rejects.toBeInstanceOf(TooManyOwnersError);
+  await expect(refusal).rejects.toBeInstanceOf(TooManyRequestsError);
 
   service.visitor.address = "203.0.113.2";
   expect(await browser().gateway.create("")).not.toBeNull();

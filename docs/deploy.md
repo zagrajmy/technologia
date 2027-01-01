@@ -45,11 +45,12 @@ A passkey is bound to the host name in `APP_ORIGIN`. If the host name changes,
 every passkey stops working and no owner can log in. The service also
 refuses every change that a page at another address sends.
 
-The service lets one network address create five owners in an hour. Behind a
+The service lets one network address create five owners in an hour and start
+30 passkey prompts in a minute, to sign up and to log in together. Behind a
 proxy it sees the address of the proxy, so set `PROXY_HOPS`. Each proxy must
 add the address it heard from to the `X-Forwarded-For` header. With a number
-that is too low, all users share one limit. With a number that is too high, a
-client can write its own address and escape the limit.
+that is too low, all users share each limit. With a number that is too high, a
+client can write its own address and escape the limits.
 
 ## Docker
 
