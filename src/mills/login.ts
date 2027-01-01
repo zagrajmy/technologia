@@ -65,6 +65,10 @@ export class LoginService implements LoginServiceProtocol {
     return this.#gateway.newCodes();
   }
 
+  setNickname(nickname: string): Promise<void> {
+    return this.#gateway.setNickname(nickname);
+  }
+
   async logout(): Promise<void> {
     await this.#gateway.logout();
     this.#show(null);

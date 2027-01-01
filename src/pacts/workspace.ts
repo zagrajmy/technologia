@@ -1,6 +1,12 @@
 import { type Id } from "./common";
 import { type LibraryDTO, type HistoryDTO } from "./library";
-import { type ListedLibraryDTO, type LoadMode, type LibraryCopyDTO, type ReviewDTO } from "./saved";
+import {
+  type ListedLibraryDTO,
+  type LoadMode,
+  type LibraryCopyDTO,
+  type ReviewDTO,
+  type ViewedCopyDTO,
+} from "./saved";
 
 export interface LibraryRefDTO {
   id: Id;
@@ -122,7 +128,7 @@ export interface WorkspaceServiceProtocol {
    * The saved library of a view link. Null when no link has `token`. Rejects
    * with `TooManyViewLinkRequestsError`.
    */
-  loadViewed(token: string): Promise<LibraryCopyDTO | null>;
+  loadViewed(token: string): Promise<ViewedCopyDTO | null>;
   /** Opens a new library on this device that holds the content of `copy`. */
   addCopy(copy: LibraryCopyDTO): Promise<void>;
   /** Opens a new library on this device that holds the example library. */

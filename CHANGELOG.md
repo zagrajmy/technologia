@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
+- An owner can take a public nickname under **Logged in**. The page of a view
+  link shows it as the curator. The app suggests a random nickname.
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
