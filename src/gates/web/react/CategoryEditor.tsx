@@ -84,7 +84,7 @@ function useArrange(
   return { wrapper, arrangeToView };
 }
 
-/** An action button on the canvas: opaque, because a theme can give the canvas any colour. */
+/** An action button on the canvas: opaque, because the theme picks the canvas colour. */
 const ON_CANVAS = "bg-card shadow-(--shadow) dark:bg-card dark:hover:bg-muted";
 
 const ARRANGE_LABEL = "Arrange nodes to fit the view";
