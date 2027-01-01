@@ -148,6 +148,14 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     this.#store.redo();
   }
 
+  stepUndo(): () => void {
+    const store = this.#store;
+    const step = store.endStep();
+    return () => {
+      if (store === this.#store && store.endStep() === step) store.undo(step - 1);
+    };
+  }
+
   fieldHistory(): FieldHistoryProtocol {
     const store = this.#store;
     const start = store.endStep();

@@ -80,7 +80,7 @@ function ThemeForm({
           <button
             key={preset}
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={choices.preset === preset}
             onClick={() => service.setThemePreset(preset)}
           >
@@ -91,7 +91,7 @@ function ThemeForm({
           <button
             key={saved.id}
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={saved.current}
             onClick={() => service.setSavedTheme(saved.id)}
           >
@@ -101,7 +101,7 @@ function ThemeForm({
         {choices.unsaved && (
           <button
             type="button"
-            className="chip theme-chip"
+            className="chip"
             aria-pressed={choices.unsaved === "current"}
             onClick={() => service.restoreUnsavedTheme()}
           >
@@ -131,8 +131,12 @@ function ThemeForm({
         </form>
       )}
       {currentSaved && (
-        <Button variant="destructive" onClick={() => service.deleteTheme(currentSaved.id)}>
-          Delete theme {currentSaved.name}
+        <Button
+          variant="destructive"
+          aria-label={`Delete theme ${currentSaved.name}`}
+          onClick={() => service.deleteTheme(currentSaved.id)}
+        >
+          Delete theme
         </Button>
       )}
       {colours ? (
@@ -148,14 +152,13 @@ function ThemeForm({
                 {COLOUR_NAMES[colour]}
               </label>
               {theme[colour] !== undefined && (
-                <button
-                  type="button"
-                  className="ghost"
+                <Button
+                  variant="outline"
                   aria-label={`Take back the colour of ${PRESET_NAMES[theme.preset]}: ${COLOUR_NAMES[colour]}`}
                   onClick={() => service.setThemeColour(colour, null)}
                 >
                   Reset
-                </button>
+                </Button>
               )}
             </li>
           ))}

@@ -32,6 +32,32 @@ it("undoes a change to a library after a visit to another library", () => {
   expect(workspace.state().history).toEqual({ undo: true, redo: true });
 });
 
+it("takes a deletion back with its own undo only while it is the last change", () => {
+  const { workspace, library } = tab();
+  const first = workspace.state().currentId;
+  const categoryId = library.addCategory("Fire");
+  const nodeId = library.addNode(categoryId, { x: 1, y: 2 });
+  const nodes = () => Object.keys(workspace.state().library.categories[categoryId]?.nodes ?? {});
+
+  library.deleteNode(categoryId, nodeId);
+  const undo = workspace.stepUndo();
+  workspace.createLibrary("Second");
+  library.addCategory("Water");
+  undo();
+  expect(Object.keys(workspace.state().library.categories)).toHaveLength(1);
+
+  workspace.openLibrary(first);
+  undo();
+  expect(nodes()).toEqual([nodeId]);
+
+  library.deleteNode(categoryId, nodeId);
+  const stale = workspace.stepUndo();
+  library.addCategory("Air");
+  stale();
+  expect(nodes()).toEqual([]);
+  expect(Object.keys(workspace.state().library.categories)).toHaveLength(2);
+});
+
 it("ends the history of a library that it deletes", async () => {
   const { workspace, library } = tab();
   const first = workspace.state().currentId;

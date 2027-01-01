@@ -41,7 +41,10 @@ export function ReferencePicker({
             .filter((row) => row !== null),
         },
       ]}
-      empty={(query) => (query.trim() === "" ? hint : `Nothing matches “${query.trim()}”.`)}
+      message={(query, hasRows) => {
+        if (hasRows) return null;
+        return query.trim() === "" ? hint : `Nothing matches “${query.trim()}”.`;
+      }}
     />
   );
 }

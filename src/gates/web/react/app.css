@@ -58,7 +58,7 @@ button:where(:not([data-slot])) {
   cursor: pointer;
   background: none;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: 4px 12px;
 }
 
@@ -72,6 +72,28 @@ button:where(:not([data-slot])):disabled {
   border-color: var(--line);
 }
 
+/* The heading styles, one rule for each size. */
+.blank h2,
+.board-heading,
+.canvas-text.heading {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.panel h2,
+.confirm h2,
+.node-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.panel h3,
+.side-title,
+.node-panel h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
@@ -81,7 +103,7 @@ input,
 textarea {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: 4px 8px;
   min-width: 0;
 }
@@ -119,20 +141,12 @@ textarea {
   padding: 0 12vw;
 }
 
-.blank h2 {
-  font-size: var(--text-xl);
-  font-weight: 600;
-}
-
 .blank p {
   max-width: 44ch;
   color: var(--faint);
 }
 
 .more {
-  border-color: transparent;
-  padding: 4px 8px;
-  color: var(--faint);
   opacity: 0;
 }
 
@@ -222,7 +236,12 @@ input.editing {
   font-weight: 600;
 }
 
-.menu-title:not(:first-child) {
+.menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-group:not(:first-child) {
   margin-top: 4px;
   border-top: 1px solid var(--line);
 }
@@ -290,11 +309,6 @@ input.editing {
   gap: 12px;
 }
 
-.panel h2 {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
 .panel p {
   color: var(--faint);
   font-size: var(--text-sm);
@@ -302,7 +316,7 @@ input.editing {
 
 .panel .link {
   padding: 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--paper);
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -351,11 +365,6 @@ input.editing {
   color: var(--faint);
 }
 
-.panel h3 {
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
 .codes {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -390,11 +399,6 @@ input.editing {
 .confirm::backdrop,
 .commands::backdrop {
   background: rgb(15 27 48 / 45%);
-}
-
-.confirm h2 {
-  font-size: var(--text-lg);
-  font-weight: 600;
 }
 
 .confirm p {
@@ -530,14 +534,14 @@ input.editing {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px 4px 4px;
+  padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--sheet);
 }
 
-/* A chip with no sign has the same space on both sides. */
-.shapes .chip {
-  padding-left: 12px;
+/* The sign sits close to the edge of the chip. */
+.chip:has(.sign) {
+  padding-left: 4px;
 }
 
 .chip[aria-pressed="true"] {
@@ -619,22 +623,13 @@ input.editing {
   gap: 8px;
 }
 
-.side-title {
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
 .node-title {
-  font-size: var(--text-lg);
-  font-weight: 600;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .node-panel h3 {
   margin: 8px 0 0;
-  font-size: var(--text-base);
-  font-weight: 600;
 }
 
 .node-panel textarea {
@@ -720,10 +715,6 @@ input.editing {
   outline-offset: 2px;
 }
 
-.theme-chip {
-  padding-left: 12px;
-}
-
 .theme-colours {
   list-style: none;
   margin: 0;
@@ -735,6 +726,8 @@ input.editing {
 
 .theme-colours li {
   display: flex;
+  /* The height of the Reset button, so a row does not grow when the button shows. */
+  min-height: 32px;
   justify-content: space-between;
   align-items: center;
 }
@@ -762,11 +755,6 @@ input.editing {
   width: 36px;
   height: 26px;
   padding: 0;
-}
-
-.theme-colours .ghost {
-  padding: 0 8px;
-  font-size: var(--text-sm);
 }
 
 .panel .chips {
@@ -1004,8 +992,6 @@ input.editing {
   border: 0;
   padding: 0;
   color: var(--on-canvas);
-  font-size: var(--text-xl);
-  font-weight: 600;
 }
 
 /* A text on the canvas. `TEXT_WIDTH` in the specs holds the same width for the board. */
@@ -1020,8 +1006,6 @@ input.editing {
 }
 
 .canvas-text.heading {
-  font-size: var(--text-xl);
-  font-weight: 600;
   line-height: 1.2;
 }
 
