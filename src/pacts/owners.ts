@@ -35,6 +35,8 @@ export interface OwnerAccessDTO {
   codes: number;
   /** The name that the public sees for the owner. Null while the owner has none. It logs nobody in. */
   nickname: string | null;
+  /** The person who runs the service lets this owner give a view link a name. */
+  namesViewLinks: boolean;
 }
 
 /** What a response from a browser says about itself, before any check. */
@@ -147,6 +149,8 @@ export interface OwnerStoreProtocol {
   nickname(ownerId: Id): Promise<string | null>;
   /** Gives the owner the nickname, or none with null. False when another owner has it, and then nothing changes. */
   setNickname(ownerId: Id, nickname: string | null): Promise<boolean>;
+  /** The owner may give a view link a name. Only a person with access to the database changes this. */
+  namesViewLinks(ownerId: Id): Promise<boolean>;
   saveCounter(credentialId: string, counter: number): Promise<void>;
   saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void>;
   /** Null when the login is unknown or ended by `now`. */

@@ -129,6 +129,16 @@ export interface WorkspaceServiceProtocol {
    * with `TooManyViewLinkRequestsError`.
    */
   loadViewed(token: string): Promise<ViewedCopyDTO | null>;
+  /**
+   * Gives the view link of a saved library a name, or none with the empty
+   * text. Rejects with `ViewLinkNameError` or `NotLoggedInError`.
+   */
+  nameViewLink(id: Id, name: string): Promise<void>;
+  /**
+   * The saved library that the view link `name` of the owner `nickname` shows.
+   * Null when no such link exists. Rejects with `TooManyViewLinkRequestsError`.
+   */
+  loadNamed(nickname: string, name: string): Promise<ViewedCopyDTO | null>;
   /** Opens a new library on this device that holds the content of `copy`. */
   addCopy(copy: LibraryCopyDTO): Promise<void>;
   /** Opens a new library on this device that holds the example library. */

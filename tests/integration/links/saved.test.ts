@@ -83,7 +83,7 @@ it("keeps the libraries of two owners apart, also under one id", async () => {
   expect(await store.load(OWNER, "lib")).toEqual(copy("lib", "r1", '{"mine":1}'));
   expect(await store.load(OTHER_OWNER, "lib")).toEqual(copy("lib", "r9", '{"theirs":1}'));
   expect(await store.list(OTHER_OWNER)).toEqual([
-    { id: "lib", name: "lib", revision: "r9", viewToken: null },
+    { id: "lib", name: "lib", revision: "r9", viewToken: null, viewName: null },
   ]);
 
   await store.delete(OTHER_OWNER, "lib");
@@ -97,9 +97,9 @@ it("lists the libraries of an owner in name order, without their content", async
   await put(OWNER, copy("3", "r3", "{}", "Alpha"), null);
   await put(OWNER, copy("1", "r1", "{}", "Beta"), null);
   expect(await store.list(OWNER)).toEqual([
-    { id: "3", name: "Alpha", revision: "r3", viewToken: null },
-    { id: "1", name: "Beta", revision: "r1", viewToken: null },
-    { id: "2", name: "Beta", revision: "r2", viewToken: null },
+    { id: "3", name: "Alpha", revision: "r3", viewToken: null, viewName: null },
+    { id: "1", name: "Beta", revision: "r1", viewToken: null, viewName: null },
+    { id: "2", name: "Beta", revision: "r2", viewToken: null, viewName: null },
   ]);
 });
 
@@ -108,7 +108,7 @@ it("finds a library by the token of its view link, until the link is turned off"
   expect(await store.viewed("token")).toBeNull();
   expect(await store.setViewToken(OWNER, "lib", "token")).toBe(true);
   expect(await store.list(OWNER)).toEqual([
-    { id: "lib", name: "lib", revision: "r1", viewToken: "token" },
+    { id: "lib", name: "lib", revision: "r1", viewToken: "token", viewName: null },
   ]);
   expect(await store.viewed("token")).toEqual({ ...copy("lib", "r1"), curator: null });
   expect(await store.viewed("other")).toBeNull();
@@ -191,7 +191,7 @@ it("deletes only the library that is named", async () => {
   await store.delete(OWNER, "a");
   await store.delete(OWNER, "gone");
   expect(await store.list(OWNER)).toEqual([
-    { id: "b", name: "b", revision: "r1", viewToken: null },
+    { id: "b", name: "b", revision: "r1", viewToken: null, viewName: null },
   ]);
 });
 
@@ -199,4 +199,122 @@ it("forgets the libraries of an owner that is deleted", async () => {
   await put(OWNER, copy("a", "r1"), null);
   await database.query("delete from owners where id = $1", [OWNER]);
   expect(await store.list(OWNER)).toEqual([]);
+});
+
+/** Gives the owner a nickname and the right to name view links. */
+const letName = (owner: string, nickname: string) =>
+  database.query("update owners set nickname = $2, names_view_links = true where id = $1", [
+    owner,
+    nickname,
+  ]);
+
+it("finds a library by the nickname of its owner and the name of its view link", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await store.setViewToken(OWNER, "lib", "token");
+  await letName(OWNER, "calm-otter-7");
+  expect(await store.viewedByName("calm-otter-7", "magic")).toBeNull();
+  expect(await store.setViewName(OWNER, "lib", "magic")).toBe("set");
+  expect(await store.list(OWNER)).toEqual([
+    { id: "lib", name: "lib", revision: "r1", viewToken: "token", viewName: "magic" },
+  ]);
+  const shown = { ...copy("lib", "r1"), curator: "calm-otter-7" };
+  expect(await store.viewedByName("calm-otter-7", "magic")).toEqual(shown);
+  expect(await store.viewed("token")).toEqual(shown);
+  expect(await store.viewedByName("calm-otter-7", "other")).toBeNull();
+  expect(await store.viewedByName("bold-heron-12", "magic")).toBeNull();
+});
+
+it("takes the name of a view link away, and the token works as before", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await store.setViewToken(OWNER, "lib", "token");
+  await letName(OWNER, "calm-otter-7");
+  await store.setViewName(OWNER, "lib", "magic");
+  expect(await store.setViewName(OWNER, "lib", null)).toBe("set");
+  expect(await store.viewedByName("calm-otter-7", "magic")).toBeNull();
+  expect(await store.viewed("token")).not.toBeNull();
+});
+
+it("lets two owners use one name, and one owner use it for one library only", async () => {
+  await put(OWNER, copy("a", "r1"), null);
+  await put(OWNER, copy("b", "r1"), null);
+  await put(OTHER_OWNER, copy("a", "r1", '{"other":true}'), null);
+  await store.setViewToken(OWNER, "a", "token-a");
+  await store.setViewToken(OWNER, "b", "token-b");
+  await store.setViewToken(OTHER_OWNER, "a", "token-c");
+  await letName(OWNER, "calm-otter-7");
+  await letName(OTHER_OWNER, "bold-heron-12");
+  expect(await store.setViewName(OWNER, "a", "magic")).toBe("set");
+  expect(await store.setViewName(OTHER_OWNER, "a", "magic")).toBe("set");
+  expect(await store.setViewName(OWNER, "b", "magic")).toBe("taken");
+  expect(await store.setViewName(OWNER, "a", "magic")).toBe("set");
+  expect((await store.viewedByName("calm-otter-7", "magic"))?.content).toBe("{}");
+  expect((await store.viewedByName("bold-heron-12", "magic"))?.content).toBe('{"other":true}');
+});
+
+it("frees the name of a view link that is turned off, and keeps it when the link gets a new token", async () => {
+  await put(OWNER, copy("a", "r1"), null);
+  await put(OWNER, copy("b", "r1"), null);
+  await store.setViewToken(OWNER, "a", "token-a");
+  await store.setViewToken(OWNER, "b", "token-b");
+  await letName(OWNER, "calm-otter-7");
+  await store.setViewName(OWNER, "a", "magic");
+  await store.setViewToken(OWNER, "a", "token-new");
+  expect((await store.viewedByName("calm-otter-7", "magic"))?.id).toBe("a");
+  await store.setViewToken(OWNER, "a", null);
+  expect(await store.viewedByName("calm-otter-7", "magic")).toBeNull();
+  expect(await store.setViewName(OWNER, "b", "magic")).toBe("set");
+  await store.setViewToken(OWNER, "a", "token-again");
+  expect(await store.list(OWNER)).toEqual([
+    { id: "a", name: "a", revision: "r1", viewToken: "token-again", viewName: null },
+    { id: "b", name: "b", revision: "r1", viewToken: "token-b", viewName: "magic" },
+  ]);
+});
+
+it("refuses a name for a link that is off, for a library that the owner does not hold, and for an owner with no right or no nickname", async () => {
+  await put(OWNER, copy("off", "r1"), null);
+  await put(OWNER, copy("on", "r1"), null);
+  await put(OTHER_OWNER, copy("theirs", "r1"), null);
+  await store.setViewToken(OWNER, "on", "token");
+  await store.setViewToken(OTHER_OWNER, "theirs", "token-theirs");
+
+  // A nickname and no right.
+  await database.query("update owners set nickname = 'calm-otter-7' where id = $1", [OWNER]);
+  expect(await store.setViewName(OWNER, "on", "magic")).toBe("refused");
+  // The right and no nickname.
+  await database.query("update owners set nickname = null, names_view_links = true where id = $1", [
+    OWNER,
+  ]);
+  expect(await store.setViewName(OWNER, "on", "magic")).toBe("refused");
+
+  await letName(OWNER, "calm-otter-7");
+  expect(await store.setViewName(OWNER, "off", "magic")).toBe("refused");
+  expect(await store.setViewName(OWNER, "gone", "magic")).toBe("refused");
+  expect(await store.setViewName(OWNER, "theirs", "magic")).toBe("refused");
+  expect(await store.setViewName(OWNER, "off", null)).toBe("refused");
+  expect(await store.list(OWNER)).toEqual([
+    { id: "off", name: "off", revision: "r1", viewToken: null, viewName: null },
+    { id: "on", name: "on", revision: "r1", viewToken: "token", viewName: null },
+  ]);
+  expect(await store.list(OTHER_OWNER)).toEqual([
+    { id: "theirs", name: "theirs", revision: "r1", viewToken: "token-theirs", viewName: null },
+  ]);
+});
+
+it("lets an owner who lost the right take a name away", async () => {
+  await put(OWNER, copy("lib", "r1"), null);
+  await store.setViewToken(OWNER, "lib", "token");
+  await letName(OWNER, "calm-otter-7");
+  await store.setViewName(OWNER, "lib", "magic");
+  await database.query("update owners set names_view_links = false where id = $1", [OWNER]);
+  expect(await store.setViewName(OWNER, "lib", "other")).toBe("refused");
+  expect(await store.setViewName(OWNER, "lib", null)).toBe("set");
+});
+
+it("gives null for a nickname or a name with a NUL character", async () => {
+  expect(await store.viewedByName("a\0b", "magic")).toBeNull();
+  expect(await store.viewedByName("calm-otter-7", "a\0b")).toBeNull();
+});
+
+it("fails on an error of the database that is no taken name", async () => {
+  await expect(store.setViewName("not-a-uuid", "lib", "magic")).rejects.toThrow(/uuid/);
 });

@@ -111,6 +111,7 @@ function setupOwners() {
       else nicknames.set(ownerId, nickname);
       return true;
     }),
+    namesViewLinks: vi.fn<OwnerStoreProtocol["namesViewLinks"]>(async () => false),
     passkey: vi.fn<OwnerStoreProtocol["passkey"]>(
       async (credentialId) => stored.get(credentialId) ?? null,
     ),
@@ -392,7 +393,16 @@ describe("OwnerService", () => {
       ],
       codes: 7,
       nickname: null,
+      namesViewLinks: false,
     });
+  });
+
+  it("shows an owner that they may name view links", async () => {
+    const { service, store, create } = setup;
+    const { owner } = await create("passkey-a");
+    store.namesViewLinks.mockResolvedValue(true);
+    expect((await service.access(owner.id)).namesViewLinks).toBe(true);
+    expect(store.namesViewLinks).toHaveBeenLastCalledWith(owner.id);
   });
 
   it("keeps a nickname in small letters without the spaces around it, and takes it away for the empty text", async () => {

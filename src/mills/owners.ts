@@ -157,12 +157,13 @@ export class OwnerService implements OwnerServiceProtocol {
   }
 
   async access(ownerId: Id): Promise<OwnerAccessDTO> {
-    const [passkeys, codes, nickname] = await Promise.all([
+    const [passkeys, codes, nickname, namesViewLinks] = await Promise.all([
       this.#store.passkeys(ownerId),
       this.#store.countCodes(ownerId),
       this.#store.nickname(ownerId),
+      this.#store.namesViewLinks(ownerId),
     ]);
-    return { passkeys, codes, nickname };
+    return { passkeys, codes, nickname, namesViewLinks };
   }
 
   async beginPasskey(ownerId: Id): Promise<object> {

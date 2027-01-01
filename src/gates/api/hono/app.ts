@@ -22,6 +22,7 @@ import {
   SaveLimitError,
   StaleCopyError,
   TooManyViewLinkRequestsError,
+  ViewLinkNameError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
 import { clientAddress } from "./address";
@@ -54,6 +55,7 @@ const REFUSALS = [
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [NicknameError, 422],
+  [ViewLinkNameError, 422],
   [TooManyOwnersError, 429],
   [TooManyViewLinkRequestsError, 429],
 ] as const;
@@ -259,9 +261,30 @@ export function createApi(
     return context.body(null, 204);
   });
 
+  // A request with no name takes the name away.
+  api.put("/libraries/:id/view/name", async (context) => {
+    await saved.nameViewLink(
+      context.get("ownerId"),
+      withoutNul(context.req.param("id")),
+      context.req.query("name") ?? "",
+    );
+    return context.body(null, 204);
+  });
+
   // A view link needs no login. A token that no link has reads as null.
   api.get("/views/:token", async (context) =>
     context.json(await saved.loadViewed(address(context, site.hops), context.req.param("token"))),
+  );
+
+  // A nickname and a name that no link has read as null.
+  api.get("/views/:nickname/:name", async (context) =>
+    context.json(
+      await saved.loadNamed(
+        address(context, site.hops),
+        context.req.param("nickname"),
+        context.req.param("name"),
+      ),
+    ),
   );
 
   return api;

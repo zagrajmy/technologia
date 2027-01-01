@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning].
 
 - An owner can take a public nickname under **Logged in**. The page of a view
   link shows it as the curator. The app suggests a random nickname.
+- An owner whom the person who runs the service allows can give a view link a
+  name. The library then also opens at `<site>/l/<nickname>/<name>`, and the
+  link with the random address works as before. The deploy guide shows the
+  database statement that gives the right. A static host must answer each
+  path under `/l/` with `index.html`; the Docker image does.
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.

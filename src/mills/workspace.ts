@@ -328,6 +328,14 @@ export class WorkspaceService implements WorkspaceServiceProtocol {
     return this.#saved.loadViewed(token);
   }
 
+  nameViewLink(id: Id, name: string): Promise<void> {
+    return this.#saved.nameViewLink(id, name);
+  }
+
+  loadNamed(nickname: string, name: string): Promise<ViewedCopyDTO | null> {
+    return this.#saved.loadNamed(nickname, name);
+  }
+
   async addCopy(copy: LibraryCopyDTO): Promise<void> {
     this.#loadCopy(copy);
   }

@@ -31,6 +31,8 @@ export function workspaceOn(stores: LibraryStoresProtocol): WorkspaceService {
       openViewLink: async () => "",
       closeViewLink: async () => {},
       loadViewed: async () => null,
+      nameViewLink: async () => {},
+      loadNamed: async () => null,
     },
     {
       load: () => {

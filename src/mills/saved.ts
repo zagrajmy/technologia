@@ -5,6 +5,8 @@ import {
   SaveLimitError,
   StaleCopyError,
   TooManyViewLinkRequestsError,
+  ViewLinkNameError,
+  type StoredViewDTO,
   type ViewedCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
@@ -16,11 +18,19 @@ import {
   SAVED_LIBRARIES_PER_OWNER,
   SAVED_LIBRARY_BYTES,
   SAVED_LIBRARY_ID_LETTERS,
+  PUBLIC_NAME_MAX_LETTERS,
+  PUBLIC_NAME_MIN_LETTERS,
   VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
+import { publicNameProblem, type PublicNameProblem } from "./names";
 
 const MEGABYTE = 1024 * 1024;
 const MINUTE = 60_000;
+
+const VIEW_NAME_PROBLEMS: Record<PublicNameProblem, string> = {
+  shape: `A name has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
+  reserved: "This name is reserved. Choose another one.",
+};
 
 export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
@@ -107,9 +117,32 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
     return this.#setViewToken(ownerId, id, null);
   }
 
+  async nameViewLink(ownerId: Id, id: Id, name: string): Promise<void> {
+    const kept = name.trim().toLowerCase() || null;
+    const problem = kept === null ? null : publicNameProblem(kept);
+    if (problem !== null) throw new ViewLinkNameError(VIEW_NAME_PROBLEMS[problem]);
+    const outcome = await this.#store.setViewName(ownerId, id, kept);
+    if (outcome === "taken") {
+      throw new ViewLinkNameError("Another of your view links has this name. Choose another one.");
+    }
+    if (outcome === "refused") {
+      throw new ViewLinkNameError(
+        "This view link cannot take a name. A name needs a view link that is on, a nickname, and the right to name view links.",
+      );
+    }
+  }
+
   async loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null> {
     this.#countViewLinkRequest(address);
-    const stored = await this.#store.viewed(token);
+    return this.#shown(await this.#store.viewed(token));
+  }
+
+  async loadNamed(address: string, nickname: string, name: string): Promise<ViewedCopyDTO | null> {
+    this.#countViewLinkRequest(address);
+    return this.#shown(await this.#store.viewedByName(nickname, name));
+  }
+
+  #shown(stored: StoredViewDTO | null): ViewedCopyDTO | null {
     return (
       stored && {
         name: stored.name,

@@ -101,6 +101,8 @@ function setupWorkspace(
     openViewLink: vi.fn<SavedLibrariesGatewayProtocol["openViewLink"]>(async () => "token"),
     closeViewLink: vi.fn<SavedLibrariesGatewayProtocol["closeViewLink"]>(async () => {}),
     loadViewed: vi.fn<SavedLibrariesGatewayProtocol["loadViewed"]>(async () => null),
+    nameViewLink: vi.fn<SavedLibrariesGatewayProtocol["nameViewLink"]>(async () => {}),
+    loadNamed: vi.fn<SavedLibrariesGatewayProtocol["loadNamed"]>(async () => null),
   };
   const example = {
     load: vi.fn<ExampleLibraryProtocol["load"]>(async () => ({
@@ -988,7 +990,9 @@ describe("WorkspaceService", () => {
 
   it("lists the libraries that the save service keeps", async () => {
     const { service, saved } = setupWorkspace();
-    const listed = [{ id: "lib9", name: "Online", revision: "r1", viewToken: null }];
+    const listed = [
+      { id: "lib9", name: "Online", revision: "r1", viewToken: null, viewName: null },
+    ];
     saved.list.mockResolvedValue(listed);
     expect(await service.savedLibraries()).toBe(listed);
   });
@@ -1518,6 +1522,23 @@ describe("WorkspaceService", () => {
     },
     curator: null,
   };
+
+  it("gives the library of a named view link and leaves the open library as it was", async () => {
+    const { service, saved, opened } = setupWorkspace();
+    saved.loadNamed.mockResolvedValue(VIEWED);
+    const listener = vi.fn<() => void>();
+    service.subscribe(listener);
+    expect(await service.loadNamed("calm-otter-7", "magic")).toBe(VIEWED);
+    expect(saved.loadNamed).toHaveBeenCalledExactlyOnceWith("calm-otter-7", "magic");
+    expect(listener).not.toHaveBeenCalled();
+    expect(opened.get("lib1")?.store.batch).not.toHaveBeenCalled();
+  });
+
+  it("gives a view link the name that the owner asks for", async () => {
+    const { service, saved } = setupWorkspace();
+    await service.nameViewLink("lib1", "magic");
+    expect(saved.nameViewLink).toHaveBeenCalledExactlyOnceWith("lib1", "magic");
+  });
 
   it("gives the library of a view link and leaves the open library as it was", async () => {
     const { service, saved, opened } = setupWorkspace();

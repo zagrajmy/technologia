@@ -144,6 +144,25 @@ export function useAskNickname() {
     });
 }
 
+/** Gives a function that asks for the name of a view link. Null when the person cancels. */
+export function useAskViewLinkName() {
+  const askText = useAskText();
+  return (current: string, refusal?: string) =>
+    askText({
+      title: "Name the view link",
+      body: "The name goes into the address of the link, after your nickname. Anyone can guess a name, so a named link makes the library public. Leave it empty to have no name.",
+      action: "Save",
+      current,
+      field: {
+        "aria-label": "Name of the view link",
+        autoCapitalize: "none",
+        autoComplete: "off",
+        spellCheck: false,
+      },
+      refusal,
+    });
+}
+
 /** Gives a function that asks for a label, signs a person up and shows their recovery codes. */
 export function useSignUp() {
   const { login } = useServices();

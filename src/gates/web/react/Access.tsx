@@ -95,6 +95,12 @@ export function OwnerAccess({ busy, act }: { busy: boolean; act: Act }) {
           ? "You have no nickname, so your view links name no curator."
           : `Your nickname is ${access.nickname}. Everyone who sees one of your view links sees this curator name.`}
       </p>
+      {access.namesViewLinks && (
+        <p>
+          The address of a named view link holds your nickname. When you change the nickname, the
+          old address stops working, and another owner can take the old nickname and the address.
+        </p>
+      )}
       <button
         type="button"
         disabled={busy}

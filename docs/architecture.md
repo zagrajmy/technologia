@@ -127,6 +127,15 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   write from it does not compile. **Copy to my libraries** copies the library
   as the page shows it. The service
   counts the view requests of each network address in memory, for one minute.
+- A view link that is on can have a name. The path `/l/<nickname>/<name>`
+  then names the link too, and the token works as before. The name follows
+  the rule of a public name. No two links of one owner have the same name,
+  and two owners can use one name. Only an owner with a nickname and the
+  right to name view links sets a name. The service keeps the right as a
+  flag on the owner, and only a person with access to the database changes
+  it. A link that goes off loses its name. The address follows the nickname:
+  when the owner changes it, the old address names no link, and the owner
+  who takes the old nickname can name a link of their own there.
 - An owner has one or more passkeys and a set of eight recovery codes. A code
   logs its owner in once, with no passkey. No login name exists, so a code is
   100 random bits and finds its owner by its hash, which is all that the

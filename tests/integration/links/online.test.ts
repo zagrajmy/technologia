@@ -4,7 +4,12 @@ import { HttpOwnerGateway } from "../../../src/links/login/http";
 import { HttpSavedLibraries } from "../../../src/links/online/http";
 import { InvalidFileError, type LibraryFileDTO } from "../../../src/pacts/library";
 import { NotLoggedInError } from "../../../src/pacts/owners";
-import { NotSavedError, SaveLimitError, StaleCopyError } from "../../../src/pacts/saved";
+import {
+  NotSavedError,
+  SaveLimitError,
+  StaleCopyError,
+  ViewLinkNameError,
+} from "../../../src/pacts/saved";
 import { Device } from "../passkeys";
 import { startService } from "../service";
 
@@ -48,7 +53,7 @@ it("saves a library and loads it back", async () => {
   const revision = await saved.save("lib 1/2", "Mine & yours", null, FILE);
   expect(revision).toMatch(/^[\da-f-]{36}$/);
   expect(await saved.list()).toEqual([
-    { id: "lib 1/2", name: "Mine & yours", revision, viewToken: null },
+    { id: "lib 1/2", name: "Mine & yours", revision, viewToken: null, viewName: null },
   ]);
   expect(await saved.load("lib 1/2")).toEqual({
     id: "lib 1/2",
@@ -135,13 +140,58 @@ it("shows a saved library through its view link to a browser that is not logged 
   expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb", { method: "GET" });
 });
 
+it("names a view link and shows the library by the nickname and the name with no login", async () => {
+  await saved.save("lib 1/2", "Mine", null, FILE);
+  await saved.openViewLink("lib 1/2");
+  await service.request("/api/owner/nickname?nickname=calm-otter-7", { method: "PUT" });
+  await service.letName("calm-otter-7");
+  await saved.nameViewLink("lib 1/2", "Magic-Trees");
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/libraries/lib%201%2F2/view/name?name=Magic-Trees",
+    {
+      method: "PUT",
+    },
+  );
+  expect(await saved.list()).toEqual([expect.objectContaining({ viewName: "magic-trees" })]);
+
+  await service.request("/api/session", { method: "DELETE" });
+  expect(await saved.loadNamed("calm-otter-7", "magic-trees")).toEqual({
+    name: "Mine",
+    file: FILE,
+    curator: "calm-otter-7",
+  });
+  expect(request).toHaveBeenLastCalledWith("/api/views/calm-otter-7/magic-trees", {
+    method: "GET",
+  });
+  expect(await saved.loadNamed("a/b", "c d")).toBeNull();
+  expect(request).toHaveBeenLastCalledWith("/api/views/a%2Fb/c%20d", { method: "GET" });
+});
+
+it("tells why the service refuses the name of a view link, and takes a name away", async () => {
+  await saved.save("lib", "Mine", null, FILE);
+  await saved.openViewLink("lib");
+  const refusal = saved.nameViewLink("lib", "a & b");
+  await expect(refusal).rejects.toThrow(/^A name has 3 to 40 characters/);
+  await expect(refusal).rejects.toBeInstanceOf(ViewLinkNameError);
+  expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view/name?name=a+%26+b", {
+    method: "PUT",
+  });
+  await expect(saved.nameViewLink("lib", "magic")).rejects.toThrow(
+    /^This view link cannot take a name/,
+  );
+  await saved.nameViewLink("lib", "");
+  expect(await saved.list()).toEqual([expect.objectContaining({ viewName: null })]);
+});
+
 it("shows nothing through a view link that the owner turned off", async () => {
   await saved.save("lib", "Mine", null, FILE);
   const token = await saved.openViewLink("lib");
   await saved.closeViewLink("lib");
   expect(request).toHaveBeenLastCalledWith("/api/libraries/lib/view", { method: "DELETE" });
   expect(await saved.loadViewed(token)).toBeNull();
-  expect(await saved.list()).toEqual([expect.objectContaining({ viewToken: null })]);
+  expect(await saved.list()).toEqual([
+    expect.objectContaining({ viewToken: null, viewName: null }),
+  ]);
 });
 
 it.each([

@@ -20,6 +20,11 @@ set `HOST` to the address of the interface to listen on. `HOST=::` means every
 interface over IPv4 and IPv6. `HOST=0.0.0.0` means every interface over IPv4
 only, and also works on a machine with IPv6 turned off.
 
+The address of a named view link is a path, `/l/<nickname>/<name>`. The host
+must answer each path under `/l/` with `index.html`. On a host that cannot,
+named view links do not open, and everything else works. The Docker image
+does this by itself.
+
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
 
@@ -44,6 +49,24 @@ proxy it sees the address of the proxy, so set `PROXY_HOPS`. Each proxy must
 add the address it heard from to the `X-Forwarded-For` header. With a number
 that is too low, all users share one limit. With a number that is too high, a
 client can write its own address and escape the limit.
+
+## Let an owner name view links
+
+An owner can give a view link a name only when you allow it. The app has no
+page for this. Ask the owner for their nickname, then run one statement in
+the database of the save service:
+
+```sql
+update owners set names_view_links = true where nickname = 'calm-otter-7';
+```
+
+The answer `UPDATE 1` means that the owner now has the right. `UPDATE 0`
+means that no owner has this nickname. The right stays with the owner when
+they change the nickname.
+
+To take the right back, set `false`. The names that the owner gave stay, and
+their addresses keep working. The owner can remove a name, but cannot set or
+change one.
 
 ## Docker
 

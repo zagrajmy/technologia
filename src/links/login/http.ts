@@ -33,6 +33,7 @@ const accessSchema = z.object({
   passkeys: z.array(z.object({ id: z.string(), created: z.coerce.date(), label: z.string() })),
   codes: z.number(),
   nickname: z.string().nullable(),
+  namesViewLinks: z.boolean(),
 });
 // The browser checks the options itself, so they pass through unread.
 const createOptionsSchema = z.custom<Options<"create">>();

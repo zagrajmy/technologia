@@ -63,6 +63,7 @@ const SCHEMA = `do $$ begin
   end if;
   alter table passkeys add column if not exists label text not null default '';
   alter table owners add column if not exists nickname text unique;
+  alter table owners add column if not exists names_view_links boolean not null default false;
   create table if not exists recovery_codes (
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
@@ -126,6 +127,7 @@ const passkeyRows = z.array(
 );
 
 const nicknameRows = z.array(z.object({ nickname: z.string().nullable() }));
+const namesViewLinksRows = z.array(z.object({ names_view_links: z.boolean() }));
 
 const takenPasskey = z.object({ code: z.literal("23505"), constraint: z.literal("passkeys_pkey") });
 
@@ -301,6 +303,13 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
       if (takenNickname.safeParse(error).success) return false;
       throw error;
     }
+  }
+
+  async namesViewLinks(ownerId: Id): Promise<boolean> {
+    const { rows } = await this.#sql.query("select names_view_links from owners where id = $1", [
+      ownerId,
+    ]);
+    return namesViewLinksRows.parse(rows)[0]?.names_view_links ?? false;
   }
 
   async passkey(credentialId: string): Promise<PasskeyDTO | null> {

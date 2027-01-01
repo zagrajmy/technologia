@@ -125,6 +125,7 @@ it("shows the passkeys and the count of recovery codes of the owner", async () =
     passkeys: [{ id: device.credentialId, created: expect.any(Date), label: "" }],
     codes: 8,
     nickname: null,
+    namesViewLinks: false,
   });
   expect(access.passkeys[0]?.created.getTime()).toBeGreaterThanOrEqual(before);
   expect(access.passkeys[0]?.created.getTime()).toBeLessThanOrEqual(Date.now());

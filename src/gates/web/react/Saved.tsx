@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { RefusalError, type Id } from "../../../pacts/common";
+import { type OwnerAccessDTO } from "../../../pacts/owners";
 import {
+  ViewLinkNameError,
   type ChangeDTO,
   type LoadMode,
   type ListedLibraryDTO,
   type ReviewDTO,
 } from "../../../pacts/saved";
+import { appAddress } from "./address";
 import { CopyLink } from "./CopyLink";
 import { besideSidebar, useOverlays, type MenuItem } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
-import { buildViewLink } from "./sharelink";
-import { useSignUp } from "./signup";
+import { buildNamedViewLink, buildViewLink } from "./sharelink";
+import { useAskViewLinkName, useSignUp } from "./signup";
 
 /**
  * Gives a function that runs one action of the save service. It returns the
@@ -60,6 +63,7 @@ export function useBusy(refresh?: () => Promise<void>) {
 }
 
 export type Act = ReturnType<typeof useBusy>["act"];
+type Change = ReturnType<typeof useBusy>["change"];
 
 const ITEMS: Record<Exclude<ChangeDTO["what"], "name" | "theme">, string> = {
   category: "Category",
@@ -159,7 +163,7 @@ type Found =
   | { kind: "asking" }
   | { kind: "failed" }
   | { kind: "unsaved" }
-  | { kind: "saved"; viewToken: string | null };
+  | { kind: "saved"; viewToken: string | null; viewName: string | null };
 
 /**
  * The view link of the open library, for the share panel: logs in, saves the
@@ -185,7 +189,9 @@ function ViewLinkOfLibrary() {
     const listed = await run(() => workspace.savedLibraries());
     if (!listed) return { kind: "failed" };
     const saved = listed.value.find((library) => library.id === currentId);
-    return saved ? { kind: "saved", viewToken: saved.viewToken } : { kind: "unsaved" };
+    return saved
+      ? { kind: "saved", viewToken: saved.viewToken, viewName: saved.viewName }
+      : { kind: "unsaved" };
   }, [run, workspace, currentId]);
 
   const refresh = async () => setFound(await ask());
@@ -261,9 +267,12 @@ function ViewLinkOfLibrary() {
         <>
           <ViewLinkStep
             viewToken={state.viewToken}
+            viewName={state.viewName}
             busy={busy}
+            change={change}
             openViewLink={() => change(() => workspace.openViewLink(currentId))}
             closeViewLink={() => change(() => workspace.closeViewLink(currentId))}
+            nameViewLink={(name) => workspace.nameViewLink(currentId, name)}
           />
           {state.viewToken !== null && (
             <button type="button" disabled={busy} onClick={() => act(save)}>
@@ -329,14 +338,17 @@ export function SavedPanel() {
         <p>Nothing is saved yet. Choose “Save online” in the library menu to save the open one.</p>
       )}
       <ul className="saved-list">
-        {saved.map(({ id, name, viewToken }) => (
+        {saved.map(({ id, name, viewToken, viewName }) => (
           <SavedRow
             key={id}
             title={name || "Untitled library"}
             onDevice={libraries.some((ref) => ref.id === id)}
             viewToken={viewToken}
+            viewName={viewName}
+            change={change}
             openViewLink={() => change(() => workspace.openViewLink(id))}
             closeViewLink={() => change(() => workspace.closeViewLink(id))}
+            nameViewLink={(linkName) => workspace.nameViewLink(id, linkName)}
             busy={busy}
             review={() => review(id)}
             load={(mode, reviewed) => load(id, mode, reviewed)}
@@ -363,8 +375,11 @@ function SavedRow({
   title,
   onDevice,
   viewToken,
+  viewName,
+  change,
   openViewLink,
   closeViewLink,
+  nameViewLink,
   busy,
   review,
   load,
@@ -375,8 +390,12 @@ function SavedRow({
   onDevice: boolean;
   /** The token of the view link that shows the saved copy to anyone. Null while the link is off. */
   viewToken: string | null;
+  /** The name of the view link. Null while the link has none. */
+  viewName: string | null;
+  change: Change;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
+  nameViewLink: (name: string) => Promise<void>;
   busy: boolean;
   /** What a load changes in the copy on this device. Null when there is nothing to ask. */
   review: () => Promise<ReviewDTO | null>;
@@ -448,9 +467,12 @@ function SavedRow({
       {step.kind === "viewLink" && (
         <ViewLinkStep
           viewToken={viewToken}
+          viewName={viewName}
           busy={busy}
+          change={change}
           openViewLink={openViewLink}
           closeViewLink={closeViewLink}
+          nameViewLink={nameViewLink}
           close={() => setStep(IDLE)}
         />
       )}
@@ -496,16 +518,24 @@ function SavedRow({
 /** The view link of a saved library: turns it on, shows and copies it, and turns it off. */
 function ViewLinkStep({
   viewToken,
+  viewName,
   busy,
+  change,
   openViewLink,
   closeViewLink,
+  nameViewLink,
   close,
 }: {
   /** Null while the view link is off. */
   viewToken: string | null;
+  /** Null while the view link has no name. */
+  viewName: string | null;
   busy: boolean;
+  change: Change;
   openViewLink: () => Promise<void>;
   closeViewLink: () => Promise<void>;
+  /** Gives the link a name, or none with the empty text. */
+  nameViewLink: (name: string) => Promise<void>;
   /** Leaves the step. Absent where the step is always in sight. */
   close?: () => void;
 }) {
@@ -532,15 +562,83 @@ function ViewLinkStep({
 
   return (
     <>
-      <CopyLink
-        link={buildViewLink(location.origin + location.pathname, viewToken)}
-        label="View link"
-      />
+      <CopyLink link={buildViewLink(appAddress(), viewToken)} label="View link" />
+      <ViewLinkName viewName={viewName} busy={busy} change={change} nameViewLink={nameViewLink} />
       <p>The link shows the copy of the last save. Turn it off, and it stops working for good.</p>
       <button type="button" className="danger" disabled={busy} onClick={closeViewLink}>
         Turn off the view link
       </button>
       {closeButton}
+    </>
+  );
+}
+
+/**
+ * The name of a view link, for an owner who may name view links or who gave
+ * this link a name: shows and copies the address with the name, and changes
+ * the name. Absent for any other owner.
+ */
+function ViewLinkName({
+  viewName,
+  busy,
+  change,
+  nameViewLink,
+}: {
+  viewName: string | null;
+  busy: boolean;
+  change: Change;
+  nameViewLink: (name: string) => Promise<void>;
+}) {
+  const { login } = useServices();
+  const askName = useAskViewLinkName();
+  const [access, setAccess] = useState<OwnerAccessDTO | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    login.access().then(
+      (found) => {
+        if (current) setAccess(found);
+      },
+      // The link works without a name, so a failure only leaves the name out.
+      (error: unknown) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [login]);
+
+  // An owner who lost the right can still take a name away.
+  if (!access || (!access.namesViewLinks && viewName === null)) return null;
+  if (access.nickname === null) {
+    return <p>To give this link a name, first choose a nickname under “Logged in”.</p>;
+  }
+
+  // A refusal brings the question back, with the reason and the typed name.
+  const rename = async (current: string, refusal?: string): Promise<void> => {
+    const name = await askName(current, refusal);
+    if (name === null) return;
+    try {
+      await nameViewLink(name);
+    } catch (error) {
+      if (!(error instanceof ViewLinkNameError)) throw error;
+      await rename(name, error.message);
+    }
+  };
+
+  return (
+    <>
+      {viewName !== null && (
+        <>
+          <CopyLink
+            link={buildNamedViewLink(location.origin, access.nickname, viewName)}
+            label="Named view link"
+          />
+          <p>Anyone can guess this address, so the library is public. Both links work.</p>
+        </>
+      )}
+      <button type="button" disabled={busy} onClick={() => change(() => rename(viewName ?? ""))}>
+        {viewName === null ? "Name the link" : "Change the name"}
+      </button>
     </>
   );
 }

@@ -41,5 +41,8 @@ export async function startService(origin = ORIGIN, keep = false) {
     if (set) cookie = set.slice(0, set.indexOf(";"));
     return answer;
   };
-  return { api, request, visitor };
+  /** What the person who runs the service does for a chosen owner. */
+  const letName = (nickname: string) =>
+    database.query("update owners set names_view_links = true where nickname = $1", [nickname]);
+  return { api, request, visitor, letName };
 }

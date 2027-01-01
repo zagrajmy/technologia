@@ -4,6 +4,7 @@ import type { Id } from "../../pacts/common";
 import type {
   SaveLimitsDTO,
   SaveOutcome,
+  ViewNameOutcome,
   ListedLibraryDTO,
   SavedLibraryStoreProtocol,
   StoredLibraryDTO,
@@ -30,6 +31,9 @@ const SCHEMA = `do $$ begin
     primary key (owner_id, id)
   );
   alter table saved_libraries add column if not exists view_token text unique;
+  alter table saved_libraries add column if not exists view_name text;
+  create unique index if not exists saved_libraries_view_name_key
+    on saved_libraries (owner_id, view_name);
   execute $function$
     create or replace function save_saved_library(
       p_owner uuid, p_id text, p_name text, p_revision text, p_content text, p_seen text,
@@ -59,11 +63,19 @@ const OUTCOMES = ["saved", "stale", "too-many", "too-large"] as const;
 const ref = { id: z.string(), name: z.string(), revision: z.string() };
 const listedRows = z.array(
   z
-    .object({ ...ref, view_token: z.string().nullable() })
-    .transform(({ view_token, ...listed }) => ({ ...listed, viewToken: view_token })),
+    .object({ ...ref, view_token: z.string().nullable(), view_name: z.string().nullable() })
+    .transform(({ view_token, view_name, ...listed }) => ({
+      ...listed,
+      viewToken: view_token,
+      viewName: view_name,
+    })),
 );
 const storedRows = z.array(z.object({ ...ref, content: z.string() }));
 const viewRows = z.array(z.object({ ...ref, content: z.string(), curator: z.string().nullable() }));
+const takenViewName = z.object({
+  code: z.literal("23505"),
+  constraint: z.literal("saved_libraries_view_name_key"),
+});
 const outcomeRows = z.tuple([z.object({ save_saved_library: z.enum(OUTCOMES) })]);
 
 export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
@@ -81,7 +93,7 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
 
   async list(ownerId: Id): Promise<ListedLibraryDTO[]> {
     const { rows } = await this.#sql.query(
-      "select id, name, revision, view_token from saved_libraries where owner_id = $1 order by name, id",
+      "select id, name, revision, view_token, view_name from saved_libraries where owner_id = $1 order by name, id",
       [ownerId],
     );
     return listedRows.parse(rows);
@@ -125,11 +137,33 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
   }
 
   async setViewToken(ownerId: Id, id: Id, token: string | null): Promise<boolean> {
+    // A link that goes off loses its name, so the name is free for another library of the owner.
     const { rows } = await this.#sql.query(
-      "update saved_libraries set view_token = $3 where owner_id = $1 and id = $2 returning id",
+      `update saved_libraries
+      set view_token = $3, view_name = case when $3::text is null then null else view_name end
+      where owner_id = $1 and id = $2 returning id`,
       [ownerId, id, token],
     );
     return rows.length > 0;
+  }
+
+  async setViewName(ownerId: Id, id: Id, name: string | null): Promise<ViewNameOutcome> {
+    try {
+      // One statement checks and writes, so no name lands after the right or the nickname is gone.
+      const { rows } = await this.#sql.query(
+        `update saved_libraries library set view_name = $3
+        from owners
+        where owners.id = library.owner_id and library.owner_id = $1 and library.id = $2
+          and library.view_token is not null
+          and ($3::text is null or (owners.names_view_links and owners.nickname is not null))
+        returning library.id`,
+        [ownerId, id, name],
+      );
+      return rows.length > 0 ? "set" : "refused";
+    } catch (error) {
+      if (takenViewName.safeParse(error).success) return "taken";
+      throw error;
+    }
   }
 
   async viewed(token: string): Promise<StoredViewDTO | null> {
@@ -141,6 +175,18 @@ export class PostgresSavedLibraryStore implements SavedLibraryStoreProtocol {
       from saved_libraries library join owners on owners.id = library.owner_id
       where library.view_token = $1`,
       [token],
+    );
+    return viewRows.parse(rows)[0] ?? null;
+  }
+
+  async viewedByName(nickname: string, name: string): Promise<StoredViewDTO | null> {
+    if (nickname.includes("\0") || name.includes("\0")) return null;
+    const { rows } = await this.#sql.query(
+      `select library.id, library.name, library.revision, library.content,
+        owners.nickname curator
+      from saved_libraries library join owners on owners.id = library.owner_id
+      where owners.nickname = $1 and library.view_name = $2`,
+      [nickname, name],
     );
     return viewRows.parse(rows)[0] ?? null;
   }

@@ -14,7 +14,7 @@ import type { CategoryDTO } from "../../../pacts/library";
 import { About } from "./About";
 import { OwnerAccess } from "./Access";
 import { useCategoryItems, useLibraryItems, useNewCategory } from "./actions";
-import { clearLink } from "./address";
+import { appAddress, appPath, clearLink } from "./address";
 import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
@@ -99,7 +99,7 @@ export function Sidebar({ header, Row, footer }: SidebarParts) {
         <SidebarHeader className="gap-2 p-3">
           <a
             className="px-2 text-2xl font-semibold tracking-tight"
-            href={location.pathname + location.search}
+            href={appPath() + location.search}
             onClick={(event) => {
               // The browser opens a new tab or window, or saves the link.
               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -348,7 +348,7 @@ function SharePanel() {
     );
   }
 
-  const link = buildShareLink(location.origin + location.pathname, share.ticket);
+  const link = buildShareLink(appAddress(), share.ticket);
   return (
     <div className="panel">
       <h2>

@@ -337,3 +337,17 @@ it("refuses the nickname that another owner has, and frees a nickname that its o
 it("fails on an error of the database that is no taken nickname", async () => {
   await expect(store.setNickname("not-a-uuid", "calm-otter-7")).rejects.toThrow(/uuid/);
 });
+
+it("lets no owner name view links until the database says so", async () => {
+  await create(passkey("a"), "203.0.113.1", NOON, []);
+  await create(passkey("b", OTHER_OWNER), "203.0.113.1", NOON, []);
+  expect(await store.namesViewLinks(OWNER)).toBe(false);
+  await store.setNickname(OWNER, "calm-otter-7");
+  await database.query("update owners set names_view_links = true where nickname = 'calm-otter-7'");
+  expect(await store.namesViewLinks(OWNER)).toBe(true);
+  expect(await store.namesViewLinks(OTHER_OWNER)).toBe(false);
+});
+
+it("lets an owner that it does not hold name no view links", async () => {
+  expect(await store.namesViewLinks(OWNER)).toBe(false);
+});

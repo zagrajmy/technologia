@@ -365,6 +365,32 @@ link also ends when you delete the saved library.
 The service answers 60 requests for view links from one network address in a
 minute.
 
+### Name a view link
+
+A view link can have a name, and then a second address opens the library:
+`<site>/l/<nickname>/<name>`. The person who runs the service decides who may
+name view links. When you may, the panel of a view link that is on shows
+**Name the link**.
+
+1. Take a [nickname](#take-a-public-nickname). The address holds it.
+2. Click **Name the link**, type a name and click **Save**.
+3. Click **Copy link** under the new address and send the link.
+
+A name follows the rule of a nickname: 3 to 40 characters of `a` to `z`,
+digits and hyphens, with no hyphen at either end. Two of your view links
+cannot have one name. Another owner can use the same name, because their
+address holds their nickname.
+
+Anyone can guess a named address, so a library with a named link is public.
+The link with the random address works as before.
+
+To change the name, click **Change the name**. To have none, save an empty
+one. The name also goes when you turn the link off.
+
+When you change your nickname, the old addresses of your named links stop
+working. Another owner can then take the old nickname, and with the right to
+name view links they can put a library of their own at an old address.
+
 The list shows the library name, the theme, and each category, node,
 reference, text, link and label that is added, changed or removed. A change
 to a saved theme shows as the theme. A category that
