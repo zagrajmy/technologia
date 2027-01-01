@@ -13,6 +13,7 @@ import {
   NotLoggedInError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
   type LoginDTO,
   type OwnerServiceProtocol,
@@ -36,7 +37,7 @@ export interface SiteOptions {
 }
 
 /** What the middleware of a logged-in owner tells the handlers. */
-type Env = { Variables: { ownerId: Id } };
+type Env = { Variables: { ownerId: Id; token: string; fresh: boolean } };
 
 const COOKIE = "login";
 const PATH = "/api";
@@ -49,6 +50,7 @@ const REFUSALS = [
   [NotLoggedInError, 401],
   [PasskeyError, 401],
   [RecoveryCodeError, 401],
+  [StaleLoginError, 403],
   [NotSavedError, 404],
   [LastPasskeyError, 409],
   [StaleCopyError, 409],
@@ -91,6 +93,16 @@ function withoutNul<Sent extends string | null>(sent: Sent): Sent {
   return sent;
 }
 
+// A person who holds only a copy of the cookie must not take the account from its owner.
+const requireFresh: MiddlewareHandler<Env> = async (context, next) => {
+  if (!context.get("fresh")) {
+    throw new StaleLoginError(
+      "Log in again to change your passkeys or your recovery codes. If you have no passkey, log out, then log in with a recovery code.",
+    );
+  }
+  await next();
+};
+
 export function createApi(
   owners: OwnerServiceProtocol,
   saved: SavedLibraryServiceProtocol,
@@ -125,7 +137,10 @@ export function createApi(
     return context.json({ error: "The save service failed." }, 500);
   });
 
-  const setLoginCookie = (context: Context, login: LoginDTO) => {
+  /** Ends the login that the browser held, so a person who logs in again leaves no second login behind. */
+  const setLoginCookie = async (context: Context, login: LoginDTO) => {
+    const held = getCookie(context, COOKIE);
+    if (held) await owners.logout(held);
     setCookie(context, COOKIE, login.token, {
       httpOnly: true,
       // Over HTTPS the cookie travels over HTTPS only.
@@ -139,7 +154,8 @@ export function createApi(
 
   api.get("/session", async (context) => {
     const token = getCookie(context, COOKIE);
-    return context.json({ owner: token ? await owners.owner(token) : null });
+    const login = token ? await owners.login(token) : null;
+    return context.json({ owner: login?.owner ?? null });
   });
 
   api.post("/owners/options", async (context) =>
@@ -152,7 +168,7 @@ export function createApi(
       await body(context),
       sentLabel(context),
     );
-    setLoginCookie(context, created);
+    await setLoginCookie(context, created);
     return context.json({ owner: created.owner, codes: created.codes }, 201);
   });
 
@@ -160,13 +176,13 @@ export function createApi(
 
   api.post("/session", async (context) => {
     const login = await owners.finishLogin(await body(context));
-    setLoginCookie(context, login);
+    await setLoginCookie(context, login);
     return context.json({ owner: login.owner }, 200);
   });
 
   api.post("/session/code", async (context) => {
     const login = await owners.loginWithCode(sentCode(await body(context)));
-    setLoginCookie(context, login);
+    await setLoginCookie(context, login);
     return context.json({ owner: login.owner }, 200);
   });
 
@@ -180,9 +196,11 @@ export function createApi(
   // Every route of the saved libraries, and of the access of an owner, is for a logged-in owner.
   const requireOwner: MiddlewareHandler<Env> = async (context, next) => {
     const token = getCookie(context, COOKIE);
-    const owner = token ? await owners.owner(token) : null;
-    if (!owner) throw new NotLoggedInError("Log in to continue.");
-    context.set("ownerId", owner.id);
+    const login = token ? await owners.login(token) : null;
+    if (!token || !login) throw new NotLoggedInError("Log in to continue.");
+    context.set("ownerId", login.owner.id);
+    context.set("token", token);
+    context.set("fresh", login.fresh);
     await next();
   };
   api.use("/libraries/*", requireOwner);
@@ -190,10 +208,11 @@ export function createApi(
 
   api.get("/owner", async (context) => context.json(await owners.access(context.get("ownerId"))));
 
-  api.post("/owner/passkeys/options", async (context) =>
+  api.post("/owner/passkeys/options", requireFresh, async (context) =>
     context.json(await owners.beginPasskey(context.get("ownerId"))),
   );
 
+  // Only a fresh login gets the challenge that this request answers, so it needs no second check.
   api.post("/owner/passkeys", async (context) => {
     await owners.finishPasskey(context.get("ownerId"), await body(context), sentLabel(context));
     return context.body(null, 204);
@@ -205,14 +224,25 @@ export function createApi(
     return context.body(null, 204);
   });
 
-  api.delete("/owner/passkeys/:id", async (context) => {
-    await owners.removePasskey(context.get("ownerId"), withoutNul(context.req.param("id")));
+  api.delete("/owner/passkeys/:id", requireFresh, async (context) => {
+    await owners.removePasskey(
+      context.get("ownerId"),
+      withoutNul(context.req.param("id")),
+      context.get("token"),
+    );
     return context.body(null, 204);
   });
 
-  api.post("/owner/codes", async (context) =>
-    context.json({ codes: await owners.newCodes(context.get("ownerId")) }),
+  api.post("/owner/codes", requireFresh, async (context) =>
+    context.json({
+      codes: await owners.newCodes(context.get("ownerId"), context.get("token")),
+    }),
   );
+
+  api.delete("/owner/logins", async (context) => {
+    await owners.endOtherLogins(context.get("ownerId"), context.get("token"));
+    return context.body(null, 204);
+  });
 
   // A request with no nickname takes the nickname away.
   api.put("/owner/nickname", async (context) => {

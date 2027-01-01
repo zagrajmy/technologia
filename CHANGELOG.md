@@ -14,12 +14,20 @@ and this project adheres to [Semantic Versioning].
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
+- **End every other login** under **Logged in** ends the logins of an owner in
+  every other browser.
 
 ### Changed
 
 - The save service sends the token of a view link as `viewToken`, not `view`.
   After you upgrade a self-hosted app, reload each tab that was open during the
   upgrade.
+- The save service lets only a login that started in the last ten minutes add
+  a passkey, remove a passkey or make new recovery codes. It answers an older
+  login with status 403, and the app then asks for the passkey and logs in
+  again. A login from before the upgrade counts as an older one.
+- New recovery codes and a removed passkey end every other login of the owner.
+- A browser that logs in again ends the login that it held.
 
 ### Fixed
 

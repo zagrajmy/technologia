@@ -134,7 +134,16 @@ starts the save service on Node, and Vite builds it into `dist-service/`.
   passkey of an owner but the last.
 - The save service gives a challenge for each passkey prompt. A challenge
   works once and for five minutes. A login lasts 30 days and travels in a
-  cookie. The service keeps only the hash of the login token.
+  cookie. The service keeps only the hash of the login token, with the time
+  the login started and the time it ends.
+- A login is fresh for ten minutes after it starts, by passkey or by recovery
+  code. Only a fresh login starts a new passkey, removes a passkey or makes new
+  recovery codes. The service refuses the change from an older login, so a
+  person who holds only a copy of the cookie cannot take the account. The app
+  then shows the passkey prompt, logs in again and makes the change. A browser
+  that logs in again ends the login that it held.
+- An owner can end every login but the one of the browser that asks. New
+  recovery codes and a removed passkey do the same by themselves.
 
 ## Adapters
 

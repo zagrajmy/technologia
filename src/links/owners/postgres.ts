@@ -63,6 +63,8 @@ const SCHEMA = `do $$ begin
   end if;
   alter table passkeys add column if not exists label text not null default '';
   alter table owners add column if not exists nickname text unique;
+  -- A login from before the column has no known start, so every reader takes it for an old one.
+  alter table logins add column if not exists created_at timestamptz not null default 'epoch';
   create table if not exists recovery_codes (
     code_hash text primary key,
     owner_id uuid not null references owners on delete cascade
@@ -100,6 +102,11 @@ const challengeRows = z.array(z.object({ owner_id: z.string().nullable() }));
 const createdRows = z.tuple([z.object({ create_owner: z.boolean() })]);
 const countRows = z.tuple([z.object({ count: z.coerce.number() })]);
 const ownerRows = z.array(z.object({ owner_id: z.string() }));
+const loginRows = z.array(
+  z
+    .object({ owner_id: z.string(), created_at: z.date() })
+    .transform((row) => ({ ownerId: row.owner_id, started: row.created_at })),
+);
 const removalRows = z.tuple([z.object({ removed: z.coerce.number(), held: z.coerce.number() })]);
 const ownerPasskeyRows = z.array(
   z
@@ -266,16 +273,21 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     await this.#sql.query("select replace_codes($1, $2)", [ownerId, JSON.stringify(hashes)]);
   }
 
-  async spendCode(hash: string, tokenHash: string, expires: Date): Promise<Id | null> {
+  async spendCode(
+    hash: string,
+    tokenHash: string,
+    expires: Date,
+    started: Date,
+  ): Promise<Id | null> {
     // One statement, so the code is gone only when the login is saved.
     const { rows } = await this.#sql.query(
       `with spent as
         (delete from recovery_codes where code_hash = $1 returning owner_id),
       login as
-        (insert into logins (token_hash, owner_id, expires_at)
-          select $2, owner_id, $3 from spent)
+        (insert into logins (token_hash, owner_id, expires_at, created_at)
+          select $2, owner_id, $3, $4 from spent)
       select owner_id from spent`,
-      [hash, tokenHash, expires],
+      [hash, tokenHash, expires, started],
     );
     return ownerRows.parse(rows)[0]?.owner_id ?? null;
   }
@@ -318,22 +330,29 @@ export class PostgresOwnerStore implements OwnerStoreProtocol {
     );
   }
 
-  async saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void> {
+  async saveLogin(tokenHash: string, ownerId: Id, expires: Date, started: Date): Promise<void> {
     await this.#sql.query(
-      "insert into logins (token_hash, owner_id, expires_at) values ($1, $2, $3)",
-      [tokenHash, ownerId, expires],
+      "insert into logins (token_hash, owner_id, expires_at, created_at) values ($1, $2, $3, $4)",
+      [tokenHash, ownerId, expires, started],
     );
   }
 
-  async loginOwner(tokenHash: string, now: Date): Promise<Id | null> {
+  async login(tokenHash: string, now: Date): Promise<{ ownerId: Id; started: Date } | null> {
     const { rows } = await this.#sql.query(
-      "select owner_id from logins where token_hash = $1 and expires_at > $2",
+      "select owner_id, created_at from logins where token_hash = $1 and expires_at > $2",
       [tokenHash, now],
     );
-    return ownerRows.parse(rows)[0]?.owner_id ?? null;
+    return loginRows.parse(rows)[0] ?? null;
   }
 
   async deleteLogin(tokenHash: string): Promise<void> {
     await this.#sql.query("delete from logins where token_hash = $1", [tokenHash]);
+  }
+
+  async deleteOtherLogins(ownerId: Id, tokenHash: string): Promise<void> {
+    await this.#sql.query("delete from logins where owner_id = $1 and token_hash <> $2", [
+      ownerId,
+      tokenHash,
+    ]);
   }
 }

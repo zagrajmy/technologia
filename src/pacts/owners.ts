@@ -56,6 +56,13 @@ export interface LoginDTO {
   expires: Date;
 }
 
+/** The login that a token proves. */
+export interface HeldLoginDTO {
+  owner: OwnerDTO;
+  /** The login started a short time ago, so it may change the passkeys and the recovery codes. */
+  fresh: boolean;
+}
+
 /** The login of a new owner, and the recovery codes in readable form. The service keeps only their hashes. */
 export interface NewOwnerDTO extends LoginDTO {
   codes: string[];
@@ -93,6 +100,9 @@ export class NicknameError extends RefusalError {}
 
 /** The request needs a login, and the browser holds none that works. */
 export class NotLoggedInError extends RefusalError {}
+
+/** The request changes the passkeys or the recovery codes, and the login started too long ago for that. */
+export class StaleLoginError extends RefusalError {}
 
 /** The most owners that one network address may create from `since` on. */
 export interface CreationLimitDTO {
@@ -141,17 +151,19 @@ export interface OwnerStoreProtocol {
    * Removes the recovery code, so that it works once, saves a login for its owner, and gives the
    * owner. It does both or neither, so a failure leaves the code usable. Null when no code has the hash.
    */
-  spendCode(hash: string, tokenHash: string, expires: Date): Promise<Id | null>;
+  spendCode(hash: string, tokenHash: string, expires: Date, started: Date): Promise<Id | null>;
   countCodes(ownerId: Id): Promise<number>;
   /** Null while the owner has no nickname. */
   nickname(ownerId: Id): Promise<string | null>;
   /** Gives the owner the nickname, or none with null. False when another owner has it, and then nothing changes. */
   setNickname(ownerId: Id, nickname: string | null): Promise<boolean>;
   saveCounter(credentialId: string, counter: number): Promise<void>;
-  saveLogin(tokenHash: string, ownerId: Id, expires: Date): Promise<void>;
-  /** Null when the login is unknown or ended by `now`. */
-  loginOwner(tokenHash: string, now: Date): Promise<Id | null>;
+  saveLogin(tokenHash: string, ownerId: Id, expires: Date, started: Date): Promise<void>;
+  /** The owner and the start of a login. Null when the login is unknown or ended by `now`. */
+  login(tokenHash: string, now: Date): Promise<{ ownerId: Id; started: Date } | null>;
   deleteLogin(tokenHash: string): Promise<void>;
+  /** Deletes every login of the owner but the one with `tokenHash`. */
+  deleteOtherLogins(ownerId: Id, tokenHash: string): Promise<void>;
 }
 
 /** The passkey checks of the save service. Every method that reads a response raises `PasskeyError` on a bad one. */
@@ -198,6 +210,8 @@ export interface OwnerGatewayProtocol {
   removePasskey(id: string): Promise<void>;
   /** Makes a new set of recovery codes for the logged-in owner. The old set stops working. */
   newCodes(): Promise<string[]>;
+  /** Ends every login of the logged-in owner but the one of this browser. */
+  endOtherLogins(): Promise<void>;
   /**
    * Gives the logged-in owner a nickname, or none with the empty text. Rejects
    * with `NicknameError`.
@@ -228,18 +242,23 @@ export interface OwnerServiceProtocol {
   finishPasskey(ownerId: Id, response: unknown, label: string): Promise<void>;
   /** Gives a passkey of the owner another label, cut as in `finishCreation`. */
   labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void>;
-  /** Removes any passkey of the owner but the last. Raises `LastPasskeyError`. */
-  removePasskey(ownerId: Id, credentialId: string): Promise<void>;
-  /** Makes a new set of recovery codes and cancels the old set. */
-  newCodes(ownerId: Id): Promise<string[]>;
+  /**
+   * Removes any passkey of the owner but the last, and then ends every login of the owner but
+   * the one of `token`. Raises `LastPasskeyError`.
+   */
+  removePasskey(ownerId: Id, credentialId: string, token: string): Promise<void>;
+  /** Makes a new set of recovery codes, cancels the old set, and ends every login of the owner but the one of `token`. */
+  newCodes(ownerId: Id, token: string): Promise<string[]>;
+  /** Ends every login of the owner but the one of `token`. */
+  endOtherLogins(ownerId: Id, token: string): Promise<void>;
   /**
    * Gives the owner a nickname, in small letters and without the spaces
    * around it. The empty text takes the nickname away. Raises `NicknameError`
    * when the nickname breaks the rule of a public name or another owner has it.
    */
   setNickname(ownerId: Id, nickname: string): Promise<void>;
-  /** The owner a login token proves. Null when the login is unknown or ended. */
-  owner(token: string): Promise<OwnerDTO | null>;
+  /** The login a token proves. Null when the login is unknown or ended. */
+  login(token: string): Promise<HeldLoginDTO | null>;
   logout(token: string): Promise<void>;
 }
 
@@ -260,12 +279,18 @@ export interface LoginServiceProtocol {
   recover(code: string): Promise<void>;
   logout(): Promise<void>;
   access(): Promise<OwnerAccessDTO>;
-  /** False when the person cancels. Rejects with `PasskeyError`. */
+  /**
+   * False when the person cancels. Rejects with `PasskeyError`. When the save service refuses
+   * a stale login, this method, `removePasskey` and `newCodes` ask for a passkey, log in again
+   * and try once more. They reject with `StaleLoginError` when the person closes that prompt or
+   * answers it with the passkey of another owner.
+   */
   addPasskey(label: string): Promise<boolean>;
   labelPasskey(id: string, label: string): Promise<void>;
   /** Rejects with `LastPasskeyError`. */
   removePasskey(id: string): Promise<void>;
   newCodes(): Promise<string[]>;
+  endOtherLogins(): Promise<void>;
   /** The empty text takes the nickname away. Rejects with `NicknameError`. */
   setNickname(nickname: string): Promise<void>;
 }

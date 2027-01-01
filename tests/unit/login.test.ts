@@ -4,6 +4,7 @@ import { LoginService } from "../../src/mills/login";
 import {
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   type OwnerAccessDTO,
   type OwnerDTO,
   type OwnerGatewayProtocol,
@@ -30,6 +31,7 @@ async function setupLogin(current: () => Promise<OwnerDTO | null> = async () => 
     labelPasskey: vi.fn<OwnerGatewayProtocol["labelPasskey"]>(async () => {}),
     removePasskey: vi.fn<OwnerGatewayProtocol["removePasskey"]>(async () => {}),
     newCodes: vi.fn<OwnerGatewayProtocol["newCodes"]>(async () => CODES),
+    endOtherLogins: vi.fn<OwnerGatewayProtocol["endOtherLogins"]>(async () => {}),
     setNickname: vi.fn<OwnerGatewayProtocol["setNickname"]>(async () => {}),
   };
   const service = new LoginService(gateway);
@@ -135,6 +137,9 @@ it("asks the save service about the passkeys and the recovery codes of the owner
   await service.removePasskey("passkey-a");
   expect(gateway.removePasskey).toHaveBeenCalledExactlyOnceWith("passkey-a");
   expect(await service.newCodes()).toBe(CODES);
+  await service.endOtherLogins();
+  expect(gateway.endOtherLogins).toHaveBeenCalledOnce();
+  expect(gateway.login).not.toHaveBeenCalled();
   await service.setNickname("Typed");
   expect(gateway.setNickname).toHaveBeenCalledExactlyOnceWith("Typed");
   expect(service.state()).toEqual({ owner: OWNER });
@@ -154,3 +159,71 @@ it("stops telling a listener that left", async () => {
   await service.login();
   expect(listener).toHaveBeenCalledOnce();
 });
+
+const FRESH_CHANGES = [
+  ["addPasskey", "Laptop", true],
+  ["removePasskey", "passkey-a", undefined],
+  ["newCodes", undefined, CODES],
+] as const;
+
+it.each(FRESH_CHANGES)(
+  "logs in again and tries %s once more when the login is stale",
+  async (change, sent, result) => {
+    const { service, gateway, listener } = await setupLogin(async () => OWNER);
+    gateway[change].mockRejectedValueOnce(new StaleLoginError("stale"));
+    expect(await service[change](sent ?? "")).toEqual(result);
+    expect(gateway.login).toHaveBeenCalledOnce();
+    expect(gateway[change]).toHaveBeenCalledTimes(2);
+    expect(service.state()).toEqual({ owner: OWNER });
+    expect(listener).toHaveBeenCalledOnce();
+  },
+);
+
+it("passes on the refusal of a stale login when the person closes the passkey prompt", async () => {
+  const { service, gateway } = await setupLogin(async () => OWNER);
+  gateway.newCodes.mockRejectedValueOnce(new StaleLoginError("stale"));
+  gateway.login.mockResolvedValueOnce(null);
+  await expect(service.newCodes()).rejects.toThrow(new StaleLoginError("stale"));
+  expect(gateway.newCodes).toHaveBeenCalledOnce();
+  expect(service.state()).toEqual({ owner: OWNER });
+});
+
+it("makes no change for another owner whose passkey answers the prompt, and shows that owner", async () => {
+  const { service, gateway } = await setupLogin(async () => OWNER);
+  gateway.removePasskey.mockRejectedValueOnce(new StaleLoginError("stale"));
+  gateway.login.mockResolvedValueOnce({ id: "owner-2" });
+  await expect(service.removePasskey("passkey-a")).rejects.toThrow(
+    new StaleLoginError("This passkey belongs to another owner. That owner is now logged in."),
+  );
+  expect(gateway.removePasskey).toHaveBeenCalledOnce();
+  expect(service.state()).toEqual({ owner: { id: "owner-2" } });
+});
+
+it("logs in again once for one change, and for no other refusal", async () => {
+  const { service, gateway } = await setupLogin(async () => OWNER);
+  gateway.newCodes.mockRejectedValue(new StaleLoginError("stale"));
+  await expect(service.newCodes()).rejects.toThrow(new StaleLoginError("stale"));
+  expect(gateway.login).toHaveBeenCalledOnce();
+  gateway.addPasskey.mockRejectedValueOnce(new PasskeyError("refused"));
+  await expect(service.addPasskey("")).rejects.toThrow(new PasskeyError("refused"));
+  expect(gateway.login).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [
+    "no save service answered",
+    async (): Promise<OwnerDTO | null> => {
+      throw new Error("404");
+    },
+  ],
+  ["nobody is logged in", async (): Promise<OwnerDTO | null> => null],
+] as const)(
+  "shows the owner of the passkey and makes no change when %s",
+  async (_state, current) => {
+    const { service, gateway } = await setupLogin(current);
+    gateway.newCodes.mockRejectedValueOnce(new StaleLoginError("stale"));
+    await expect(service.newCodes()).rejects.toThrow(StaleLoginError);
+    expect(gateway.newCodes).toHaveBeenCalledOnce();
+    expect(service.state()).toEqual({ owner: OWNER });
+  },
+);
