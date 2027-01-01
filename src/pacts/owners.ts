@@ -93,12 +93,6 @@ export type OwnerCreation = "created" | "too-many" | "taken";
 export type PasskeyAddition = "added" | "taken";
 
 /**
- * The network address created as many owners as one address may in an hour, or started as many
- * passkey prompts as one address may in a minute.
- */
-export class TooManyOwnersError extends RefusalError {}
-
-/**
  * The save service refused a passkey response: it is malformed, late, used before, from an unknown
  * passkey, or for a passkey that an owner holds. The app raises it too, when the passkey of another
  * owner answers the prompt of a change.
@@ -212,12 +206,12 @@ export interface OwnerGatewayProtocol {
   current(): Promise<OwnerDTO | null>;
   /**
    * Asks the person for a new passkey and gives it `label`. Null when they
-   * cancel. Rejects with `TooManyOwnersError` or `PasskeyError`.
+   * cancel. Rejects with `TooManyRequestsError` or `PasskeyError`.
    */
   create(label: string): Promise<SignUpDTO | null>;
   /**
    * Asks the person for a passkey they have. Null when they cancel. Rejects with
-   * `TooManyOwnersError` or `PasskeyError`.
+   * `TooManyRequestsError` or `PasskeyError`.
    */
   login(): Promise<OwnerDTO | null>;
   /** Logs in with a recovery code. Rejects with `RecoveryCodeError`. */
@@ -246,13 +240,13 @@ export interface OwnerGatewayProtocol {
 
 /** The owners of the save service. */
 export interface OwnerServiceProtocol {
-  /** The options for a new passkey. Raises `TooManyOwnersError`. */
+  /** The options for a new passkey. Raises `TooManyRequestsError`. */
   beginCreation(address: string): Promise<object>;
   /**
    * Creates the owner with a set of recovery codes and logs them in. The
    * passkey gets `label`, without control characters or the spaces around it, cut to
    * `PASSKEY_LABEL_LETTERS`. Each way to log in ends the login of `held`, the token that the
-   * browser held, as it saves the new one. Raises `TooManyOwnersError` or `PasskeyError`.
+   * browser held, as it saves the new one. Raises `TooManyRequestsError` or `PasskeyError`.
    */
   finishCreation(
     address: string,
@@ -260,7 +254,7 @@ export interface OwnerServiceProtocol {
     label: string,
     held?: string,
   ): Promise<NewOwnerDTO>;
-  /** The options to log in with any passkey of the site. Raises `TooManyOwnersError`. */
+  /** The options to log in with any passkey of the site. Raises `TooManyRequestsError`. */
   beginLogin(address: string): Promise<object>;
   /** Raises `PasskeyError`. */
   finishLogin(response: unknown, held?: string): Promise<LoginDTO>;
@@ -304,10 +298,10 @@ export interface LoginServiceProtocol {
   /**
    * Creates an owner with a new passkey that has `label`, and logs them in.
    * Gives the recovery codes, or null when the person cancels. Rejects with
-   * `TooManyOwnersError` or `PasskeyError`.
+   * `TooManyRequestsError` or `PasskeyError`.
    */
   create(label: string): Promise<string[] | null>;
-  /** Rejects with `TooManyOwnersError` or `PasskeyError`. */
+  /** Rejects with `TooManyRequestsError` or `PasskeyError`. */
   login(): Promise<void>;
   /** Logs in with a recovery code. Rejects with `RecoveryCodeError`. */
   recover(code: string): Promise<void>;
@@ -316,8 +310,9 @@ export interface LoginServiceProtocol {
   /**
    * False when the person cancels. Rejects with `PasskeyError`. When the save service refuses
    * a stale login, this method, `removePasskey` and `newCodes` ask for a passkey, log in again
-   * and try once more. They reject with `StaleLoginError` when the person closes that prompt, and
-   * with `PasskeyError` when the passkey of another owner answers it.
+   * and try once more. They reject with `StaleLoginError` when the person closes that prompt,
+   * with `PasskeyError` when the passkey of another owner answers it, and with
+   * `TooManyRequestsError` when the address started too many passkey prompts.
    */
   addPasskey(label: string): Promise<boolean>;
   labelPasskey(id: string, label: string): Promise<void>;

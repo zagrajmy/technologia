@@ -126,7 +126,7 @@ export interface WorkspaceServiceProtocol {
   closeViewLink(id: Id): Promise<void>;
   /**
    * The saved library of a view link. Null when no link has `token`. Rejects
-   * with `TooManyViewLinkRequestsError`.
+   * with `TooManyRequestsError`.
    */
   loadViewed(token: string): Promise<ViewedCopyDTO | null>;
   /** Opens a new library on this device that holds the content of `copy`. */

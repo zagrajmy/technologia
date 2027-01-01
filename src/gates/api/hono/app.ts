@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 
-import { AddressError } from "../../../pacts/common";
+import { AddressError, TooManyRequestsError } from "../../../pacts/common";
 import { InvalidFileError } from "../../../pacts/library";
 import {
   LastPasskeyError,
@@ -14,7 +14,6 @@ import {
   PasskeyError,
   RecoveryCodeError,
   StaleLoginError,
-  TooManyOwnersError,
   type HeldLoginDTO,
   type LoginDTO,
   type OwnerServiceProtocol,
@@ -23,7 +22,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
 import { clientAddress } from "./address";
@@ -57,8 +55,7 @@ const REFUSALS = [
   [StaleCopyError, 409],
   [SaveLimitError, 413],
   [NicknameError, 422],
-  [TooManyOwnersError, 429],
-  [TooManyViewLinkRequestsError, 429],
+  [TooManyRequestsError, 429],
 ] as const;
 
 /** The route that saves one library. Only it takes a library in its body. */

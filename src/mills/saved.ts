@@ -4,7 +4,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   type ViewedCopyDTO,
   type ListedLibraryDTO,
   type SavedLibraryDTO,
@@ -26,7 +25,10 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
   readonly #files: Pick<FilePortProtocol, "parse">;
   readonly #now: () => Date;
-  readonly #viewLinkRequests = new MinuteCount(VIEW_LINK_REQUESTS_PER_MINUTE);
+  readonly #viewLinkRequests = new MinuteCount(
+    VIEW_LINK_REQUESTS_PER_MINUTE,
+    "Too many requests from your network. Try again in a minute.",
+  );
 
   constructor(
     store: SavedLibraryStoreProtocol,
@@ -103,7 +105,7 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   }
 
   async loadViewed(address: string, token: string): Promise<ViewedCopyDTO | null> {
-    this.#countViewLinkRequest(address);
+    this.#viewLinkRequests.count(address, this.#now());
     const stored = await this.#store.viewed(token);
     return (
       stored && {
@@ -117,15 +119,6 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {
     if (!(await this.#store.setViewToken(ownerId, id, token))) {
       throw new NotSavedError("This library is no longer saved online.");
-    }
-  }
-
-  /** Refuses the address that made more view-link requests than one address may in the minute that runs. */
-  #countViewLinkRequest(address: string): void {
-    if (!this.#viewLinkRequests.allows(address, this.#now())) {
-      throw new TooManyViewLinkRequestsError(
-        "Too many requests from your network. Try again in a minute.",
-      );
     }
   }
 }
