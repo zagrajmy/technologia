@@ -30,7 +30,7 @@ as its export file, not encrypted. Without the service the app shows no login, a
 
 ## Share a library
 
-1. Click **Share** in the sidebar.
+1. Click **Share** in the bar over the canvas.
 2. Click **Make an invite link**.
 3. Click **Copy link** and send the link to the other people.
 

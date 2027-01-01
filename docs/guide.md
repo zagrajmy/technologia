@@ -4,9 +4,11 @@ description: "Use Technologia step by step: add categories and nodes, link prere
 
 # Using the app
 
-The window has three parts. The sidebar on the left holds the library menu,
-the pinned board and the categories. The canvas in the middle shows one
-category. The right bar holds the labels and the details of the selected node.
+The window has four parts. The sidebar on the left holds the library menu, the
+pinned board and the categories. The canvas in the middle shows one category.
+The bar over the canvas names the category and holds **Add**, **Arrange**, the
+search, undo, redo and **Share**. The right bar holds the labels and the details
+of the selected node.
 
 --8<-- "docs/index.md:menus"
 Press Enter to keep the new name, or Escape to keep the old one.
@@ -23,7 +25,8 @@ A category is one canvas. Click a category in the sidebar to open it.
 ## Nodes
 
 - To add a node, double-click an empty place on the canvas. You can also
-  right-click the canvas and choose **New node**.
+  click **Add** in the bar over the canvas, or right-click the canvas, and
+  choose **New node**.
 - To move a node, drag it.
 - To rename a node, double-click its name.
 - To delete a node, right-click it and choose **Delete node**. You can also
@@ -46,7 +49,8 @@ A line says that one node is a prerequisite of another.
 A node may have several prerequisites and may unlock several nodes.
 --8<-- "docs/index.md:loops"
 The app hides a line while one of its nodes is missing. When you share a
-library, a line can arrive before its node. The line shows once the node arrives.
+library, a line can arrive before its node. The line shows once the node
+arrives.
 
 ## References
 
@@ -102,8 +106,9 @@ Put a heading above a tree to name it. Put a note beside a node to state a
 requirement that is not a node, such as "Requires level 5". A text belongs
 to no tree, and it changes no rule.
 
-- To add a text, right-click the canvas and choose **New heading** or **New
-  note**. Then type the text and press Enter. Ctrl+K has the same commands.
+- To add a text, click **Add** in the bar over the canvas, or right-click the
+  canvas, and choose **New heading** or **New note**. Then type the text and
+  press Enter. Ctrl+K has the same commands.
 - To change a text, double-click it, or right-click it and choose **Edit
   text**.
 - To move a text, drag it.
@@ -118,11 +123,11 @@ exported files. The search does not find it.
 
 ## Arrange
 
-**Arrange to fit** moves the nodes of the open category. Each text moves with
-the node nearest to it, so a heading stays above its tree and a note stays
-beside its node. The command appears in the
-top left corner of the canvas when the category has two or more nodes. The
-canvas menu has the same command: **Arrange nodes to fit the view**.
+**Arrange** in the bar over the canvas moves the nodes of the open category.
+Each text moves with the node nearest to it, so a heading stays above its tree
+and a note stays beside its node. The button appears when the category has two
+or more nodes. The canvas menu has the same command: **Arrange nodes to fit the
+view**.
 
 --8<-- "docs/index.md:arrange"
 
@@ -176,9 +181,9 @@ open the category.
 
 ## Search and actions
 
-Press Ctrl+K, or click **Search and actions** in the sidebar. The menu lists
-the actions of the canvas, the selected node or text, the open category and
-the library, and the label highlights.
+Press Ctrl+K, or click **Search and actions** in the bar over the canvas. The
+menu lists the actions of the canvas, the selected node or text, the open
+category and the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of
@@ -188,9 +193,9 @@ the library, and the label highlights.
 
 ## Undo and redo
 
-Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z
-or Ctrl+Y to redo it. The sidebar has **Undo** and **Redo** for a screen with
-no keyboard.
+Press Ctrl+Z to undo your last change to the open library. Press Ctrl+Shift+Z or
+Ctrl+Y to redo it. The bar over the canvas has an undo button and a redo button
+for a screen with no keyboard.
 
 - One action is one step. Changes that follow one another within half a
   second are one step together, so one undo takes back a burst of typing.
@@ -318,9 +323,9 @@ again.
 ### End the logins of another person
 
 A login lasts 30 days in each browser. If another person can have one of your
-logins, click **Logged in**, then **Log out every other browser**. Only the browser
-that you use stays logged in. New recovery codes and a removed passkey also end
-every other login.
+logins, click **Logged in**, then **Log out every other browser**. Only the
+browser that you use stays logged in. New recovery codes and a removed passkey
+also end every other login.
 
 To add a passkey, remove a passkey or make new recovery codes, you need a
 login that started in the last ten minutes. With an older login, the app asks
@@ -355,7 +360,7 @@ nickname, your [named view links](#name-a-view-link) lose their names.
 A view link shows the online copy of a library to everyone who has the link.
 They need no login, and they cannot change the online copy.
 
-1. Open the library and click **Share** in the sidebar.
+1. Open the library and click **Share** in the bar over the canvas.
 2. Under **View link**, click **Save and make a view
    link**. The button saves the library online and turns the link on.
 3. Click **Copy link** and send the link.
@@ -379,8 +384,8 @@ shows no login and no **Share**. A visitor cannot add, change
 or delete a node, a line, a text, a label or a category.
 
 A visitor can move things on that page. They drag a node or a text, and
-**Arrange to fit** arranges a category. **Theme…** in the sidebar changes the
-theme. Only the visitor sees these changes, and the page saves none of them:
+**Arrange** arranges a category. **Theme…** in the bar over the canvas changes
+the theme. Only the visitor sees these changes, and the page saves none of them:
 they end when the visitor leaves or reloads the page.
 
 **Copy to this device** in the sidebar of that page puts a copy of the

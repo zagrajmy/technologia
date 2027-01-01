@@ -890,23 +890,6 @@ input.editing {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--blue) 60%, transparent));
 }
 
-.canvas-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* A touch screen has no double click and no right click. */
-@media (hover: hover) and (not (any-pointer: coarse)) {
-  .touch-only {
-    display: none;
-  }
-}
-
-.canvas-action {
-  background: var(--sheet);
-  box-shadow: var(--shadow);
-}
-
 .board-heading {
   /* React Flow turns pointer events off on a node that cannot be selected or dragged. */
   pointer-events: all;

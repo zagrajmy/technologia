@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning].
 - The interface uses five text sizes, three corner radii and one spacing
   scale. Every action button has the same look, and the buttons that remove
   something are red. Small icons replace the text characters in the menus.
+- A bar over the canvas names the open category and holds **Add**,
+  **Arrange**, **Search and actions**, undo, redo and **Share**. The sidebar
+  keeps the library menu, the login and the categories. **Add** lists what the
+  right-click menu of the canvas adds, so a touch screen can add a reference,
+  a heading and a note. **Arrange** replaces **Arrange to fit**.
 
 ### Fixed
 

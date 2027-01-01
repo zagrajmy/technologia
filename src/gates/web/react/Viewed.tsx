@@ -9,10 +9,11 @@ import {
   type ViewLink,
 } from "../../../pacts/saved";
 import { clearLink } from "./address";
+import { CommandsButton } from "./barControls";
 import { LibraryView } from "./LibraryView";
-import { besideSidebar, useOverlays } from "./overlays";
+import { below, useOverlays } from "./overlays";
 import { useServices } from "./services";
-import { CategoryRow, CommandsButton } from "./Sidebar";
+import { CategoryRow } from "./Sidebar";
 import { ViewedThemePanel } from "./ThemePanel";
 import { Button } from "./ui/button";
 
@@ -156,20 +157,25 @@ function ViewedLibrary({
             {curator !== null && (
               <p className="truncate px-2 text-sm text-muted-foreground">Curated by {curator}</p>
             )}
-            <CommandsButton>Search</CommandsButton>
-            <Button
-              variant="outline"
-              className="justify-start"
-              aria-haspopup="dialog"
-              onClick={() => popover(besideSidebar(), <ViewedThemePanel viewed={viewed} />)}
-            >
-              Theme…
-            </Button>
           </>
         ),
         Row: CategoryRow,
         footer,
       }}
+      bar={
+        <>
+          <CommandsButton>Search</CommandsButton>
+          <Button
+            variant="outline"
+            aria-haspopup="dialog"
+            onClick={(event) =>
+              popover(below(event.currentTarget), <ViewedThemePanel viewed={viewed} />)
+            }
+          >
+            Theme…
+          </Button>
+        </>
+      }
     />
   );
 }

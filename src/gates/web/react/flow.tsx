@@ -15,7 +15,15 @@ import {
   type ReactFlowProps,
 } from "@xyflow/react";
 import { ArrowUpRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, type CSSProperties, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { createPortal } from "react-dom";
 
 import { type Id } from "../../../pacts/common";
 import {
@@ -350,7 +358,8 @@ function useItemMenu({ nodeItems, referenceItems, textItems }: MenuExtras) {
   };
 }
 
-interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, MenuExtras {
+interface CanvasFrameProps<N extends Node>
+  extends Omit<ReactFlowProps<N, LinkEdge>, "children">, MenuExtras {
   ref?: Ref<HTMLElement>;
   /** The nodes shown. The hint appears while there are none. */
   nodes: N[];
@@ -358,13 +367,15 @@ interface CanvasFrameProps<N extends Node> extends ReactFlowProps<N, LinkEdge>, 
   hint: string;
   /** The actions that only this canvas has, for the command menu. */
   commands?: () => MenuGroup[];
+  /** The actions of the canvas, shown in the bar over it. */
+  actions?: ReactNode;
 }
 
-/** What every canvas has: the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
+/** What every canvas has: its actions in the bar over it, the theme, the grid, the zoom controls, the right-click menu of a node, a reference or a text, and the actions of a selected node, reference or text in the command menu. */
 export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
-  const { ref, hint, nodeItems, referenceItems, textItems, commands, children, ...flow } = props;
+  const { ref, hint, nodeItems, referenceItems, textItems, commands, actions, ...flow } = props;
   const { library, service } = useCanvas();
-  const { selectedItem } = useView();
+  const { selectedItem, actionsSlot } = useView();
   const { menu } = useOverlays();
   const itemMenu = useItemMenu({ nodeItems, referenceItems, textItems });
 
@@ -374,29 +385,31 @@ export function CanvasFrame<N extends Node>(props: CanvasFrameProps<N>) {
   });
 
   return (
-    <main className="canvas" ref={ref}>
-      <ReactFlow
-        style={themeStyle(service.palette().colours)}
-        minZoom={0.1}
-        zoomOnDoubleClick={false}
-        onNodeContextMenu={(event, node) => {
-          if (!isItem(node)) return;
-          const group = itemMenu(node.data.item);
-          if (!group) return;
-          event.preventDefault();
-          if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
-        }}
-        {...flow}
-      >
-        {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
-        <Controls showInteractive={false} />
-        {children}
-        {flow.nodes.length === 0 && (
-          <Panel position="top-center" className="coach">
-            {hint}
-          </Panel>
-        )}
-      </ReactFlow>
-    </main>
+    <>
+      {actionsSlot && createPortal(actions, actionsSlot)}
+      <main className="canvas" ref={ref}>
+        <ReactFlow
+          style={themeStyle(service.palette().colours)}
+          minZoom={0.1}
+          zoomOnDoubleClick={false}
+          onNodeContextMenu={(event, node) => {
+            if (!isItem(node)) return;
+            const group = itemMenu(node.data.item);
+            if (!group) return;
+            event.preventDefault();
+            if (group.items.length > 0) menu({ x: event.clientX, y: event.clientY }, group.items);
+          }}
+          {...flow}
+        >
+          {library.theme.grid && <Background variant={BackgroundVariant.Lines} gap={32} />}
+          <Controls showInteractive={false} />
+          {flow.nodes.length === 0 && (
+            <Panel position="top-center" className="coach">
+              {hint}
+            </Panel>
+          )}
+        </ReactFlow>
+      </main>
+    </>
   );
 }

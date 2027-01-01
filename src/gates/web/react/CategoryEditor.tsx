@@ -1,4 +1,5 @@
-import { Panel, type ReactFlowInstance } from "@xyflow/react";
+import { type ReactFlowInstance } from "@xyflow/react";
+import { PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { type Id } from "../../../pacts/common";
@@ -21,8 +22,9 @@ import {
   type LinkEdge,
 } from "./flow";
 import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
-import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
+import { below, useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
+import { Button } from "./ui/button";
 import { useView } from "./view";
 
 /**
@@ -90,14 +92,13 @@ function ArrangeButton({ categoryId, onClick }: { categoryId: Id; onClick: () =>
   const { library } = useCanvas();
   if (Object.keys(library.categories[categoryId]?.nodes ?? {}).length < 2) return null;
   return (
-    <button
-      type="button"
-      className="canvas-action"
+    <Button
+      variant="outline"
       title="Put each node below what it requires, inside the part of the canvas you see"
       onClick={onClick}
     >
-      Arrange to fit
-    </button>
+      Arrange
+    </Button>
   );
 }
 
@@ -176,11 +177,8 @@ export function ViewedCategory({ categoryId }: { categoryId: Id }) {
       onNodeDragStop={(_event, _node, dragged) => {
         for (const item of dragged) moveItem(service, item);
       }}
-    >
-      <Panel position="top-left" className="canvas-actions">
-        <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
-      </Panel>
-    </CanvasFrame>
+      actions={<ArrangeButton categoryId={categoryId} onClick={arrangeToView} />}
+    />
   );
 }
 
@@ -292,12 +290,17 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
     onSelect: () => service.deleteNode(at.categoryId, at.nodeId),
   });
 
-  /** The actions on the canvas itself. Nodes go at `point`. */
-  const canvasActions = (point: Point | null): MenuItem[] => [
+  /** What a person can add to the canvas. Each item goes at `point`. */
+  const addActions = (point: Point | null): MenuItem[] => [
     { label: "New node", onSelect: () => addNodeAt(point) },
     { label: "New reference to another category…", onSelect: () => setReferenceAt(point) },
     { label: "New heading", separated: true, onSelect: () => addTextAt(point, "heading") },
     { label: "New note", onSelect: () => addTextAt(point, "note") },
+  ];
+
+  /** The actions on the canvas itself. */
+  const canvasActions = (point: Point | null): MenuItem[] => [
+    ...addActions(point),
     { label: ARRANGE_LABEL, separated: true, onSelect: arrangeToView },
   ];
 
@@ -323,7 +326,7 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
             : frame.edges
         }
         deleteKeyCode={["Backspace", "Delete"]}
-        hint="Double-click or right-click the canvas to add a node. On a touch screen, use Add a node. A node on its own starts a new tree."
+        hint="Double-click the canvas to add a node, or use Add in the bar. A node on its own starts a new tree."
         nodeItems={(at, node) => [
           {
             label: "Require a node of another category…",
@@ -402,18 +405,19 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
           for (const { data } of deleted)
             if (data) service.disconnect(data.categoryId, data.edgeId);
         }}
-      >
-        <Panel position="top-left" className="canvas-actions">
-          <button
-            type="button"
-            className="canvas-action touch-only"
-            onClick={() => addNodeAt(centre())}
-          >
-            Add a node
-          </button>
-          <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
-        </Panel>
-      </CanvasFrame>
+        actions={
+          <>
+            <Button
+              aria-haspopup="menu"
+              onClick={(event) => menu(below(event.currentTarget), addActions(centre()))}
+            >
+              <PlusIcon aria-hidden="true" />
+              Add
+            </Button>
+            <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
+          </>
+        }
+      />
       {referenceAt && (
         <ReferencePicker
           categoryId={categoryId}
