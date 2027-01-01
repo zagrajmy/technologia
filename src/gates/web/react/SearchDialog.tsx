@@ -1,8 +1,8 @@
-import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LibraryDTO, MatchDTO, NodeHitDTO } from "../../../pacts/library";
 
+import { CheckMark } from "./CheckMark";
 import { useModalDialog } from "./overlays";
 
 export interface Row {
@@ -167,9 +167,7 @@ export function SearchDialog({
                   className={row.danger ? "command danger" : "command"}
                   onClick={() => run(row)}
                 >
-                  <span className="check" aria-hidden="true">
-                    {row.checked && <CheckIcon className="size-4" />}
-                  </span>
+                  <CheckMark checked={row.checked} />
                   <span className="command-text">{row.text}</span>
                   {row.detail && <span className="command-detail">{row.detail}</span>}
                 </button>
