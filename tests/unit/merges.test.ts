@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO, LibraryDTO } from "../../src/pacts/library";
 
-import { detachReferences, settleMerges, withMerges } from "../../src/mills/nodes";
+import { detachReferences, highlights, settleMerges, withMerges } from "../../src/mills/nodes";
 import {
   referenceRepairs,
   referencesToLostOriginals,
@@ -89,6 +89,48 @@ describe("withMerges", () => {
     });
     expect(line.categories.c1?.nodes.a).toEqual(reference("c2", "b"));
     expect(withMerges(line)).toBe(view);
+  });
+
+  it("walks a chain of thousands of references once", { timeout: 1000 }, () => {
+    const length = 4000;
+    const steps = Array.from({ length }, (_, i) => [
+      `c${i}`,
+      category({ r: reference(`c${i + 1}`, i + 1 < length ? "r" : "end") }),
+    ]);
+    const view = withMerges(
+      library({
+        categories: { ...Object.fromEntries(steps), [`c${length}`]: category({ end: node() }) },
+      }),
+    );
+
+    const end = { categoryId: `c${length}`, nodeId: "end" };
+    for (const at of ["c0", "c1999", "c3999"]) {
+      expect(view.categories[at]?.nodes.r).toMatchObject({ ref: end });
+    }
+  });
+
+  it("highlights a label over a long chain to a lost original", { timeout: 1000 }, () => {
+    const length = 4000;
+    const ids = ["c0", "c1"];
+    const categories = Object.fromEntries(
+      ids.map((id, side) => [
+        id,
+        category(
+          Object.fromEntries(
+            Array.from({ length: length / 2 }, (_, half) => {
+              const i = half * 2 + side;
+              return [`r${i}`, reference(`c${(i + 1) % 2}`, `r${i + 1}`)];
+            }),
+          ),
+        ),
+      ]),
+    );
+
+    const { nodes } = highlights(withMerges(library({ categories })), "c0", "l1", null);
+
+    expect(Object.values(nodes)).toEqual(
+      Array.from({ length: length / 2 }, () => ({ step: "dim", relation: null })),
+    );
   });
 
   it("adds none that the original holds or a merge took, and keeps the repeats of one node", () => {
