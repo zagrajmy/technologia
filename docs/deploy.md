@@ -23,8 +23,14 @@ only, and also works on a machine with IPv6 turned off.
 The signaling server limits each connection: 64 KiB for a message, 32 rooms at
 a time and 300 messages in a minute. Sharing stays far below these limits. The
 server closes a connection that goes above one of them, or that sends a
-message it cannot read. It does not limit the number of connections, so limit
-them in the proxy if you need to.
+message it cannot read.
+
+The signaling server also limits each network address: 200 open connections,
+and 400 new connections in a minute. A browser tab holds one connection. The
+server answers a connection above a limit with status 429, and the tab tries
+again by itself. Behind a proxy the server sees the address of the proxy, so
+set `PROXY_HOPS`. The table of settings below describes it. If the number is
+too low, all users share the two limits.
 
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
@@ -75,10 +81,11 @@ docker run -p 8080:8080 \
 ```
 
 The service makes its tables in the database when it starts. The image sets
-`PROXY_HOPS` to 2, for Caddy and one proxy in front of it. Change it if more
-proxies stand in front of the image. Each proxy must trust the one before it,
-or it drops the forwarded address, and then all browsers share one sign-up
-limit.
+`PROXY_HOPS` to 2, for Caddy and one proxy in front of it. The signaling
+server reads the same setting. Change it if more proxies stand in front of
+the image. Each proxy must trust the one before it, or it drops the forwarded
+address, and then all browsers share the limits of the save service and the
+connection limits of the signaling server.
 
 Caddy sends four security headers with every answer. They forbid a frame on
 another site, keep the browser on HTTPS, forbid a guessed content type, and

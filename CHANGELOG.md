@@ -81,6 +81,11 @@ and this project adheres to [Semantic Versioning].
   64 KiB, more than 300 messages in a minute, or that joins more than 32
   rooms at a time. If you host the app yourself, rebuild your image from the
   new version to get the fix.
+- The signaling server set no limit on the number of connections, so one
+  person could open enough of them to stop sharing for everyone. It now lets
+  one network address hold 200 open connections and open 400 in a minute, and
+  answers the next one with status 429. If a proxy stands before your
+  signaling server, set `PROXY_HOPS`, or all users share the limits.
 - The signaling server and the save service listened on every network
   interface, so other machines on the network reached them. They now listen
   on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the
