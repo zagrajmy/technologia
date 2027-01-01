@@ -20,6 +20,12 @@ set `HOST` to the address of the interface to listen on. `HOST=::` means every
 interface over IPv4 and IPv6. `HOST=0.0.0.0` means every interface over IPv4
 only, and also works on a machine with IPv6 turned off.
 
+The signaling server limits each connection: 64 KiB for a message, 32 rooms at
+a time and 300 messages in a minute. Sharing stays far below these limits. The
+server closes a connection that goes above one of them, or that sends a
+message it cannot read. It does not limit the number of connections, so limit
+them in the proxy if you need to.
+
 The app uses public STUN servers and no TURN server. Two people who are both
 behind strict firewalls may fail to connect.
 

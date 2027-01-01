@@ -1,7 +1,151 @@
 diff --git a/bin/server.js b/bin/server.js
 --- a/bin/server.js
 +++ b/bin/server.js
-@@ -134,6 +134,7 @@
+@@ -12,7 +12,14 @@
+ const pingTimeout = 30000
+ 
+ const port = process.env.PORT || 4444
+-const wss = new WebSocketServer({ noServer: true })
++// Two browsers that share a library send messages below 1 KB, each in one
++// room, and about 15 messages a minute together.
++const maxMessageBytes = 64 * 1024
++const maxTopics = 32
++const maxMessagesPerMinute = 300
++const refused = 1008
++
++const wss = new WebSocketServer({ noServer: true, maxPayload: maxMessageBytes })
+ 
+ const server = http.createServer((request, response) => {
+   response.writeHead(200, { 'Content-Type': 'text/plain' })
+@@ -49,7 +56,6 @@
+    * @type {Set<string>}
+    */
+   const subscribedTopics = new Set()
+-  let closed = false
+   // Check if connection is still alive
+   let pongReceived = true
+   const pingInterval = setInterval(() => {
+@@ -68,42 +74,91 @@
+   conn.on('pong', () => {
+     pongReceived = true
+   })
+-  conn.on('close', () => {
+-    subscribedTopics.forEach(topicName => {
+-      const subs = topics.get(topicName) || new Set()
++  // ws reports a message above maxPayload here, then closes the connection.
++  // With no listener the report stops the server.
++  conn.on('error', () => {})
++  let minuteStart = Date.now()
++  let messages = 0
++  /** @param {string} topicName */
++  const leave = topicName => {
++    const subs = topics.get(topicName)
++    if (subs) {
+       subs.delete(conn)
+       if (subs.size === 0) {
+         topics.delete(topicName)
+       }
+-    })
+-    subscribedTopics.clear()
+-    closed = true
++    }
++    // A room that the connection left does not count toward maxTopics.
++    subscribedTopics.delete(topicName)
++  }
++  conn.on('close', () => {
++    subscribedTopics.forEach(leave)
+   })
+   conn.on('message', /** @param {object} message */ message => {
++    // ws still delivers messages while it closes a connection.
++    if (conn.readyState !== wsReadyStateOpen) {
++      return
++    }
++    const now = Date.now()
++    if (now - minuteStart >= 60000) {
++      minuteStart = now
++      messages = 0
++    }
++    messages += 1
++    if (messages > maxMessagesPerMinute) {
++      conn.close(refused)
++      return
++    }
++    // A fault of the server must close one connection, not stop the server.
++    try {
++      onmessage(message)
++    } catch (e) {
++      console.error(e)
++      conn.close(refused)
++    }
++  })
++  /** @param {object} message */
++  const onmessage = message => {
+     if (typeof message === 'string' || message instanceof Buffer) {
+-      message = JSON.parse(message)
++      try {
++        message = JSON.parse(message)
++      } catch (e) {
++        conn.close(refused)
++        return
++      }
+     }
+-    if (message && message.type && !closed) {
++    if (message && message.type) {
+       switch (message.type) {
+-        case 'subscribe':
+-          /** @type {Array<string>} */ (message.topics || []).forEach(topicName => {
+-            if (typeof topicName === 'string') {
++        case 'subscribe': {
++          const names = message.topics || []
++          if (!Array.isArray(names)) {
++            conn.close(refused)
++            return
++          }
++          for (const topicName of /** @type {Array<string>} */ (names)) {
++            if (typeof topicName === 'string' && !subscribedTopics.has(topicName)) {
++              if (subscribedTopics.size >= maxTopics) {
++                conn.close(refused)
++                return
++              }
+               // add conn to topic
+               const topic = map.setIfUndefined(topics, topicName, () => new Set())
+               topic.add(conn)
+               // add topic to conn
+               subscribedTopics.add(topicName)
+             }
+-          })
++          }
+           break
+-        case 'unsubscribe':
+-          /** @type {Array<string>} */ (message.topics || []).forEach(topicName => {
+-            const subs = topics.get(topicName)
+-            if (subs) {
+-              subs.delete(conn)
+-            }
+-          })
++        }
++        case 'unsubscribe': {
++          const names = message.topics || []
++          if (!Array.isArray(names)) {
++            conn.close(refused)
++            return
++          }
++          names.forEach(leave)
+           break
++        }
+         case 'publish':
+           if (message.topic) {
+             const receivers = topics.get(message.topic)
+@@ -119,7 +174,7 @@
+           send(conn, { type: 'pong' })
+       }
+     }
+-  })
++  }
+ }
+ wss.on('connection', onconnection)
+ 
+@@ -134,6 +189,7 @@
    wss.handleUpgrade(request, socket, head, handleAuth)
  })
  
