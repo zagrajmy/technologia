@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning].
 - A merge of two duplicates repeated a paragraph that both descriptions held,
   and the same merges gave another description when two people made them at
   the same time. The original now gains only the paragraphs that it does not
-  hold yet, each one once. Descriptions from earlier merges stay as they are.
+  hold yet. Descriptions from earlier merges stay as they are.
 - A long chain of references that goes back and forth between two categories
   took seconds to import, and the app removed a link into a reference of the
   chain that became a node again. The import now takes a moment, and the link

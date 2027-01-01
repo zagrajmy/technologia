@@ -255,7 +255,7 @@ describe("withMerges", () => {
     expect(withMerges(line)).toBe(view);
   });
 
-  it("adds each paragraph once, and none that the original holds or a merge took", () => {
+  it("adds each paragraph that neither the original holds nor a merge took", () => {
     const view = withMerges(
       library({
         categories: {
@@ -271,7 +271,7 @@ describe("withMerges", () => {
       }),
     );
     expect(shownAt(view)).toMatchObject({
-      description: "Held\n\nOne\n\nTwo",
+      description: "Held\n\nOne\n\nOne\n\nTwo",
       labels: labelled(["l1"]),
     });
   });

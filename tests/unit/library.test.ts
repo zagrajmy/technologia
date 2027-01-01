@@ -317,6 +317,12 @@ describe("LibraryService", () => {
       "Shared.",
       [],
     ],
+    [
+      "a paragraph each time the duplicate repeats it",
+      "",
+      "Level 1\n\nCosts 2 points.\n\nLevel 2\n\nCosts 2 points.",
+      ["Level 1\n\nCosts 2 points.\n\nLevel 2\n\nCosts 2 points."],
+    ],
   ])("writes %s", (_case, original, duplicate, written) => {
     const { store, writer } = fakeStore(
       library({
