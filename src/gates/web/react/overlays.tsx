@@ -1,5 +1,4 @@
 import { bindPersistentLayer } from "@ui-sdk/core";
-import { CheckIcon } from "lucide-react";
 import {
   Fragment,
   createContext,
@@ -14,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 
+import { CheckMark } from "./CheckMark";
 import { Button } from "./ui/button";
 
 export interface MenuItem {
@@ -207,8 +207,9 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
               type="button"
               className="toast-action"
               onClick={() => {
-                toast.action?.onSelect();
+                // Closed first, so a message that the action shows stays.
                 setToast(null);
+                toast.action?.onSelect();
               }}
             >
               {toast.action.label}
@@ -289,36 +290,48 @@ function stepThroughMenu(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 function MenuList({ items, onDone }: { items: MenuItem[]; onDone: () => void }) {
+  // A heading starts a group, which runs to the next heading.
+  const groups: { first: MenuItem; items: MenuItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && item.heading === undefined) last.items.push(item);
+    else groups.push({ first: item, items: [item] });
+  }
+
+  const button = (item: MenuItem) => (
+    <button
+      key={item.id ?? item.label}
+      type="button"
+      role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-checked={item.checked}
+      aria-disabled={item.disabled || undefined}
+      className={[item.danger && "danger", item.separated && "separated"].filter(Boolean).join(" ")}
+      onClick={() => {
+        if (item.disabled) return;
+        onDone();
+        item.onSelect();
+      }}
+    >
+      <CheckMark checked={item.checked} />
+      {item.label}
+    </button>
+  );
+
   return (
     <div className="menu" role="menu" tabIndex={-1} onKeyDown={stepThroughMenu}>
-      {items.map((item) => (
-        <Fragment key={item.id ?? item.label}>
-          {item.heading !== undefined && (
-            <p className="menu-title" role="presentation">
-              {item.heading}
+      {groups.map((group) => {
+        const { heading, id, label } = group.first;
+        const key = id ?? label;
+        if (heading === undefined) return <Fragment key={key}>{group.items.map(button)}</Fragment>;
+        return (
+          <fieldset key={key} className="menu-group" aria-label={heading}>
+            <p className="menu-title" aria-hidden="true">
+              {heading}
             </p>
-          )}
-          <button
-            type="button"
-            role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-            aria-checked={item.checked}
-            aria-disabled={item.disabled || undefined}
-            className={[item.danger && "danger", item.separated && "separated"]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={() => {
-              if (item.disabled) return;
-              onDone();
-              item.onSelect();
-            }}
-          >
-            <span className="check" aria-hidden="true">
-              {item.checked && <CheckIcon className="size-4" />}
-            </span>
-            {item.label}
-          </button>
-        </Fragment>
-      ))}
+            {group.items.map(button)}
+          </fieldset>
+        );
+      })}
     </div>
   );
 }
