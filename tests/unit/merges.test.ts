@@ -7,6 +7,7 @@ import {
   referenceRepairs,
   replaceWithOriginals,
   settleMerges,
+  syncRepair,
   withMerges,
   withRestored,
 } from "../../src/mills/nodes";
@@ -531,6 +532,177 @@ describe("replaceWithOriginals", () => {
     const w = runReplace({ c1, c2: category({}) }, [["c1", "r", "o"]]);
     expect(w.put.mock.calls).toEqual([
       [["categories", "c1", "edges", "o>late"], { source: "o", target: "late" }],
+    ]);
+  });
+});
+
+const runRepair = (categories: Record<string, CategoryDTO>) => {
+  const w = fakeWriter();
+  syncRepair(categories)?.(w);
+  return w;
+};
+
+describe("syncRepair", () => {
+  it("removes a loop that two peers close at the same moment", () => {
+    const looped = category({ a: node(), b: node() }, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    const w = runRepair({ c1: looped });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "edges", "b>a"]]]);
+  });
+
+  it("removes a link that ends on a reference after a merge on another peer", () => {
+    const merged = category(
+      { skill: node(), spell: node(), copy: reference("c1", "skill"), other: node() },
+      [
+        ["spell", "copy"],
+        ["copy", "other"],
+        ["skill", "other"],
+      ],
+    );
+    const w = runRepair({ c2: merged });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c2", "edges", "spell>copy"]]]);
+  });
+
+  it("keeps a link out of a reference when a link into it goes", () => {
+    const both = category({ a: node(), r: reference("c2", "o") }, [
+      ["a", "r"],
+      ["r", "a"],
+    ]);
+    const w = runRepair({ c1: both });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "edges", "a>r"]]]);
+  });
+
+  it("keeps a link into a reference that a ring turns back into a node", () => {
+    const w = runRepair({
+      c1: category({ a: reference("c2", "b"), c: node() }, [["c", "a"]]),
+      c2: category({ b: reference("c1", "a") }),
+    });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
+  it("turns the least reference of a ring back into a node", () => {
+    const w = runRepair({
+      c1: category({ a: reference("c2", "b"), self: node() }),
+      c2: category({ b: reference("c1", "a"), tail: reference("c1", "a") }),
+    });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
+  it("gives no repair for a chain of references that does not close", () => {
+    const chain = {
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c3", "c") }),
+      c3: category({ c: node() }),
+    };
+    expect(syncRepair(chain)).toBeNull();
+  });
+
+  it("turns the last reference of a chain that leads back to its own category into a node", () => {
+    // "x>b" ends on a reference that becomes a node again, so it stays.
+    const w = runRepair({
+      c1: category({ a: reference("c2", "b"), d: node() }),
+      c2: category({ b: reference("c1", "d"), x: node() }, [["x", "b"]]),
+    });
+    expect(w.remove.mock.calls).toEqual([[["categories", "c2", "nodes", "b", "ref"]]]);
+    expect(w.put).not.toHaveBeenCalled();
+  });
+
+  it("keeps a link into each reference of a chain that becomes a node again", () => {
+    const w = runRepair({
+      c1: category({ a: reference("c2", "b"), c: reference("c2", "d") }),
+      c2: category({ b: reference("c1", "c"), d: node(), x: node() }, [["x", "b"]]),
+    });
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "c", "ref"]],
+      [["categories", "c2", "nodes", "b", "ref"]],
+    ]);
+  });
+
+  it("makes a node of a reference that named a replaced reference", () => {
+    const w = fakeWriter();
+    const calls: string[] = [];
+    w.put.mockImplementation((...[path]) => void calls.push(`put ${path.join("/")}`));
+    w.remove.mockImplementation((path) => void calls.push(`remove ${path.join("/")}`));
+    syncRepair({
+      c1: category({ a: reference("c2", "b"), c: reference("c1", "d"), d: node() }),
+      c2: category({ b: reference("c1", "c") }),
+    })?.(w);
+    // `b` stops being a reference, so no write gives it the original of `c` to name.
+    expect(calls).toEqual(["remove categories/c2/nodes/b/ref", "remove categories/c1/nodes/c"]);
+  });
+
+  it("puts the original in the place of a reference that names a node of its own category", () => {
+    const w = runRepair({
+      c1: category({ a: reference("c1", "d"), d: node(), e: node(), f: node() }, [
+        ["a", "e"],
+        ["a", "d"],
+        ["e", "f"],
+      ]),
+    });
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a"]],
+      [["categories", "c1", "edges", "a>e"]],
+      [["categories", "c1", "edges", "a>d"]],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "d>e"], { source: "d", target: "e" }],
+    ]);
+  });
+
+  it("moves a link of a displaced reference against the links that the cleanup keeps", () => {
+    // "x>r" ends on a reference and goes, so "o>x" closes no loop.
+    const w = runRepair({
+      c1: category({ r: reference("c1", "o"), o: node(), x: node() }, [
+        ["r", "x"],
+        ["x", "r"],
+      ]),
+    });
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "o>x"], { source: "o", target: "x" }],
+    ]);
+  });
+
+  it("moves a link of a displaced reference against the links that are left when a loop goes", () => {
+    // "c>a" closes a loop and goes, so "a>c" closes no loop.
+    const w = runRepair({
+      c1: category({ a: node(), b: node(), c: node(), r: reference("c1", "a") }, [
+        ["a", "b"],
+        ["b", "c"],
+        ["c", "a"],
+        ["r", "c"],
+      ]),
+    });
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "edges", "c>a"]],
+      [["categories", "c1", "nodes", "r"]],
+      [["categories", "c1", "edges", "r>c"]],
+    ]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "edges", "a>c"], { source: "a", target: "c" }],
+    ]);
+  });
+
+  it("gives no repair for the links that only loop through a missing node", () => {
+    // "x" is missing. With it, "a>x" and "x>b" would close a loop with "b>a".
+    const through = category({ a: node(), b: node() }, [
+      ["a", "x"],
+      ["x", "b"],
+      ["b", "a"],
+    ]);
+    expect(syncRepair({ c1: through })).toBeNull();
+  });
+
+  it("removes a link into a reference that shares its id with a node that a ring gives back", () => {
+    const w = runRepair({
+      c1: category({ a: reference("c2", "b") }),
+      c2: category({ b: reference("c1", "a"), plain: node() }),
+      c3: category({ a: reference("c2", "plain"), x: node() }, [["x", "a"]]),
+    });
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c3", "edges", "x>a"]],
+      [["categories", "c1", "nodes", "a", "ref"]],
     ]);
   });
 });
