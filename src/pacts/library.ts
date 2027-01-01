@@ -45,7 +45,10 @@ export type ContentDTO = Pick<NodeDTO, "description" | "labels">;
 
 /** What a merged node holds in the store under its reference. No file holds it. */
 export interface MergedDTO extends ContentDTO {
-  /** What the merge copied to the original. Without it, the view adds nothing for this node. */
+  /**
+   * What the original has from this node: what the merge copied, or all that the node held when a
+   * reference was written over it. Without it, the view adds nothing for this node.
+   */
   carried?: ContentDTO;
 }
 
@@ -321,7 +324,10 @@ export type StorePath =
   | readonly ["texts", Id];
 
 export interface StoreWriterProtocol {
-  /** Sets the value at the path. Does nothing when a parent on the path is gone. */
+  /**
+   * Sets the value at the path. Does nothing when a parent on the path is gone.
+   * A reference written over a node leaves what that node holds under it, marked as carried.
+   */
   put(...write: StoreWrite): void;
   remove(path: StorePath): void;
 }

@@ -451,6 +451,48 @@ it("keeps the data of a node under its reference and shows it again when the ref
   store.close();
 });
 
+it("holds nothing under a reference that is written over a reference", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  const category = { name: "", pinned: false, nodes: { b: reference }, edges: {} };
+  store.batch((w) => w.put(["categories", "c2"], category));
+  store.batch((w) => w.put(["categories", "c2"], category));
+  expect(store.read().merged).toEqual({});
+  store.close();
+});
+
+it("keeps the data of a node when a reference is written over it", () => {
+  const store = stores.open(crypto.randomUUID());
+  const original = { categoryId: "c1", nodeId: "a" };
+  const full = { ...node, description: "d", labels: { l: true as const } };
+  const carried = { description: "c", labels: {} };
+  const reference = { x: 3, y: 4, ref: original };
+  const written = { name: "", pinned: false, nodes: { b: reference, ref: node }, edges: {} };
+  store.batch((w) => {
+    w.put(["categories", "c2"], { ...written, nodes: { b: full, gone: node, ref: node } });
+    w.put(["categories", "c2", "nodes", "b", "ref"], original);
+    w.put(["categories", "c2", "nodes", "b", "carried"], carried);
+  });
+
+  store.batch((w) => w.put(["categories", "c2"], written));
+  // A node that the written category does not hold goes, also beside a node with the id `ref`.
+  expect(store.read().categories.c2?.nodes).toEqual({ b: reference, ref: node });
+  expect(store.read().merged).toEqual({
+    c2: {
+      b: {
+        description: "d",
+        labels: { l: true },
+        carried: { description: "d", labels: { l: true } },
+      },
+    },
+  });
+
+  store.batch((w) => w.put(["categories", "c2", "nodes", "b"], reference));
+  store.batch((w) => w.remove(["categories", "c2", "nodes", "b", "ref"]));
+  expect(store.read().categories.c2?.nodes.b).toEqual({ ...full, x: 3, y: 4 });
+  store.close();
+});
+
 it("keeps a theme, takes a replaced colour back, and reads a broken theme as the look of today", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => {
