@@ -4,11 +4,13 @@ import {
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
+  StaleLoginError,
   TooManyOwnersError,
+  type HeldLoginDTO,
   type LoginDTO,
+  type LoginRecordDTO,
   type NewOwnerDTO,
   type OwnerAccessDTO,
-  type OwnerDTO,
   type OwnerStoreProtocol,
   type PasskeyPortProtocol,
   type PasskeyPromptDTO,
@@ -16,6 +18,7 @@ import {
 } from "../pacts/owners";
 import {
   CHALLENGE_MINUTES,
+  FRESH_LOGIN_MINUTES,
   LOGIN_DAYS,
   OWNER_CREATIONS_PER_HOUR,
   PASSKEY_LABEL,
@@ -34,6 +37,9 @@ const DAY = 24 * HOUR;
 
 const TOO_MANY_OWNERS = "Too many people signed up from this network. Try again in an hour.";
 const PASSKEY_TAKEN = "This passkey is in use already. Make a new one.";
+
+const STALE_LOGIN =
+  "Log in again to change your passkeys or your recovery codes. If you have no passkey, log out, then log in with a recovery code.";
 
 const NICKNAME_PROBLEMS: Record<PublicNameProblem, string> = {
   shape: `A nickname has ${PUBLIC_NAME_MIN_LETTERS} to ${PUBLIC_NAME_MAX_LETTERS} characters: the letters a to z, digits and hyphens. It starts and ends with a letter or a digit.`,
@@ -75,6 +81,11 @@ const keptLabel = (label: string): string =>
     .trim()
     .slice(0, PASSKEY_LABEL_LETTERS);
 
+/** A person who holds only a copy of the cookie must not take the account from its owner. */
+function requireFresh(login: HeldLoginDTO): void {
+  if (!login.fresh) throw new StaleLoginError(STALE_LOGIN);
+}
+
 const passkeyLabel = (now: Date): string => `${PASSKEY_LABEL} ${now.toISOString().slice(0, 10)}`;
 
 export class OwnerService implements OwnerServiceProtocol {
@@ -105,7 +116,12 @@ export class OwnerService implements OwnerServiceProtocol {
     return this.#prompt(prompt, ownerId, now);
   }
 
-  async finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO> {
+  async finishCreation(
+    address: string,
+    response: unknown,
+    label: string,
+    held?: string,
+  ): Promise<NewOwnerDTO> {
     const now = this.#now();
     const { challenge } = this.#passkeys.claim(response);
     const pending = await this.#store.takeChallenge(challenge, now);
@@ -121,7 +137,7 @@ export class OwnerService implements OwnerServiceProtocol {
     );
     if (created === "too-many") throw new TooManyOwnersError(TOO_MANY_OWNERS);
     if (created === "taken") throw new PasskeyError(PASSKEY_TAKEN);
-    return { ...(await this.#login(pending.ownerId, now)), codes };
+    return { ...(await this.#login(pending.ownerId, now, held)), codes };
   }
 
   async beginLogin(): Promise<object> {
@@ -130,7 +146,7 @@ export class OwnerService implements OwnerServiceProtocol {
     return this.#prompt(await this.#passkeys.loginPrompt(), null, now);
   }
 
-  async finishLogin(response: unknown): Promise<LoginDTO> {
+  async finishLogin(response: unknown, held?: string): Promise<LoginDTO> {
     const now = this.#now();
     const { challenge, credentialId } = this.#passkeys.claim(response);
     if (!(await this.#store.takeChallenge(challenge, now))) {
@@ -140,20 +156,21 @@ export class OwnerService implements OwnerServiceProtocol {
     if (!passkey) throw new PasskeyError("Nobody signed up with this passkey. Sign up first.");
     const counter = await this.#passkeys.verifyLogin(response, challenge, passkey);
     await this.#store.saveCounter(credentialId, counter);
-    return this.#login(passkey.ownerId, now);
+    return this.#login(passkey.ownerId, now, held);
   }
 
-  async loginWithCode(code: string): Promise<LoginDTO> {
-    const session = await this.#session(this.#now());
+  async loginWithCode(code: string, held?: string): Promise<LoginDTO> {
+    const now = this.#now();
+    const session = await this.#session(now);
     const ownerId = await this.#store.spendCode(
       await hash(typedCode(code)),
-      session.tokenHash,
-      session.expires,
+      session.record,
+      held ? await hash(held) : null,
     );
     if (ownerId === null) {
       throw new RecoveryCodeError("No recovery code that still works matches this text.");
     }
-    return { owner: { id: ownerId }, token: session.token, expires: session.expires };
+    return { owner: { id: ownerId }, token: session.token, expires: session.record.expires };
   }
 
   async access(ownerId: Id): Promise<OwnerAccessDTO> {
@@ -165,7 +182,9 @@ export class OwnerService implements OwnerServiceProtocol {
     return { passkeys, codes, nickname };
   }
 
-  async beginPasskey(ownerId: Id): Promise<object> {
+  async beginPasskey(login: HeldLoginDTO): Promise<object> {
+    requireFresh(login);
+    const ownerId = login.owner.id;
     const now = this.#now();
     const held = (await this.#store.passkeys(ownerId)).map((passkey) => passkey.id);
     const prompt = await this.#passkeys.creationPrompt(ownerId, passkeyLabel(now), held);
@@ -192,19 +211,28 @@ export class OwnerService implements OwnerServiceProtocol {
     await this.#store.labelPasskey(ownerId, credentialId, keptLabel(label));
   }
 
-  async removePasskey(ownerId: Id, credentialId: string): Promise<void> {
+  async removePasskey(login: HeldLoginDTO, credentialId: string): Promise<void> {
+    requireFresh(login);
+    // The person who held the passkey can hold a login that it started, so that login ends with it.
     // `absent`: another tab removed it already, or it belongs to another owner.
-    if ((await this.#store.deletePasskey(ownerId, credentialId)) === "last") {
+    const removal = await this.#store.deletePasskey(login.owner.id, credentialId, login.tokenHash);
+    if (removal === "last") {
       throw new LastPasskeyError(
         "This is your only passkey. Add another one, then remove this one.",
       );
     }
   }
 
-  async newCodes(ownerId: Id): Promise<string[]> {
+  async newCodes(login: HeldLoginDTO): Promise<string[]> {
+    requireFresh(login);
     const { codes, hashes } = await freshCodes();
-    await this.#store.replaceCodes(ownerId, hashes);
+    // The person who held an old code can hold a login that it started.
+    await this.#store.replaceCodes(login.owner.id, hashes, login.tokenHash);
     return codes;
+  }
+
+  async endOtherLogins(login: HeldLoginDTO): Promise<void> {
+    await this.#store.deleteOtherLogins(login.owner.id, login.tokenHash);
   }
 
   async setNickname(ownerId: Id, nickname: string): Promise<void> {
@@ -216,9 +244,13 @@ export class OwnerService implements OwnerServiceProtocol {
     }
   }
 
-  async owner(token: string): Promise<OwnerDTO | null> {
-    const id = await this.#store.loginOwner(await hash(token), this.#now());
-    return id === null ? null : { id };
+  async heldLogin(token: string): Promise<HeldLoginDTO | null> {
+    const now = this.#now();
+    const tokenHash = await hash(token);
+    const login = await this.#store.heldLogin(tokenHash, now);
+    if (!login) return null;
+    const fresh = now.getTime() - login.started.getTime() <= FRESH_LOGIN_MINUTES * MINUTE;
+    return { owner: { id: login.ownerId }, tokenHash, fresh };
   }
 
   async logout(token: string): Promise<void> {
@@ -231,16 +263,17 @@ export class OwnerService implements OwnerServiceProtocol {
     return prompt.options;
   }
 
-  async #session(now: Date): Promise<{ token: string; tokenHash: string; expires: Date }> {
+  async #session(now: Date): Promise<{ token: string; record: LoginRecordDTO }> {
     // Two random UUIDs hold 244 random bits.
     const token = crypto.randomUUID() + crypto.randomUUID();
     const expires = new Date(now.getTime() + LOGIN_DAYS * DAY);
-    return { token, tokenHash: await hash(token), expires };
+    return { token, record: { tokenHash: await hash(token), expires, started: now } };
   }
 
-  async #login(ownerId: Id, now: Date): Promise<LoginDTO> {
-    const { token, tokenHash, expires } = await this.#session(now);
-    await this.#store.saveLogin(tokenHash, ownerId, expires);
-    return { owner: { id: ownerId }, token, expires };
+  async #login(ownerId: Id, now: Date, held?: string): Promise<LoginDTO> {
+    const { token, record } = await this.#session(now);
+    const ended = held ? await hash(held) : null;
+    await this.#store.saveLogin(record, ownerId, ended);
+    return { owner: { id: ownerId }, token, expires: record.expires };
   }
 }
