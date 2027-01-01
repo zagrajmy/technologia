@@ -278,6 +278,40 @@ it("leaves out a paragraph that a person removes from the original after the cle
   }
 });
 
+/** What each of two peers shows on C after A, B and C, which hold `texts`, merge in a line. */
+function descriptions(atOnce: boolean, texts: string[]) {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seed(all);
+  for (const [index, { categoryId, nodeId }] of [A, B, C].entries()) {
+    first.library.updateNode(categoryId, nodeId, { description: texts[index] });
+  }
+  sync(all);
+
+  first.library.mergeNodes(B, A);
+  (atOnce ? second : first).library.mergeNodes(C, B);
+  sync(all);
+
+  return all.map(({ workspace }) => {
+    const { categories } = workspace.state().library;
+    return origin({ categories }, "c3", "c")?.node.description;
+  });
+}
+
+it("gives one description when one person merges a line of nodes and when two peers merge it at once", () => {
+  const texts = ["Shared\n\nAbout A", "Shared\n\nAbout B", "Shared\n\nAbout C"];
+  const joined = "Shared\n\nAbout C\n\nAbout B\n\nAbout A";
+  expect(descriptions(false, texts)).toEqual([joined, joined]);
+  expect(descriptions(true, texts)).toEqual([joined, joined]);
+});
+
+it("does not repeat a shared paragraph that ends with a line break", () => {
+  const texts = ["Shared\n", "B", "Shared\n"];
+  const joined = "Shared\n\n\nB";
+  expect(descriptions(false, texts)).toEqual([joined, joined]);
+  expect(descriptions(true, texts)).toEqual([joined, joined]);
+});
+
 it("shows one original on each node when three peers merge three nodes in a ring", () => {
   const [first, second, third] = [peer(), peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second, third];
