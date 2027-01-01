@@ -17,7 +17,8 @@ small and need no knowledge of the whole code.
 4. Run `mise run fullcheck` before each commit. It formats, lints, checks
    the types and runs the tests with coverage thresholds.
 5. Run `mise run mutation` before you ask for a review. It takes about 40
-   minutes, and CI runs it only after the merge.
+   minutes. On a pull request, CI tests only the mutants that the branch can
+   change, and a failure there does not block the merge.
 6. Open a pull request against `main` and name the issue that it closes.
 
 [Develop](https://github.com/zagrajmy/technologia#develop) in the README
