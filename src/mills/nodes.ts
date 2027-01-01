@@ -8,6 +8,7 @@ import type {
   HighlightsDTO,
   LibraryDTO,
   MergedDTO,
+  NodeDTO,
   NeighboursDTO,
   NodeHitDTO,
   NodeRefDTO,
@@ -138,7 +139,10 @@ export function nodeAt<Node>(
   return category && Object.hasOwn(category.nodes, nodeId) ? category.nodes[nodeId] : undefined;
 }
 
-const chainEnds = new WeakMap<LibraryDTO["categories"], Map<string, OriginDTO | null>>();
+/** The node at the end of a chain, and the count of references to it. */
+type Chain = { end: OriginDTO; distance: number } | null;
+
+const chains = new WeakMap<LibraryDTO["categories"], Map<string, Chain>>();
 
 /**
  * The node at the end of the references that start at a node: that node itself
@@ -146,32 +150,35 @@ const chainEnds = new WeakMap<LibraryDTO["categories"], Map<string, OriginDTO | 
  * Every reference on one walk has the same end, kept as long as `categories`
  * lives, so `categories` must not change after its first walk.
  */
-function chain(categories: LibraryDTO["categories"], categoryId: Id, nodeId: Id): OriginDTO | null {
-  const ends = chainEnds.get(categories) ?? new Map<string, OriginDTO | null>();
-  chainEnds.set(categories, ends);
+function chain(categories: LibraryDTO["categories"], categoryId: Id, nodeId: Id): Chain {
+  const known = chains.get(categories) ?? new Map<string, Chain>();
+  chains.set(categories, known);
   const walked: string[] = [];
   let at: NodeRefDTO = { categoryId, nodeId };
-  let end: OriginDTO | null = null;
+  let found: Chain = null;
   for (;;) {
     const node = nodeAt(categories, at.categoryId, at.nodeId);
     if (!node) break;
     if (!("ref" in node)) {
-      end = { categoryId: at.categoryId, nodeId: at.nodeId, node };
+      found = { end: { categoryId: at.categoryId, nodeId: at.nodeId, node }, distance: 0 };
       break;
     }
     const key = placeKey(at);
-    const known = ends.get(key);
-    if (known !== undefined) {
-      end = known;
+    const held = known.get(key);
+    if (held !== undefined) {
+      found = held;
       break;
     }
     // Null until the walk ends, so a ring that comes back here ends as null.
-    ends.set(key, null);
+    known.set(key, null);
     walked.push(key);
     at = node.ref;
   }
-  for (const key of walked) ends.set(key, end);
-  return end;
+  for (const key of walked.toReversed()) {
+    found &&= { end: found.end, distance: found.distance + 1 };
+    known.set(key, found);
+  }
+  return found;
 }
 
 /** The texts of one category, by id. */
@@ -200,7 +207,7 @@ export function origin(
   categoryId: Id,
   nodeId: Id,
 ): OriginDTO | null {
-  const end = chain(library.categories, categoryId, nodeId);
+  const end = chain(library.categories, categoryId, nodeId)?.end;
   return end && !leadsBackIntoOwnCategory(end, categoryId, nodeId) ? end : null;
 }
 
@@ -234,6 +241,51 @@ function withLate(content: ContentDTO, { description, labels, carried }: MergedD
   };
 }
 
+/** What the store holds under the reference at a place, if a merge left it there. */
+export function mergedAt(
+  merged: LibraryDTO["merged"],
+  categoryId: Id,
+  nodeId: Id,
+): MergedDTO | undefined {
+  const nodes = Object.hasOwn(merged, categoryId) ? merged[categoryId] : undefined;
+  return nodes && Object.hasOwn(nodes, nodeId) ? nodes[nodeId] : undefined;
+}
+
+/** The order of the next merge into a node: above each merge that the node has. */
+export function nextMergeOrder({ categories, merged }: LibraryDTO, at: NodeRefDTO): number {
+  let last = 0;
+  for (const [categoryId, nodes] of Object.entries(merged)) {
+    for (const [nodeId, { order = 0 }] of Object.entries(nodes)) {
+      const node = nodeAt(categories, categoryId, nodeId);
+      if (node && "ref" in node && placeKey(node.ref) === placeKey(at))
+        last = Math.max(last, order);
+    }
+  }
+  return last + 1;
+}
+
+/** The merged content that originals miss, in the order that readers add it. */
+export function owedContent({ categories, merged }: LibraryDTO) {
+  const owed = Object.entries(merged).flatMap(([categoryId, nodes]) =>
+    Object.entries(nodes).flatMap(([nodeId, missed]) => {
+      const found = chain(categories, categoryId, nodeId);
+      // At distance 0 the node is no reference.
+      if (!found?.distance || leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
+      const at = { categoryId, nodeId };
+      const place = placeKey(at);
+      return [{ at, original: found.end.node, distance: found.distance, place, missed }];
+    }),
+  );
+  // A node merged straight into the original comes first, then the earlier merge. The place
+  // settles a tie, so every device shows the same order.
+  return owed.toSorted(
+    (a, b) =>
+      a.distance - b.distance ||
+      (a.missed.order ?? 0) - (b.missed.order ?? 0) ||
+      (a.place < b.place ? -1 : 1),
+  );
+}
+
 const mergedViews = new WeakMap<LibraryDTO, LibraryDTO>();
 
 /**
@@ -246,27 +298,27 @@ const mergedViews = new WeakMap<LibraryDTO, LibraryDTO>();
 export function withMerges(library: LibraryDTO): LibraryDTO {
   const held = mergedViews.get(library);
   if (held) return held;
-  const categories = Object.fromEntries(
-    Object.entries(library.categories).map(([id, category]) => [
-      id,
-      { ...category, nodes: { ...category.nodes } },
-    ]),
-  );
-  for (const [categoryId, category] of Object.entries(categories)) {
-    for (const [nodeId, node] of Object.entries(category.nodes)) {
-      if (!("ref" in node)) continue;
-      const end = chain(library.categories, categoryId, nodeId);
-      if (!end || leadsBackIntoOwnCategory(end, categoryId, nodeId)) continue;
-      const ref = { categoryId: end.categoryId, nodeId: end.nodeId };
-      category.nodes[nodeId] = { ...node, ref };
-      const merged = Object.hasOwn(library.merged, categoryId) ? library.merged[categoryId] : null;
-      const missed = merged && Object.hasOwn(merged, nodeId) ? merged[nodeId] : null;
-      const target = categories[end.categoryId];
-      const original = target?.nodes[end.nodeId];
-      if (!missed || !target || !original || "ref" in original) continue;
-      target.nodes[end.nodeId] = { ...original, ...withLate(original, missed) };
-    }
+  // Keyed by the node object, which is at one place only.
+  const late = new Map<NodeDTO, ContentDTO>();
+  for (const { original, missed } of owedContent(library)) {
+    late.set(original, withLate(late.get(original) ?? original, missed));
   }
+  const shown = (categoryId: Id, nodeId: Id, node: NodeDTO | ReferenceDTO) => {
+    if (!("ref" in node)) {
+      const content = late.get(node);
+      return content ? { ...node, ...content } : node;
+    }
+    const end = origin(library, categoryId, nodeId);
+    return end ? { ...node, ref: { categoryId: end.categoryId, nodeId: end.nodeId } } : node;
+  };
+  const categories = Object.fromEntries(
+    Object.entries(library.categories).map(([categoryId, category]) => {
+      const nodes = Object.entries(category.nodes).map(
+        ([nodeId, node]) => [nodeId, shown(categoryId, nodeId, node)] as const,
+      );
+      return [categoryId, { ...category, nodes: Object.fromEntries(nodes) }];
+    }),
+  );
   const view = { ...library, categories };
   mergedViews.set(library, view);
   return view;
@@ -275,8 +327,15 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
 /**
  * Stores on the node `at` what the view adds to it, and marks it carried.
  * Without this, content that a person removes would come back from the view.
+ * `labelsOnly` leaves the description: it is one value, and a write of it would
+ * replace the edit that another person makes at the same time.
  */
-export function settleMerges(w: StoreWriterProtocol, library: LibraryDTO, at: NodeRefDTO): void {
+export function settleMerges(
+  w: StoreWriterProtocol,
+  library: LibraryDTO,
+  at: NodeRefDTO,
+  labelsOnly = false,
+): void {
   const { categories } = withMerges(library);
   const original = nodeAt(categories, at.categoryId, at.nodeId);
   if (!original || "ref" in original) return;
@@ -286,15 +345,20 @@ export function settleMerges(w: StoreWriterProtocol, library: LibraryDTO, at: No
       const node = nodeAt(categories, categoryId, nodeId);
       if (!node || !("ref" in node)) continue;
       if (node.ref.categoryId !== at.categoryId || node.ref.nodeId !== at.nodeId) continue;
+      if (!carried) continue;
       const late = withLate(NOTHING, { description, labels, carried });
-      if (late.description === "" && Object.keys(late.labels).length === 0) continue;
+      if ((labelsOnly || late.description === "") && Object.keys(late.labels).length === 0)
+        continue;
       owed = true;
-      w.put(["categories", categoryId, "nodes", nodeId, "carried"], { description, labels });
+      w.put(["categories", categoryId, "nodes", nodeId, "carried"], {
+        description: labelsOnly ? carried.description : description,
+        labels,
+      });
     }
   }
   if (!owed) return;
   const path = ["categories", at.categoryId, "nodes", at.nodeId] as const;
-  w.put([...path, "description"], original.description);
+  if (!labelsOnly) w.put([...path, "description"], original.description);
   for (const labelId of Object.keys(original.labels)) w.put([...path, "labels", labelId], true);
 }
 
@@ -302,6 +366,10 @@ export function settleMerges(w: StoreWriterProtocol, library: LibraryDTO, at: No
  * Call before removing the nodes that are `gone`. Settles each original that a
  * going reference reaches, and repoints every reference that names a going one.
  */
+// shortcut: the removal of a reference writes the description of its original when a merged
+// node still owes it text, so an edit that another person makes to it at the same time can be
+// lost. A merge that removes a merged node does the same (`mergeNodes`). The removed node is the
+// only holder of its text. Give merged text a store of its own if people report lost edits.
 export function detachReferences(
   w: StoreWriterProtocol,
   library: LibraryDTO,

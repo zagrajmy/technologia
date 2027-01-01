@@ -270,13 +270,13 @@ describe("LibraryService", () => {
     const { store, writer } = fakeStore(withDuplicate());
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
     expect(writer.put.mock.calls).toEqual([
-      [["categories", "combat", "nodes", "skill", "description"], "Block a blow.\n\nTurn a blade."],
       [["categories", "combat", "nodes", "skill", "labels", "owned"], true],
       [["categories", "magic", "nodes", "copy", "ref"], parry],
       [
         ["categories", "magic", "nodes", "copy", "carried"],
-        { description: "Turn a blade.", labels: { owned: true } },
+        { description: "", labels: { owned: true } },
       ],
+      [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
     expect(writer.remove).not.toHaveBeenCalled();
   });
@@ -294,47 +294,8 @@ describe("LibraryService", () => {
     expect(writer.put.mock.calls).toEqual([
       [["categories", "magic", "nodes", "copy", "ref"], parry],
       [["categories", "magic", "nodes", "copy", "carried"], { description: "", labels: {} }],
+      [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
-  });
-
-  it.each([
-    ["no description when both nodes hold the same one", "Block a blow.", "Block a blow.", []],
-    [
-      "the description of the duplicate alone when the original has none",
-      "",
-      "Turn a blade.",
-      ["Turn a blade."],
-    ],
-    [
-      "each paragraph of the duplicate that the original lacks",
-      "Block a blow.\n\nShared.",
-      "Shared.\n\nTurn a blade.",
-      ["Block a blow.\n\nShared.\n\nTurn a blade."],
-    ],
-    [
-      "no description when the original holds each paragraph of the duplicate",
-      "Block a blow.\n\nShared.",
-      "Shared.",
-      [],
-    ],
-    [
-      "each repeat of a paragraph that the duplicate holds",
-      "Block a blow.",
-      "Turn.\n\n---\n\nStep.\n\n---",
-      ["Block a blow.\n\nTurn.\n\n---\n\nStep.\n\n---"],
-    ],
-  ])("writes %s", (_case, original, duplicate, written) => {
-    const { store, writer } = fakeStore(
-      library({
-        categories: {
-          combat: category({ skill: named("Parry", original) }),
-          magic: category({ copy: named("Parry", duplicate) }),
-        },
-      }),
-    );
-    new LibraryService(() => store).mergeNodes(parry, parryCopy);
-    const descriptions = writer.put.mock.calls.filter(([path]) => path.at(-1) === "description");
-    expect(descriptions.map(([, value]) => value)).toEqual(written);
   });
 
   it("leaves the references to other nodes as they are", () => {

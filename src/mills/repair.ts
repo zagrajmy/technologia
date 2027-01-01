@@ -229,9 +229,9 @@ export function linksIntoReferences(category: LinkedCategory): Id[] {
  */
 // shortcut: an original that has not arrived yet reads as gone, so changes that
 // arrive out of order can undo a merge too early, and undoing a deletion does not
-// bring the merge back. No content is lost: the original keeps what the merge
-// copied and the merged node keeps its own data. Revisit if people report merges
-// that come apart after a sync or an undo.
+// bring the merge back. No content is lost: the original keeps the labels that the
+// merge wrote, and the merged node keeps its own data, its description included.
+// Revisit if people report merges that come apart after a sync or an undo.
 export function referencesToLostOriginals({
   categories,
   merged,

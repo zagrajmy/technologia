@@ -31,12 +31,14 @@ import {
   detachReferences,
   edgeId,
   highlights,
+  mergedAt,
   nearLink,
   neighbours,
+  nextMergeOrder,
+  owedContent,
   nodeAt,
   origin,
   search,
-  joinParagraphs,
   settleMerges,
   textsByCategory,
   textsOf,
@@ -131,7 +133,8 @@ export class LibraryService implements LibraryServiceProtocol {
   mergeNodes(original: NodeRefDTO, duplicate: NodeRefDTO): void {
     const store = this.#store();
     const library = store.read();
-    const { categories } = withMerges(library);
+    const view = withMerges(library);
+    const { categories } = view;
     const kept = nodeAt(categories, original.categoryId, original.nodeId);
     const merged = nodeAt(categories, duplicate.categoryId, duplicate.nodeId);
     const home = kept && categories[original.categoryId];
@@ -158,27 +161,42 @@ export class LibraryService implements LibraryServiceProtocol {
       node.ref.nodeId === duplicate.nodeId;
     const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
     const duplicatePath = ["categories", duplicate.categoryId, "nodes", duplicate.nodeId] as const;
+    // The merge removes the copies of the duplicate in the category of the original.
+    const removesMergedNode = Object.entries(home.nodes).some(
+      ([nodeId, node]) => isCopy(node) && mergedAt(library.merged, original.categoryId, nodeId),
+    );
+    const order = nextMergeOrder(view, ref);
     store.batch((w) => {
-      settleMerges(w, library, original);
-      settleMerges(w, library, duplicate);
-      const description = joinParagraphs(kept.description, merged.description);
-      if (description !== kept.description) w.put([...path, "description"], description);
+      // A removed merged node takes its text with it, so the duplicate stores that text first.
+      // Any other merge writes no description, which another person can be editing.
+      if (removesMergedNode) settleMerges(w, library, duplicate);
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
       w.put([...duplicatePath, "ref"], ref);
-      // Content that another peer adds to the duplicate at the same time is absent from this record.
-      w.put([...duplicatePath, "carried"], {
-        description: merged.description,
-        labels: merged.labels,
-      });
+      // No write to the description of the original: it is one value, and the merge of another
+      // peer at the same time would replace it. The view adds the paragraphs of the duplicate.
+      // Labels that another peer adds to the duplicate at the same time are absent from this record.
+      w.put([...duplicatePath, "carried"], { description: "", labels: merged.labels });
+      w.put([...duplicatePath, "order"], order);
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
       for (const [categoryId, category] of Object.entries(categories)) {
         if (categoryId === original.categoryId) continue;
         for (const [nodeId, node] of Object.entries(category.nodes)) {
-          if (isCopy(node)) w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
+          if (!isCopy(node)) continue;
+          w.put(["categories", categoryId, "nodes", nodeId, "ref"], ref);
         }
+      }
+
+      // What was merged into the duplicate stays after it, in the order that the duplicate showed.
+      // From `library`, not `view`: there each reference is at distance 1.
+      const held = owedContent(library).filter(({ at }) => {
+        const node = nodeAt(categories, at.categoryId, at.nodeId);
+        return at.categoryId !== original.categoryId && node && isCopy(node);
+      });
+      for (const [index, { at }] of held.entries()) {
+        w.put(["categories", at.categoryId, "nodes", at.nodeId, "order"], order + 1 + index);
       }
 
       const copies = Object.entries(home.nodes)
@@ -318,7 +336,7 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const library = store.read();
     store.batch((w) => {
-      settleMerges(w, library, { categoryId, nodeId });
+      settleMerges(w, library, { categoryId, nodeId }, true);
       if (on) w.put(path, true);
       else w.remove(path);
     });

@@ -46,10 +46,15 @@ export type ContentDTO = Pick<NodeDTO, "description" | "labels">;
 /** What a merged node holds in the store under its reference. No file holds it. */
 export interface MergedDTO extends ContentDTO {
   /**
-   * What the original has from this node: what the merge copied, or all that the node held when a
-   * reference was written over it. Without it, the view adds nothing for this node.
+   * What the original has from this node. A merge records the labels and no description. An edit
+   * of the description of the original, the removal of a reference to it, a merge of it that
+   * removes a merged node, and a reference written over the node record all that the node held.
+   * An edit of the labels of the original records the labels only. Without it, the view adds
+   * nothing for this node.
    */
   carried?: ContentDTO;
+  /** The place of this node among the merges into its original. Absent counts as 0. */
+  order?: number;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -299,6 +304,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "shape"], value: NodeShape]
   | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "carried"], value: ContentDTO]
+  | [path: readonly ["categories", Id, "nodes", Id, "order"], value: number]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string]
@@ -440,8 +446,8 @@ export interface LibraryServiceProtocol extends LibraryReaderProtocol {
   requireOriginal(at: NodeRefDTO, original: NodeRefDTO): Id;
   /**
    * Turns `duplicate` into a reference to `original`, and keeps its place and
-   * the links from it. `original` gains the labels of `duplicate`, and each
-   * paragraph of its description that `original` lacks. A reference to `duplicate` becomes a
+   * the links from it. `original` gains the labels of `duplicate`. Readers show on it each
+   * paragraph of the description of `duplicate` that it lacks. A reference to `duplicate` becomes a
    * reference to `original`. In the category of `original` such a reference
    * goes, and `original` takes the links from it. Raises `ConflictError`
    * unless the two are nodes of different categories and neither is a
