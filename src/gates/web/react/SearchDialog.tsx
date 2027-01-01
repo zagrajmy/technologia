@@ -72,8 +72,7 @@ export function SearchDialog({
   initial = "",
   onClose,
   sections,
-  empty,
-  note,
+  message,
 }: {
   label: string;
   prompt: string;
@@ -82,10 +81,8 @@ export function SearchDialog({
   onClose(): void;
   /** The rows for the text in the search box. */
   sections(query: string): Section[];
-  /** What the list says when no row matches the text in the search box. */
-  empty(query: string): string;
-  /** What the list says under its rows. */
-  note?(query: string): string | null;
+  /** The text under the list, or null for none. `hasRows` tells whether any row matches. */
+  message(query: string, hasRows: boolean): string | null;
 }) {
   const [query, setQuery] = useState(initial);
   const [active, setActive] = useState(0);
@@ -103,6 +100,7 @@ export function SearchDialog({
       rows.push(...section.rows);
       return Object.assign(section, { start });
     });
+  const under = message(query, rows.length > 0);
   // A peer's edit can shorten the list while the dialog is open.
   const current = Math.min(active, rows.length - 1);
 
@@ -178,11 +176,7 @@ export function SearchDialog({
             })}
           </section>
         ))}
-        {rows.length === 0 ? (
-          <p className="command-empty">{empty(query)}</p>
-        ) : (
-          note?.(query) && <p className="command-empty">{note(query)}</p>
-        )}
+        {under !== null && <p className="command-empty">{under}</p>}
       </div>
     </dialog>
   );

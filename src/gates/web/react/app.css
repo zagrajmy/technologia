@@ -234,7 +234,12 @@ input.editing {
   font-weight: 600;
 }
 
-.menu-title:not(:first-child) {
+.menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-group:not(:first-child) {
   margin-top: 4px;
   border-top: 1px solid var(--line);
 }
