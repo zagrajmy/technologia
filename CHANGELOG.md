@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
+- Merge duplicates adds only the paragraphs of the description that the
+  original does not have. Before, it added the whole description, so a shared
+  paragraph could arrive two or three times. A description that an earlier
+  merge wrote keeps its repeated paragraphs until you remove them.
 - A long chain of references that goes back and forth between two categories
   took seconds to import, and the app removed a link into a reference of the
   chain that became a node again. The import now takes a moment, and the link

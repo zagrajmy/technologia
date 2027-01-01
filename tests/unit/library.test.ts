@@ -305,6 +305,12 @@ describe("LibraryService", () => {
       "Turn a blade.",
       ["Turn a blade."],
     ],
+    [
+      "each repeat of a paragraph that the duplicate holds",
+      "Block a blow.",
+      "Turn.\n\n---\n\nStep.\n\n---",
+      ["Block a blow.\n\nTurn.\n\n---\n\nStep.\n\n---"],
+    ],
   ])("writes %s", (_case, original, duplicate, written) => {
     const { store, writer } = fakeStore(
       library({
