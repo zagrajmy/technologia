@@ -1037,6 +1037,38 @@ input.canvas-text.editing {
   color: var(--link);
 }
 
+/* A finger needs a target of 44 pixels. */
+@media (pointer: coarse) {
+  button,
+  [data-slot="button"],
+  [data-slot="sidebar-menu-button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* A button inside a node must not make the node taller. */
+  .react-flow__node button {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .swatch {
+    width: 44px;
+    height: 44px;
+  }
+
+  .swatches {
+    flex-wrap: wrap;
+  }
+
+  /* The dot keeps its size. The area around it takes the touch. */
+  .react-flow__handle::after {
+    content: "";
+    position: absolute;
+    inset: -17px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skill {
     transition: none;

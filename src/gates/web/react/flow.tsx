@@ -299,6 +299,13 @@ export function useFlowState<N extends Node>(storeNodes: N[], storeEdges: LinkEd
  */
 export const fitViewOptions = Object.freeze({ maxZoom: 1, padding: 0.3 });
 
+/** On a phone the fit stops at a zoom that keeps the name of a node 12 pixels tall, and shows the middle of a larger tree. */
+const phoneFitViewOptions = Object.freeze({ minZoom: 0.7, maxZoom: 1, padding: 0.1 });
+
+export function useFitViewOptions() {
+  return useIsMobile() ? phoneFitViewOptions : fitViewOptions;
+}
+
 /** The items a canvas adds to the menu of a node, a reference or a text, after the items every canvas has. */
 interface MenuExtras {
   nodeItems?: (at: NodeRefDTO, node: NodeDTO) => MenuItem[];

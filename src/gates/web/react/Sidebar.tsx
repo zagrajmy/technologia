@@ -4,6 +4,7 @@ import {
   EllipsisIcon,
   PlusIcon,
   Redo2Icon,
+  SearchIcon,
   Undo2Icon,
 } from "lucide-react";
 import {
@@ -26,6 +27,7 @@ import { useCanvas, useEditor } from "./canvas";
 import { useCommands } from "./CommandMenu";
 import { CopyLink } from "./CopyLink";
 import { EditableText } from "./EditableText";
+import { useIsMobile } from "./hooks/use-mobile";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
@@ -166,6 +168,14 @@ export function Sidebar({ header, Row, footer }: Omit<PageParts, "bar">) {
 /** Opens the menu that holds the search, and the actions of the page. */
 export function CommandsButton({ children }: { children: ReactNode }) {
   const { openCommands } = useCommands();
+  // A phone has no room for the field and no keyboard for the shortcut.
+  if (useIsMobile()) {
+    return (
+      <Button variant="outline" size="icon" aria-label={String(children)} onClick={openCommands}>
+        <SearchIcon aria-hidden="true" />
+      </Button>
+    );
+  }
   return (
     <Button
       variant="outline"
@@ -429,7 +439,7 @@ function SaveState() {
   return (
     <>
       <span
-        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground"
+        className="rounded-pill border px-3 py-1 text-sm whitespace-nowrap text-muted-foreground max-md:hidden"
         title={
           hasOnlineCopy
             ? "This browser keeps the library, and the save service keeps a copy."

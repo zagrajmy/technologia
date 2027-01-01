@@ -12,7 +12,7 @@ import {
 import { useCanvas, useEditor } from "./canvas";
 import {
   CanvasFrame,
-  fitViewOptions,
+  useFitViewOptions,
   nodeTypes,
   useFlowState,
   useGraph,
@@ -38,6 +38,7 @@ function useCanvasFocus(
   hasItems: boolean,
 ) {
   const { focus } = useView();
+  const fitViewOptions = useFitViewOptions();
   // A focus left over from a category deleted since must not stop the next one fitting its nodes.
   const jumpedTo = focus?.categoryId === categoryId ? nodeFlowId(focus) : null;
   const [opening] = useState(() => ({
