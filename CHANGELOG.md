@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning].
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
+- The command menu lists the actions of a selected text: **Edit text**, the
+  change between a heading and a note, and **Delete text**. Click a text to
+  select it. A new heading or note starts selected.
 
 ### Changed
 
@@ -23,10 +26,11 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
-- A merge of two duplicates repeated a paragraph that both descriptions held,
-  and the same merges gave another description when two people made them at
-  the same time. The original now gains only the paragraphs that it does not
-  hold yet. Descriptions from earlier merges stay as they are.
+- Merge duplicates adds only the paragraphs of the description that the
+  original does not have. Before, it added the whole description, so a shared
+  paragraph could arrive two or three times, and the same merges gave another
+  description when two people made them at the same time. A description that an
+  earlier merge wrote keeps its repeated paragraphs until you remove them.
 - A long chain of references that goes back and forth between two categories
   took seconds to import, and the app removed a link into a reference of the
   chain that became a node again. The import now takes a moment, and the link

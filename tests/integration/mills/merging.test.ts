@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
 import type { NodeDTO } from "../../../src/pacts/library";
+import type { SavedLibrariesGatewayProtocol, SavedLibraryDTO } from "../../../src/pacts/saved";
 
 import { YjsLibraryStores } from "../../../src/links/library/yjs";
 import { LibraryService } from "../../../src/mills/library";
@@ -24,8 +25,8 @@ vi.mock("y-webrtc", () => ({
 }));
 
 /** One device: its own stores, its own list of libraries, its own copy of the library and the cleanup that runs on each change. */
-function peer(pauseMs = 0) {
-  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }));
+function peer(pauseMs = 0, saved: Partial<SavedLibrariesGatewayProtocol> = {}) {
+  const workspace = workspaceOn(new YjsLibraryStores([], { steps: 3, pauseMs }), saved);
   workspace.share();
   const doc = documents.at(-1);
   if (!doc) throw new Error("The store made no provider.");
@@ -92,6 +93,30 @@ it("keeps the first label of each of two devices on a reference that became a no
       y: 2,
       ref: { categoryId: "c2", nodeId: "o" },
     });
+    w.remove(["categories", "c1", "nodes", "n1", "ref"]);
+  });
+  sync([first, second]);
+
+  first.library.setNodeLabel("c1", "n1", "A", true);
+  second.library.setNodeLabel("c1", "n1", "B", true);
+  sync([first, second]);
+
+  for (const { store } of [first, second]) {
+    expect(store.read().categories.c1?.nodes["n1"]).toMatchObject({ labels: { A: true, B: true } });
+  }
+});
+
+it("gives a reference without a labels map one when a reference is written over it", () => {
+  const [first, second] = [peer(), peer()];
+  const reference = { x: 1, y: 2, ref: { categoryId: "c2", nodeId: "o" } };
+  first.store.batch((w) => {
+    w.put(["categories", "c1"], empty);
+    w.put(["categories", "c1", "nodes", "n1"], reference);
+    // An older copy holds a reference with no labels map.
+    Reflect.apply(w.remove, w, [["categories", "c1", "nodes", "n1", "labels"]]);
+  });
+  first.store.batch((w) => {
+    w.put(["categories", "c1", "nodes", "n1"], reference);
     w.remove(["categories", "c1", "nodes", "n1", "ref"]);
   });
   sync([first, second]);
@@ -195,6 +220,44 @@ it("shows the final original on each node when two peers merge three nodes in a 
   }
 });
 
+it.each([
+  { when: "one after the other", syncBetween: true },
+  { when: "at the same time", syncBetween: false },
+])(
+  "keeps one copy of a paragraph that three nodes share, merged in a line $when",
+  ({ syncBetween }) => {
+    for (const [a, b, c, joined] of [
+      [
+        "Shared\n\nAbout a",
+        "Shared\n\nAbout b",
+        "Shared\n\nAbout c",
+        "Shared\n\nAbout c\n\nAbout b\n\nAbout a",
+      ],
+      // The stray line break at the end of A stays as typed.
+      ["A\n", "B", "A\n", "A\n\n\nB"],
+    ] as const) {
+      const [first, second] = [peer(), peer()];
+      const all: [Peer, ...Peer[]] = [first, second];
+      seed(all);
+      first.library.updateNode("c1", "a", { description: a });
+      first.library.updateNode("c2", "b", { description: b });
+      first.library.updateNode("c3", "c", { description: c });
+      sync(all);
+
+      first.library.mergeNodes(B, A);
+      if (syncBetween) sync(all);
+      second.library.mergeNodes(C, B);
+      sync(all);
+
+      for (const { workspace } of all) {
+        expect(workspace.state().library.categories.c3?.nodes.c).toMatchObject({
+          description: joined,
+        });
+      }
+    }
+  },
+);
+
 it("leaves out a paragraph that a person removes from the original after the cleanup of a line of merges", () => {
   const [first, second] = [peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second];
@@ -286,6 +349,62 @@ function seedSecondNodes(all: [Peer, ...Peer[]]): void {
 }
 
 const full = (name: string, merged: string) => ({ name, x: 0, y: 0, ...kept(name, merged) });
+
+/** A save service that holds the last saved copy. */
+function savedCopy() {
+  let held: SavedLibraryDTO | null = null;
+  return {
+    save: async (id, name, _seen, file) => {
+      held = { id, name, revision: "r1", file: structuredClone(file) };
+      return held.revision;
+    },
+    load: async () => held,
+  } satisfies Partial<SavedLibrariesGatewayProtocol>;
+}
+
+it("gives a node merged before a load of the saved copy back with its own content", async () => {
+  const first = peer(0, savedCopy());
+  const second = peer();
+  seed([first, second]);
+
+  first.library.mergeNodes(B, A);
+  await first.workspace.saveOnline(null);
+  await first.workspace.loadSaved(first.workspace.state().currentId, "replace", null);
+  second.library.mergeNodes(A, B);
+  sync([first, second]);
+
+  // The ring gives A back as a node: it is in the category with the least id.
+  for (const { workspace } of [first, second]) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes).toEqual({ a: full("A", "B") });
+    expect(categories.c2?.nodes).toEqual({ b: { x: 0, y: 0, ref: A } });
+  }
+});
+
+it("adds nothing to the original that a load of the saved copy writes", async () => {
+  const saved = savedCopy();
+  const first = peer(0, saved);
+  const second = peer();
+  seed([first, second]);
+  first.library.mergeNodes(B, A);
+  second.library.mergeNodes(C, B);
+  sync([first, second]);
+  await first.workspace.saveOnline(null);
+
+  // The saved copy is the one where a person removed the merged content from C.
+  const copy = await saved.load();
+  Object.assign(copy?.file.categories["c3"]?.nodes["c"] ?? {}, kept("C"));
+  const id = first.workspace.state().currentId;
+  await first.workspace.loadSaved(id, "replace", null);
+
+  expect((await first.workspace.reviewLoad(id))?.changes).toEqual([]);
+  expect(first.workspace.state().library.categories.c3?.nodes.c).toEqual({
+    name: "C",
+    x: 0,
+    y: 0,
+    ...kept("C"),
+  });
+});
 
 it("undoes the last merge when two peers merge into the category of the first node", () => {
   const [first, second] = [peer(), peer()];

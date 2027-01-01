@@ -45,8 +45,8 @@ leads to the next.
 - **Next steps.** Click a label in the top right corner. The canvas highlights
   every node you can reach next from the nodes that carry the label.
 - **Search and actions.** Ctrl+K opens one menu. It lists the actions of the
-  canvas, the selected node, the open category and the library, and the label
-  highlights. It also finds categories and nodes by name or description.
+  canvas, the selected node or text, the open category and the library, and
+  the label highlights. It also finds categories and nodes by name or description.
 - **Undo and redo.** Ctrl+Z takes back your last change to the open library,
   and Ctrl+Shift+Z makes it again.
 - **Pinned board.** Pin the categories you use. The board shows all of them on

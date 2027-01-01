@@ -318,10 +318,10 @@ describe("LibraryService", () => {
       [],
     ],
     [
-      "a paragraph each time the duplicate repeats it",
-      "",
-      "Level 1\n\nCosts 2 points.\n\nLevel 2\n\nCosts 2 points.",
-      ["Level 1\n\nCosts 2 points.\n\nLevel 2\n\nCosts 2 points."],
+      "each repeat of a paragraph that the duplicate holds",
+      "Block a blow.",
+      "Turn.\n\n---\n\nStep.\n\n---",
+      ["Block a blow.\n\nTurn.\n\n---\n\nStep.\n\n---"],
     ],
   ])("writes %s", (_case, original, duplicate, written) => {
     const { store, writer } = fakeStore(

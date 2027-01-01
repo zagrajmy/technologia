@@ -34,14 +34,13 @@ import {
   nearLink,
   neighbours,
   nodeAt,
-  NOTHING,
   origin,
   replaceWithOriginals,
   search,
+  joinParagraphs,
   settleMerges,
   textsByCategory,
   textsOf,
-  withLate,
   withMerges,
   withoutLooseLinks,
   wouldCreateCycle,
@@ -162,7 +161,7 @@ export class LibraryService implements LibraryServiceProtocol {
     store.batch((w) => {
       settleMerges(w, library, original);
       settleMerges(w, library, duplicate);
-      const { description } = withLate(kept, { ...merged, carried: NOTHING });
+      const description = joinParagraphs(kept.description, merged.description);
       if (description !== kept.description) w.put([...path, "description"], description);
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.

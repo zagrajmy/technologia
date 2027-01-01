@@ -80,8 +80,7 @@ its place and the links from it.
 
 The search starts with the name of the node, and shows the nodes of the other
 categories. The original keeps its name. It gains the labels of the other
-copy, and each paragraph of the description of that copy that it does not
-hold yet.
+copy, and each paragraph of its description that the original does not have.
 Each reference to the other copy now leads to the original. A reference to
 the other copy in the category of the original goes away, and the original
 takes the links from it. A link that would close a loop is dropped.
@@ -112,6 +111,7 @@ to no tree, and it changes no rule.
   text.
 - To delete a text, right-click it and choose **Delete text**. You can also
   click it and press Delete.
+- Ctrl+K lists the commands of a text that you clicked.
 
 A text syncs with the library, shows on the pinned board and travels in
 exported files. The search does not find it.
@@ -177,8 +177,8 @@ open the category.
 ## Search and actions
 
 Press Ctrl+K, or click **Search and actions** in the sidebar. The menu lists
-the actions of the canvas, the selected node, the open category and the
-library, and the label highlights.
+the actions of the canvas, the selected node or text, the open category and
+the library, and the label highlights.
 
 - To find an action, type a part of its name.
 - To find a category, type a part of its name. To find a node, type a part of

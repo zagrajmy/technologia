@@ -48,7 +48,7 @@ describe("withMerges", () => {
     expect(withMerges(line)).toBe(view);
   });
 
-  it("adds each paragraph that neither the original holds nor a merge took", () => {
+  it("adds none that the original holds or a merge took, and keeps the repeats of one node", () => {
     const view = withMerges(
       library({
         categories: {
