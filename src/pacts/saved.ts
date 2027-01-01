@@ -121,9 +121,6 @@ export class ViewLinkNameError extends RefusalError {}
 /** The view link can take no name: it is off, or its owner has no nickname or may not name view links. */
 export class NotNameableError extends RefusalError {}
 
-/** The address made as many view-link requests as one address may in a minute. */
-export class TooManyViewLinkRequestsError extends RefusalError {}
-
 /** What the save service keeps of saved libraries. */
 export interface SavedLibraryStoreProtocol {
   /** In name order. */
@@ -179,7 +176,7 @@ export interface SavedLibrariesGatewayProtocol {
   nameViewLink(id: Id, name: string): Promise<void>;
   /**
    * The library a view link shows. Needs no login. Null when no such link
-   * exists. Rejects with `TooManyViewLinkRequestsError`.
+   * exists. Rejects with `TooManyRequestsError`.
    */
   loadViewed(link: ViewLink): Promise<ViewedCopyDTO | null>;
 }
@@ -213,7 +210,7 @@ export interface SavedLibraryServiceProtocol {
   nameViewLink(ownerId: Id, id: Id, name: string): Promise<void>;
   /**
    * The library a view link shows. Null when no such link exists. Raises
-   * `TooManyViewLinkRequestsError` when `address` asked too often.
+   * `TooManyRequestsError` when `address` asked too often.
    */
   loadViewed(address: string, link: ViewLink): Promise<ViewedCopyDTO | null>;
 }

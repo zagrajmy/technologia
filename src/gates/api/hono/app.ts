@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 
-import { AddressError } from "../../../pacts/common";
+import { AddressError, TooManyRequestsError } from "../../../pacts/common";
 import { InvalidFileError } from "../../../pacts/library";
 import {
   LastPasskeyError,
@@ -14,7 +14,6 @@ import {
   PasskeyError,
   RecoveryCodeError,
   StaleLoginError,
-  TooManyOwnersError,
   type HeldLoginDTO,
   type LoginDTO,
   type OwnerServiceProtocol,
@@ -24,7 +23,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   ViewLinkNameError,
   type SavedLibraryServiceProtocol,
 } from "../../../pacts/saved";
@@ -61,8 +59,7 @@ const REFUSALS = [
   [SaveLimitError, 413],
   [NicknameError, 422],
   [ViewLinkNameError, 422],
-  [TooManyOwnersError, 429],
-  [TooManyViewLinkRequestsError, 429],
+  [TooManyRequestsError, 429],
 ] as const;
 
 /** The route that saves one library. Only it takes a library in its body. */
@@ -165,7 +162,9 @@ export function createApi(
     return context.json({ owner: created.owner, codes: created.codes }, 201);
   });
 
-  api.post("/session/options", async (context) => context.json(await owners.beginLogin()));
+  api.post("/session/options", async (context) =>
+    context.json(await owners.beginLogin(address(context, site.hops))),
+  );
 
   api.post("/session", async (context) => {
     const login = await owners.finishLogin(await body(context), getCookie(context, COOKIE));

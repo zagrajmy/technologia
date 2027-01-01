@@ -5,7 +5,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   ViewLinkNameError,
   type ViewedCopyDTO,
   type ViewLink,
@@ -21,10 +20,10 @@ import {
   SAVED_LIBRARY_ID_LETTERS,
   VIEW_LINK_REQUESTS_PER_MINUTE,
 } from "../specs";
+import { MinuteCount } from "./addresses";
 import { typedPublicName } from "./names";
 
 const MEGABYTE = 1024 * 1024;
-const MINUTE = 60_000;
 
 const NOT_SAVED = "This library is no longer saved online.";
 
@@ -32,12 +31,10 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   readonly #store: SavedLibraryStoreProtocol;
   readonly #files: Pick<FilePortProtocol, "parse">;
   readonly #now: () => Date;
-  /**
-   * How many times each network address asked for the library of a view link in the minute that
-   * runs. The service keeps the addresses in memory only, and for that minute.
-   */
-  readonly #viewLinkRequests = new Map<string, number>();
-  #viewLinkRequestsEnd = 0;
+  readonly #viewLinkRequests = new MinuteCount(
+    VIEW_LINK_REQUESTS_PER_MINUTE,
+    "Too many requests from your network. Try again in a minute.",
+  );
 
   constructor(
     store: SavedLibraryStoreProtocol,
@@ -129,7 +126,7 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   }
 
   async loadViewed(address: string, link: ViewLink): Promise<ViewedCopyDTO | null> {
-    this.#countViewLinkRequest(address);
+    this.#viewLinkRequests.count(address, this.#now());
     const stored = await this.#store.viewed(link);
     return (
       stored && {
@@ -143,22 +140,6 @@ export class SavedLibraryService implements SavedLibraryServiceProtocol {
   async #setViewToken(ownerId: Id, id: Id, token: string | null): Promise<void> {
     if (!(await this.#store.setViewToken(ownerId, id, token))) {
       throw new NotSavedError(NOT_SAVED);
-    }
-  }
-
-  /** Refuses the address that made more view-link requests than one address may in the minute that runs. */
-  #countViewLinkRequest(address: string): void {
-    const now = this.#now().getTime();
-    if (now >= this.#viewLinkRequestsEnd) {
-      this.#viewLinkRequests.clear();
-      this.#viewLinkRequestsEnd = now + MINUTE;
-    }
-    const asked = (this.#viewLinkRequests.get(address) ?? 0) + 1;
-    this.#viewLinkRequests.set(address, asked);
-    if (asked > VIEW_LINK_REQUESTS_PER_MINUTE) {
-      throw new TooManyViewLinkRequestsError(
-        "Too many requests from your network. Try again in a minute.",
-      );
     }
   }
 }

@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerService } from "../../src/mills/owners";
-import { type Id } from "../../src/pacts/common";
+import { TooManyRequestsError, type Id } from "../../src/pacts/common";
 import {
   LastPasskeyError,
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
   StaleLoginError,
-  TooManyOwnersError,
   type OwnerStoreProtocol,
   type PasskeyDTO,
   type PasskeyPortProtocol,
@@ -246,7 +245,7 @@ describe("OwnerService", () => {
     const hourAgo = new Date(NOON.getTime() - HOUR);
     await service.beginCreation(ADDRESS);
     expect(store.prune).toHaveBeenCalledExactlyOnceWith(NOON, hourAgo);
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     expect(store.prune).toHaveBeenCalledTimes(2);
     expect(store.prune).toHaveBeenLastCalledWith(NOON, hourAgo);
   });
@@ -544,7 +543,7 @@ describe("OwnerService", () => {
       { credentialId: "passkey-b", publicKey: "key", counter: 0, ownerId: owner.id, label: "" },
       NOON,
     );
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     const login = await service.finishLogin({
       challenge: "challenge-3",
       credentialId: "passkey-b",
@@ -567,7 +566,7 @@ describe("OwnerService", () => {
     const second = await create("passkey-b");
     passkeys.verifyCreation.mockClear();
     await service.beginPasskey(freshLogin(second.owner.id));
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     await Promise.all(
       ["challenge-3", "challenge-4", "unknown"].map((challenge) =>
         expect(
@@ -650,7 +649,7 @@ describe("OwnerService", () => {
 
   it("creates no owner for the challenge of a login", async () => {
     const { service, store } = setup;
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     const response = { challenge: "challenge-1", credentialId: "passkey-a" };
     await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(PasskeyError);
     expect(store.createOwner).not.toHaveBeenCalled();
@@ -683,7 +682,7 @@ describe("OwnerService", () => {
     const { service, store, passkeys, create, creations } = setup;
     creations.push(...Array.from({ length: 4 }, () => ({ address: ADDRESS, at: NOON })));
     await create("passkey-e");
-    const refusal = new TooManyOwnersError(
+    const refusal = new TooManyRequestsError(
       "Too many people signed up from this network. Try again in an hour.",
     );
 
@@ -699,7 +698,9 @@ describe("OwnerService", () => {
     creations.push(...Array.from({ length: 5 }, () => ({ address: ADDRESS, at: NOON })));
     const response = { challenge: "challenge-1", credentialId: "passkey-f" };
     await expect(service.finishCreation(ADDRESS, response, "")).rejects.toThrow(
-      new TooManyOwnersError("Too many people signed up from this network. Try again in an hour."),
+      new TooManyRequestsError(
+        "Too many people signed up from this network. Try again in an hour.",
+      ),
     );
     expect(store.saveLogin).not.toHaveBeenCalled();
   });
@@ -708,15 +709,36 @@ describe("OwnerService", () => {
     const { service, store, create, creations, passTime } = setup;
     creations.push(...Array.from({ length: 5 }, () => ({ address: ADDRESS, at: NOON })));
     passTime(HOUR);
-    await expect(service.beginCreation(ADDRESS)).rejects.toThrow(TooManyOwnersError);
+    await expect(service.beginCreation(ADDRESS)).rejects.toThrow(TooManyRequestsError);
     expect(store.creationsSince).toHaveBeenLastCalledWith(ADDRESS, NOON);
     passTime(1);
     await expect(create("passkey-f")).resolves.toMatchObject({ owner: { id: expect.any(String) } });
   });
 
+  it("starts 30 prompts for one address in a minute and stores nothing for the next", async () => {
+    const { service, store, passTime } = setup;
+    await Promise.all(
+      Array.from({ length: 15 }, async () => {
+        await service.beginCreation(ADDRESS);
+        await service.beginLogin(ADDRESS);
+      }),
+    );
+    // One millisecond before the minute ends.
+    passTime(MINUTE - 1);
+    const refusal = new TooManyRequestsError(
+      "Too many passkey prompts from your network. Try again in a minute.",
+    );
+    await expect(service.beginLogin(ADDRESS)).rejects.toThrow(refusal);
+    await expect(service.beginCreation(ADDRESS)).rejects.toThrow(refusal);
+    expect(store.saveChallenge).toHaveBeenCalledTimes(30);
+    expect(store.prune).toHaveBeenCalledTimes(30);
+    expect(store.creationsSince).toHaveBeenCalledTimes(15);
+    await expect(service.beginLogin("203.0.113.2")).resolves.toEqual({ prompt: 31 });
+  });
+
   it("starts a login with the options and a challenge that creates no owner", async () => {
     const { service, store, passkeys } = setup;
-    expect(await service.beginLogin()).toEqual({ prompt: 1 });
+    expect(await service.beginLogin(ADDRESS)).toEqual({ prompt: 1 });
     expect(passkeys.loginPrompt).toHaveBeenCalledExactlyOnceWith();
     expect(store.saveChallenge).toHaveBeenCalledExactlyOnceWith(
       "challenge-1",
@@ -728,7 +750,7 @@ describe("OwnerService", () => {
   it("logs in the owner of a passkey and saves the new counter", async () => {
     const { service, store, passkeys, create } = setup;
     const { owner } = await create("passkey-a");
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     const response = { challenge: "challenge-2", credentialId: "passkey-a" };
     const login = await service.finishLogin(response);
 
@@ -758,7 +780,7 @@ describe("OwnerService", () => {
   it("logs nobody in once the challenge ended", async () => {
     const { service, create, passTime } = setup;
     await create("passkey-a");
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     passTime(5 * MINUTE);
     const response = { challenge: "challenge-2", credentialId: "passkey-a" };
     await expect(service.finishLogin(response)).rejects.toThrow(PasskeyError);
@@ -766,7 +788,7 @@ describe("OwnerService", () => {
 
   it("logs nobody in with a passkey that no owner has", async () => {
     const { service, store, passkeys } = setup;
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     const response = { challenge: "challenge-1", credentialId: "passkey-a" };
     await expect(service.finishLogin(response)).rejects.toThrow(
       new PasskeyError("Nobody signed up with this passkey. Sign up first."),
@@ -778,7 +800,7 @@ describe("OwnerService", () => {
   it("logs nobody in when the passkey check fails", async () => {
     const { service, store, passkeys, create } = setup;
     await create("passkey-a");
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     passkeys.verifyLogin.mockRejectedValueOnce(new PasskeyError("bad"));
     const response = { challenge: "challenge-2", credentialId: "passkey-a" };
     await expect(service.finishLogin(response)).rejects.toThrow(PasskeyError);
@@ -872,7 +894,7 @@ describe("OwnerService", () => {
     const recovered = await service.loginWithCode(first.codes[0] ?? "", first.token);
     expect(await service.heldLogin(first.token)).toBeNull();
 
-    await service.beginLogin();
+    await service.beginLogin(ADDRESS);
     const passkeyLogin = await service.finishLogin(
       { challenge: "challenge-2", credentialId: "passkey-a" },
       recovered.token,
@@ -906,7 +928,7 @@ describe("OwnerService", () => {
   it("reads the clock when none is given", async () => {
     const { store, passkeys } = setup;
     const before = Date.now();
-    await new OwnerService(store, passkeys).beginLogin();
+    await new OwnerService(store, passkeys).beginLogin(ADDRESS);
     const [now] = store.prune.mock.calls[0] ?? [];
     expect(now?.getTime()).toBeGreaterThanOrEqual(before);
     expect(now?.getTime()).toBeLessThanOrEqual(Date.now());

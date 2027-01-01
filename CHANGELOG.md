@@ -61,6 +61,11 @@ and this project adheres to [Semantic Versioning].
 
 ### Security
 
+- The save service lets one network address start 30 passkey prompts in a
+  minute, to sign up and to log in together. It answers the next one with
+  status 429 and stores nothing for it. Before, anyone could make the service
+  store a record for each request, with no login and no limit. If a proxy
+  stands before your service, check `PROXY_HOPS`, or all users share the limit.
 - The Docker image sends security headers with every answer. Another site
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the
@@ -75,6 +80,12 @@ and this project adheres to [Semantic Versioning].
 - The signaling server now uses `ws` 8.23.4, which fixes four
   denial-of-service advisories. If you host the app yourself, rebuild your
   image from the new version to get the fix.
+- One message that was not JSON stopped the signaling server, and so stopped
+  sharing for everyone. The server also set no limit on a connection. It now
+  closes a connection that sends a message it cannot read, a message above
+  64 KiB, more than 300 messages in a minute, or that joins more than 32
+  rooms at a time. If you host the app yourself, rebuild your image from the
+  new version to get the fix.
 - The signaling server and the save service listened on every network
   interface, so other machines on the network reached them. They now listen
   on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the

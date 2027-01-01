@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import { type Id } from "../../pacts/common";
+import { TooManyRequestsError, type Id } from "../../pacts/common";
 import { InvalidFileError, type LibraryFileDTO } from "../../pacts/library";
 import { NotLoggedInError } from "../../pacts/owners";
 import {
@@ -8,7 +8,6 @@ import {
   NotSavedError,
   SaveLimitError,
   StaleCopyError,
-  TooManyViewLinkRequestsError,
   ViewLinkNameError,
   type ListedLibraryDTO,
   type SavedLibrariesGatewayProtocol,
@@ -40,7 +39,7 @@ const REFUSALS: Refusals = {
   409: StaleCopyError,
   413: SaveLimitError,
   422: ViewLinkNameError,
-  429: TooManyViewLinkRequestsError,
+  429: TooManyRequestsError,
 };
 
 const libraryPath = (id: Id) => `/api/libraries/${encodeURIComponent(id)}`;

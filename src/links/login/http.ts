@@ -1,13 +1,13 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import * as z from "zod";
 
+import { TooManyRequestsError } from "../../pacts/common";
 import {
   LastPasskeyError,
   NicknameError,
   PasskeyError,
   RecoveryCodeError,
   StaleLoginError,
-  TooManyOwnersError,
   type OwnerAccessDTO,
   type OwnerDTO,
   type OwnerGatewayProtocol,
@@ -45,7 +45,7 @@ const REFUSALS: Refusals = {
   403: StaleLoginError,
   409: LastPasskeyError,
   422: NicknameError,
-  429: TooManyOwnersError,
+  429: TooManyRequestsError,
 };
 
 /** The label for a passkey, as the end of an address. */

@@ -5,3 +5,6 @@ export class RefusalError extends Error {}
 
 /** A request whose address holds a value that the save service cannot take. */
 export class AddressError extends RefusalError {}
+
+/** The network address asked more often than one address may. */
+export class TooManyRequestsError extends RefusalError {}

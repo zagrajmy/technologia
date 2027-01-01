@@ -20,6 +20,12 @@ set `HOST` to the address of the interface to listen on. `HOST=::` means every
 interface over IPv4 and IPv6. `HOST=0.0.0.0` means every interface over IPv4
 only, and also works on a machine with IPv6 turned off.
 
+The signaling server limits each connection: 64 KiB for a message, 32 rooms at
+a time and 300 messages in a minute. Sharing stays far below these limits. The
+server closes a connection that goes above one of them, or that sends a
+message it cannot read. It does not limit the number of connections, so limit
+them in the proxy if you need to.
+
 The address of a named view link is a path, `/l/<nickname>/<name>`. The host
 must answer each path under `/l/` with `index.html`. On a host that cannot,
 named view links do not open, and everything else works. The Docker image
@@ -44,11 +50,12 @@ A passkey is bound to the host name in `APP_ORIGIN`. If the host name changes,
 every passkey stops working and no owner can log in. The service also
 refuses every change that a page at another address sends.
 
-The service lets one network address create five owners in an hour. Behind a
+The service lets one network address create five owners in an hour and start
+30 passkey prompts in a minute, to sign up and to log in together. Behind a
 proxy it sees the address of the proxy, so set `PROXY_HOPS`. Each proxy must
 add the address it heard from to the `X-Forwarded-For` header. With a number
-that is too low, all users share one limit. With a number that is too high, a
-client can write its own address and escape the limit.
+that is too low, all users share each limit. With a number that is too high, a
+client can write its own address and escape the limits.
 
 ## Let an owner name view links
 
