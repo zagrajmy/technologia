@@ -1,4 +1,5 @@
 import {
+  PasskeyError,
   StaleLoginError,
   type LoginStateDTO,
   type OwnerAccessDTO,
@@ -91,7 +92,7 @@ export class LoginService implements LoginServiceProtocol {
       if (!owner) throw stale;
       if (owner.id !== before) {
         this.#show(owner);
-        throw new StaleLoginError(
+        throw new PasskeyError(
           "This passkey belongs to another owner. That owner is now logged in.",
         );
       }

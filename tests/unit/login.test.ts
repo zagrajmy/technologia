@@ -193,7 +193,7 @@ it("makes no change for another owner whose passkey answers the prompt, and show
   gateway.removePasskey.mockRejectedValueOnce(new StaleLoginError("stale"));
   gateway.login.mockResolvedValueOnce({ id: "owner-2" });
   await expect(service.removePasskey("passkey-a")).rejects.toThrow(
-    new StaleLoginError("This passkey belongs to another owner. That owner is now logged in."),
+    new PasskeyError("This passkey belongs to another owner. That owner is now logged in."),
   );
   expect(gateway.removePasskey).toHaveBeenCalledOnce();
   expect(service.state()).toEqual({ owner: { id: "owner-2" } });
@@ -222,7 +222,7 @@ it.each([
   async (_state, current) => {
     const { service, gateway } = await setupLogin(current);
     gateway.newCodes.mockRejectedValueOnce(new StaleLoginError("stale"));
-    await expect(service.newCodes()).rejects.toThrow(StaleLoginError);
+    await expect(service.newCodes()).rejects.toThrow(PasskeyError);
     expect(gateway.newCodes).toHaveBeenCalledOnce();
     expect(service.state()).toEqual({ owner: OWNER });
   },

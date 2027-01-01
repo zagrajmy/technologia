@@ -56,9 +56,18 @@ export interface LoginDTO {
   expires: Date;
 }
 
+/** A login as the store saves it. */
+export interface LoginRecordDTO {
+  tokenHash: string;
+  expires: Date;
+  started: Date;
+}
+
 /** The login that a token proves. */
 export interface HeldLoginDTO {
   owner: OwnerDTO;
+  /** The hash of the token. It names this login to the store. */
+  tokenHash: string;
   /** The login started a short time ago, so it may change the passkeys and the recovery codes. */
   fresh: boolean;
 }
@@ -86,7 +95,11 @@ export type PasskeyAddition = "added" | "taken";
 /** The network address created as many owners as one address may in an hour. */
 export class TooManyOwnersError extends RefusalError {}
 
-/** The save service refused a passkey response: it is malformed, late, used before, from an unknown passkey, or for a passkey that an owner holds. */
+/**
+ * The save service refused a passkey response: it is malformed, late, used before, from an unknown
+ * passkey, or for a passkey that an owner holds. The app raises it too, when the passkey of another
+ * owner answers the prompt of a change.
+ */
 export class PasskeyError extends RefusalError {}
 
 /** No recovery code that still works matches the text a person sent. */
@@ -139,28 +152,34 @@ export interface OwnerStoreProtocol {
   /** The passkeys of the owner, the oldest first. */
   passkeys(ownerId: Id): Promise<OwnerPasskeyDTO[]>;
   /**
-   * Removes a passkey of the owner unless it is their last one. Gives `last` when it kept the
-   * passkey for that reason, and `absent` when the owner has no such passkey.
+   * Removes a passkey of the owner unless it is their last one, and with it every login of the
+   * owner but the one with `keptTokenHash`. It does both or neither. Gives `last` when it kept the
+   * passkey for that reason, and `absent` when the owner has no such passkey. Both keep the logins.
    */
-  deletePasskey(ownerId: Id, credentialId: string): Promise<PasskeyRemoval>;
+  deletePasskey(ownerId: Id, credentialId: string, keptTokenHash: string): Promise<PasskeyRemoval>;
   /** Changes nothing when the owner has no such passkey. */
   labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void>;
-  /** Puts the recovery codes with these hashes in place of all that the owner had. */
-  replaceCodes(ownerId: Id, hashes: string[]): Promise<void>;
   /**
-   * Removes the recovery code, so that it works once, saves a login for its owner, and gives the
-   * owner. It does both or neither, so a failure leaves the code usable. Null when no code has the hash.
+   * Puts the recovery codes with these hashes in place of all that the owner had, and ends every
+   * login of the owner but the one with `keptTokenHash`. It does both or neither.
    */
-  spendCode(hash: string, tokenHash: string, expires: Date, started: Date): Promise<Id | null>;
+  replaceCodes(ownerId: Id, hashes: string[], keptTokenHash: string): Promise<void>;
+  /**
+   * Removes the recovery code, so that it works once, saves `login` for its owner, ends the login
+   * with `endedTokenHash`, and gives the owner. It does all or nothing, so a failure leaves the code
+   * usable. Null when no code has the hash, and then no login ends.
+   */
+  spendCode(hash: string, login: LoginRecordDTO, endedTokenHash: string | null): Promise<Id | null>;
   countCodes(ownerId: Id): Promise<number>;
   /** Null while the owner has no nickname. */
   nickname(ownerId: Id): Promise<string | null>;
   /** Gives the owner the nickname, or none with null. False when another owner has it, and then nothing changes. */
   setNickname(ownerId: Id, nickname: string | null): Promise<boolean>;
   saveCounter(credentialId: string, counter: number): Promise<void>;
-  saveLogin(tokenHash: string, ownerId: Id, expires: Date, started: Date): Promise<void>;
+  /** Saves the login and ends the one with `endedTokenHash`. It does both or neither. */
+  saveLogin(login: LoginRecordDTO, ownerId: Id, endedTokenHash: string | null): Promise<void>;
   /** The owner and the start of a login. Null when the login is unknown or ended by `now`. */
-  login(tokenHash: string, now: Date): Promise<{ ownerId: Id; started: Date } | null>;
+  heldLogin(tokenHash: string, now: Date): Promise<{ ownerId: Id; started: Date } | null>;
   deleteLogin(tokenHash: string): Promise<void>;
   /** Deletes every login of the owner but the one with `tokenHash`. */
   deleteOtherLogins(ownerId: Id, tokenHash: string): Promise<void>;
@@ -226,31 +245,40 @@ export interface OwnerServiceProtocol {
   /**
    * Creates the owner with a set of recovery codes and logs them in. The
    * passkey gets `label`, without control characters or the spaces around it, cut to
-   * `PASSKEY_LABEL_LETTERS`. Raises `TooManyOwnersError` or `PasskeyError`.
+   * `PASSKEY_LABEL_LETTERS`. Each way to log in ends the login of `held`, the token that the
+   * browser held, as it saves the new one. Raises `TooManyOwnersError` or `PasskeyError`.
    */
-  finishCreation(address: string, response: unknown, label: string): Promise<NewOwnerDTO>;
+  finishCreation(
+    address: string,
+    response: unknown,
+    label: string,
+    held?: string,
+  ): Promise<NewOwnerDTO>;
   /** The options to log in with any passkey of the site. */
   beginLogin(): Promise<object>;
   /** Raises `PasskeyError`. */
-  finishLogin(response: unknown): Promise<LoginDTO>;
+  finishLogin(response: unknown, held?: string): Promise<LoginDTO>;
   /** Logs in the owner of a recovery code. The code works once. Raises `RecoveryCodeError`. */
-  loginWithCode(code: string): Promise<LoginDTO>;
+  loginWithCode(code: string, held?: string): Promise<LoginDTO>;
   access(ownerId: Id): Promise<OwnerAccessDTO>;
-  /** The options for one more passkey of the owner. */
-  beginPasskey(ownerId: Id): Promise<object>;
+  /** The options for one more passkey of the owner. Raises `StaleLoginError`. */
+  beginPasskey(login: HeldLoginDTO): Promise<object>;
   /** Saves the passkey with `label`, cut as in `finishCreation`. Raises `PasskeyError`. */
   finishPasskey(ownerId: Id, response: unknown, label: string): Promise<void>;
   /** Gives a passkey of the owner another label, cut as in `finishCreation`. */
   labelPasskey(ownerId: Id, credentialId: string, label: string): Promise<void>;
   /**
-   * Removes any passkey of the owner but the last, and then ends every login of the owner but
-   * the one of `token`. Raises `LastPasskeyError`.
+   * Removes any passkey of the owner but the last, and with it ends every login of the owner but
+   * `login`. Raises `StaleLoginError` or `LastPasskeyError`.
    */
-  removePasskey(ownerId: Id, credentialId: string, token: string): Promise<void>;
-  /** Makes a new set of recovery codes, cancels the old set, and ends every login of the owner but the one of `token`. */
-  newCodes(ownerId: Id, token: string): Promise<string[]>;
-  /** Ends every login of the owner but the one of `token`. */
-  endOtherLogins(ownerId: Id, token: string): Promise<void>;
+  removePasskey(login: HeldLoginDTO, credentialId: string): Promise<void>;
+  /**
+   * Makes a new set of recovery codes, cancels the old set, and ends every login of the owner but
+   * `login`. Raises `StaleLoginError`.
+   */
+  newCodes(login: HeldLoginDTO): Promise<string[]>;
+  /** Ends every login of the owner but `login`. A stale login may do this. */
+  endOtherLogins(login: HeldLoginDTO): Promise<void>;
   /**
    * Gives the owner a nickname, in small letters and without the spaces
    * around it. The empty text takes the nickname away. Raises `NicknameError`
@@ -258,7 +286,7 @@ export interface OwnerServiceProtocol {
    */
   setNickname(ownerId: Id, nickname: string): Promise<void>;
   /** The login a token proves. Null when the login is unknown or ended. */
-  login(token: string): Promise<HeldLoginDTO | null>;
+  heldLogin(token: string): Promise<HeldLoginDTO | null>;
   logout(token: string): Promise<void>;
 }
 
@@ -282,8 +310,8 @@ export interface LoginServiceProtocol {
   /**
    * False when the person cancels. Rejects with `PasskeyError`. When the save service refuses
    * a stale login, this method, `removePasskey` and `newCodes` ask for a passkey, log in again
-   * and try once more. They reject with `StaleLoginError` when the person closes that prompt or
-   * answers it with the passkey of another owner.
+   * and try once more. They reject with `StaleLoginError` when the person closes that prompt, and
+   * with `PasskeyError` when the passkey of another owner answers it.
    */
   addPasskey(label: string): Promise<boolean>;
   labelPasskey(id: string, label: string): Promise<void>;
