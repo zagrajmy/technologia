@@ -19,12 +19,12 @@ A site can also run the save service, which is optional. The app then shows a
 **Log in** button. The service knows an owner by a passkey and keeps no login name,
 no email and no password. An owner can take a public
 [nickname](guide.md#take-a-public-nickname), which logs nobody in. The service
-keeps the public key of each passkey in a PostgreSQL database, with the label
+keeps the public key of each passkey in a PostgreSQL database, with the name
 that the owner gives it. A new owner gets recovery codes, and one code logs the
 owner in when the passkey is lost. The service keeps only the hash of a code.
 A logged-in owner saves a library to the service and
 loads it on another device. The owner can turn on a view link, which shows the
-saved library to everyone who has the link. The service keeps a saved library
+online copy to everyone who has the link. The service keeps an online copy
 as its export file, not encrypted. Without the service the app shows no login, and everything else works.
 <!-- --8<-- [end:data] -->
 

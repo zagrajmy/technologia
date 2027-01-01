@@ -301,7 +301,7 @@ Log in with the same passkey on a second device, and load the library there.
 
 A passkey can be lost with its device. Two things keep your access.
 
-- **Recovery codes.** When you sign up, the app asks for a label for your
+- **Recovery codes.** When you sign up, the app asks for a name for your
   passkey, then shows eight codes one time.
   Keep them in a safe place. To log in with no passkey, click **Log in**, type
   one code and click **Use the code**. Each code works once.

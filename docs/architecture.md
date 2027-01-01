@@ -55,6 +55,16 @@ it into `dist-signaling/`.
 
 ## Model
 
+The code keeps its own names for some things. A message or a guide uses the
+word of the interface. There, a link is always an address.
+
+| The interface says | The code says                     |
+| ------------------ | --------------------------------- |
+| line               | edge, or link                     |
+| online copy        | saved library (`SavedLibraryDTO`) |
+| invite link        | share link (`buildShareLink`)     |
+| passkey name       | passkey label (`labelPasskey`)    |
+
 - A library holds categories, labels, texts, one theme and the saved themes. A category is one canvas of nodes
   and edges.
 - A tree has no record. It is a group of linked nodes.
@@ -137,7 +147,7 @@ it into `dist-signaling/`.
   these changes, and they end with the page. The interface reads the library from the page
   through `useCanvas()`, and shows no other control that changes it. The page gets
   only the read operations, the moves and the theme operations, so any other
-  write from it does not compile. **Copy to my libraries** copies the library
+  write from it does not compile. **Copy to this device** copies the library
   as the page shows it. The service
   counts the view requests of each network address in memory, for one minute.
 - A view link that is on can have a name. The path `/l/<nickname>/<name>`

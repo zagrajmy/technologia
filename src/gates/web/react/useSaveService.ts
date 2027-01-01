@@ -19,7 +19,7 @@ export function useSaveService() {
           toast(error.message);
         } else {
           console.error(error);
-          toast("The online service did not answer. Try again.");
+          toast("The save service did not answer. Try again.");
         }
         return null;
       }

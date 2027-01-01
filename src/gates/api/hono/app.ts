@@ -122,7 +122,7 @@ export function createApi(
     // The framework made the answer already, such as the refusal of a large body.
     if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
-    return context.json({ error: "The online service failed." }, 500);
+    return context.json({ error: "The save service failed." }, 500);
   });
 
   const setLoginCookie = (context: Context, login: LoginDTO) => {

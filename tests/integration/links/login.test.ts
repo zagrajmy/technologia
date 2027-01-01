@@ -305,7 +305,7 @@ const missingPage = async () => new Response("<!doctype html>", { status: 404 })
 it("fails when no save service answers", async () => {
   const gateway = new HttpOwnerGateway(missingPage);
   const failure = gateway.current();
-  await expect(failure).rejects.toThrow(new Error("The online service answered 404."));
+  await expect(failure).rejects.toThrow(new Error("The save service answered 404."));
   await expect(failure).rejects.not.toBeInstanceOf(PasskeyError);
   await expect(
     new HttpOwnerGateway(async () => new Response("<!doctype html>")).current(),

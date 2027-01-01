@@ -22,7 +22,7 @@ import { EditableText } from "./EditableText";
 import { below, useOverlays, type Point, type RenameKey } from "./overlays";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildShareLink } from "./sharelink";
-import { useSignUp } from "./signup";
+import { LoginActions } from "./signup";
 import { Button } from "./ui/button";
 import {
   Sidebar as SidebarShell,
@@ -384,7 +384,6 @@ function LoginButton() {
 function LoginPanel() {
   const { login } = useServices();
   const owner = useLogin()?.owner;
-  const signUp = useSignUp();
   // One flag for the whole panel, so no action starts while another runs.
   const { busy, act } = useBusy();
   const [code, setCode] = useState("");
@@ -417,14 +416,7 @@ function LoginPanel() {
         Technologia keeps no name, no email and no password. When you sign up, you get recovery
         codes. A code logs you in if you lose the passkey.
       </p>
-      <div className="panel-actions">
-        <Button disabled={busy} onClick={() => act(() => login.login())}>
-          Log in
-        </Button>
-        <Button variant="outline" disabled={busy} onClick={() => act(signUp)}>
-          Sign up
-        </Button>
-      </div>
+      <LoginActions busy={busy} act={act} />
       <form
         className="panel-form"
         onSubmit={(event) => {

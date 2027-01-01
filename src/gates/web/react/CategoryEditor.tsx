@@ -23,6 +23,7 @@ import {
 import { flowId, linkEndNodeId, nodeFlowId, textFlowId } from "./flowid";
 import { useOverlays, type MenuGroup, type MenuItem, type Point } from "./overlays";
 import { ReferencePicker } from "./ReferencePicker";
+import { Button } from "./ui/button";
 import { useView } from "./view";
 
 /**
@@ -83,6 +84,9 @@ function useArrange(
   return { wrapper, arrangeToView };
 }
 
+/** An action button on the canvas: opaque, because a theme can give the canvas any colour. */
+const ON_CANVAS = "bg-card shadow-(--shadow) dark:bg-card dark:hover:bg-muted";
+
 const ARRANGE_LABEL = "Arrange nodes to fit the view";
 
 /** The button that arranges the category. A category with fewer than two nodes shows none. */
@@ -90,14 +94,14 @@ function ArrangeButton({ categoryId, onClick }: { categoryId: Id; onClick: () =>
   const { library } = useCanvas();
   if (Object.keys(library.categories[categoryId]?.nodes ?? {}).length < 2) return null;
   return (
-    <button
-      type="button"
-      className="canvas-action"
+    <Button
+      variant="outline"
+      className={ON_CANVAS}
       title="Put each node below what it requires, inside the part of the canvas you see"
       onClick={onClick}
     >
       Arrange to fit
-    </button>
+    </Button>
   );
 }
 
@@ -404,13 +408,11 @@ export function CategoryEditor({ categoryId }: { categoryId: Id }) {
         }}
       >
         <Panel position="top-left" className="canvas-actions">
-          <button
-            type="button"
-            className="canvas-action touch-only"
-            onClick={() => addNodeAt(centre())}
-          >
-            Add a node
-          </button>
+          <div className="touch-only">
+            <Button variant="outline" className={ON_CANVAS} onClick={() => addNodeAt(centre())}>
+              Add a node
+            </Button>
+          </div>
           <ArrangeButton categoryId={categoryId} onClick={arrangeToView} />
         </Panel>
       </CanvasFrame>

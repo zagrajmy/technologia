@@ -8,7 +8,7 @@ import { askUntilTaken, useAskViewLinkName } from "./questions";
 import { useSaveOnline } from "./SaveOnline";
 import { useLogin, useServices, useWorkspace } from "./services";
 import { buildNamedViewLink, buildViewLink } from "./sharelink";
-import { useSignUp } from "./signup";
+import { LoginActions } from "./signup";
 import { Button } from "./ui/button";
 import { useBusy, useSaveService, type Change } from "./useSaveService";
 
@@ -33,13 +33,12 @@ export function OpenLibraryViewLink() {
 }
 
 function ViewLinkOfLibrary() {
-  const { workspace, login } = useServices();
+  const { workspace } = useServices();
   const { currentId } = useWorkspace();
   const loginState = useLogin();
   const loggedIn = Boolean(loginState?.owner);
   const run = useSaveService();
   const save = useSaveOnline();
-  const signUp = useSignUp();
   const [found, setFound] = useState<Found>({ kind: "asking" });
 
   const ask = useCallback(async (): Promise<Found> => {
@@ -66,14 +65,7 @@ function ViewLinkOfLibrary() {
       body = (
         <>
           <p>{VIEW_LINK} Log in with a passkey to make one.</p>
-          <div className="panel-actions">
-            <Button disabled={busy} onClick={() => act(() => login.login())}>
-              Log in
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => act(signUp)}>
-              Sign up
-            </Button>
-          </div>
+          <LoginActions busy={busy} act={act} />
         </>
       );
       break;

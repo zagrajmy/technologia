@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning].
 - The command menu lists the actions of a selected text: **Edit text**, the
   change between a heading and a note, and **Delete text**. Click a text to
   select it. A new heading or note starts selected.
-- **End every other login** under **Logged in** ends the logins of an owner in
-  every other browser.
+- **Log out every other browser** under **Logged in** ends every login of an
+  owner except the one in use.
 
 ### Changed
 
@@ -43,8 +43,7 @@ and this project adheres to [Semantic Versioning].
   copy**, and the library menu shows **Online copies…**. The line between two
   nodes is a **line**, so a link is always an address. The link of the
   **Share** panel is an **invite link**. A passkey has a name, not a label.
-  **Copy to this device** replaces **Copy to my libraries**, and **Log out
-  every other browser** replaces **End every other login**. A copy that a
+  **Copy to this device** replaces **Copy to my libraries**. A copy that a
   load or a view link adds is named "(copy)", not "(saved copy)".
 - The interface uses five text sizes, three corner radii and one spacing
   scale. Every action button has the same look, and the buttons that remove

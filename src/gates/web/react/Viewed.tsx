@@ -55,7 +55,7 @@ export function Viewed({ link }: { link: ViewLink }) {
         setStep({
           kind: "refused",
           message:
-            error instanceof RefusalError ? error.message : "The online service did not answer.",
+            error instanceof RefusalError ? error.message : "The save service did not answer.",
         });
       },
     );
