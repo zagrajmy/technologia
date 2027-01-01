@@ -32,8 +32,8 @@ describe("LibraryService after two merges at once", () => {
   ];
   const settled = [
     record(""),
-    [[...original, "description"], "About C\n\nAbout B\n\nAbout A"],
     ...labels,
+    [[...original, "description"], "About C\n\nAbout B\n\nAbout A"],
   ];
   const edited = [record(held.description), ...labels, [[...original, "description"], "Mine"]];
 

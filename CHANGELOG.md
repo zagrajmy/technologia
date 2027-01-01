@@ -107,6 +107,12 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- The text of a merged node no longer disappears when two people each merge a
+  node into the same original and edit its description at the same time.
+  Before, one description replaced the other, and removing a reference to the
+  original could do the same. A merged paragraph that one person rewords while
+  another edits the description can still be lost, and one that a person
+  removes can show again.
 - **Copy link** shows a message when the browser refuses to copy the link.
   Before, nothing changed on the screen.
 - A category and the pinned board open with space around a large tree, and

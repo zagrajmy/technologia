@@ -93,8 +93,10 @@ word of the interface. There, a link is always an address.
   an edit of its labels stores the labels only. A merge of a node
   stores what that node shows only when the merge removes a merged node. The
   removal of a reference stores what its original shows. Both record the
-  missing paragraphs in the same way. Readers add no recorded paragraph, so a paragraph
-  or label that a person removes stays removed. A paragraph with no record
+  missing paragraphs in the same way. Readers add no recorded paragraph, so a label
+  that a person removes stays removed. A removed paragraph stays removed too,
+  unless another person edits the same description at the same time: then it can
+  show again. A paragraph with no record
   shows again when the edit of another person replaces the description. A removal of a reference, or
   such a merge, writes the description, so the edit that another person makes
   to it at the same time can be lost. A merge by

@@ -229,10 +229,14 @@ export function joinParagraphs(description: string, added: string, ...taken: str
   return [description, ...late].filter(Boolean).join("\n\n");
 }
 
-/** `content` plus the paragraphs and labels of a merged node that its merge did not carry. */
+/** The labels of a merged node that its `carried` record lacks. */
+const lateLabels = (labels: ContentDTO["labels"], carried: ContentDTO): Id[] =>
+  Object.keys(labels).filter((id) => !Object.hasOwn(carried.labels, id));
+
+/** `content` plus the paragraphs and labels of a merged node that `carried` does not hold back. */
 function withLate(content: ContentDTO, { description, labels, carried }: MergedDTO): ContentDTO {
   if (!carried) return content;
-  const added = Object.entries(labels).filter(([id]) => !Object.hasOwn(carried.labels, id));
+  const added = lateLabels(labels, carried).map((id) => [id, true as const]);
   return {
     description: joinParagraphs(content.description, description, carried.description),
     labels: { ...content.labels, ...Object.fromEntries(added) },
@@ -289,7 +293,7 @@ const mergedViews = new WeakMap<LibraryDTO, LibraryDTO>();
 /**
  * The view that readers take. Merges on two peers can point a reference at a
  * reference: the view points it at the node at the end, and shows on that node
- * what no merge carried. Derived, never written: a repair would overwrite the
+ * what no `carried` record holds back. Derived, never written: a repair would overwrite the
  * keys that the merge wrote, and undo could not take the merge back.
  * A ring, a lost original and a chain into its own category stay as stored.
  */
@@ -323,51 +327,54 @@ export function withMerges(library: LibraryDTO): LibraryDTO {
 }
 
 /**
- * Stores on the node `at` what the view adds to it. Each merged node records its labels, and
- * those of its paragraphs that `written` lacks: a person removed them, and the view would add
- * them again. A paragraph that `written` holds gets no record, so the view adds it again when
- * the write of another person replaces `written`.
- * `written` is the description that the caller writes to `at`. Without it, `at` gets what it shows.
- * `labelsOnly` leaves the description: it is one value, and a write of it would
- * replace the edit that another person makes at the same time.
+ * Records on each merged node of `at` what the view must not add to `at` again: its labels, and
+ * those of its paragraphs that `text` lacks, which a person removed or edited. A paragraph that
+ * `text` holds gets no record, so the view adds it again when the write of another person
+ * replaces `text`. Stores on `at` the labels that the view adds to it.
+ * `text` is the description that `at` gets. With null, the record of the paragraphs stays.
+ * The caller writes the description: it is one value, and a write of it would replace the edit
+ * that another person makes at the same time.
  */
-export function settleMerges(
+// shortcut: an edited paragraph looks like a removed one, so its first wording is recorded. When
+// another person replaces the description at the same time, both wordings can leave the view.
+// Give each merged paragraph an id if people report lost text.
+export function recordMerges(
   w: StoreWriterProtocol,
   library: LibraryDTO,
   at: NodeRefDTO,
-  labelsOnly = false,
-  written?: string,
+  text: string | null,
 ): void {
-  const { categories } = withMerges(library);
   const stored = nodeAt(library.categories, at.categoryId, at.nodeId);
-  if (!stored || "ref" in stored) return;
-  const original = { ...stored, ...nodeAt(categories, at.categoryId, at.nodeId) };
-  const text = written ?? original.description;
+  const shown = nodeAt(withMerges(library).categories, at.categoryId, at.nodeId);
+  if (!shown || "ref" in shown) return;
   let labelsOwed = false;
-  for (const [categoryId, nodes] of Object.entries(library.merged)) {
-    for (const [nodeId, { description, labels, carried }] of Object.entries(nodes)) {
-      const node = nodeAt(categories, categoryId, nodeId);
-      if (!node || !("ref" in node)) continue;
-      if (node.ref.categoryId !== at.categoryId || node.ref.nodeId !== at.nodeId) continue;
-      if (!carried) continue;
-      const owesLabels = Object.keys(labels).some((id) => !Object.hasOwn(carried.labels, id));
-      const removed = labelsOnly ? carried.description : joinParagraphs("", description, text);
-      if (!owesLabels && removed === carried.description) continue;
-      labelsOwed ||= owesLabels;
-      w.put(["categories", categoryId, "nodes", nodeId, "carried"], {
-        description: removed,
-        labels,
-      });
-    }
-  }
-  const path = ["categories", at.categoryId, "nodes", at.nodeId] as const;
-  // A write of the description that the node holds already would replace the edit that
-  // another person makes at the same time.
-  if (!labelsOnly && written === undefined && text !== stored.description) {
-    w.put([...path, "description"], text);
+  for (const { at: from, original, missed } of owedContent(library)) {
+    if (original !== stored || !missed.carried) continue;
+    const { description, labels, carried } = missed;
+    const owesLabels = lateLabels(labels, carried).length > 0;
+    const removed = text === null ? carried.description : joinParagraphs("", description, text);
+    if (!owesLabels && removed === carried.description) continue;
+    labelsOwed ||= owesLabels;
+    w.put(["categories", from.categoryId, "nodes", from.nodeId, "carried"], {
+      description: removed,
+      labels,
+    });
   }
   if (!labelsOwed) return;
-  for (const labelId of Object.keys(original.labels)) w.put([...path, "labels", labelId], true);
+  for (const labelId of Object.keys(shown.labels))
+    w.put(["categories", at.categoryId, "nodes", at.nodeId, "labels", labelId], true);
+}
+
+/** Stores on the node `at` all that the view adds to it. */
+export function storeShown(w: StoreWriterProtocol, library: LibraryDTO, at: NodeRefDTO): void {
+  const stored = nodeAt(library.categories, at.categoryId, at.nodeId);
+  const shown = nodeAt(withMerges(library).categories, at.categoryId, at.nodeId);
+  if (!stored || "ref" in stored || !shown || "ref" in shown) return;
+  recordMerges(w, library, at, shown.description);
+  // A write of the description that the node holds already would replace the edit that
+  // another person makes at the same time.
+  if (shown.description !== stored.description)
+    w.put(["categories", at.categoryId, "nodes", at.nodeId, "description"], shown.description);
 }
 
 /**
@@ -390,7 +397,7 @@ export function detachReferences(
       if (!("ref" in node) || !seen || !("ref" in seen)) continue;
       const { ref } = seen;
       if (gone({ categoryId, nodeId })) {
-        settleMerges(w, library, ref);
+        storeShown(w, library, ref);
         continue;
       }
       const next = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);

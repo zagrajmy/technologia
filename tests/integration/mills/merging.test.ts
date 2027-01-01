@@ -425,6 +425,20 @@ describe.each([
     }
   });
 
+  // The known limit of `recordMerges`: with one of the two orders, no wording of A stays.
+  it("does not bring back the first wording of a merged paragraph that one edits", () => {
+    const all = pair();
+    all[0].library.mergeNodes(B, A);
+    all[0].library.updateNode("c2", "b", { description: "About B\n\nAbout A, more" });
+    all[1].library.mergeNodes(B, C);
+    all[1].library.updateNode("c2", "b", { description: "About B\n\nAbout C\n\nSecond" });
+    sync(all);
+
+    const expected =
+      one > two ? "About B\n\nAbout A, more\n\nAbout C" : "About B\n\nAbout C\n\nSecond";
+    expect(all.map(shownOnB)).toEqual([expected, expected]);
+  });
+
   it("keeps both merged descriptions when one removes a reference and the other edits", () => {
     const all = pair();
     all[0].library.mergeNodes(B, A);

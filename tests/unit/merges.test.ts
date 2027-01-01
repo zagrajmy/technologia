@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO, LibraryDTO } from "../../src/pacts/library";
 
-import { detachReferences, highlights, settleMerges, withMerges } from "../../src/mills/nodes";
+import {
+  detachReferences,
+  highlights,
+  recordMerges,
+  storeShown,
+  withMerges,
+} from "../../src/mills/nodes";
 import {
   referenceRepairs,
   referencesToLostOriginals,
@@ -217,10 +223,10 @@ describe("withMerges", () => {
 
 const place = (categoryId: string, nodeId: string) => ({ categoryId, nodeId });
 
-describe("settleMerges", () => {
+describe("storeShown and recordMerges", () => {
   it("stores the paragraph and the label that no merge took, and records the label", () => {
     const w = fakeWriter();
-    settleMerges(
+    storeShown(
       w,
       library({
         categories: {
@@ -233,8 +239,8 @@ describe("settleMerges", () => {
     );
     expect(w.put.mock.calls).toEqual([
       [["categories", "c1", "nodes", "b", "carried"], { description: "", labels: { lb: true } }],
-      [["categories", "c3", "nodes", "c", "description"], "About C\n\nAbout A"],
       [["categories", "c3", "nodes", "c", "labels", "lb"], true],
+      [["categories", "c3", "nodes", "c", "description"], "About C\n\nAbout A"],
     ]);
   });
 
@@ -249,7 +255,7 @@ describe("settleMerges", () => {
       },
     });
     const w = fakeWriter();
-    settleMerges(w, content, place("c3", "c"), false, "About C\n\nTwo\n\nAbout B");
+    recordMerges(w, content, place("c3", "c"), "About C\n\nTwo\n\nAbout B");
     expect(w.put.mock.calls).toEqual([
       [["categories", "c1", "nodes", "a", "carried"], { description: "One", labels: {} }],
       [["categories", "c1", "nodes", "b", "carried"], { description: "", labels: {} }],
@@ -265,11 +271,11 @@ describe("settleMerges", () => {
       merged: { c1: { a: mergedNode("About A", []) } },
     });
     const w = fakeWriter();
-    settleMerges(w, content, place("c3", "c"));
+    storeShown(w, content, place("c3", "c"));
     expect(w.put).not.toHaveBeenCalled();
   });
 
-  it("leaves the record of the paragraphs for a settle of the labels", () => {
+  it("leaves the record of the paragraphs when no description is written", () => {
     const content = library({
       categories: {
         c1: category({ a: reference("c3", "c") }),
@@ -278,7 +284,7 @@ describe("settleMerges", () => {
       merged: { c1: { a: mergedNode("About A", ["la"], "About A") } },
     });
     const w = fakeWriter();
-    settleMerges(w, content, place("c3", "c"), true);
+    recordMerges(w, content, place("c3", "c"), null);
     expect(w.put.mock.calls).toEqual([
       [
         ["categories", "c1", "nodes", "a", "carried"],
@@ -288,9 +294,19 @@ describe("settleMerges", () => {
     ]);
   });
 
+  it("records no label of a merged node whose original is in its own category", () => {
+    const content = library({
+      categories: { c1: category({ a: reference("c1", "b"), b: node() }) },
+      merged: { c1: { a: mergedNode("", ["la"]) } },
+    });
+    const w = fakeWriter();
+    recordMerges(w, content, place("c1", "b"), null);
+    expect(w.put).not.toHaveBeenCalled();
+  });
+
   it("stores nothing for a reference to a node of another category with the same id", () => {
     const w = fakeWriter();
-    settleMerges(
+    storeShown(
       w,
       library({
         categories: {
@@ -314,8 +330,10 @@ describe("settleMerges", () => {
       merged: { c1: { a: mergedNode("About A", []), lost: mergedNode("About L", []) } },
     });
     const w = fakeWriter();
-    settleMerges(w, lib, place("c2", "b"));
-    settleMerges(w, lib, place("c2", "gone"));
+    for (const at of [place("c2", "b"), place("c2", "gone")]) {
+      storeShown(w, lib, at);
+      recordMerges(w, lib, at, null);
+    }
     expect(w.put).not.toHaveBeenCalled();
   });
 });

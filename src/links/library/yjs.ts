@@ -162,8 +162,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The target of a reference names a category and a node together, and what a
- * merge carried is one record of one moment, so a write replaces each as one value.
+ * The target of a reference names a category and a node together, and `carried`
+ * is one record of one moment, so a write replaces each as one value.
  */
 const WHOLE_KEYS = new Set(["ref", "carried"]);
 
@@ -190,7 +190,8 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
  * `node` as a write over `held` stores it. A new node gets a labels map: two
  * devices that each made the map later would keep one and lose a label. A
  * reference over a node keeps what the node holds, so removing `ref` shows it
- * again. All of it counts as carried: the original that arrives is complete.
+ * again. `carried` records all of it, so the view adds none of it: the original
+ * that arrives is complete.
  */
 function overHeld(node: unknown, held: unknown): unknown {
   if (!isRecord(node)) return node;

@@ -39,7 +39,8 @@ import {
   nodeAt,
   origin,
   search,
-  settleMerges,
+  recordMerges,
+  storeShown,
   textsByCategory,
   textsOf,
   withMerges,
@@ -169,7 +170,7 @@ export class LibraryService implements LibraryServiceProtocol {
     store.batch((w) => {
       // A removed merged node takes its text with it, so the duplicate stores that text first.
       // Any other merge writes no description, which another person can be editing.
-      if (removesMergedNode) settleMerges(w, library, duplicate);
+      if (removesMergedNode) storeShown(w, library, duplicate);
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
       w.put([...duplicatePath, "ref"], ref);
@@ -222,7 +223,7 @@ export class LibraryService implements LibraryServiceProtocol {
     const library = store.read();
     store.batch((w) => {
       if (data.description !== undefined)
-        settleMerges(w, library, { categoryId, nodeId }, false, data.description);
+        recordMerges(w, library, { categoryId, nodeId }, data.description);
       for (const field of ["name", "description"] as const) {
         const value = data[field];
         if (value !== undefined) w.put([...path, field], value);
@@ -337,7 +338,7 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const library = store.read();
     store.batch((w) => {
-      settleMerges(w, library, { categoryId, nodeId }, true);
+      recordMerges(w, library, { categoryId, nodeId }, null);
       if (on) w.put(path, true);
       else w.remove(path);
     });
