@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 ### Added
 
 - An owner can take a public nickname under **Account**. The page of a view
@@ -29,7 +31,7 @@ and this project adheres to [Semantic Versioning].
 
 - The signaling server is code of this project, not a changed file of the
   sync library. Its protocol, its limits and its settings stay the same.
-  `mise run signaling` now builds the server before it starts it.
+  `mise run signaling` builds the server before it starts it.
 - The save service sends the token of a view link as `viewToken`, not `view`.
   After you upgrade a self-hosted app, reload each tab that was open during the
   upgrade.
@@ -67,14 +69,14 @@ and this project adheres to [Semantic Versioning].
 - The command menu opens on five actions. It lists every action when you
   type.
 - A message after you delete a node, a text or a line has an **Undo**
-  button. Messages now show at the top of the page.
+  button. Messages show at the top of the page.
 - The **Share** panel has two tabs, **Edit together** and **View link**.
 - The bar over the canvas says whether this device saved or loaded an online
   copy of the open library, **Saved or loaded online** or **On this device**.
   It also holds **Save online**, which left the library menu.
-- **Log in** and **Account** stand at the foot of the sidebar. **Account**
-  replaces **Logged in**. Its panel shows each setting as one row with its
-  button, and **Log out** stands at the top.
+- **Log in** and **Account** stand at the foot of the sidebar. The **Account**
+  panel shows each setting as one row with its button, and **Log out** stands
+  at the top.
 - A panel that grows after it opens stays inside the page.
 - On a touch screen each button is at least 44 pixels wide and tall, and the
   dots of a node take a touch around them. On a phone a category opens at a
@@ -91,10 +93,10 @@ and this project adheres to [Semantic Versioning].
   earlier merge wrote keeps its repeated paragraphs until you remove them.
 - A long chain of references that goes back and forth between two categories
   took seconds to import, and the app removed a link into a reference of the
-  chain that became a node again. The import now takes a moment, and the link
+  chain that became a node again. The import takes a moment, and the link
   stays.
 - The save service answered some bad requests with status 500 and wrote the
-  error to its log. It now refuses a NUL character in the id or the name of a
+  error to its log. It refuses a NUL character in the id or the name of a
   library, in a revision, in a passkey id or in a passkey response, a passkey
   that an owner holds already, a new passkey whose id is longer than 1023
   bytes, and a library id longer than 200 letters. A view link whose token
@@ -107,6 +109,17 @@ and this project adheres to [Semantic Versioning].
   becomes a node again, with its own name, description and labels. Two people
   could remove the original with merges at the same time, and one person could
   delete it.
+- When two people merge duplicates at the same time, the original keeps the
+  description and the labels of every merged node. Before, a merge or an edit
+  of the description by one person could replace the text that the merge of
+  the other person brought.
+- A load of an online copy keeps the name, the description and the labels of
+  a merged node on the device. Before, such a node could come back with no
+  name.
+- A node that was a reference keeps both labels when two offline devices each
+  give it its first label.
+- A chain of thousands of references no longer slows each change of the
+  library.
 - **Copy link** shows a message when the browser refuses to copy the link.
   Before, nothing changed on the screen.
 - A category and the pinned board open with space around a large tree, and
@@ -121,10 +134,13 @@ and this project adheres to [Semantic Versioning].
   store a record for each request, with no login and no limit. If a proxy
   stands before your service, check `PROXY_HOPS`, or all users share the limit.
 - Every limit of the save service and of the signaling server by network
-  address now counts all the IPv6
+  address counts all the IPv6
   addresses that share their first 64 bits as one address. Before, a client
   with an IPv6 network could send each request from another address and meet
-  no limit. People behind one such network now share each limit.
+  no limit. People behind one such network share each limit.
+- The save service holds the limit of 5 sign-ups in an hour from one network
+  address when the sign-ups finish at the same moment. Before, all of them
+  passed.
 - The Docker image sends security headers with every answer. Another site
   cannot show the app in a frame, the browser stays on HTTPS, and the page
   loads and contacts only its own address and the signaling server of the
@@ -134,9 +150,9 @@ and this project adheres to [Semantic Versioning].
   yourself, rebuild your image from the new version to get the fix.
 - A label colour in a file, in a saved library or from a peer could name an
   address on another server, and the browser then asked that server for it.
-  A label colour that is not a hex colour of six digits now reads as
+  A label colour that is not a hex colour of six digits reads as
   `#495057`, and the app page forbids pictures and fonts from other servers.
-- The signaling server now uses `ws` 8.23.4, which fixes four
+- The signaling server uses `ws` 8.23.4, which fixes four
   denial-of-service advisories. If you host the app yourself, rebuild your
   image from the new version to get the fix.
 - One message that was not JSON stopped the signaling server, and so stopped
@@ -146,19 +162,19 @@ and this project adheres to [Semantic Versioning].
   rooms at a time. If you host the app yourself, rebuild your image from the
   new version to get the fix.
 - The signaling server set no limit on the number of connections, so one
-  person could open enough of them to stop sharing for everyone. It now lets
+  person could open enough of them to stop sharing for everyone. It lets
   one network address hold 200 open connections and open 400 in a minute, and
   answers the next one with status 429. If a proxy stands before your
   signaling server, set `PROXY_HOPS`, or all users share the limits.
 - The signaling server and the save service listened on every network
-  interface, so other machines on the network reached them. They now listen
+  interface, so other machines on the network reached them. They listen
   on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the
   address of the interface to listen on. `HOST=::` listens on every interface
   over IPv4 and IPv6, as before; `HOST=0.0.0.0` covers IPv4 only. The Docker
   image needs no change.
 - The development server of the app gave the local database of the save
   service and the local tool settings to any program on the same machine. It
-  now refuses them.
+  refuses them.
 
 ## [0.4.0] - 2026-12-31
 
@@ -324,7 +340,8 @@ and this project adheres to [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.4.0...HEAD
+[unreleased]: https://github.com/zagrajmy/technologia/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zagrajmy/technologia/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zagrajmy/technologia/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zagrajmy/technologia/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zagrajmy/technologia/compare/v0.1.0...v0.2.0
