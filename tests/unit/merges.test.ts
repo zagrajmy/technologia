@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDTO, LibraryDTO } from "../../src/pacts/library";
 
-import { detachReferences, highlights, settleMerges, withMerges } from "../../src/mills/nodes";
+import {
+  detachReferences,
+  highlights,
+  settleMerges,
+  withMerges,
+  withoutLooseItems,
+} from "../../src/mills/nodes";
 import {
   referenceRepairs,
   referencesToLostOriginals,
@@ -65,6 +71,15 @@ const mergedNode = (description: string, labels: string[], carried = "", taken: 
 
 const shownAt = (view: ReturnType<typeof withMerges>) => view.categories.c3?.nodes.c;
 
+/** C with a merged node of its own category. */
+const withOwn = (hidden: boolean) =>
+  library({
+    categories: {
+      c3: category({ c: named("C", "About C"), h: reference("c3", "c") }),
+    },
+    merged: { c3: { h: { ...mergedNode("About H", ["lh"]), ...(hidden && { hidden }) } } },
+  });
+
 describe("withMerges", () => {
   const original = { categoryId: "c3", nodeId: "c" };
 
@@ -89,6 +104,18 @@ describe("withMerges", () => {
     });
     expect(line.categories.c1?.nodes.a).toEqual(reference("c2", "b"));
     expect(withMerges(line)).toBe(view);
+  });
+
+  it("shows on the original what a hidden merged node of its category holds", () => {
+    expect(shownAt(withMerges(withOwn(true)))).toMatchObject({
+      description: "About C\n\nAbout H",
+      labels: labelled(["lh"]),
+    });
+    // A merged node that no merge hid waits for the repair.
+    expect(shownAt(withMerges(withOwn(false)))).toMatchObject({
+      description: "About C",
+      labels: {},
+    });
   });
 
   it("walks a chain of thousands of references once", { timeout: 1000 }, () => {
@@ -535,12 +562,29 @@ describe("referenceRepairs", () => {
   });
 });
 
-const runReplace = (categories: Record<string, CategoryDTO>, ids: [string, string, string][]) => {
+describe("withoutLooseItems", () => {
+  it("leaves out a hidden merged node and its links, and keeps the other merged nodes", () => {
+    const held = { description: "", labels: {} };
+    const shown = { a: node(), r: reference("c2", "x") };
+    const content = library({
+      categories: { c1: category({ ...shown, h: reference("c1", "a") }, [["h", "a"]]) },
+      merged: { c1: { h: { ...held, hidden: true }, r: held } },
+    });
+    expect(withoutLooseItems(content).categories).toEqual({ c1: category(shown) });
+  });
+});
+
+const runReplace = (
+  categories: Record<string, CategoryDTO>,
+  ids: [string, string, string][],
+  merged: LibraryDTO["merged"] = {},
+) => {
   const w = fakeWriter();
   replaceWithOriginals(
     w,
     categories,
     ids.map(([categoryId, nodeId, originalId]) => ({ categoryId, nodeId, originalId })),
+    merged,
   );
   return w;
 };
@@ -657,6 +701,39 @@ describe("replaceWithOriginals", () => {
     ]);
   });
 
+  it("hides a merged node in place of removing it, and moves its links", () => {
+    const own = {
+      c1: category({ a: reference("c2", "b"), plain: node(), d: node(), e: node() }, [["a", "e"]]),
+    };
+    const held = { description: "", labels: {} };
+    const w = runReplace(
+      own,
+      [
+        ["c1", "a", "d"],
+        ["c1", "plain", "d"],
+      ],
+      { c1: { a: held, plain: held } },
+    );
+    expect(w.remove.mock.calls).toEqual([[["categories", "c1", "edges", "a>e"]]]);
+    expect(w.put.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a", "ref"], { categoryId: "c1", nodeId: "d" }],
+      [["categories", "c1", "nodes", "a", "hidden"], true],
+      [["categories", "c1", "nodes", "plain", "ref"], { categoryId: "c1", nodeId: "d" }],
+      [["categories", "c1", "nodes", "plain", "hidden"], true],
+      [["categories", "c1", "edges", "d>e"], { source: "d", target: "e" }],
+    ]);
+  });
+  it.each([
+    ["a node of another category", reference("c2", "d"), true, "ref"],
+    ["another node of its category", reference("c1", "e"), true, "ref"],
+    ["its original with no mark", reference("c1", "d"), false, "hidden"],
+  ])("writes only what differs on a merged node that names %s", (_, a, hidden, key) => {
+    const own = { c1: category({ a, d: node(), e: node() }), c2: category({ d: node() }) };
+    const held = { description: "", labels: {}, ...(hidden && { hidden }) };
+    const w = runReplace(own, [["c1", "a", "d"]], { c1: { a: held } });
+    expect(w.put.mock.calls.map(([path]) => path.at(-1))).toEqual([key]);
+    expect(w.remove).not.toHaveBeenCalled();
+  });
   it("keeps a link to a node that has not arrived, and ignores it in the loop check", () => {
     const c1 = category({ r: reference("c2", "m"), o: node() }, [
       ["r", "late"],
@@ -732,6 +809,32 @@ describe("repair", () => {
       { c1: { a: { description: "", labels: {} } } },
     );
     expect(w.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "ref"]]]);
+  });
+
+  it("gives no repair for a hidden merged node that names its original", () => {
+    const own = { c1: category({ a: reference("c1", "d"), d: node() }) };
+    const held = { description: "", labels: {}, hidden: true as const };
+    expect(repair(library({ categories: own, merged: { c1: { a: held } } }))).toBeNull();
+  });
+
+  it("hides a merged node that names a node of its own category", () => {
+    const w = runRepair(
+      { c1: category({ a: reference("c1", "d"), d: node() }) },
+      { c1: { a: { description: "", labels: {} } } },
+    );
+    expect(w.remove).not.toHaveBeenCalled();
+    expect(w.put.mock.calls).toEqual([[["categories", "c1", "nodes", "a", "hidden"], true]]);
+  });
+
+  it("takes the mark off a hidden merged node that becomes a node again", () => {
+    const w = runRepair(
+      { c1: category({ a: reference("c2", "gone") }) },
+      { c1: { a: { description: "", labels: {}, hidden: true } } },
+    );
+    expect(w.remove.mock.calls).toEqual([
+      [["categories", "c1", "nodes", "a", "ref"]],
+      [["categories", "c1", "nodes", "a", "hidden"]],
+    ]);
   });
 
   it("gives no repair for a chain of references that does not close", () => {

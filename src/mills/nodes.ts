@@ -112,13 +112,21 @@ export function withoutLooseLinks<Category extends LinkedCategory>(category: Cat
 }
 
 /**
- * `library` as every reader takes it: without the links that miss a node and
- * the texts that miss their category. A peer can add a text to a category
- * while another peer deletes the category, and the text then stays in the store.
+ * `library` as every reader takes it: without the hidden merged nodes, the
+ * links that miss a node and the texts that miss their category. A peer can
+ * add a text to a category while another peer deletes the category, and the
+ * text then stays in the store.
  */
 export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
   const categories = Object.fromEntries(
-    Object.entries(library.categories).map(([id, category]) => [id, withoutLooseLinks(category)]),
+    Object.entries(library.categories).map(([id, category]) => {
+      const nodes = Object.fromEntries(
+        Object.entries(category.nodes).filter(
+          ([nodeId]) => !mergedAt(library.merged, id, nodeId)?.hidden,
+        ),
+      );
+      return [id, withoutLooseLinks({ ...category, nodes })];
+    }),
   );
   const texts = Object.fromEntries(
     Object.entries(library.texts).filter(([, text]) =>
@@ -267,8 +275,10 @@ export function owedContent({ categories, merged }: LibraryDTO) {
   const owed = Object.entries(merged).flatMap(([categoryId, nodes]) =>
     Object.entries(nodes).flatMap(([nodeId, missed]) => {
       const found = chain(categories, categoryId, nodeId);
-      // At distance 0 the node is no reference.
-      if (!found?.distance || leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
+      // At distance 0 the node is no reference. A hidden node shows nowhere, so its
+      // content counts also when its original is of its own category.
+      if (!found?.distance) return [];
+      if (!missed.hidden && leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
       const at = { categoryId, nodeId };
       const place = placeKey(at);
       return [{ at, original: found.end.node, distance: found.distance, place, missed }];
@@ -376,8 +386,8 @@ export function settleMerges(
  */
 // shortcut: the removal of a reference writes the description of its original when a merged
 // node still owes it text, so an edit that another person makes to it at the same time can be
-// lost. A merge that removes a merged node does the same (`mergeNodes`). The removed node is the
-// only holder of its text. Give merged text a store of its own if people report lost edits.
+// lost. The removed node is the only holder of its text. Hide the reference as a merge hides a
+// merged node (`MergedDTO.hidden`) if people report lost edits.
 export function detachReferences(
   w: StoreWriterProtocol,
   library: LibraryDTO,

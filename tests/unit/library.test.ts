@@ -39,6 +39,9 @@ const needsTwo = "A merge needs two nodes of different categories.";
 const parry = { categoryId: "combat", nodeId: "skill" };
 const parryCopy = { categoryId: "magic", nodeId: "copy" };
 
+/** A merge takes the mark of a hidden node off the duplicate. */
+const shows = [["categories", "magic", "nodes", "copy", "hidden"]];
+
 describe("LibraryService", () => {
   it("writes arranged positions in one batch", () => {
     const { store, writer } = fakeStore(
@@ -278,7 +281,7 @@ describe("LibraryService", () => {
       ],
       [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
-    expect(writer.remove).not.toHaveBeenCalled();
+    expect(writer.remove.mock.calls).toEqual([shows]);
   });
 
   it("keeps the description of the original when the duplicate has none", () => {
@@ -317,7 +320,7 @@ describe("LibraryService", () => {
     expect(writer.put.mock.calls.filter(([path]) => path.at(-1) === "ref")).toEqual([
       [["categories", "magic", "nodes", "copy", "ref"], parry],
     ]);
-    expect(writer.remove).not.toHaveBeenCalled();
+    expect(writer.remove.mock.calls).toEqual([shows]);
   });
 
   it("removes a link into a reference that the original replaces, and makes no link from it", () => {
@@ -330,6 +333,7 @@ describe("LibraryService", () => {
     );
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
     expect(writer.remove.mock.calls).toEqual([
+      shows,
       [["categories", "combat", "nodes", "old"]],
       [["categories", "combat", "edges", "before>old"]],
     ]);
@@ -346,11 +350,9 @@ describe("LibraryService", () => {
       }),
     );
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
-    expect(writer.remove).toHaveBeenCalledExactlyOnceWith([
-      "categories",
-      "magic",
-      "edges",
-      "missing>copy",
+    expect(writer.remove.mock.calls).toEqual([
+      shows,
+      [["categories", "magic", "edges", "missing>copy"]],
     ]);
   });
 
@@ -378,6 +380,7 @@ describe("LibraryService", () => {
     );
     // The original takes the links of the reference in its own category, but no link that closes a loop.
     expect(writer.remove.mock.calls).toEqual([
+      shows,
       [["categories", "combat", "nodes", "old"]],
       [["categories", "combat", "edges", "old>strike"]],
       [["categories", "combat", "edges", "old>skill"]],
@@ -570,6 +573,20 @@ describe("LibraryService", () => {
       library({ categories: { c1: category({}, [], true), c2: category({}, [], false) } }),
     );
     // A category with no node and no text takes the room of one node.
+    expect(new LibraryService(() => store).board()).toEqual([
+      { categoryId: "c1", x: 0, y: 0, dx: 0, dy: NODE_HEIGHT },
+    ]);
+  });
+
+  it("gives a hidden merged node no room on the board", () => {
+    const { store } = fakeStore(
+      library({
+        categories: {
+          c1: category({ a: node(), h: { ...reference("c1", "a"), x: 900 } }, [], true),
+        },
+        merged: { c1: { h: { description: "", labels: {}, hidden: true } } },
+      }),
+    );
     expect(new LibraryService(() => store).board()).toEqual([
       { categoryId: "c1", x: 0, y: 0, dx: 0, dy: NODE_HEIGHT },
     ]);

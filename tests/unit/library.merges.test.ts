@@ -198,12 +198,25 @@ describe("LibraryService after two merges at once", () => {
     ]);
   });
 
-  it("stores what the duplicate shows before a merge that removes a merged node", () => {
+  it("hides a merged node in the category of the original, and orders it after the duplicate", () => {
     const content = line();
     content.categories.c2!.nodes.y = named("Y");
+    const y = { categoryId: "c2", nodeId: "y" };
     const { store, writer } = fakeStore(content);
-    new LibraryService(() => store).mergeNodes({ categoryId: "c2", nodeId: "y" }, c);
-    expect(writer.put.mock.calls.slice(0, settled.length)).toEqual(settled);
+    new LibraryService(() => store).mergeNodes(y, c);
+    expect(writer.put.mock.calls).toEqual([
+      [["categories", "c2", "nodes", "y", "labels", "lb"], true],
+      [["categories", "c2", "nodes", "y", "labels", "la"], true],
+      [[...original, "ref"], y],
+      [[...original, "carried"], { description: "", labels: held.labels }],
+      [[...original, "order"], 1],
+      [["categories", "c1", "nodes", "a", "ref"], y],
+      [["categories", "c2", "nodes", "b", "order"], 2],
+      [["categories", "c2", "nodes", "b", "ref"], y],
+      [["categories", "c2", "nodes", "b", "hidden"], true],
+    ]);
+    // A removal would take the text that another person keeps under the node at the same time.
+    expect(writer.remove.mock.calls).toEqual([[[...original, "hidden"]]]);
   });
 
   it("stores no description before a merge that removes a reference a person added", () => {
