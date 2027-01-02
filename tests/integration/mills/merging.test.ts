@@ -848,6 +848,81 @@ it("gives a merged node back when a person deletes its original", () => {
   }
 });
 
+it("shows a removed merged node on the end of a line when another person removes its original, a merged node, at the same time", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seed(all);
+
+  first.library.mergeNodes(C, B);
+  first.library.deleteNode("c2", "b");
+  second.library.mergeNodes(B, A);
+  second.library.deleteNode("c1", "a");
+  sync(all);
+
+  for (const { workspace } of all) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes).toEqual({});
+    expect(categories.c2?.nodes).toEqual({});
+    expect(categories.c3?.nodes.c).toMatchObject(whole("C", "B", "A"));
+  }
+});
+
+it.each(["the original", "its category"])(
+  "gives a removed merged node back when another person deletes %s at the same time",
+  (deleted) => {
+    const [first, second] = [peer(), peer()];
+    const all: [Peer, ...Peer[]] = [first, second];
+    seed(all);
+
+    if (deleted === "the original") first.library.deleteNode("c2", "b");
+    else first.library.deleteCategory("c2");
+    second.library.mergeNodes(B, A);
+    second.library.deleteNode("c1", "a");
+    sync(all);
+
+    for (const { workspace } of all) {
+      expect(workspace.state().library.categories.c1?.nodes.a).toMatchObject(whole("A"));
+    }
+  },
+);
+
+it("brings a removed merged node back as a reference on undo", () => {
+  const one = peer();
+  const { library, workspace, store } = one;
+  seed([one]);
+  library.mergeNodes(B, A);
+
+  library.deleteNode("c1", "a");
+  expect(workspace.state().library.categories.c1?.nodes).toEqual({});
+  store.undo();
+
+  expect(workspace.state().library.categories.c1?.nodes.a).toEqual({ x: 0, y: 0, ref: B });
+  expect(workspace.state().library.categories.c2?.nodes.b).toMatchObject(whole("B", "A"));
+});
+
+it("shows the content of a removed merged node on its original, and no node after the original goes", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seed(all);
+
+  first.library.mergeNodes(B, A);
+  first.library.deleteNode("c1", "a");
+  sync(all);
+  for (const { workspace } of all) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes).toEqual({});
+    expect(categories.c2?.nodes.b).toMatchObject(whole("B", "A"));
+  }
+
+  second.library.deleteNode("c2", "b");
+  sync(all);
+  for (const { workspace } of all) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes).toEqual({});
+    expect(categories.c2?.nodes).toEqual({});
+  }
+});
+
 it("gives back a node that a released version merged with no content", () => {
   const { store, library } = peer();
   const bare = { name: "A", description: "", x: 0, y: 0, labels: {} };

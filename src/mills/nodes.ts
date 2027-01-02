@@ -383,11 +383,13 @@ export function settleMerges(
 /**
  * Call before removing the nodes that are `gone`. Settles each original that a
  * going reference reaches, and repoints every reference that names a going one.
+ * A merged node that a person removed goes with its original: it would become
+ * a node again.
  */
-// shortcut: the removal of a reference writes the description of its original when a merged
-// node still owes it text, so an edit that another person makes to it at the same time can be
-// lost. The removed node is the only holder of its text. Hide the reference as a merge hides a
-// merged node (`MergedDTO.hidden`) if people report lost edits.
+// shortcut: the removal of a category, or of a reference that a person added, writes the
+// description of the original when a merged node still owes it text, so an edit that another
+// person makes to it at the same time can be lost. Hide the merged nodes of the category, as
+// the removal of a merged node does (`MergedDTO.hidden`), if people report lost edits.
 export function detachReferences(
   w: StoreWriterProtocol,
   library: LibraryDTO,
@@ -401,6 +403,12 @@ export function detachReferences(
       const { ref } = seen;
       if (gone({ categoryId, nodeId })) {
         settleMerges(w, library, ref);
+        continue;
+      }
+      // A node that a merge hid is of the category of its original, and comes back.
+      const removed = mergedAt(library.merged, categoryId, nodeId)?.hidden;
+      if (removed && ref.categoryId !== categoryId && gone(ref)) {
+        w.remove(["categories", categoryId, "nodes", nodeId]);
         continue;
       }
       const next = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);

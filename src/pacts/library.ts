@@ -57,8 +57,9 @@ export interface MergedDTO extends ContentDTO {
   order?: number;
   /**
    * Every reader leaves the node out. A merge sets it on a merged node in the category of the
-   * new original, which the node cannot name. The node stays in the store: another person can
-   * keep text under it at the same time, and a removal would take that text with it.
+   * new original, which the node cannot name. The removal of a merged node by a person sets it
+   * too. The node stays in the store: another person can keep text under it, or remove its
+   * original, at the same time, and a removal would take that text with it.
    */
   hidden?: true;
 }

@@ -347,6 +347,26 @@ describe("settleMerges", () => {
   });
 });
 
+/** O goes. Each of the other nodes is a merged node that leads to O. */
+const removals = (hidden: Record<string, boolean>, ref = place("c2", "o")) => {
+  const w = fakeWriter();
+  detachReferences(
+    w,
+    library({
+      categories: {
+        c1: category({ far: { ...reference("c2", "o"), ref } }),
+        c2: category({ o: node(), own: reference("c2", "o") }),
+      },
+      merged: {
+        c1: { far: { ...mergedNode("About F", []), ...(hidden["far"] && { hidden: true }) } },
+        c2: { own: { ...mergedNode("About N", []), ...(hidden["own"] && { hidden: true }) } },
+      },
+    }),
+    ({ categoryId, nodeId }) => categoryId === "c2" && nodeId === "o",
+  );
+  return w.remove.mock.calls;
+};
+
 describe("detachReferences", () => {
   it("leaves a reference that names a node that goes, which is no reference", () => {
     const w = fakeWriter();
@@ -361,6 +381,18 @@ describe("detachReferences", () => {
       ({ categoryId, nodeId }) => categoryId === "c2" && nodeId === "o",
     );
     expect(w.put).not.toHaveBeenCalled();
+  });
+
+  it("removes a merged node that a person removed, with its original", () => {
+    expect(removals({ far: true })).toEqual([[["categories", "c1", "nodes", "far"]]]);
+  });
+
+  it("leaves a merged node that shows, and one that a merge hid in the category of its original", () => {
+    expect(removals({ own: true })).toEqual([]);
+  });
+
+  it("leaves a merged node that a person removed when its original stays", () => {
+    expect(removals({ far: true }, place("c2", "other"))).toEqual([]);
   });
 });
 

@@ -29,6 +29,7 @@ import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
   detachReferences,
+  mergedAt,
   edgeId,
   highlights,
   nearLink,
@@ -238,9 +239,18 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const library = store.read();
     const edges = Object.entries(library.categories[categoryId]?.edges ?? {});
+    const path = ["categories", categoryId, "nodes", nodeId] as const;
+    const node = nodeAt(library.categories, categoryId, nodeId);
+    const merged = node && "ref" in node && mergedAt(library.merged, categoryId, nodeId);
     store.batch((w) => {
-      detachReferences(w, library, (at) => at.categoryId === categoryId && at.nodeId === nodeId);
-      w.remove(["categories", categoryId, "nodes", nodeId]);
+      if (merged) {
+        // Its original shows its content. Another person can remove the original at the same
+        // time, so the node stays in the store and becomes a node again then.
+        w.put([...path, "hidden"], true);
+      } else {
+        detachReferences(w, library, (at) => at.categoryId === categoryId && at.nodeId === nodeId);
+        w.remove(path);
+      }
       for (const [id, edge] of edges) {
         if (edge.source === nodeId || edge.target === nodeId) {
           w.remove(["categories", categoryId, "edges", id]);

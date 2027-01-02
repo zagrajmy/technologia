@@ -89,13 +89,31 @@ describe("LibraryService after two merges at once", () => {
     ]);
   });
 
-  it("points past a reference that goes, and stores what came through it", () => {
-    const { store, writer } = fakeStore(line());
-    new LibraryService(() => store).deleteNode("c2", "b");
-    expect(writer.put.mock.calls).toEqual([
-      [["categories", "c1", "nodes", "a", "ref"], { categoryId: "c3", nodeId: "c" }],
-      ...settled,
+  it("hides a merged node that a person removes, and removes its links", () => {
+    const content = line();
+    content.categories.c2 = category({ ...content.categories.c2!.nodes, x: named("X") }, [
+      ["b", "x"],
     ]);
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).deleteNode("c2", "b");
+    expect(writer.put.mock.calls).toEqual([[["categories", "c2", "nodes", "b", "hidden"], true]]);
+    expect(writer.remove.mock.calls).toEqual([[["categories", "c2", "edges", "b>x"]]]);
+  });
+
+  it("removes a reference that a person added, and stores what its original shows", () => {
+    const { store, writer } = fakeStore(line());
+    new LibraryService(() => store).deleteNode("c1", "a");
+    expect(writer.put.mock.calls).toEqual(settled);
+    expect(writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a"]]]);
+  });
+
+  it("removes a node that was a merged node before", () => {
+    const content = line();
+    content.merged.c3 = { c: held };
+    const { store, writer } = fakeStore(content);
+    new LibraryService(() => store).deleteNode("c3", "c");
+    expect(writer.put).not.toHaveBeenCalled();
+    expect(writer.remove.mock.calls).toEqual([[["categories", "c3", "nodes", "c"]]]);
   });
 
   it("points past the references of a category that goes", () => {
