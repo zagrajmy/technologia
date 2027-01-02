@@ -70,6 +70,7 @@ const look = {
   ...Object.fromEntries(THEME_COLOURS.map((key) => [key, colour.optional().catch(undefined)])),
 };
 const content = { description: text, labels: entries(z.literal(true)) };
+const ref = z.object({ categoryId: z.string(), nodeId: z.string() });
 const categorySchema = z.object({
   name: text,
   pinned: z.boolean().catch(false),
@@ -78,13 +79,14 @@ const categorySchema = z.object({
       z.object({
         x: position,
         y: position,
-        ref: z.object({ categoryId: z.string(), nodeId: z.string() }),
+        ref,
         // Not `text`: only a merged node has a name, which can be empty.
         name: z.string().optional().catch(undefined),
         ...content,
         carried: z.object(content).optional().catch(undefined),
         order: z.number().optional().catch(undefined),
         hidden: z.literal(true).optional().catch(undefined),
+        removed: ref.optional().catch(undefined),
       }),
       z.object({
         name: text,
@@ -137,11 +139,12 @@ function readCategory(stored: unknown): ReadCategory | null {
   const held: Array<[Id, MergedDTO]> = [];
   const nodes = Object.entries(data.nodes).map(([nodeId, node]) => {
     if (!node.ref) return [nodeId, node] as const;
-    const { name, description, labels, carried, order, hidden, ...reference } = node;
+    const { name, description, labels, carried, order, hidden, removed, ...reference } = node;
     // A merged node keeps its name, also with no content. A reference that a person added has none.
     if (name !== undefined) {
       const record = { ...(carried && { carried }), ...(order !== undefined && { order }) };
-      held.push([nodeId, { description, labels, ...record, ...(hidden && { hidden }) }]);
+      const marks = { ...(hidden && { hidden }), ...(removed && { removed }) };
+      held.push([nodeId, { description, labels, ...record, ...marks }]);
     }
     return [nodeId, reference] as const;
   });
@@ -163,10 +166,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The target of a reference names a category and a node together, and what a
- * merge carried is one record of one moment, so a write replaces each as one value.
+ * The target of a reference and the original of a removed node each name a category and a
+ * node together, and what a merge carried is one record of one moment, so a write replaces
+ * each as one value.
  */
-const WHOLE_KEYS = new Set(["ref", "carried"]);
+const WHOLE_KEYS = new Set(["ref", "carried", "removed"]);
 
 const LABELS_KEY = "labels";
 /** Whether `root` and `keys` are the path of a node: `categories/{category}/nodes/{node}`. */
@@ -192,12 +196,12 @@ function mergeInto(map: Y.Map<unknown>, value: Record<string, unknown>): void {
  * devices that each made the map later would keep one and lose a label. A
  * reference over a node keeps what the node holds, so removing `ref` shows it
  * again. All of it counts as carried: the original that arrives is complete.
- * The reference shows, also over a hidden merged node.
+ * The reference shows, also over a hidden or removed merged node.
  */
 function overHeld(node: unknown, held: unknown): unknown {
   if (!isRecord(node)) return node;
   if (!("ref" in node) || !(held instanceof Y.Map)) return { [LABELS_KEY]: {}, ...node };
-  const { hidden: _, ...kept } = held.toJSON();
+  const { hidden: _, removed: __, ...kept } = held.toJSON();
   const carried = { description: kept["description"] ?? "", labels: kept[LABELS_KEY] ?? {} };
   return { ...kept, ...carried, carried, ...node };
 }

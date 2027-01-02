@@ -29,8 +29,10 @@ import { UNSAVED_THEME_ID } from "../specs";
 import { arrange, boardLayout, boxesOf, follow, spotAbove } from "./layout";
 import {
   detachReferences,
+  mergedAt,
   edgeId,
   highlights,
+  isHidden,
   nearLink,
   neighbours,
   nextMergeOrder,
@@ -42,6 +44,7 @@ import {
   textsByCategory,
   textsOf,
   withMerges,
+  withoutHiddenNodes,
   withoutLooseItems,
   withoutLooseLinks,
   wouldCreateCycle,
@@ -124,7 +127,8 @@ export class LibraryService implements LibraryServiceProtocol {
     if (!category || !node || "ref" in node) {
       throw new ConflictError("Only a node of this category can require the reference.");
     }
-    const spot = spotAbove(Object.values(category.nodes), node);
+    const shown = withoutHiddenNodes(this.#store().read(), at.categoryId, category);
+    const spot = spotAbove(Object.values(shown.nodes), node);
     const id = this.addReference(at.categoryId, original, spot);
     this.connect(at.categoryId, id, at.nodeId);
     return id;
@@ -149,7 +153,13 @@ export class LibraryService implements LibraryServiceProtocol {
       throw new ConflictError("A merge needs two nodes of different categories.");
     }
     const ends = Object.entries(from.edges).filter(([, edge]) => edge.target === duplicate.nodeId);
-    if (ends.some(([, edge]) => Object.hasOwn(from.nodes, edge.source))) {
+    // A line from a hidden node shows nowhere, so no person could remove it.
+    const required = ends.some(
+      ([, { source }]) =>
+        Object.hasOwn(from.nodes, source) &&
+        !isHidden(library.merged, duplicate.categoryId, source),
+    );
+    if (required) {
       throw new ConflictError(
         "A reference cannot have prerequisites. Remove the prerequisites of the duplicate, or merge the other way round.",
       );
@@ -171,8 +181,9 @@ export class LibraryService implements LibraryServiceProtocol {
       // Labels that another peer adds to the duplicate at the same time are absent from this record.
       w.put([...duplicatePath, "carried"], { description: "", labels: merged.labels });
       w.put([...duplicatePath, "order"], order);
-      // A node that was hidden and became a node again can still hold the mark.
+      // A node that was hidden or removed and became a node again can still hold the mark.
       w.remove([...duplicatePath, "hidden"]);
+      w.remove([...duplicatePath, "removed"]);
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
@@ -238,9 +249,19 @@ export class LibraryService implements LibraryServiceProtocol {
     const store = this.#store();
     const library = store.read();
     const edges = Object.entries(library.categories[categoryId]?.edges ?? {});
+    const path = ["categories", categoryId, "nodes", nodeId] as const;
+    const node = nodeAt(library.categories, categoryId, nodeId);
+    const original =
+      node && "ref" in node && mergedAt(library.merged, categoryId, nodeId) && node.ref;
     store.batch((w) => {
-      detachReferences(w, library, (at) => at.categoryId === categoryId && at.nodeId === nodeId);
-      w.remove(["categories", categoryId, "nodes", nodeId]);
+      if (original) {
+        // Its original shows its content. Another person can remove the original at the same
+        // time, so the node stays in the store and becomes a node again then.
+        w.put([...path, "removed"], original);
+      } else {
+        detachReferences(w, library, (at) => at.categoryId === categoryId && at.nodeId === nodeId);
+        w.remove(path);
+      }
       for (const [id, edge] of edges) {
         if (edge.source === nodeId || edge.target === nodeId) {
           w.remove(["categories", categoryId, "edges", id]);
@@ -266,9 +287,12 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   nearLink(categoryId: Id, nodeId: Id, at: { x: number; y: number }): EdgeDTO | null {
+    const library = this.#store().read();
+    const category = library.categories[categoryId];
     // Stored links, hidden ones too, as in `canConnect`.
-    const category = this.#store().read().categories[categoryId];
-    return category ? nearLink(category, nodeId, at) : null;
+    return category
+      ? nearLink(withoutHiddenNodes(library, categoryId, category), nodeId, at)
+      : null;
   }
 
   arrangeNodes(categoryId: Id, area: AreaDTO): void {
@@ -456,7 +480,7 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   board(): BoardCategoryDTO[] {
-    // A hidden merged node takes no room.
+    // A hidden or removed merged node takes no room.
     const { categories, texts } = withoutLooseItems(this.#store().read());
     const byCategory = textsByCategory(texts);
     return boardLayout(
@@ -467,8 +491,9 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   #category(id: Id): CategoryDTO | undefined {
-    const category = this.#store().read().categories[id];
-    return category && withoutLooseLinks(category);
+    const library = this.#store().read();
+    const category = library.categories[id];
+    return category && withoutLooseLinks(withoutHiddenNodes(library, id, category));
   }
 
   #isReference(categoryId: Id, nodeId: Id): boolean {

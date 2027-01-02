@@ -39,8 +39,8 @@ const needsTwo = "A merge needs two nodes of different categories.";
 const parry = { categoryId: "combat", nodeId: "skill" };
 const parryCopy = { categoryId: "magic", nodeId: "copy" };
 
-/** A merge takes the mark of a hidden node off the duplicate. */
-const shows = [["categories", "magic", "nodes", "copy", "hidden"]];
+/** A merge takes the marks of a hidden or removed node off the duplicate. */
+const shows = ["hidden", "removed"].map((mark) => [["categories", "magic", "nodes", "copy", mark]]);
 
 describe("LibraryService", () => {
   it("writes arranged positions in one batch", () => {
@@ -281,7 +281,7 @@ describe("LibraryService", () => {
       ],
       [["categories", "magic", "nodes", "copy", "order"], 1],
     ]);
-    expect(writer.remove.mock.calls).toEqual([shows]);
+    expect(writer.remove.mock.calls).toEqual(shows);
   });
 
   it("keeps the description of the original when the duplicate has none", () => {
@@ -320,7 +320,7 @@ describe("LibraryService", () => {
     expect(writer.put.mock.calls.filter(([path]) => path.at(-1) === "ref")).toEqual([
       [["categories", "magic", "nodes", "copy", "ref"], parry],
     ]);
-    expect(writer.remove.mock.calls).toEqual([shows]);
+    expect(writer.remove.mock.calls).toEqual(shows);
   });
 
   it("removes a link into a reference that the original replaces, and makes no link from it", () => {
@@ -333,7 +333,7 @@ describe("LibraryService", () => {
     );
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
     expect(writer.remove.mock.calls).toEqual([
-      shows,
+      ...shows,
       [["categories", "combat", "nodes", "old"]],
       [["categories", "combat", "edges", "before>old"]],
     ]);
@@ -351,7 +351,7 @@ describe("LibraryService", () => {
     );
     new LibraryService(() => store).mergeNodes(parry, parryCopy);
     expect(writer.remove.mock.calls).toEqual([
-      shows,
+      ...shows,
       [["categories", "magic", "edges", "missing>copy"]],
     ]);
   });
@@ -380,7 +380,7 @@ describe("LibraryService", () => {
     );
     // The original takes the links of the reference in its own category, but no link that closes a loop.
     expect(writer.remove.mock.calls).toEqual([
-      shows,
+      ...shows,
       [["categories", "combat", "nodes", "old"]],
       [["categories", "combat", "edges", "old>strike"]],
       [["categories", "combat", "edges", "old>skill"]],
