@@ -96,7 +96,9 @@ describe("LibraryService after two merges at once", () => {
     ]);
     const { store, writer } = fakeStore(content);
     new LibraryService(() => store).deleteNode("c2", "b");
-    expect(writer.put.mock.calls).toEqual([[["categories", "c2", "nodes", "b", "hidden"], true]]);
+    expect(writer.put.mock.calls).toEqual([
+      [["categories", "c2", "nodes", "b", "removed"], { categoryId: "c3", nodeId: "c" }],
+    ]);
     expect(writer.remove.mock.calls).toEqual([[["categories", "c2", "edges", "b>x"]]]);
   });
 
@@ -105,15 +107,6 @@ describe("LibraryService after two merges at once", () => {
     new LibraryService(() => store).deleteNode("c1", "a");
     expect(writer.put.mock.calls).toEqual(settled);
     expect(writer.remove.mock.calls).toEqual([[["categories", "c1", "nodes", "a"]]]);
-  });
-
-  it("removes a node that was a merged node before", () => {
-    const content = line();
-    content.merged.c3 = { c: held };
-    const { store, writer } = fakeStore(content);
-    new LibraryService(() => store).deleteNode("c3", "c");
-    expect(writer.put).not.toHaveBeenCalled();
-    expect(writer.remove.mock.calls).toEqual([[["categories", "c3", "nodes", "c"]]]);
   });
 
   it("points past the references of a category that goes", () => {
@@ -234,7 +227,10 @@ describe("LibraryService after two merges at once", () => {
       [["categories", "c2", "nodes", "b", "hidden"], true],
     ]);
     // A removal would take the text that another person keeps under the node at the same time.
-    expect(writer.remove.mock.calls).toEqual([[[...original, "hidden"]]]);
+    expect(writer.remove.mock.calls).toEqual([
+      [[...original, "hidden"]],
+      [[...original, "removed"]],
+    ]);
   });
 
   it("stores no description before a merge that removes a reference a person added", () => {

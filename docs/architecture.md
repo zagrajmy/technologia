@@ -108,12 +108,16 @@ word of the interface. There, a link is always an address.
   merge then hides it: the node stays in the store with a mark, every reader
   leaves it out, and the original shows its content. Another person can keep
   text under that node at the same time, and a removal would take the text with
-  it. A person who removes a merged node hides it in the same way, and the
-  removal writes nothing to the original. A deletion can remove the original of a merged node. The
+  it. A person who removes a merged node hides it too, with a second mark that
+  names the original that the node had then, and the removal writes nothing to
+  that original. A deletion can remove the original of a merged node. The
   merged node then becomes a node again and shows its own content, also when it
-  was hidden. A merged node that a person removed goes with its original
-  instead, when the device that deletes the original holds the removal. A reference
-  that a person added holds no content and shows "Missing node".
+  was hidden. A merged node that a person removed goes with the original that
+  the mark names, when the device that deletes that original holds the removal.
+  A later merge of that original into another node takes the removed node with
+  it. When that other node goes and the named original stays, the removed node
+  stays removed and names that original again. A reference that a person added
+  holds no content and shows "Missing node".
 - A text is a heading or a note on the canvas of a category. The library
   holds the texts of every category in one group, and each text names its
   category. A text whose category is gone stays in the store, and every

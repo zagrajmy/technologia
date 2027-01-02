@@ -111,6 +111,24 @@ export function withoutLooseLinks<Category extends LinkedCategory>(category: Cat
   return { ...category, edges };
 }
 
+/** True for a merged node that no reader shows: a merge hid it, or a person removed it. */
+export function isHidden(merged: LibraryDTO["merged"], categoryId: Id, nodeId: Id): boolean {
+  const held = mergedAt(merged, categoryId, nodeId);
+  return Boolean(held?.hidden || held?.removed);
+}
+
+/** `category` without its hidden merged nodes. Its links stay as stored. */
+export function withoutHiddenNodes(
+  { merged }: Pick<LibraryDTO, "merged">,
+  categoryId: Id,
+  category: CategoryDTO,
+): CategoryDTO {
+  const nodes = Object.fromEntries(
+    Object.entries(category.nodes).filter(([nodeId]) => !isHidden(merged, categoryId, nodeId)),
+  );
+  return { ...category, nodes };
+}
+
 /**
  * `library` as every reader takes it: without the hidden merged nodes, the
  * links that miss a node and the texts that miss their category. A peer can
@@ -119,14 +137,10 @@ export function withoutLooseLinks<Category extends LinkedCategory>(category: Cat
  */
 export function withoutLooseItems(library: LibraryDTO): LibraryDTO {
   const categories = Object.fromEntries(
-    Object.entries(library.categories).map(([id, category]) => {
-      const nodes = Object.fromEntries(
-        Object.entries(category.nodes).filter(
-          ([nodeId]) => !mergedAt(library.merged, id, nodeId)?.hidden,
-        ),
-      );
-      return [id, withoutLooseLinks({ ...category, nodes })];
-    }),
+    Object.entries(library.categories).map(([id, category]) => [
+      id,
+      withoutLooseLinks(withoutHiddenNodes(library, id, category)),
+    ]),
   );
   const texts = Object.fromEntries(
     Object.entries(library.texts).filter(([, text]) =>
@@ -275,10 +289,11 @@ export function owedContent({ categories, merged }: LibraryDTO) {
   const owed = Object.entries(merged).flatMap(([categoryId, nodes]) =>
     Object.entries(nodes).flatMap(([nodeId, missed]) => {
       const found = chain(categories, categoryId, nodeId);
-      // At distance 0 the node is no reference. A hidden node shows nowhere, so its
+      // At distance 0 the node is no reference. A hidden or removed node shows nowhere, so its
       // content counts also when its original is of its own category.
       if (!found?.distance) return [];
-      if (!missed.hidden && leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
+      const shows = !missed.hidden && !missed.removed;
+      if (shows && leadsBackIntoOwnCategory(found.end, categoryId, nodeId)) return [];
       const at = { categoryId, nodeId };
       const place = placeKey(at);
       return [{ at, original: found.end.node, distance: found.distance, place, missed }];
@@ -384,18 +399,30 @@ export function settleMerges(
  * Call before removing the nodes that are `gone`. Settles each original that a
  * going reference reaches, and repoints every reference that names a going one.
  * A merged node that a person removed goes with its original: it would become
- * a node again.
+ * a node again. The original is the one that it named when the person removed
+ * it. A later merge of that original takes the reference on, and when the end of
+ * that line goes, the reference names the original again.
  */
 // shortcut: the removal of a category, or of a reference that a person added, writes the
 // description of the original when a merged node still owes it text, so an edit that another
 // person makes to it at the same time can be lost. Hide the merged nodes of the category, as
-// the removal of a merged node does (`MergedDTO.hidden`), if people report lost edits.
+// a merge does (`MergedDTO.hidden`), if people report lost edits.
 export function detachReferences(
   w: StoreWriterProtocol,
   library: LibraryDTO,
   gone: (at: NodeRefDTO) => boolean,
 ): void {
   const view = withMerges(library);
+  // True when the node at `at` is gone, or is a removed merged node that goes in this pass.
+  const goes = (at: NodeRefDTO, seen = new Set<string>()): boolean => {
+    const node = nodeAt(view.categories, at.categoryId, at.nodeId);
+    if (!node || gone(at)) return true;
+    const from = mergedAt(library.merged, at.categoryId, at.nodeId)?.removed;
+    const key = placeKey(at);
+    // Marks of two peers can name each other, so each node is read once.
+    if (!from || !("ref" in node) || !gone(node.ref) || seen.has(key)) return false;
+    return goes(from, seen.add(key));
+  };
   for (const [categoryId, category] of Object.entries(library.categories)) {
     for (const [nodeId, node] of Object.entries(category.nodes)) {
       const seen = nodeAt(view.categories, categoryId, nodeId);
@@ -405,10 +432,13 @@ export function detachReferences(
         settleMerges(w, library, ref);
         continue;
       }
-      // A node that a merge hid is of the category of its original, and comes back.
-      const removed = mergedAt(library.merged, categoryId, nodeId)?.hidden;
-      if (removed && ref.categoryId !== categoryId && gone(ref)) {
-        w.remove(["categories", categoryId, "nodes", nodeId]);
+      const from = mergedAt(library.merged, categoryId, nodeId)?.removed;
+      if (from && gone(ref)) {
+        if (goes(from)) w.remove(["categories", categoryId, "nodes", nodeId]);
+        // The original that the person removed it from stays, and becomes a node again.
+        else if (placeKey(from) !== placeKey(node.ref)) {
+          w.put(["categories", categoryId, "nodes", nodeId, "ref"], from);
+        }
         continue;
       }
       const next = nodeAt(library.categories, node.ref.categoryId, node.ref.nodeId);

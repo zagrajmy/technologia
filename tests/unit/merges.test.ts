@@ -348,7 +348,11 @@ describe("settleMerges", () => {
 });
 
 /** O goes. Each of the other nodes is a merged node that leads to O. */
-const removals = (hidden: Record<string, boolean>, ref = place("c2", "o")) => {
+const removals = (marked: Record<string, "hidden" | "removed">, ref = place("c2", "o")) => {
+  const mark = (id: string) => ({
+    ...(marked[id] === "hidden" && { hidden: true as const }),
+    ...(marked[id] === "removed" && { removed: place("c2", "o") }),
+  });
   const w = fakeWriter();
   detachReferences(
     w,
@@ -358,8 +362,8 @@ const removals = (hidden: Record<string, boolean>, ref = place("c2", "o")) => {
         c2: category({ o: node(), own: reference("c2", "o") }),
       },
       merged: {
-        c1: { far: { ...mergedNode("About F", []), ...(hidden["far"] && { hidden: true }) } },
-        c2: { own: { ...mergedNode("About N", []), ...(hidden["own"] && { hidden: true }) } },
+        c1: { far: { ...mergedNode("About F", []), ...mark("far") } },
+        c2: { own: { ...mergedNode("About N", []), ...mark("own") } },
       },
     }),
     ({ categoryId, nodeId }) => categoryId === "c2" && nodeId === "o",
@@ -384,15 +388,16 @@ describe("detachReferences", () => {
   });
 
   it("removes a merged node that a person removed, with its original", () => {
-    expect(removals({ far: true })).toEqual([[["categories", "c1", "nodes", "far"]]]);
+    expect(removals({ far: "removed" })).toEqual([[["categories", "c1", "nodes", "far"]]]);
   });
 
-  it("leaves a merged node that shows, and one that a merge hid in the category of its original", () => {
-    expect(removals({ own: true })).toEqual([]);
+  it("leaves a merged node that shows, and one that a merge hid", () => {
+    expect(removals({ own: "hidden" })).toEqual([]);
+    expect(removals({ far: "hidden" })).toEqual([]);
   });
 
   it("leaves a merged node that a person removed when its original stays", () => {
-    expect(removals({ far: true }, place("c2", "other"))).toEqual([]);
+    expect(removals({ far: "removed" }, place("c2", "other"))).toEqual([]);
   });
 });
 

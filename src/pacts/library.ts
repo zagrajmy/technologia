@@ -57,11 +57,17 @@ export interface MergedDTO extends ContentDTO {
   order?: number;
   /**
    * Every reader leaves the node out. A merge sets it on a merged node in the category of the
-   * new original, which the node cannot name. The removal of a merged node by a person sets it
-   * too. The node stays in the store: another person can keep text under it, or remove its
-   * original, at the same time, and a removal would take that text with it.
+   * new original, which the node cannot name. The node stays in the store: another person can
+   * keep text under it at the same time, and a removal would take that text with it.
    */
   hidden?: true;
+  /**
+   * A person removed the node, and every reader leaves it out. The value is the original that
+   * the node named then: the node goes only when that original goes. The node stays in the
+   * store until then: another person can remove the original at the same time, and the node
+   * then becomes a node again.
+   */
+  removed?: NodeRefDTO;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -313,6 +319,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "carried"], value: ContentDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "order"], value: number]
   | [path: readonly ["categories", Id, "nodes", Id, "hidden"], value: true]
+  | [path: readonly ["categories", Id, "nodes", Id, "removed"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string]
@@ -323,8 +330,8 @@ export type StoreWrite =
 
 /**
  * A place in the library that holds a whole record, one label of a node, the
- * shape of a node, the original of a reference, the mark of a hidden merged
- * node, or one colour of the theme.
+ * shape of a node, the original of a reference, a mark of a hidden or removed
+ * merged node, or one colour of the theme.
  */
 export type StorePath =
   | readonly ["theme", ThemeColour]
@@ -335,6 +342,7 @@ export type StorePath =
   | readonly ["categories", Id, "nodes", Id, "shape"]
   | readonly ["categories", Id, "nodes", Id, "ref"]
   | readonly ["categories", Id, "nodes", Id, "hidden"]
+  | readonly ["categories", Id, "nodes", Id, "removed"]
   | readonly ["categories", Id, "edges", Id]
   | readonly ["labels", Id]
   | readonly ["texts", Id];
