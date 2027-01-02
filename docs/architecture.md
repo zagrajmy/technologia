@@ -6,8 +6,14 @@ description: "Technologia code layout for contributors: the GLIMPSE layers under
 
 --8<-- "README.md:develop"
 
-CI runs the mutation tests only after a merge to `main`, and they take about 40
-minutes. Run `mise run mutation` before you ask for a review.
+The mutation tests take about 40 minutes. After a merge to `main`, CI tests
+every mutant and keeps the results. On a pull request, CI takes most results
+from `main`. It tests a mutant that is new or whose code changed. It tests a
+killed mutant again when every test that killed it changed or is gone, and any
+other mutant when a new or changed test covers it. So the job can miss the
+effect of a change in other code: in the same file, or in another file, such as
+one in `src/pacts`. A failure of this job shows on the pull request and does not
+block the merge. Run `mise run mutation` before you ask for a review.
 
 The documentation site is MkDocs Material, built from `docs/`. The build is
 strict: a broken link between pages or a broken anchor fails it. The build
