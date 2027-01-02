@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning].
 
 ## [0.5.0] - 2027-01-02
 
+### If you host the app yourself
+
+- Rebuild your image from the new version. It holds security fixes for Caddy,
+  for `ws` and for the signaling server.
+- The signaling server and the save service listen on `127.0.0.1`. If your
+  proxy runs on another machine, set `HOST` to the address of the interface to
+  listen on. `HOST=::` listens on every interface over IPv4 and IPv6, as
+  before; `HOST=0.0.0.0` covers IPv4 only. The Docker image needs no change.
+- If a proxy stands before the save service or the signaling server, check
+  `PROXY_HOPS`, or all users share the limits by network address.
+- A static host must answer each path under `/l/` with `index.html`, or named
+  view links do not open. The Docker image does.
+- After the upgrade, reload each tab that was open during it.
+
 ### Added
 
 - An owner can take a public nickname under **Account**. The page of a view
@@ -16,8 +30,7 @@ and this project adheres to [Semantic Versioning].
 - An owner whom the person who runs the service allows can give a view link a
   name. The library then also opens at `<site>/l/<nickname>/<name>`, and the
   link with the random address works as before. The deploy guide shows the
-  database statement that gives the right. A static host must answer each
-  path under `/l/` with `index.html`; the Docker image does.
+  database statement that gives the right.
 - A link to the app shows a preview in chats and on social sites: the card
   image, a title and a description. The image comes from the documentation
   site, so a self-hosted app shows it too.
@@ -33,8 +46,6 @@ and this project adheres to [Semantic Versioning].
   sync library. Its protocol, its limits and its settings stay the same.
   `mise run signaling` builds the server before it starts it.
 - The save service sends the token of a view link as `viewToken`, not `view`.
-  After you upgrade a self-hosted app, reload each tab that was open during the
-  upgrade.
 - The save service lets only a login that started in the last ten minutes add
   a passkey, remove a passkey or make new recovery codes. It answers an older
   login with status 403, and the app then asks for the passkey and logs in
@@ -92,16 +103,16 @@ and this project adheres to [Semantic Versioning].
   description when two people made them at the same time. A description that an
   earlier merge wrote keeps its repeated paragraphs until you remove them.
 - A long chain of references that goes back and forth between two categories
-  took seconds to import, and the app removed a link into a reference of the
-  chain that became a node again. The import takes a moment, and the link
-  stays.
-- The save service answered some bad requests with status 500 and wrote the
-  error to its log. It refuses a NUL character in the id or the name of a
+  imports in a moment, and a link into a reference of the chain that becomes a
+  node again stays. Before, the import took seconds, and the app removed such a
+  link.
+- The save service refuses a NUL character in the id or the name of a
   library, in a revision, in a passkey id or in a passkey response, a passkey
   that an owner holds already, a new passkey whose id is longer than 1023
   bytes, and a library id longer than 200 letters. A view link whose token
   holds a NUL character reads as a link that does not exist. A passkey label
-  loses its control characters.
+  loses its control characters. Before, the service answered some bad requests
+  with status 500 and wrote the error to its log.
 - Ctrl+Z in the description of a node, or in the name or the sign of a label,
   takes back a burst of typing, not one letter. It adds no step to the
   history, so a later undo on the canvas no longer puts the letters back.
@@ -117,7 +128,8 @@ and this project adheres to [Semantic Versioning].
   a merged node on the device. Before, such a node could come back with no
   name.
 - A node that was a reference keeps both labels when two offline devices each
-  give it its first label.
+  give it its first label. A reference made before this version can still lose
+  one of the two labels.
 - A chain of thousands of references no longer slows each change of the
   library.
 - **Copy link** shows a message when the browser refuses to copy the link.
@@ -131,8 +143,7 @@ and this project adheres to [Semantic Versioning].
 - The save service lets one network address start 30 passkey prompts in a
   minute, to sign up and to log in together. It answers the next one with
   status 429 and stores nothing for it. Before, anyone could make the service
-  store a record for each request, with no login and no limit. If a proxy
-  stands before your service, check `PROXY_HOPS`, or all users share the limit.
+  store a record for each request, with no login and no limit.
 - Every limit of the save service and of the signaling server by network
   address counts all the IPv6
   addresses that share their first 64 bits as one address. Before, a client
@@ -146,35 +157,28 @@ and this project adheres to [Semantic Versioning].
   loads and contacts only its own address and the signaling server of the
   build.
 - The Docker image holds Caddy 2.11.9. Caddy 2.10 had high and critical
-  security advisories that only a later version fixes. If you host the app
-  yourself, rebuild your image from the new version to get the fix.
-- A label colour in a file, in a saved library or from a peer could name an
+  security advisories that only a later version fixes.
+- A label colour that is not a hex colour of six digits reads as `#495057`,
+  and the app page forbids pictures and fonts from other servers. Before, a
+  label colour in a file, in a saved library or from a peer could name an
   address on another server, and the browser then asked that server for it.
-  A label colour that is not a hex colour of six digits reads as
-  `#495057`, and the app page forbids pictures and fonts from other servers.
 - The signaling server uses `ws` 8.23.4, which fixes four
-  denial-of-service advisories. If you host the app yourself, rebuild your
-  image from the new version to get the fix.
-- One message that was not JSON stopped the signaling server, and so stopped
-  sharing for everyone. The server also set no limit on a connection. It now
-  closes a connection that sends a message it cannot read, a message above
-  64 KiB, more than 300 messages in a minute, or that joins more than 32
-  rooms at a time. If you host the app yourself, rebuild your image from the
-  new version to get the fix.
-- The signaling server set no limit on the number of connections, so one
-  person could open enough of them to stop sharing for everyone. It lets
-  one network address hold 200 open connections and open 400 in a minute, and
-  answers the next one with status 429. If a proxy stands before your
-  signaling server, set `PROXY_HOPS`, or all users share the limits.
-- The signaling server and the save service listened on every network
-  interface, so other machines on the network reached them. They listen
-  on `127.0.0.1`. If your proxy runs on another machine, set `HOST` to the
-  address of the interface to listen on. `HOST=::` listens on every interface
-  over IPv4 and IPv6, as before; `HOST=0.0.0.0` covers IPv4 only. The Docker
-  image needs no change.
-- The development server of the app gave the local database of the save
-  service and the local tool settings to any program on the same machine. It
-  refuses them.
+  denial-of-service advisories.
+- The signaling server closes a connection that sends a message it cannot
+  read, a message above 64 KiB, more than 300 messages in a minute, or that
+  joins more than 32 rooms at a time. Before, one message that was not JSON
+  stopped the server, and so stopped sharing for everyone, and the server set
+  no limit on a connection.
+- The signaling server lets one network address hold 200 open connections and
+  open 400 in a minute, and answers the next one with status 429. Before, it
+  set no limit on the number of connections, so one person could open enough of
+  them to stop sharing for everyone.
+- The signaling server and the save service listen on `127.0.0.1`. Before,
+  they listened on every network interface, so other machines on the network
+  reached them.
+- The development server of the app refuses requests for the local database of
+  the save service and for the local tool settings. Before, it gave them to
+  any program on the same machine.
 
 ## [0.4.0] - 2026-12-31
 
