@@ -1,0 +1,68 @@
+/* Right bar */
+
+.side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-left: 1px solid var(--line);
+}
+
+.node-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.node-title {
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.node-panel h3 {
+  margin: 8px 0 0;
+}
+
+.node-panel textarea {
+  resize: vertical;
+}
+
+.node-description {
+  white-space: pre-wrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.node-list button {
+  width: 100%;
+  padding: 4px 12px;
+  border: 1px solid;
+  border-radius: 4px 12px 4px 12px;
+  text-align: left;
+}
+
+.node-list.requires button {
+  border-color: var(--requires);
+  box-shadow: inset 4px 0 0 var(--requires);
+}
+
+.node-list.unlocks button {
+  border-color: var(--unlocks);
+  box-shadow: inset 4px 0 0 var(--unlocks);
+}

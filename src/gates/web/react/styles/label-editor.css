@@ -1,0 +1,43 @@
+/* The label editor: the pop-up that the list of labels opens */
+
+.label-editor {
+  width: 240px;
+}
+
+.label-editor-row {
+  display: flex;
+  gap: 8px;
+}
+
+.label-editor-row input:last-child {
+  flex: 1;
+}
+
+.sign-input {
+  width: 2.2em;
+  padding: 0;
+  border-radius: 50%;
+  border-color: transparent;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.swatches {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

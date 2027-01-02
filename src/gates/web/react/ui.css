@@ -45,8 +45,8 @@
   --color-background: var(--background);
 }
 
-/* The scales. `static` keeps each value as a variable, so app.css reads the
-   same ones. Spacing has no variable: outside the canvas, app.css takes 4, 8,
+/* The scales. `static` keeps each value as a variable, so the files in styles/ read the
+   same ones. Spacing has no variable: outside the canvas, they take 4, 8,
    12, 16 and 24 pixels. The canvas keeps its own values, because a change there
    resizes the nodes of every tree. */
 @theme static {
@@ -62,7 +62,7 @@
   --radius-pill: 999px;
 }
 
-/* shadcn tokens, drawn from the palette in app.css. */
+/* shadcn tokens, drawn from the palette in styles/base.css. */
 :root {
   --background: var(--paper);
   --foreground: var(--ink);

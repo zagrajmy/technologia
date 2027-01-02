@@ -1,0 +1,112 @@
+/* Dialogs: the confirm dialog and the search window. menu.css also styles
+   `.command`, and panel.css also styles `.confirm-actions`. */
+
+.confirm,
+.commands {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.confirm {
+  margin: auto;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+}
+
+.confirm::backdrop,
+.commands::backdrop {
+  background: rgb(15 27 48 / 45%);
+}
+
+.confirm p {
+  margin-top: 8px;
+  color: var(--faint);
+}
+
+.confirm .panel-form {
+  margin-top: 12px;
+}
+
+.confirm .refusal {
+  color: var(--danger);
+}
+
+.confirm-actions {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.commands {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+.commands[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.commands input {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: var(--text-base);
+  outline: none;
+}
+
+.commands input:focus-visible {
+  border-bottom-color: var(--blue);
+}
+
+.command-list {
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.command-title {
+  padding: 8px 12px 4px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.command {
+  align-items: baseline;
+  width: 100%;
+}
+
+.command-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-excerpt,
+.command-detail {
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.command-excerpt {
+  margin-left: 8px;
+}
+
+.command mark {
+  background: var(--marker);
+  color: var(--marker-foreground);
+}
+
+.command-empty {
+  padding: 8px 12px;
+  color: var(--faint);
+}

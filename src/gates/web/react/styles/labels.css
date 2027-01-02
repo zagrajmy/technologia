@@ -1,0 +1,63 @@
+/* Labels */
+
+.sign {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: var(--text-sm);
+  line-height: 1;
+  text-shadow: 0 0 2px rgb(0 0 0 / 60%);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--sheet);
+}
+
+/* A chip that only shows a label has no border. */
+button.chip {
+  border: 1px solid var(--line);
+}
+
+button.chip:where(:hover) {
+  border-color: var(--blue);
+}
+
+/* The sign sits close to the edge of the chip. */
+.chip:has(.sign) {
+  padding-left: 4px;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--marker);
+  border-color: var(--marker);
+  color: var(--marker-foreground);
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+}
