@@ -748,22 +748,89 @@ it("leaves every node readable when four peers merge four nodes of two categorie
   }
 });
 
-it("gives a merged node back when a merge on another peer removed its original", () => {
+it("keeps each description when two peers merge two nodes into each other and each one on into a third", () => {
+  const [first, second] = [peer(), peer()];
+  seedSecondNodes([first, second]);
+
+  first.library.mergeNodes(B, A);
+  first.library.mergeNodes(D, B);
+  second.library.mergeNodes(A, B);
+  second.library.mergeNodes(E, A);
+  sync([first, second]);
+
+  // Each peer took one node out of the category of its last original. The other peer keeps text under that node, so the node stays in the store.
+  for (const { workspace } of [first, second]) {
+    const { categories } = workspace.state().library;
+    expect(Object.keys(categories.c1?.nodes ?? {})).toEqual(["d"]);
+    expect(Object.keys(categories.c2?.nodes ?? {})).toEqual(["e"]);
+    const shown = [categories.c1?.nodes["d"], categories.c2?.nodes["e"]]
+      .map((item) => (item && "description" in item ? item.description : ""))
+      .join("\n\n")
+      .split("\n\n");
+    expect(shown).toEqual(expect.arrayContaining(["About A", "About B", "About D", "About E"]));
+  }
+});
+
+it("keeps each description when two peers each merge a node into one node and that node on", () => {
+  const [first, second] = [peer(), peer()];
+  seedSecondNodes([first, second]);
+  first.store.batch((w) => w.put(["categories", "c3", "nodes", "f"], node("F", "lf")));
+  sync([first, second]);
+
+  first.library.mergeNodes(A, B);
+  first.library.mergeNodes(E, A);
+  second.library.mergeNodes(A, C);
+  second.library.mergeNodes({ categoryId: "c3", nodeId: "f" }, A);
+  sync([first, second]);
+
+  for (const { workspace } of [first, second]) {
+    const { categories } = workspace.state().library;
+    expect(Object.keys(categories.c2?.nodes ?? {})).toEqual(["e"]);
+    expect(Object.keys(categories.c3?.nodes ?? {})).toEqual(["f"]);
+    expect(categories.c2?.nodes["e"]).toMatchObject({
+      description: expect.stringContaining("About B"),
+    });
+    expect(categories.c3?.nodes["f"]).toMatchObject({
+      description: expect.stringContaining("About C"),
+    });
+  }
+});
+
+it("keeps the merge into a node that a merge on another peer hides", () => {
   const [first, second] = [peer(), peer()];
   const all: [Peer, ...Peer[]] = [first, second];
   seedSecondNodes(all);
 
   first.library.mergeNodes(B, A);
-  // A is now a copy of B in the category of D, so this merge removes A.
+  // A is now a copy of B in the category of D, so this merge hides A.
   first.library.mergeNodes(D, B);
   second.library.mergeNodes(A, C);
   sync(all);
 
   for (const { workspace } of all) {
     const { categories } = workspace.state().library;
-    expect(categories.c1?.nodes).toEqual({ d: { name: "D", x: 0, y: 0, ...kept("D", "B", "A") } });
-    expect(categories.c3?.nodes.c).toMatchObject(whole("C"));
-    expect(origin({ categories }, "c3", "c")).toMatchObject({ ...C, node: { name: "C" } });
+    expect(categories.c1?.nodes).toEqual({
+      d: { name: "D", x: 0, y: 0, ...kept("D", "B", "C", "A") },
+    });
+    expect(categories.c3?.nodes.c).toEqual({ x: 0, y: 0, ref: D });
+  }
+});
+
+it("gives a hidden merged node back when a person deletes its original", () => {
+  const [first, second] = [peer(), peer()];
+  const all: [Peer, ...Peer[]] = [first, second];
+  seedSecondNodes(all);
+
+  first.library.mergeNodes(B, A);
+  first.library.mergeNodes(D, B);
+  expect(Object.keys(first.workspace.state().library.categories.c1?.nodes ?? {})).toEqual(["d"]);
+  first.library.deleteNode("c1", "d");
+  sync(all);
+
+  for (const { workspace } of all) {
+    const { categories } = workspace.state().library;
+    expect(categories.c1?.nodes.a).toMatchObject(whole("A"));
+    expect(categories.c2?.nodes.b).toMatchObject(whole("B"));
   }
 });
 
@@ -959,7 +1026,7 @@ it("keeps the link into a node that a chain of references gives back", () => {
   expect(categories.c2?.edges).toEqual({ "x>b": { source: "x", target: "b" } });
 });
 
-it("gives back one node of a chain and replaces the next one, which it named", () => {
+it("gives back one node of a chain and hides the next one, which it named", () => {
   const { store } = peer();
 
   store.batch((w) => {
@@ -970,10 +1037,12 @@ it("gives back one node of a chain and replaces the next one, which it named", (
     w.put(["categories", "c2"], { ...empty, nodes: { b: merged("B", "c1", "c") } });
   });
 
-  const { categories } = store.read();
+  const { categories, merged: held } = store.read();
   expect(categories.c1?.nodes).toEqual({
     a: { x: 0, y: 0, ref: B },
+    c: { x: 0, y: 0, ref: D },
     d: node("D", "ld"),
   });
+  expect(held.c1?.c).toMatchObject({ hidden: true });
   expect(categories.c2?.nodes).toEqual({ b: node("B", "lb") });
 });

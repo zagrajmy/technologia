@@ -12,6 +12,7 @@ import {
   edgeId,
   leadsTo,
   type LinkedCategory,
+  mergedAt,
   nodeAt,
   placeKey,
   withoutLooseLinks,
@@ -154,8 +155,9 @@ export function withRestored(
 
 /**
  * Puts the original in the place of each reference of its own category, which
- * cannot name it. The references go. A reference that named one of them names
- * the original instead. Each link out of one starts at the original, and ends
+ * cannot name it. A reference that a person added goes. A merged node stays in
+ * the store and is hidden (`MergedDTO.hidden`). A reference that named one of
+ * them names the original instead. Each link out of one starts at the original, and ends
  * at the original when it ended on another of them. A link into one goes. The
  * loop check reads the links that stay and the links moved so far, in id
  * order. It leaves out the links that miss a node.
@@ -164,13 +166,25 @@ export function replaceWithOriginals(
   w: StoreWriterProtocol,
   categories: Record<Id, LinkedCategory>,
   displaced: readonly OwnCategoryReference[],
+  merged: LibraryDTO["merged"],
 ): void {
   const originals = new Map(displaced.map((at) => [placeKey(at), at.originalId]));
   for (const [categoryId, category] of Object.entries(categories)) {
     const original = (nodeId: Id) => originals.get(placeKey({ categoryId, nodeId }));
     for (const [nodeId, node] of Object.entries(category.nodes)) {
-      if (original(nodeId) !== undefined) {
-        w.remove(["categories", categoryId, "nodes", nodeId]);
+      const own = original(nodeId);
+      if (own !== undefined) {
+        const path = ["categories", categoryId, "nodes", nodeId] as const;
+        const held = mergedAt(merged, categoryId, nodeId);
+        if (!held) {
+          w.remove(path);
+          continue;
+        }
+        // Only what differs is written, so a library that is repaired gets no further write.
+        if (!("ref" in node) || node.ref.categoryId !== categoryId || node.ref.nodeId !== own) {
+          w.put([...path, "ref"], { categoryId, nodeId: own });
+        }
+        if (!held.hidden) w.put([...path, "hidden"], true);
       } else if ("ref" in node) {
         const end = originals.get(placeKey(node.ref));
         if (end === undefined) continue;
@@ -274,10 +288,24 @@ export function repair({
   }
   for (const { categoryId, nodeId } of restored) {
     removals.push(["categories", categoryId, "nodes", nodeId, "ref"]);
+    if (mergedAt(merged, categoryId, nodeId)?.hidden) {
+      removals.push(["categories", categoryId, "nodes", nodeId, "hidden"]);
+    }
   }
-  if (removals.length === 0 && replaced.length === 0) return null;
+  // A hidden merged node is replaced in every pass and needs a write only once.
+  const writes: Array<(w: StoreWriterProtocol) => void> = [];
+  replaceWithOriginals(
+    {
+      put: (...write) => writes.push((w) => w.put(...write)),
+      remove: (path) => writes.push((w) => w.remove(path)),
+    },
+    kept,
+    replaced,
+    merged,
+  );
+  if (removals.length === 0 && writes.length === 0) return null;
   return (w) => {
     for (const path of removals) w.remove(path);
-    replaceWithOriginals(w, kept, replaced);
+    for (const write of writes) write(w);
   };
 }

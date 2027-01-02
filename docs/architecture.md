@@ -96,16 +96,20 @@ word of the interface. There, a link is always an address.
   first, then the earlier merge, and the place of the merged node settles a tie,
   so every device shows one order. An edit of its description records, for each
   merged node, the paragraphs of that node that the new description lacks, and
-  an edit of its labels stores the labels only. A merge of a node
-  stores what that node shows only when the merge removes a merged node. The
-  removal of a reference stores what its original shows. Both record the
+  an edit of its labels stores the labels only. The
+  removal of a reference stores what its original shows, and records the
   missing paragraphs in the same way. Readers add no recorded paragraph, so a paragraph
   or label that a person removes stays removed. A paragraph with no record
-  shows again when the edit of another person replaces the description. A removal of a reference, or
-  such a merge, writes the description, so the edit that another person makes
-  to it at the same time can be lost. A merge by
-  another person, or a deletion, can remove the original of a merged node. The
-  merged node then becomes a node again and shows its own content. A reference
+  shows again when the edit of another person replaces the description. A removal of a reference
+  writes the description, so the edit that another person makes
+  to it at the same time can be lost. A merge removes no merged node. A merged
+  node can stand in the category of the new original, which it cannot name. The
+  merge then hides it: the node stays in the store with a mark, every reader
+  leaves it out, and the original shows its content. Another person can keep
+  text under that node at the same time, and a removal would take the text with
+  it. A deletion can remove the original of a merged node. The
+  merged node then becomes a node again and shows its own content, also when it
+  was hidden. A reference
   that a person added holds no content and shows "Missing node".
 - A text is a heading or a note on the canvas of a category. The library
   holds the texts of every category in one group, and each text names its

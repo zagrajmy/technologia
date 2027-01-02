@@ -31,7 +31,6 @@ import {
   detachReferences,
   edgeId,
   highlights,
-  mergedAt,
   nearLink,
   neighbours,
   nextMergeOrder,
@@ -43,6 +42,7 @@ import {
   textsByCategory,
   textsOf,
   withMerges,
+  withoutLooseItems,
   withoutLooseLinks,
   wouldCreateCycle,
 } from "./nodes";
@@ -161,15 +161,8 @@ export class LibraryService implements LibraryServiceProtocol {
       node.ref.nodeId === duplicate.nodeId;
     const path = ["categories", original.categoryId, "nodes", original.nodeId] as const;
     const duplicatePath = ["categories", duplicate.categoryId, "nodes", duplicate.nodeId] as const;
-    // The merge removes the copies of the duplicate in the category of the original.
-    const removesMergedNode = Object.entries(home.nodes).some(
-      ([nodeId, node]) => isCopy(node) && mergedAt(library.merged, original.categoryId, nodeId),
-    );
     const order = nextMergeOrder(view, ref);
     store.batch((w) => {
-      // A removed merged node takes its text with it, so the duplicate stores that text first.
-      // Any other merge writes no description, which another person can be editing.
-      if (removesMergedNode) settleMerges(w, library, duplicate);
       for (const labelId of Object.keys(merged.labels)) w.put([...path, "labels", labelId], true);
       // The duplicate keeps its own data under the reference, so two merges in opposite directions lose nothing.
       w.put([...duplicatePath, "ref"], ref);
@@ -178,6 +171,8 @@ export class LibraryService implements LibraryServiceProtocol {
       // Labels that another peer adds to the duplicate at the same time are absent from this record.
       w.put([...duplicatePath, "carried"], { description: "", labels: merged.labels });
       w.put([...duplicatePath, "order"], order);
+      // A node that was hidden and became a node again can still hold the mark.
+      w.remove([...duplicatePath, "hidden"]);
       // A hidden link that ends on the duplicate would end on a reference when its node arrives.
       for (const [id] of ends) w.remove(["categories", duplicate.categoryId, "edges", id]);
 
@@ -193,7 +188,7 @@ export class LibraryService implements LibraryServiceProtocol {
       // From `library`, not `view`: there each reference is at distance 1.
       const held = owedContent(library).filter(({ at }) => {
         const node = nodeAt(categories, at.categoryId, at.nodeId);
-        return at.categoryId !== original.categoryId && node && isCopy(node);
+        return node && isCopy(node);
       });
       for (const [index, { at }] of held.entries()) {
         w.put(["categories", at.categoryId, "nodes", at.nodeId, "order"], order + 1 + index);
@@ -206,7 +201,8 @@ export class LibraryService implements LibraryServiceProtocol {
           nodeId,
           originalId: original.nodeId,
         }));
-      replaceWithOriginals(w, categories, copies);
+      // The copies of the duplicate in the category of the original cannot name the original.
+      replaceWithOriginals(w, categories, copies, library.merged);
     });
   }
 
@@ -460,7 +456,8 @@ export class LibraryService implements LibraryServiceProtocol {
   }
 
   board(): BoardCategoryDTO[] {
-    const { categories, texts } = this.#store().read();
+    // A hidden merged node takes no room.
+    const { categories, texts } = withoutLooseItems(this.#store().read());
     const byCategory = textsByCategory(texts);
     return boardLayout(
       Object.entries(categories)

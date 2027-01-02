@@ -47,15 +47,20 @@ export type ContentDTO = Pick<NodeDTO, "description" | "labels">;
 export interface MergedDTO extends ContentDTO {
   /**
    * What the view does not add to the original for this node. A merge records the labels and
-   * no description. An edit of the description of the original, the removal of a reference to
-   * it and a merge of it that removes a merged node record the labels, and the paragraphs that
-   * the description of the original then lacks. A reference written over the node records all
-   * that the node held. An edit of the labels of the original records the labels only. Without
+   * no description. An edit of the description of the original and the removal of a reference to
+   * it record the labels, and the paragraphs that the description of the original then lacks.
+   * A reference written over the node records all that the node held. An edit of the labels of the original records the labels only. Without
    * it, the view adds nothing for this node.
    */
   carried?: ContentDTO;
   /** The place of this node among the merges into its original. Absent counts as 0. */
   order?: number;
+  /**
+   * Every reader leaves the node out. A merge sets it on a merged node in the category of the
+   * new original, which the node cannot name. The node stays in the store: another person can
+   * keep text under it at the same time, and a removal would take that text with it.
+   */
+  hidden?: true;
 }
 
 /** `source` is the prerequisite of `target`. */
@@ -306,6 +311,7 @@ export type StoreWrite =
   | [path: readonly ["categories", Id, "nodes", Id, "ref"], value: NodeRefDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "carried"], value: ContentDTO]
   | [path: readonly ["categories", Id, "nodes", Id, "order"], value: number]
+  | [path: readonly ["categories", Id, "nodes", Id, "hidden"], value: true]
   | [path: readonly ["categories", Id, "edges", Id], value: EdgeDTO]
   | [path: readonly ["labels", Id], value: LabelDTO]
   | [path: readonly ["labels", Id, keyof LabelDTO], value: string]
@@ -316,7 +322,8 @@ export type StoreWrite =
 
 /**
  * A place in the library that holds a whole record, one label of a node, the
- * shape of a node, the original of a reference, or one colour of the theme.
+ * shape of a node, the original of a reference, the mark of a hidden merged
+ * node, or one colour of the theme.
  */
 export type StorePath =
   | readonly ["theme", ThemeColour]
@@ -326,6 +333,7 @@ export type StorePath =
   | readonly ["categories", Id, "nodes", Id, "labels", Id]
   | readonly ["categories", Id, "nodes", Id, "shape"]
   | readonly ["categories", Id, "nodes", Id, "ref"]
+  | readonly ["categories", Id, "nodes", Id, "hidden"]
   | readonly ["categories", Id, "edges", Id]
   | readonly ["labels", Id]
   | readonly ["texts", Id];

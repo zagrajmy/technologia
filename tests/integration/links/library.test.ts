@@ -550,6 +550,33 @@ it("keeps the data of a node when a reference is written over it", () => {
   store.close();
 });
 
+it("reads the mark of a hidden merged node, and shows a reference that is written over the node", () => {
+  const store = stores.open(crypto.randomUUID());
+  const reference = { x: 1, y: 2, ref: { categoryId: "c1", nodeId: "a" } };
+  const held = { description: "", labels: {} };
+  const written = { name: "", pinned: false, nodes: { b: reference, c: reference }, edges: {} };
+  store.batch((w) => {
+    w.put(["categories", "c2"], { ...written, nodes: { b: node, c: node } });
+    for (const id of ["b", "c"]) {
+      w.put(["categories", "c2", "nodes", id, "ref"], reference.ref);
+      w.put(["categories", "c2", "nodes", id, "hidden"], true);
+    }
+    putRaw(w, ["categories", "c2", "nodes", "c", "hidden"], "yes");
+  });
+  // A mark that is not `true` is no mark.
+  expect(store.read().merged).toEqual({ c2: { b: { ...held, hidden: true }, c: held } });
+
+  store.batch((w) => w.remove(["categories", "c2", "nodes", "b", "hidden"]));
+  expect(store.read().merged.c2?.b).toEqual(held);
+
+  store.batch((w) => {
+    w.put(["categories", "c2", "nodes", "b", "hidden"], true);
+    w.put(["categories", "c2"], written);
+  });
+  expect(store.read().merged.c2?.b).toEqual({ ...held, carried: held });
+  store.close();
+});
+
 it("keeps a theme, takes a replaced colour back, and reads a broken theme as the look of today", () => {
   const store = stores.open(crypto.randomUUID());
   store.batch((w) => {
