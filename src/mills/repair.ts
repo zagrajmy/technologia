@@ -156,11 +156,11 @@ export function withRestored(
 /**
  * Puts the original in the place of each reference of its own category, which
  * cannot name it. A reference that a person added goes. A merged node stays in
- * the store and is hidden (`MergedDTO.hidden`). A reference that named one of
- * them names the original instead. Each link out of one starts at the original, and ends
- * at the original when it ended on another of them. A link into one goes. The
- * loop check reads the links that stay and the links moved so far, in id
- * order. It leaves out the links that miss a node.
+ * the store and is hidden (`MergedDTO.hidden`), unless a person removed it. A
+ * reference that named one of them names the original instead. Each link out of
+ * one starts at the original, and ends at the original when it ended on another
+ * of them. A link into one goes. The loop check reads the links that stay and
+ * the links moved so far, in id order. It leaves out the links that miss a node.
  */
 export function replaceWithOriginals(
   w: StoreWriterProtocol,
@@ -184,7 +184,7 @@ export function replaceWithOriginals(
         if (!("ref" in node) || node.ref.categoryId !== categoryId || node.ref.nodeId !== own) {
           w.put([...path, "ref"], { categoryId, nodeId: own });
         }
-        if (!held.hidden) w.put([...path, "hidden"], true);
+        if (!held.hidden && !held.removed) w.put([...path, "hidden"], true);
       } else if ("ref" in node) {
         const end = originals.get(placeKey(node.ref));
         if (end === undefined) continue;
@@ -288,8 +288,9 @@ export function repair({
   }
   for (const { categoryId, nodeId } of restored) {
     removals.push(["categories", categoryId, "nodes", nodeId, "ref"]);
-    if (mergedAt(merged, categoryId, nodeId)?.hidden) {
-      removals.push(["categories", categoryId, "nodes", nodeId, "hidden"]);
+    const held = mergedAt(merged, categoryId, nodeId);
+    for (const mark of ["hidden", "removed"] as const) {
+      if (held?.[mark]) removals.push(["categories", categoryId, "nodes", nodeId, mark]);
     }
   }
   // A hidden merged node is replaced in every pass and needs a write only once.
